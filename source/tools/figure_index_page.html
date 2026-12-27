@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Introduction to Robotics: figure index</title>
+<style>
+:root{--ink:#17212B;--grey:#5F6E7B;--line:#E3E8EC;--panel:#F1F4F6;--teal:#0B7A7F;--paper:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#E8EDF1;--grey:#A3B0BB;--line:#33414D;--panel:#26323C;--teal:#5CC6CA;--paper:#17212B}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 Calibri,Carlito,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+header{position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--line);padding:14px 24px;z-index:2}
+h1{font-size:21px;margin:0 0 10px}form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:inherit}input{flex:1 1 260px;min-width:0}
+:focus-visible{outline:2px solid var(--teal);outline-offset:1px}#n{color:var(--grey);white-space:nowrap}main{padding:6px 24px 60px}
+.r{display:grid;grid-template-columns:200px minmax(0,1.15fr) minmax(0,1fr);gap:22px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.r img{max-width:200px;max-height:130px;border-radius:4px;display:block}.k{color:var(--grey);font-size:13.5px}
+code{font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}.nm{font-weight:600;overflow-wrap:anywhere}.t{color:var(--teal);font-weight:600}
+@media (max-width:760px){.r{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Introduction to Robotics: which script made which picture?</h1>
+<form onsubmit="return false"><input id="q" type="search" placeholder="Search: a word, a lecture, a file" aria-label="Search">
+<select id="l" aria-label="Lecture"><option value="">All lectures</option></select>
+<select id="k" aria-label="Kind"><option value="">Pictures and animations</option><option value="picture">Only pictures</option><option value="animation">Only animations</option></select>
+<span id="n" role="status"></span></form></header>
+<main id="m"></main>
+<script>
+const D=/*DATA*/;
+const $=i=>document.getElementById(i), E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+for(const l of new Set(D.map(r=>r[2])))$("l").append(new Option(l,l));
+function row([kind,name,lecture,slides,topic,title,script,command,words,small]){
+  const r=E("div","r"),a=E("div"),b=E("div"),c=E("div");
+  if(small){const i=E("img");i.src="data:image/jpeg;base64,"+small;i.alt=words;i.loading="lazy";a.append(i)}
+  b.append(E("div","t",lecture+(topic?", "+topic:"")+", slide "+slides.replaceAll(" ",", ")),E("div","",title),E("div","k",words));
+  c.append(E("div","nm",name),E("div","k",script?"":"No script found"));if(command)c.append(E("code","",command));
+  r.append(a,b,c);return r}
+let shown=0,hits=[];
+function more(){const f=document.createDocumentFragment();for(const r of hits.slice(shown,shown+60))f.append(row(r));shown+=60;$("m").append(f)}
+function find(){const w=$("q").value.toLowerCase().split(/\s+/).filter(Boolean),l=$("l").value,k=$("k").value;
+  hits=D.filter(r=>(!l||r[2]===l)&&(!k||r[0]===k)&&w.every(x=>r.slice(0,9).join(" ").toLowerCase().includes(x)));
+  $("m").replaceChildren();shown=0;more();$("n").textContent=hits.length+" of "+D.length}
+for(const i of ["q","l","k"])$(i).addEventListener("input",find);
+addEventListener("scroll",()=>{if(shown<hits.length&&innerHeight+scrollY>document.body.offsetHeight-900)more()});
+find();
+</script></body></html>

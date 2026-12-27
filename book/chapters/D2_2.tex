@@ -1,0 +1,634 @@
+\lecture{D2}{part 2}{Learning by watching}{Copying a teacher, collecting examples, testing}{D2_2}
+Write down on a sheet of paper how to fold this sheet nicely. After a minute, take the sheet and fold it in front of a friend. The friend understands at once. Many skills are easier to show than to say, and this is the idea of this chapter: a person moves the robot, everything is recorded, and the robot copies.
+
+There is a second way to teach a robot, and \seel{D2_1} is about it: the robot tries, and after every step it gets a number, the \emph{reward}, that says how good the step was. That way needs very many tries, and the robot can become better than its teacher. Here it needs a person and few tries, and it hardly ever becomes better than the person. In many laboratories two robot arms stand over a table, a person shows a task about fifty times, and then the arms do it alone, sometimes well and sometimes not. This chapter asks when copying works, when it fails, and how you can measure the difference.
+
+You need the idea that a network learns its weights from examples, joint angles from A2, and a loop in Python. The main sections use only school mathematics. Most numbers about the small car, the tree and the cup were measured for this course with 20 to 50 different trainings, and the text gives the lowest and the highest result, too. They come from simulations. Results from papers are named as results of their authors.
+
+\answersbox{
+\ans{D2.3}{Is copying a teacher enough?}
+\ans{D2.4}{How do you copy the movement of a hand?}
+\ans{D2.5}{Where do the examples come from?}
+\ans{D2.9}{Does it really work?}}
+
+% ------------------------------------------------------------------
+\topic{D2.3}{Copying a teacher}
+
+A small car stands on a winding road. A teacher drives one lap. Twenty times per second we store a pair: what the camera saw, and how the teacher steered. The camera looks at the ground 31\,cm ahead of the car, and we use only one row of 16 pixels. After 22.4 seconds there are 448 pairs (\figref{pairs}). Then we ask a program: for a new picture, what would the teacher do? This is learning from examples, as with pictures of cats and dogs. There is no reward, and nothing is tried. The method is called \term{behaviour cloning}, and the whole field \term{imitation learning}. One recording of a task from beginning to end is a \term{demonstration}.
+
+\fig[.74]{topic3_pairs.pdf}{Four real pairs of the lap, seen from the driver. Grey is road, green is grass. The steering is given in radians per second, and a positive number means left.}{pairs}
+
+Our learner has no network. It looks for the three most similar pictures in its memory and does what the teacher did there, on average:
+\begin{lstlisting}
+def learner(pixels):
+    nearest = sorted(memory, key=lambda pair: difference(pixels, pair[0]))[:3]
+    return sum(steering for _, steering in nearest) / 3
+\end{lstlisting}
+Every entry of the memory is a pair: 16 pixels and the steering. The \code{difference} is the sum of the squared differences of the 16 pixels. This method is called \term{nearest neighbours}. The learner does not know what a road is, and it does not know that grass is bad. It only remembers. This has an advantage: you can always ask it “why?”, and it shows you the pictures from its memory.
+
+\subsection{One push, and the copy is lost}
+
+As long as nothing happens, the copy drives well. In 100 exams of ten seconds it stays on the road 100 times. Now somebody turns the car by about $35^\circ$, three times in every exam. The teacher corrects this without effort. The copy stays on the road in 52 of 100 exams (\figref{leave}).
+
+\fig[.82]{topic3_leave.png}{The teacher and the copy on the same road with the same pushes (black circles). At the bottom is what the camera sees. The copy came back from the first push, but not from the second one. The film behind this picture is our own simple simulation of the road.}{leave}
+
+\figref{neighbours} shows the first picture after the second push in \figref{leave}. The car points to the edge of the road, and the memory contains no such picture. The three most similar ones say $+1.4$ (radians per second, to the left). The teacher would steer with $+3.3$ now. So the copy turns to the correct side, but too little. In this drive ten pictures follow each other, each one stranger than the one before, and the answer stays at $+1.4$. A moment later the car is on the grass. It does not always end like this. In our simple simulation the copy left the road in 14 of 60 drives. In the others it came back, as after the first push.
+
+\fig[.76]{topic3_neighbours.png}{A picture after a push and the three most similar ones of 448. All three say $+1.4$, so the answer is $+1.4$. In the whole lap the teacher never had to steer as strongly as it is necessary here.}{neighbours}
+
+A program that calls a cat a dog does not have this problem: its next picture is not stranger because of the mistake. Ordinary machine learning assumes that the test pictures come from the same source as the training pictures. A robot chooses its next picture itself, by what it does. After one wrong step the assumption is broken. The technical name is \term{distribution shift}, or covariate shift\idx{covariate shift}.
+
+\begin{example}[Worked example: 99 percent are not enough]
+A copy is right in 99\% of its steps. It decides 20 times per second, so an exam of ten seconds has 200 decisions. Suppose that the risk is the same in every step and that a mistake cannot be repaired. Then all 200 decisions must be right:
+\[
+\ck{0.99}^{\ca{200}}=\ca{0.13} .
+\]
+Only 13 of 100 drives are without a mistake. With 99.9\% per step it is $0.999^{200}=0.82$, so nearly one drive in five still contains a mistake. This is a rough model. An average of 99\% alone is not enough for it: the next step must be right with this probability whenever all steps before were right. But it shows two ways out. Make fewer decisions: ten decisions of one second give $0.99^{10}=0.90$, if a whole piece of one second is as reliable as one single command was. This is the idea of \see{D2.4}. Or learn to come back after a mistake. This is the rest of this section.
+\end{example}
+
+\subsection{What counts is the way back}
+
+Mistakes multiply in this way only if there is no way back. Imagine two copies that both make a mistake in 1\% of their steps. The first one is lost after its first mistake. The second one needs five steps to repair it. In a drive of 200 steps the first copy loses 114 steps on average, the second one 10. The risk in every step is the same, the loss is very different. So we have to ask a copy two questions: how often does it make a mistake, and does it know the way back? \deeper{D2.G15} turns this into two famous formulas and says what newer studies have added.
+
+Where could our copy learn the way back? Only at places where somebody shows it. \figref{where} compares the places. The perfect teacher stays within 4\,cm of the middle, most of the time within 2\,cm, and all 448 pictures come from there. The copies go much further out, and there their memory is empty. A better network alone would not repair this, because it would learn from the same pictures.
+
+\fig[.86]{topic3_multiply_and_where.pdf}{Left: the share of drives without a mistake, if a mistake cannot be repaired. Right: how far the car is from the middle of the road, in steps of 2\,cm. The edge is at 17\,cm.}{where}
+
+\begin{careful}[A small error on recordings says little]
+A teacher who never makes a mistake never shows how to repair one. For the same reason the error on recorded test pictures says little about the robot. The test pictures come from the same perfect laps. The robot will be somewhere else.
+\end{careful}
+
+\subsection{We asked fifty copies}
+
+Is our copy a typical one? We trained 50 copies, with the first version of the exercise program. Each one watched its own lap, with another starting point, and then took 100 exams (\figref{copies}). On average they passed 72 of 100. The worst copy reached 51 and the best one 80. No copy was perfect. The pushes come after 2, 5 and 8 seconds, and after each push about one car in ten is lost: $0.9^3=0.73$. The copy of the exercise is one of the weak ones. Its lap always starts at the same place, and with ten sets of exams of the same kind it reached 47 to 62. What makes this lap a weaker lesson, we do not know. Later we corrected small faults in the program. The learner of the exercise had 53 of 100 before and 51 after this, on average over ten times 100 exams. The 50 copies were not measured again.
+
+\fig[.94]{topic3_copies.pdf}{Copies in Webots, first version of the exercise program. Left: 5,000 exams of 50 copies, and how many cars are still on the road after some seconds. Right: the first 30 of these copies before and after one, two and three rounds of corrections, with 50 exams each. Bar: average. Black line: from the worst to the best copy.}{copies}
+
+\subsection{Ways to show the way back}
+
+\textbf{Let the copy drive.} In the method \term{DAgger} (dataset aggregation, \citeref{ross2011}) the copy drives and gets into its own strange places. The teacher does not steer. For every picture the teacher only notes “here I would have done this”. These new pairs go into the memory, and the copy tries again. The important word is \emph{where}: the new examples come from the places where the copy goes. We gave 30 of the copies three rounds of corrections (\figref{copies}, right). In each round the copy makes two drives of at most ten seconds. After the first round the average rises from 72 to 95 of 100, and every copy is better than before. The next two rounds bring no clear change.
+
+For a person it is hard to say “I would have steered 1.3 to the left” without steering. So in practice the person takes over for a moment when it becomes dangerous, and these corrections are recorded. One method of this kind is HG-DAgger (\citeref{kelly2019}). There is also a risk: the copy has to make real mistakes. In a simulator this costs nothing. A real robot needs a plan for safety: limits for speed and force, a space without people, and a trained person at the stop button. None of these alone is enough, because a slow robot can also injure somebody and every stop takes time. On a public road it is not possible. Lecture D5 is about learning on the job.
+
+\textbf{Disturb the teacher.} Somebody shakes the steering, and the teacher has to correct all the time (\citeref{laskey2017}). This lap is ugly. As a lesson it is much better, because it contains the way back (\figref{ways}). But do this only in a simulator or on a closed test area, never on a public road. Store what the teacher \emph{wanted} to do and not the disturbance, or the copy learns to shake.
+
+\fig[1]{topic3_ways.png}{Left: a perfect lap. Middle: a disturbed teacher, who has to correct all the time. Right: the path of a copy after a push (orange) and what the teacher would do there (teal arrows).}{ways}
+
+\textbf{Calculate it.} Move the camera picture a little to the side, or take the picture of a second camera at the side of the car, and calculate how the teacher would steer from there. This needs no extra driving, but the pictures are not quite real.
+
+Which lesson is the best one? \figref{lessons} compares five of them, with 30 or 50 copies for each. Three perfect laps have three times as many pictures as one, and they do not help: 71 and 72 of 100 exams. The car drives along the same line again. One disturbed lap has 448 pictures, exactly as many as one perfect lap, and reaches 94 on average. Corrections reach 95. The kind of example counts here, not the number.
+
+\fig[.80]{topic3_lessons.pdf}{Five lessons for the car, measured in Webots. Bar: average of 30 or 50 copies, each one with its own lap. Black line: from the worst to the best copy.}{lessons}
+
+\subsection{The right action for the wrong reason}
+
+Give a copy \emph{more} information, and it can become worse. Imagine a camera inside a car. It sees the road and the dashboard, where a small light goes on whenever the driver brakes. The copy finds a very good rule: “if the light is on, brake”. It fits nearly every recorded picture. On the road the light goes on only after braking, so the copy does not begin to brake (\figref{brake}). It has confused cause and effect. This is called \term{causal confusion}, and the thought experiment is from \citeref{dehaan2019}. Measured results exist for another extra input, the history of the car's own path. The same paper quotes a team that trained driving in a video game with and without this history. With it the error on the recordings was smaller, and the driving was worse.
+
+\fig[.76]{topic3_brake.png}{The teacher looks at the traffic light and brakes. The copy has learned to look at the lamp in the car. A thought experiment from \citeref{dehaan2019}, our own drawing.}{brake}
+
+The same can happen in other forms. If the copy also gets its own last command, the best guess for the next one is “the same again”, and it reacts late in every curve. If all recordings were made in the afternoon, the copy may wait for the shadow. If the hand of a person puts the cup down in every recording, the copy may wait for a hand. Three things help. Leave out what the copy does not need. Vary what must not matter: light, background, people. And test the robot itself, because all these rules look perfect on the recordings. \deeper{D2.G19} says more about it.
+
+\subsection{The same problem since 1988}
+
+In 1988 the network ALVINN learned to steer a van from road pictures that a computer had drawn (\citeref{pomerleau1988}). A few years later it learned from a person at the wheel, and the problem of this section appeared at once: the person drives too well. So every picture was also moved to the side by calculation, with the matching steering (\citeref{pomerleau1991}). In 2016 a team at NVIDIA used three cameras. The two at the sides show what the car would see beside its path, and their pictures get a corrected steering (\citeref{bojarski2016}). In 1991 and in 2016 people noticed that perfect driving is not enough as a lesson, and they added the way back.
+
+\subsection{Copying or trying?}
+
+Copying needs a person who can show the task. Trying needs a reward and very many tries. Copying becomes about as good as the teacher and fails in situations that were never shown. Trying can become better than people, and it fails through a loophole in the reward. So people often use both: first copy a person, then improve by trying. In the study HIL-SERL (\citeref{luo2025}) real arms learned tasks such as plugging in a cable. Imitation alone, in most tasks with corrections by a person, reached 49.7\% on average. With trying on top, nearly every task reached 100\%, in most cases measured in 100 tests. A third idea looks for the wish behind the movements of the teacher and then plans with it. This is inverse reinforcement learning, \deeper{D2.G16}.
+
+% ------------------------------------------------------------------
+\topic{D2.4}{From noise to movement}
+
+For the car, one steering command at a time was enough. A hand that opens a cup needs two more ideas: a choice instead of an average, and pieces of movement instead of single commands.
+
+\subsection{Two good ways, and the average is a crash}
+
+A program draws 200 walks around a tree. About half of them go left, the others right, and every one of them is a good example. A usual network learns the answer with the smallest average error. Between left and right this is the middle, and whoever starts near the centre often walks into the tree (\figref{tree}). Data with several good answers are called \term{multimodal}. They are common: you can take a cup by the handle or from above. (Some papers use the same word for “pictures and language”. That is something else.)
+
+\fig[.80]{topic4_tree.png}{The same 200 examples, two kinds of network. Left: one answer, trained with the squared error. Right: a diffusion model, which has learned that there are two good ways.}{tree}
+
+\begin{example}[Worked example: why the middle looks best]
+The usual measure in the training is the \term{squared error}: the difference between answer and teacher, multiplied by itself. Take one start in front of the tree. Call the left way $-0.6$ and the right way $+0.6$. From this start both happen equally often. The answer 0 is wrong by 0.6 every time, so its average squared error is $0.36$. The answer $+0.6$ is perfect in half of the cases and wrong by $1.2$ in the other half: $(0+1.44)/2=0.72$. For the training the middle is twice as good. In general the squared error is smallest at the average of the answers that were given in the \emph{same} situation, the conditional mean. It is not one average of all walks: a start further to the left has another average, because more teachers go left from there. For a temperature the average is what we want. For a way around a tree it is not.
+\end{example}
+
+One training can be a lucky one, so we trained both networks 20 times, each time with 200 new walks and other random numbers (\figref{twenty}, left). Both were tested from the same 200 starting points. The network that averages walked into the tree from 52\% of them: 36\% in the best training and 69\% in the worst. The diffusion model never hit the tree in 4,000 walks. About half of its walks passed on the left, like those of the teachers.
+
+\fig[.94]{topic4_twenty.pdf}{Walks that hit the tree, 20 trainings with 200 walks each. Left: the averaging network and the diffusion model with 50 steps. Right: the same diffusion models with fewer steps. Black line: from the smallest to the largest result.}{twenty}
+
+How can a network answer with more than an average? \figref{heads} shows three kinds of answers. The first is one number, and it is the average. For the second we divide the possible answers into boxes, the network gives points to each box, and we draw one box by chance. Language models answer in this way. The third starts with a random number and moves it, step by step, to a place where teachers have been. This is the idea of diffusion.
+
+\fig[1]{topic4_heads.png}{Three kinds of answers for the same question: how do I pass the tree? The bars and lines are drawn as an example.}{heads}
+
+\subsection{Not one command: a piece of movement}
+
+You do not decide 50 times per second how to move your hand. You decide once, “take the cup”, and then the hand moves for a second. A network can do the same. It gets one picture and answers with the next 100 commands. This is an \term{action chunk}, a piece of movement. At 50 commands per second it lasts two seconds. Fewer decisions can mean fewer mistakes, if each piece is good. The network may also answer at every moment and average all its opinions about \emph{now} (\figref{chunk}). This makes the movement smoother.
+
+\fig[.80]{topic4_chunk.png}{Pieces of movement. Each row is the answer to one picture, here with eight commands. The black frame marks the present moment. The motor gets the average of all opinions about it.}{chunk}
+
+The idea became known in 2023 with the network \term{ACT}, action chunking with transformers, and the two low-cost arms of ALOHA (\citeref{zhao2023}). In simulation the success rose from 1\% with single commands to 44\% with pieces of 100 commands, on average over four settings. With still longer pieces it fell a little. On the real arms a person showed most tasks 50 times, and the network learned for about five hours on one graphics card. Then a battery went into a remote control in 96\% of the tests, a shoe onto a foot in 92\%, and a small cup was opened in 84\%, with 25 tests each. One task reached only 20\%: a black strip that must go through a small loop. The cameras hardly saw it against the black background. A network cannot repair what the camera does not see. All these are results of the authors. \deeper{D2.G17} shows how ACT is trained and how it averages.
+
+During a piece the robot does not look. How long is this allowed? We tested it with our car in our own simple simulation: it takes a picture, drives a piece without looking, and looks again (\figref{blind}, left). The 50 copies had learned from six disturbed laps, so they knew the way back. The pushes come at any moment of a piece. A quarter of a second does almost no harm. With half a second and pushes half of the cars leave the road, and with three quarters of a second nearly all do. In half a second the car moves 30\,cm, and the road is only 34\,cm wide. A cup on a table waits for you, and a road does not. The faster the world changes, the shorter the piece. A usual compromise is to plan a long piece, to execute only its first part, and to look again.
+
+\fig[.96]{topic4_blind_pause.pdf}{The length of a piece, two own simulations with 50 copies each. Left: the car on the road. Right: a hand that must stay at a cup for 0.4 seconds and then go up. Black line: from the worst to the best copy.}{blind}
+
+Pieces also help with a pause. A gripper needs 0.4 seconds to close around a cup, and the arm must wait. During this time nothing changes in the pictures. A copy with single commands sees the same picture again and again. It often waits too long, or it leaves too early. We tested this with a simulated hand, without a real gripper or cup: a try is good if the hand stays at the cup for at least 0.4 seconds without a break and then goes up (\figref{blind}, right). With single commands 52\% of the tries were good, but the worst copy had nearly 0 and the best one 97. With pieces of 1.5 seconds it was 99.7\%, because a long piece contains the end of the pause.
+
+\subsection{Diffusion: cleaning noise}
+
+How can a network choose, and not average? The method comes from programs that make pictures. Start with a random movement, a scribble. Ask the network which part of it is noise. Take a little of it away, and ask again. After some dozen steps a clean movement remains (\figref{denoise}). Chance decides whether it goes left or right. This is \term{diffusion}, and a controller that makes its pieces of movement in this way is a \term{Diffusion Policy} (\citeref{chi2023}).
+
+\fig[1]{topic4_denoise.png}{Our own model. Twenty-four scribbles become twenty-four ways around the tree: at the start, on the way, and after all 50 steps. Twelve pass on one side, twelve on the other.}{denoise}
+
+The training is ordinary learning from examples. Take a movement of the teacher. Add noise, sometimes a little, sometimes a lot. Give the noisy movement, the camera picture and a number for the amount of noise to the network, and let it guess the noise. Without the number it would not know whether to take away a little or a lot. The right answer is always known, because we have made the noise ourselves:
+\begin{equation}\label{e:D2_2:mix}
+\text{noisy movement}=\sqrt{\ck{a}}\;\cs{\text{movement of the teacher}}+\sqrt{1-\ck{a}}\;\ca{\text{noise}} .
+\end{equation}
+The number $\ck{a}$ is chosen by chance for each example. If it is close to 1, almost only the movement is left. If it is close to 0, almost only noise is left, and this is where the robot starts.
+
+\begin{ailink}[Why does the squared error do no harm here?]
+The guess of the noise is trained with the squared error, too, and it is an average, too. But now the question is asked many times. At the beginning the best guess is something between the two ways, and then only a small step follows. Now the scribble is a little closer to one side, and the next average is taken over the teachers near this place. After some steps only one way still fits. One large average has become many small ones.
+\end{ailink}
+
+This also explains why very few steps fail (\figref{twenty}, right). Every step is a full run through the network, so people take larger steps and fewer of them. With one or two steps half of the walks hit the tree, about as many as with the averaging network. With five steps it is about 1 in 20, and with 20 steps less than 1 in 100. The original Diffusion Policy was trained with 100 steps and used about ten on the robot. One answer took 0.1 seconds on a graphics card. On 15 tasks from four earlier collections it was 46.9\% better than the best earlier method, in relation to that method: if the old one succeeds in 50\% of the tests, this would mean about 73\%. The network planned 16 commands, and in most tasks it was best to execute 8 of them and then to look again. \deeper{D2.G18} gives the formulas. \term{Flow matching} is a younger relative with straight ways from noise to movement. Several large models in \seel{D3_1} use it.
+
+\begin{tabbox}{Which kind of answer for which task? The recommendations are ours; no study compares all five on all tasks.}{choice}{P{33mm}LLP{32mm}}
+\hd{Answer of the program} & \hd{Good if \dots} & \hd{Weak if \dots} & \hd{Example}\\\midrule
+Most similar picture & the task is small & the pictures have many details & our car\\
+One answer & there is one good way & people do it in different ways & follow a line\\
+A piece of movement (ACT) & it is fine work in one style & the world changes quickly & battery into a remote\\
+Diffusion & there are several good ways & the computer is slow & push an object into place\\
+Large robot model & the task is given in words & it must be small and fast & \see{D3.4}\\
+\end{tabbox}
+
+Begin with the simplest one that fits. If it does not work, look at your recordings first.
+
+\subsection{How many times must I show it?}
+
+In October 2026 one study tested this with a low-cost arm, an SO-101, that puts a green felt ball into a basket (\citeref{cowling2026}, a preprint). \figref{many} shows its results. ACT starts without any robot experience; only its picture part has seen ordinary photos before. With 12 demonstrations it fails, with 100 it is good. The large model $\pi_{0.5}$ has seen many robots before, and here the part that makes the movements was trained further. It is better at the beginning, but from 25 demonstrations on more hardly help it. So for one simple task and a new network, plan about 100 demonstrations.
+
+\fig[.66]{topic4_many.pdf}{Successes in 40 tests, by the number of demonstrations. Drawn from the numbers in \citeref{cowling2026}, results of the authors.}{many}
+
+What may you conclude from such a study? The large steps are clear: 1 of 40 against 37 of 40 is no accident. But the study leaves open whether ACT is better than $\pi_{0.5}$. With 100 demonstrations it is 37 against 30 of 40, together 67 successes. Deal these 67 successes out to the two models by chance: in 7\% of all deals the difference is as large as this, or larger. This is no proof in either direction, neither for “better” nor for “equally good”. The authors write down the limits themselves: one task, one arm, one person who showed the task and judged the tests, and models that differ by 2 of 10 on average when the same model is tested twice. This makes the study useful. \see{D2.9} explains the numbers behind these sentences, and \deeper{D2.G24} asks what comes from the training and what from the test.
+
+% ------------------------------------------------------------------
+\topic{D2.5}{Collecting examples}
+
+Programs that write text could learn from the texts of the internet. For robots there is no such source. No website contains the joint angles and finger forces of a billion people. Somebody must make the examples.
+
+\subsection{With the robot, or without it}
+
+In three ways the robot itself does the task while we record. A person moves a small copy of the arm, the \emph{leader}, and the robot, the \emph{follower}, does the work (\see{B2.5}). Or the movement of the hand is measured with glasses or a joystick, and the robot calculates its joints. Both are \term{teleoperation}. Or the arm is made soft, and the person takes it and moves it. In all three cases the recordings fit the robot exactly, but they are slow and stay in one place.
+
+In three other ways no robot is necessary. A person takes a gripper with a handle and a camera into kitchens and shops. In a test with a cup this was more than three times faster than recording with a controlled robot arm (\citeref{chi2024}). Or we use films of people at work. Very many hours exist, but without forces and joint angles, and a human hand is not a gripper. Or a program makes the examples in a simulator (\see{C2.5}). They are as good as the simulator. The further away from the robot, the more examples you get, and the less exactly each of them fits. This difference is the \term{embodiment gap}.
+
+\subsection{Store what the person wanted}
+
+The follower pushes against a wall and cannot go further. The leader, in the hand of the person, goes a little further (\figref{leader}). The difference between the two makes the force, because the motors pull the follower towards the leader, like a spring. If you store only where the follower was, the copy will touch the wall without pushing. So store both: where the arm \emph{is} belongs to the input, and where the person \emph{wanted} it is the action.
+
+\fig[.76]{topic5_leader.png}{Leader and follower, a drawing. The person pushes, and the wall stops the follower. The controller turns the distance between the two into a force.}{leader}
+
+\begin{example}[Worked example: how large is ten seconds of showing?]
+Two arms with 14 joints and four cameras are recorded 50 times per second. Ten seconds are 500 moments, so there are $500\cdot4=2{,}000$ pictures. With $640\times480$ points and 3 bytes for each point they need
+\[
+500\cdot4\cdot(640\cdot480\cdot3)\ \text{bytes}\approx\ca{1.8\ \text{GB}} .
+\]
+Stored as films of 2\,Mbit per second they need about 10\,MB. The joint angles are $500\cdot14=7{,}000$ numbers, 28\,kB. Nearly all of the data are pictures, and the movement itself is tiny.
+\end{example}
+
+Every value needs a time stamp (\see{A3.6}). If the camera is 0.1 seconds behind the arm, the network learns to act on old pictures. Store the rate as well. Whoever records 30 moments per second and executes 50 gets a robot that moves 1.7 times too fast. Before the first training, replay one recording on the robot, slowly and without objects, with somebody who knows the robot at the stop button. If the replay looks wrong, find the reason first: mixed-up columns, another starting place, a wrong rate. \deeper{D2.G21} compares four ways to store an action.
+
+\subsection{Move the cup after every recording}
+
+A small network learns to bring a hand to a cup, each time from 60 demonstrations. Only the places of the cup are different. Then we put the cup on 384 places of a simulated table (\figref{maps}). All three networks are perfect at the first place, so a test only there would hide the difference.
+
+\fig[.88]{topic5_maps.png}{Sixty demonstrations each, one training for each map. Black: the places of the cup in the demonstrations. Green: the hand arrives.}{maps}
+
+One map can be a lucky one, so we repeated the experiment 40 times, each time with other random places and always with 60 demonstrations (\figref{places}). All 60 at one place work on 47\% of the table on average. Divided over five places they reach 93\%, and over ten places 99\%. Even 20 demonstrations at 20 places (99.6\%) are better than 60 at one place. This task is easy, and a real robot needs more examples. But a study with more than 15,000 tests on real robots found the same order: new places and new objects help more than repetitions (\citeref{lin2025scaling}, \deeper{D2.G20}).
+
+\fig[.72]{topic5_places.pdf}{The share of the table that works, if 60 demonstrations are divided over 1 to 20 random places. Each cup stands within about 1\,cm of its place. Bar: average of 40 repetitions. Black line: from the smallest to the largest result.}{places}
+
+Vary the place and direction of the object, the object itself, the light and the background. Keep the \emph{style} of the movement, because two styles have an average that nobody has shown. Without a written list of places people put the cup back to nearly the same place, again and again.
+
+\subsection{The quiet start of a recording}
+
+You press the record button. You look at the arm, take a breath, and begin. The recording now starts with two or three seconds in which nothing happens. For the network this is a lesson: “in the starting picture, do nothing”. Later the robot sees the starting picture and does nothing. So the picture does not change, and it does nothing again (\figref{idle}). It may wait for ever.
+
+\fig[.76]{topic5_idle.png}{Above: a recording with a quiet start. Below: a robot that has learned from such recordings.}{idle}
+
+In the study with the felt ball the quiet time was 2.8 seconds in the middle recording. With the original recordings a diffusion network did not start at all in 106 of 110 tests, and it succeeded in 3. The team cut the quiet start away and trained again. Now it did not start in 15 of 150 tests, and it succeeded in 49 (\citeref{cowling2026}). Two limits belong to this result, and the authors name them: the two groups were tested on different days, and two networks that were trained later with the original recordings did start in most tests. ACT always started, also without the cut. So cut the quiet start, keep the original files, and look at your recordings before you train. The pause at the cup in \see{D2.4} is different. It belongs to the task and must stay.
+
+\begin{tryit}[A good day of recording]
+\textbf{Before:} say in one sentence what a success is. Fix the camera with screws and mark the place of the table. Do the task ten times without recording, and decide on one style. \textbf{While you record:} move the object after every recording, with a random list. Show some repairs, too: grasp a little beside the cup, notice it, and correct. Keep your own hands out of the picture, and mark bad recordings at once. \textbf{After:} play 20 recordings from beginning to end. Very short and very long ones often contain a mistake. Cut the quiet start, keep ten recordings away from the training, and train on the first evening, after 20 recordings. It will not work well, but you will see the loose camera before you have recorded 200.
+\end{tryit}
+
+\subsection{How much robot data is there?}
+
+Research groups put their recordings together (\tabref{sets}). The table of Open X-Embodiment lists 2.4 million recordings from 72 data sets (\citeref{oxe_table}). Its first version from 2023 had more than one million, from 22 types of robots (\citeref{openx2024}). The two numbers belong to different versions, so do not combine them.
+
+\begin{tabbox}{Large collections of robot recordings, read on the project pages in December 2026. BY: name the source. NC: not for commercial use. SA: pass changed versions on with the same licence.}{sets}{P{34mm}P{23mm}LP{36mm}}
+\hd{Data set} & \hd{Recordings} & \hd{What is in it} & \hd{Licence}\\\midrule
+Open X-Embodiment & 2.4 million & a collection of 72 data sets & CC BY 4.0, parts may differ\\
+AgiBot World Beta & 1.0 million & 2,976 hours, 217 tasks & CC BY-NC-SA 4.0\\
+RoboMIND & 107,000 & 306 hours, four kinds of robots & Apache 2.0\\
+DROID & 76,000 & 350 hours, one arm in 52 buildings & CC BY 4.0\\
+BridgeData V2 & 60,000 & one low-cost arm, 24 places & CC BY 4.0\\
+\end{tabbox}
+
+A million recordings sounds like a lot. But one recording is only about eleven seconds long. The million recordings of AgiBot are 2,976 hours, and a person who works 1,700 hours per year could make them in less than two years. So people look for other sources. One open collection has 100,405 hours of film from cameras on the heads of factory workers (\citeref{egocentric100k}). How to turn the film of a human hand into the movement of a robot hand is an open question of research.
+
+\subsection{A data sheet, and the people in the pictures}
+
+Every electronic part comes with a data sheet. \citeref{gebru2021} proposed the same for data sets. \tabref{sheet} is a short one for the smallest data set of this course, the lap of the exercise. The most useful line is the one that says what is \emph{not} in it. It tells a reader at once that a copy will not know the way back. The line about the owner shows how easily a gap is left: the README of the exercise allows everybody to change and reuse the world and the program, but it does not name the recorded lap. Before passing on a recording, ask the author. Write the sheet before the first training. \deeper{D2.G22} has more questions and explains the licences.
+
+\begin{tabbox}{A completed data sheet for the lap of the exercise.}{sheet}{P{42mm}L}
+\hd{Question} & \hd{Answer}\\\midrule
+What is in it? & 448 pairs: 16 camera pixels and the steering of the teacher, 20 per second\\
+Who owns it, who may use it? & the author of the course; world and program: free to change and reuse\\
+How was it measured? & camera row 31\,cm ahead and 74\,cm wide; steering in rad/s, left is positive\\
+What is not in it? & pushes, the other direction, other light, other roads\\
+Which version? & Webots R2027a, \codet{SEED = 1}, program of December 2026\\
+How is it deleted? & it disappears when the program ends; no people in it\\
+\end{tabbox}
+
+Whoever films a kitchen also films the people in it: faces, voices, letters on the table. In Türkiye the law on personal data, KVKK, applies (\citeref{kvkk6698}), and in the European Union the GDPR (\citeref{eu2016-679}). Both ask for a legal ground, for example consent, and for a clear purpose. Both ask you to take no more than you need and to delete the data when the reason has gone. So ask four questions before the first recording. Whom does the camera see, also in the background? What is the legal ground, for example consent for this purpose? Do we need all of it? Can we find and delete one person? A camera that sees only the hands makes a project easier. This is no legal advice; ask the data protection office of your university, and read \see{E3.3}.
+
+The person who shows the task is in the data, too. The recordings tell how fast this person works and when this person is tired. A skill that somebody shows to a machine is work, and it needs a clear agreement. And whose way of working do we copy? If only right-handed young people show the task, the robot knows one kind of body.
+
+% ------------------------------------------------------------------
+\topic{D2.9}{Does it really work?}
+
+A robot succeeds in exactly 70\% of all tries. We know it, because a computer plays its part with random numbers. We test it ten times, write down the result, and do the same again, 400 times (\figref{ten}). Usually it is 6, 7 or 8 of 10. But in about 15\% of the series it is 9 or 10, and in another 15\% it is 5 or fewer. The robot has never changed. So if your robot had 6 of 10 yesterday and has 8 of 10 today, this alone does not show that it has become better.
+
+\fig[.72]{topic9_ten.png}{The same robot, 400 series of ten tests. All these results belong to a true rate of 70\%.}{ten}
+
+The \term{true rate} is the share of successes in very many tests under the same conditions. We never see it, and we can only narrow it down.
+
+\begin{tryit}[How did you train your coin?]
+Throw a coin ten times and count heads. Let the whole class do the same. Among thirty people somebody usually has 8 or more. Ask this person: “How did you train your coin?” A robot with a true rate of 50\% behaves like your coin.
+\end{tryit}
+
+The same happened to us. With the standard settings the car of the exercise passed 8 of 10 exams, and it looked as if copying works well. Then we gave the \emph{same} copy twenty tests with ten exams each. Only the pushes were different. The results went from 2 of 10 to 8 of 10. All 200 exams together gave 117 successes, 59\%. Then we made the first ten of these tests longer, with 100 exams each. Now it was 512 of 1,000, 51\%. (100 of these exams are in both counts. The 900 new ones alone gave 452 successes, 50\%.)
+
+\subsection{Say how sure you are}
+
+Do not write “80\%”. Write “8 of 10”, and add the range in which the true rate probably is, the \term{confidence interval} (\figref{ranges}). For 8 of 10 it goes from 49 to 94\%. The 51\% that we counted in 1,000 exams is inside. This is also a measured number and not the true rate, but its own range is much narrower: 48 to 54\%. “Probably” has an exact meaning here: if we repeat the test and calculate a new range each time, about 95 of 100 such ranges contain the true rate. Whether this one range does, nobody knows. And the tests must be independent, under the same conditions. A program calculates it. This one uses the \term{Wilson interval}, which is also good for few tests (\citeref{brown2001interval}):
+\needspace{12\baselineskip}
+\begin{lstlisting}
+from math import sqrt
+
+def wilson(k, n, z=1.96):            # k successes in n tests, 95 % range
+    p = k / n
+    middle = (p + z*z / (2*n)) / (1 + z*z / n)
+    half = z * sqrt(p*(1-p)/n + z*z / (4*n*n)) / (1 + z*z / n)
+    return middle - half, middle + half
+
+print(wilson(8, 10))                 # (0.490..., 0.943...)
+\end{lstlisting}
+
+\fig[.78]{topic9_ranges.pdf}{Five tests with the same result, 80\%. The point is what was measured. The bar shows where the true rate probably is.}{ranges}
+
+More tests make the range narrower, but slowly. For half the width you need about four times as many tests. \see{B2.G25} explains the formula.
+
+What if the robot never fails? A robot that fails in every fourth try still passes ten tests in 1 of 18 cases, because $0.75^{10}=0.056$. A simple rule helps, the \term{rule of three} (\citeref{hanley1983}): after $n$ tests without a failure, the failure rate is probably below about $3/n$, with a confidence of 95\%. After 10 tests this limit is 30\%, after 100 tests 3\%. To say that fewer than 1 of 1,000 deliveries go wrong, you need about 3,000 deliveries without a failure. This is one reason why testing alone cannot show that a robot is safe (\see{E3.2}).
+
+\subsection{Is B better than A?}
+
+The old program gets 6 of 10, the new one 8 of 10. Is it better? Imagine that both are equally good. Put all 20 results into a bag, 14 successes and 6 failures, and draw ten for A; the rest is for B. How often is the difference as large as ours, or larger? \term{Fisher's exact test} answers this question: in 63\% of all draws. This number is called the \term{p-value}. It is not the probability that both are equal. Many studies take 5\% as the limit. This is an agreement, and 4.9 and 5.1\% say almost the same.
+
+\begin{tabbox}{Always 60\% against 80\%. Only the number of tests changes.}{better}{P{26mm}P{38mm}P{30mm}L}
+\hd{Tests for each} & \hd{Successes of A and B} & \hd{p-value} & \hd{Can the test tell them apart?}\\\midrule
+10 & 6 and 8 & 63\% & no\\
+20 & 12 and 16 & 30\% & no\\
+50 & 30 and 40 & 4.9\% & just about\\
+100 & 60 and 80 & 0.3\% & yes\\
+\end{tabbox}
+
+A small test finds hardly anything. With ten tests each, two robots with true rates of 60 and 80\% are told apart in only 6\% of all comparisons. So “no difference found” has two possible reasons: the robots are about equal, or the test was too small. The range of the \emph{difference} helps (\citeref{newcombe1998}, method 10). For 8 of 10 against 6 of 10 the difference is 20 points, and its range goes from $-19$ to $+52$. B can be much better, and it can also be worse. For 80 against 60 of 100 the range goes from $+7$ to $+32$, and B is better. So do not write “there is no difference between A and B”. Write “our test with ten tries each was too small to tell A and B apart”.
+
+Plan the number of tests before you begin. To see a step from 50 to 90\% in four of five comparisons you need 23 tests for each robot, from 70 to 90\% you need 69, and from 70 to 80\% you need 311. Half the difference needs about four times as many tests. Then test to the end. Whoever looks after every few tests and stops on a good day will often “find” a difference between two equal robots. There are methods that allow you to stop early, with their own rules (\citeref{snyder2025}). \deeper{D2.G23} shows where these numbers come from.
+
+\subsection{Monday against Tuesday}
+
+Program A was tested on Monday, program B on Tuesday, and B had more successes. What else was different on Tuesday? The light, the battery, the place where somebody put the cup. Four rules help (\citeref{kressgazit2024}, a preprint). \textbf{Mix them:} A, B, B, A in random order on the same day, so that everything that changes slowly hits both. \textbf{Same places:} write a list of starting places before, and use it for both. \textbf{Test blind:} the person who puts down the cup does not know which program will run. \textbf{Decide before:} what is a success, how many tests, and what happens if somebody has to help?
+
+“Success” sounds simple: the ball is in the basket. But what if it lies on the edge, or falls in at second 31? Write the rule before the first test, for example: “The ball lies inside the basket 30 seconds after the start at the latest. Nobody touches the robot, the ball or the basket. If somebody stops the arm for safety, it is a failure and is noted separately.” Then check it. The team with the felt ball compared its own notes with the recordings of all 1,340 tests, and 27 notes were wrong. Ten of these were neighbouring lines of the list that had been mixed up. Even a careful person writes into the wrong line. So film the tests, and point the camera at the robot and the object, not at people.
+
+\subsection{Six lines for every test}
+
+“70\%” alone hides most of what is interesting. \tabref{report} has the six lines that the whole course uses (\see{E4.G10}). The list of the failures tells you what to repair next. Here it is the camera and not the gripper: 9 of the 12 failures are cups that were not found.
+
+\begin{tabbox}{A good report. The test is invented; its numbers fit together.}{report}{P{30mm}L}
+\hd{Line} & \hd{Example}\\\midrule
+Task & put a cup onto a shelf\\
+Conditions & 40 places from a list, two cups, morning and evening light\\
+Success & cup stands on the shelf after 60\,s, nobody has helped\\
+Number of runs & 40, all filmed\\
+Result & \textbf{28 of 40} (70\%, range 55 to 82\%). Failures: 9 cup not found, 2 cup slipped, 1 arm stopped\\
+Versions & program 1.3, data set 2, camera fixed on 3 May\\
+\end{tabbox}
+
+\begin{tryit}[Can you read a claim?]
+Write down one question for each sentence before you read on. “Our robot succeeds in 95\% of all cases.” “Our method is 15 points better.” “This film has no cut.” “It learned from only ten minutes of demonstrations.” “99\% in simulation.”
+
+Of how many? 19 of 20 means a range from 76 to 99\%, and did the robot know the objects? How many tests, on the same day, in mixed order? Which try is it, at what speed, and is somebody steering outside the picture? What had the network seen before? And how does it do on a real floor (\seel{C2_2})? Ask in a friendly way. Most authors work carefully, and their space is limited.
+\end{tryit}
+
+\begin{keyidea}
+A copy is good only near the situations that somebody has shown. And a success rate says only as much as the number of tests and the conditions behind it.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{stay on the road}{D2_2_stay_on_the_road}
+A teacher drives one lap of 22.4 seconds, and the learner only watches. Then it drives alone, in ten exams of ten seconds, and somebody turns the car three times in every exam.
+
+\textbf{Guess first,} because the first run starts by itself. The learner has 448 pictures of one perfect lap. In the exams the car is turned by 28 to $42^\circ$. How many of the ten exams does the learner pass? And after the car was turned, does it drive back to the middle of the road? Write it down.
+\begin{enumerate}
+\item Then open \code{worlds/young_driver.wbt} in Webots, and press play if the simulation is paused. The fast mode saves a lot of time.
+\item The screen shows what the car sees and the most similar picture of its memory (\figref{exercise}).
+\item A control panel opens in your browser. Put it beside the Webots window. Improve the learner: choose an experiment there, or change a number at the top of \code{young_driver.py}, save the file and reload the world.
+\end{enumerate}
+The panel (\figref{panel}) shows the road from above with the way of the teacher and the way of the learner. An orange circle marks each place where the car left the road. The curve below is the distance from the middle of the road; at 17\,cm the road ends. The last column of the results is the range in which the true rate probably is.
+
+Write your predictions for the six experiments of \tabref{predict} down before you run them. The panel sets every value for you. In the program, set the other values back after each experiment.
+
+\fig[.74]{exercise.png}{The exercise in Webots, recorded with its first version. Top left: the row of pixels that the car sees now, and the most similar row in its memory.}{exercise}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the end of a run with own values, which are in none of the experiments: six exams, and pushes of $60^\circ$.}\label{f:D2_2:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. The numbers are the same as in the panel. Predict first, then run.}{predict}{P{34mm}P{50mm}L}
+\hd{Experiment} & \hd{In the program} & \hd{Predict first}\\\midrule
+1\enspace No pushes & \codet{KICK = 0} & Is copying easy as long as nothing happens?\\
+2\enspace More laps & \codet{LAPS = 3} & Three times as many pictures: does it drive better?\\
+3\enspace Corrections & \codet{CORRECTIONS = 1}, then 3 & The learner drives, the teacher comments. What changes?\\
+4\enspace Disturbed teacher & \codet{WOBBLE = 0.5} & An ugly lap: a better or a worse lesson?\\
+5\enspace A larger test & \codet{TRIALS = 100}: as delivered, \codet{LAPS = 3}, \codet{CORRECTIONS = 3}, \codet{WOBBLE = 0.5} & How far is it from the result with ten exams?\\
+6\enspace Stronger pushes & \codet{TRIALS = 100}, \codet{CORRECTIONS = 3}, \codet{KICK = 50}, then also \codet{PRACTICE\_KICK = 50} & Is it still good when the exam is harder than the practice?\\
+\end{tabbox}
+
+\tabref{measured} shows what we measured. Look at it after your own runs.
+
+\begin{tabbox}{What we measured with Webots R2027a on a Mac and \codet{SEED = 1}. On other computers single results can differ a little. Last column: ten values of \codet{SEED}, lowest to highest.}{measured}{P{47mm}P{22mm}P{26mm}L}
+\hd{Setting} & \hd{Ten exams} & \hd{100 exams} & \hd{100 exams, ten SEEDs}\\\midrule
+Standard: one perfect lap & 8 & 52 & 45 to 59\\
+1\enspace\codet{KICK = 0} & 10 & 100 & not repeated\\
+2\enspace\codet{LAPS = 3} & 7 & 51 & 43 to 58\\
+3\enspace\codet{CORRECTIONS = 1} & 9 & 72 & 72 to 99\\
+3\enspace\codet{CORRECTIONS = 3} & 10 & 100 & 92 to 100\\
+4\enspace\codet{WOBBLE = 0.5} & 10 & 97 & 91 to 99\\
+6\enspace\codet{CORRECTIONS = 3}, \codet{KICK = 50} & 9 & 65 & 48 to 92\\
+6\enspace the same, also \codet{PRACTICE\_KICK = 50} & 10 & 84 & 69 to 89\\
+\end{tabbox}
+
+Look at the first row. The random numbers are fixed, so you will probably see the same 8 of 10 that we saw, and it is easy to believe it. It is a lucky set of pushes: we chose one that shows how easily ten exams deceive. Run experiment 5 before you compare anything else. Three laps are not better than one lap: over ten values of \codet{SEED} the averages are 50 and 51. Experiment 6 has the same trap: with \codet{SEED = 1} harder practice seems to help, 84 instead of 65. Over ten values of \codet{SEED} the averages are 81 and 79, and harder practice was better in only 4 of the ten. With the same \codet{SEED} and the same \codet{KICK} all learners get the same exams, because the exams have their own list of random numbers, and the first ten of the 100 exams are the ten exams of the first column. With ten exams you can hardly tell the learners apart. With 100 exams it is clear what helps: pictures of the way back.
+
+\begin{takehome}
+\home{D2.3}{A copy is good only near the places where the teacher has been. Show the way back, too: with corrections or with a disturbed teacher.}
+\home{D2.4}{Do not average good answers: choose one. And answer with a piece of movement, as long as the world stands still.}
+\home{D2.5}{Move the cup after every recording, cut the quiet start, and write a data sheet. Ask the people in the pictures.}
+\home{D2.9}{Write how many tests, not only the percentage. If the data cannot tell A and B apart, say so.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{In every step a copy is right with a probability of 99.5\%, and a mistake cannot be repaired. A task has 200 steps. How often is there no mistake?}{$0.995^{200}=0.37$, in about one third of all tries.}
+\question{Why does a perfect driver give a weak lesson? Name two remedies.}{The car never leaves the middle of the road, so there are no pictures of the way back. Disturb the teacher while the task is shown, or let the copy drive and let the teacher note the right steering (DAgger).}
+\question{Half of the people pass a chair on the left, half on the right. What does a network with a squared error learn?}{The average of left and right, straight into the chair. Use a method that can choose, for example diffusion or points for each box, or let everybody pass on the same side.}
+\question{An arm must wait 0.4\,s until its gripper is closed. A copy with single commands often waits too long. Why, and what helps?}{All pictures of the pause look the same, and most of them say “wait”. A long piece of movement contains the end of the pause. A sensor that says “the gripper is closed” helps, too.}
+\question{One recording: 8 seconds, 50 moments per second, 3 cameras, 7 motors. How many pictures and how many motor numbers?}{$8\cdot50\cdot3=1{,}200$ pictures and $8\cdot50\cdot7=2{,}800$ numbers.}
+\question{A robot executes pieces of 50 commands at 50 commands per second without looking. How long does it take at most until it notices a moved cup?}{One second, if the cup is moved just after the picture was taken. Execute only a part of the piece, then look again.}
+\question{After the training the arm stands still at the start. What do you check first?}{Quiet moments at the beginning of the recordings. They teach “in the starting picture, do nothing”. Cut them away and keep the original files.}
+\question{Method A: 9 of 10. Method B: 7 of 10. A friend writes “A is better”, another one “they are equal”. What do you write?}{“Our test was too small to tell A and B apart.” Deal the 16 successes out by chance: in 58\% of all cases the difference is as large as here, or larger.}
+\question{A robot passed 60 tests without a failure. What can you say about its failure rate?}{Rule of three: probably below about $3/60=5\%$, with a confidence of 95\% and under the same conditions. So one of twenty tries could still go wrong.}
+\end{checkyourself}
+
+% ------------------------------------------------------------------
+\godeeper
+
+\deeptopic{D2.G15}{Why errors add up}
+Let a task have $T$ steps, each with a cost between 0 and 1, and let $J$ be the expected sum of the costs. Let $\ck{\varepsilon}$ be the share of steps in which the copy acts differently from the teacher, as an average over all steps of drives in which the \emph{teacher} drives. \citeref{ross2010} showed
+\begin{equation}\label{e:D2_2:bc}
+J(\ca{\text{copy}})\;\le\;J(\cs{\text{teacher}})+\ck{\varepsilon}\,T^2 .
+\end{equation}
+The idea of the proof: let $e_t$ be the probability of a wrong action at step $t$ of such a drive, so $e_1+\dots+e_T=\ck{\varepsilon}\,T$. The first mistake happens at step $t$ with a probability of at most $e_t$. After it nothing is known about the copy, so in the worst case the $T-t+1$ steps from there on cost 1 each, and this is at most $T$:
+\[
+\sum_{t=1}^{T}e_t\,(T-t+1)\;\le\;T\sum_{t=1}^{T}e_t=\ck{\varepsilon}\,T^2 .
+\]
+If the risk is the same in every step, the sum on the left is only about half as large.
+
+DAgger trains on the states that the copy itself visits. The training needs a loss. It must be bounded and strongly convex, and it must never be smaller than the count of wrong actions (0 or 1 in each step). Let $\ck{\varepsilon_N}$ be the smallest average loss that one fixed policy of the class could have had, chosen afterwards, on the states of all $N$ rounds. So this number is a loss, and only an upper limit for the share of wrong actions. Let $u$ say how much one wrong action can raise the cost of the rest of the drive, if the teacher drives from then on. For at least one of the policies of the $N$ rounds \citeref{ross2011} showed
+\begin{equation}\label{e:D2_2:dagger}
+J(\ca{\text{copy}})\;\le\;J(\cs{\text{teacher}})+u\,\ck{\varepsilon_N}\,T+O(1) .
+\end{equation}
+This needs a number of rounds that grows about like $uT$ (without logarithms) and unlimited examples in each round. If the teacher helps with the driving in the first rounds, this help must fall quickly from round to round. “No regret” means that a learner does as well over many rounds as the best fixed policy, up to a rest that becomes as small as you like. This alone is not enough for the bound. The rest must also shrink fast, about like $1/N$, and for this the proof uses the strongly convex loss. With a fixed number of drives in each round the proof needs more rounds, about $u^2T^2$. Then the bound holds only with a chosen high probability, and with the loss on the recorded drives. Our car copies its nearest neighbours. It does not minimise such a loss, so the theorem says nothing about it. If the teacher can repair a mistake quickly, $u$ is small, and the loss grows only in proportion to the length of the task. If one mistake ends everything, $u$ is as large as $T$, and this bound is no better than the first.
+
+\textbf{A small model shows the two kinds of growth.} Nothing learns in it, so it is no test of DAgger. A copy makes a mistake in 1\% of its steps. Without a way back all later steps are lost. With a way back one mistake costs $u=5$ steps. \tabref{bounds} compares the average loss with the bounds. Both stay below them. The first bound is far too high for long drives: it allows more lost steps than there are. Bounds are upper limits and not predictions. Our car is between the two cases, because it comes back from some pushes and not from others.
+
+\begin{tabbox}{Lost steps in a drive of $T$ steps, average of at least 20,000 drives, and the bounds $\varepsilon T^2$ and $u\varepsilon T$.}{bounds}{P{20mm}P{42mm}P{42mm}L}
+\hd{Steps $T$} & \hd{No way back (bound)} & \hd{Way back (bound)} & \hd{Without a mistake}\\\midrule
+50 & 11 (25) & 2.3 (2.5) & 61\%\\
+100 & 37 (100) & 4.7 (5) & 37\%\\
+200 & 114 (400) & 9.6 (10) & 13\%\\
+400 & 303 (1,600) & 19 (20) & 2\%\\
+800 & 701 (6,400) & 38 (40) & 0.03\%\\
+\end{tabbox}
+
+\textbf{Newer results} change the assumptions, so they do not contradict the old ones. \citeref{foster2024} measure the error with the logarithmic loss: the network gives probabilities. If the class of networks contains the teacher and the total reward of a task is limited, the number of examples that plain copying needs does not have to grow with $T$. In this sense corrections do not always win. \citeref{simchowitz2025} look at continuous actions, a stable system and a smooth teacher without chance. There the error of every smooth copy without chance can be exponentially larger in $T$ than its error on the examples. The ways out that they name fit to today's practice: pieces of movement, policies with chance such as diffusion, and examples that are spread around the path of the teacher. \citeref{spencer2021}, a preprint, order the problems into three cases, by how far the copy leaves the states of the teacher. Only in the hardest case a teacher has to answer there.
+
+\deeptopic{D2.G16}{From movements to a wish}
+Copying asks what the teacher \emph{did}. \term{Inverse reinforcement learning} asks what the teacher \emph{wanted}. In reinforcement learning the reward is given and the behaviour is wanted. In the inverse problem it is the other way round. \citeref{ng2000} formulated it and showed the difficulty at once: many rewards explain the same behaviour, and a reward of zero everywhere explains every behaviour.
+
+The \term{maximum entropy} method (\citeref{ziebart2008}) works with counts. For a walk, count the fields and the mud fields, and give each count a price:
+\begin{equation}\label{e:D2_2:maxent}
+P(\text{way})=\frac1Z\,e^{-\text{cost}(\text{way})},\qquad \text{cost}(\text{way})=\ck{w_1}\,(\text{fields})+\ck{w_2}\,(\text{mud fields}) .
+\end{equation}
+Cheap ways are more probable than expensive ones, and $Z$ makes the sum of all probabilities 1. Among all distributions with the same average counts as the teacher, this one assumes least. The gradient is easy to read:
+\begin{equation}
+\frac{\partial}{\partial\ck{w_i}}\ln P(\text{ways of the teacher})\;\propto\;\ca{\text{expected count}_i(w)}-\cs{\text{count}_i\text{ of the teacher}} .
+\end{equation}
+If the model walks through more mud than the teacher, mud must become more expensive.
+
+\textbf{Why take this detour?} A wish can be used in a new world, where the movements of the teacher do not fit. We tested it in worlds of $9\times9$ fields (\figref{wish}). Grass costs 1, and mud costs 6 more. The teacher walks the cheapest way to a flag, 20 times, and at least five of these walks make a detour around mud. One copy remembers the place, another one remembers the view: the mud around it and the direction of the flag. A third learner looks for the wish and then plans. It knows that every field costs 1 and learns only the extra price of mud. In its model the probability of a way falls like $e^{-\text{cost}/0.5}$. The number 0.5 is our choice. It says how strictly the teacher is expected to take the cheapest way, and with another number the price that is found can be another one. We repeated this in 30 lessons, each with 50 new worlds and 4 starts in each world. The copy of the place found a way as cheap as that of the teacher in 7\% of the cases (3 to 12), the copy of the view in 30\% (10 to 52), and the plan with the learned wish in 98\% (93 to 100). The price of mud that it found was between 2.0 and 6.1, with 3.1 in the middle, and not 6. Several prices explain the same walks.
+
+\fig[.74]{G16_wish.png}{Left: eight of the 20 walks of the teacher. Right: a new world. The copy of the view walks into the mud and does not arrive. The plan with the learned wish goes around it.}{wish}
+
+The comparison is not quite fair, and this is the point of the method. The third learner is told that only the numbers of fields and mud fields can matter and what a field costs, and it has a perfect map for planning. The difficulty moves from the examples to the model of the world.
+
+\textbf{Relatives.} Apprenticeship learning (\citeref{abbeel2004}) does not look for the true reward. It looks for a behaviour with the same average features as the teacher. If the reward is a weighted sum of these features, the behaviour is then about as good. In GAIL (\citeref{ho2016gail}) a second network, a judge, learns to tell the teacher from the copy. Its score becomes the reward of the copy: high where the judge takes it for the teacher. It needs few demonstrations and many tries. With preferences (\citeref{christiano2017}) people compare two films; this is in \see{D2.7}. Nobody has to be able to show the task, the people only have to choose without too many contradictions. With examples a copy can hardly become better than its teacher. And several rewards fit to the same behaviour. So test the behaviour and do not trust the numbers of the reward.
+
+\deeptopic{D2.G17}{Action chunks in detail}
+\textbf{Training.} ACT is trained as a conditional variational autoencoder (\citeref{zhao2023}). A small extra network, the encoder $q$, sees the piece of the teacher and the joint angles and writes a short summary $z$ of the style, for example faster or slower. The main network gets the pictures, the joint angles and $z$ and has to give the piece:
+\begin{equation}
+L=\bigl|\,\cs{a_{t:t+k}}-\ca{\hat a_{t:t+k}}\,\bigr|+\beta\,D_{\mathrm{KL}}\bigl(q(z\,|\,\cs{a_{t:t+k}},\text{joints})\,\big\|\,\mathcal N(0,I)\bigr) .
+\end{equation}
+The first term is the absolute difference between the piece of the teacher and the answer. The second one keeps $z$ close to a standard normal distribution. On the robot $z=0$, the middle of this distribution. So one picture has \emph{one} answer, and ACT fits fine work in one style better than a choice between two ways. With demonstrations of people the variable was important in simulation: 35.3\% success with it and 2\% without. With demonstrations of a program there was almost no difference. The settings of the paper: pieces of $k=100$, $\beta=10$, 4 encoder and 7 decoder layers of width 512, learning rate $10^{-5}$, 8 pieces per step, about 80 million weights.
+
+\textbf{Averaging.} If the network answers at every step, there are up to $k$ opinions about the present moment. ACT weights them with
+\begin{equation}
+\ca{a_t}=\frac{\sum_i w_i\,\hat a_t^{(i)}}{\sum_i w_i},\qquad w_i=e^{-m\,i}\quad(i=0:\text{ the oldest answer}) .
+\end{equation}
+The program of the authors uses $m=0.01$ (\citeref{act_program}). With $k=100$ the newest opinion has $e^{-0.99}=0.37$ of the weight of the oldest. The average opinion is 58 steps old, at 50 steps per second 1.2 seconds. So the movement is smooth, but it reacts late. In the study the averaging brought 3.3 points. It is safe only if the opinions agree about the way: two opinions that want to pass the tree on different sides have an average in the middle again. Diffusion policies therefore usually execute one piece and do not average.
+
+\textbf{Pauses.} In our test with the hand the average over 50 copies does not rise evenly with the length of the piece: 52\% for 1 command of 0.05\,s, 38\% for 2, 51\% for 5, 78\% for 10, 85\% for 20, 99.7\% for 30. We have no proof for the fall at 2 commands, and the spread between the copies is large there. In theory the state is incomplete: the place of the hand does not say how long it has waited. In the words of \see{D2.1} it is not a Markov state. A longer piece, a memory, a clock, or a sensor that says “the gripper is closed” can repair this. The sensor is the best engineering.
+
+\deeptopic{D2.G18}{Diffusion policy in detail}
+Let $\cs{x_0}$ be a clean piece of movement, written as one long vector, and $\ca{\varepsilon}$ noise with mean 0 and variance 1. Step $j$ makes the vector a little smaller, by the factor $\sqrt{1-\beta_j}$, and adds noise with the variance $\beta_j$. Because sums of normal distributions are normal, we can jump to any step $k$ at once (\figref{noise}):
+\begin{equation}\label{e:D2_2:noise}
+x_k=\sqrt{\bar\alpha_k}\,\cs{x_0}+\sqrt{1-\bar\alpha_k}\,\ca{\varepsilon},\qquad \ca{\varepsilon}\sim\mathcal N(0,I),\qquad \bar\alpha_k=\prod_{j\le k}(1-\beta_j) .
+\end{equation}
+This is \eqref{e:D2_2:mix} with $a=\bar\alpha_k$. So $\bar\alpha_k$ is the square of the factor in front of the movement. It is also the share of the movement in the variance of the mixture, but only if the values of the clean movements have a variance of 1. The network $\ct{\varepsilon_w}$ gets the noisy piece, the number $k$ and what the robot sees, $\ck{o}$, and has to guess the noise (\citeref{ho2020ddpm}):
+\begin{equation}
+L(w)=\mathbb E_{k,\,x_0,\,\varepsilon}\bigl\|\,\ca{\varepsilon}-\ct{\varepsilon_w}(x_k,\,k,\,\ck{o})\,\bigr\|^2 .
+\end{equation}
+No noise is added to $\ck{o}$. The network has to run many times for one plan, but the pictures are processed only once, and this saves much time (\citeref{chi2023}).
+
+\fig[1]{G18_noise.png}{The same walks of the teachers with more and more noise. The number in the corner is the factor $\sqrt{\bar\alpha_k}$ in front of the movement.}{noise}
+
+\textbf{Back.} DDPM starts with $x_K=$ noise and goes back step by step. It takes away a part of the guessed noise and adds a little fresh noise $z$, except in the last step:
+\begin{equation}
+x_{k-1}=\frac{1}{\sqrt{1-\beta_k}}\Bigl(x_k-\frac{\beta_k}{\sqrt{1-\bar\alpha_k}}\,\ct{\varepsilon_w}(x_k,k,\ck{o})\Bigr)+\sqrt{\beta_k}\,\ca{z} .
+\end{equation}
+DDIM (\citeref{song2021ddim}) first calculates the clean movement that belongs to the guess, and then goes back to a smaller step $j$, without fresh noise:
+\begin{equation}
+\hat x_0=\frac{x_k-\sqrt{1-\bar\alpha_k}\,\ct{\varepsilon_w}}{\sqrt{\bar\alpha_k}},\qquad x_j=\sqrt{\bar\alpha_j}\,\hat x_0+\sqrt{1-\bar\alpha_j}\,\ct{\varepsilon_w}\qquad(j<k) .
+\end{equation}
+The step from $k$ to $j$ may be large, and the trained network stays the same. What happens with one single step from the start? Under the squared error the best $\hat x_0$ is the average of all movements that fit to the noisy start and to the picture. In our plan $\bar\alpha_{50}=0.008$, so the start contains only 9\% of a movement and says almost nothing about the way. The answer is then close to the average of all ways, but not equal to it. In our test it hits the tree about as often as the averaging network, 49 and 52\%.
+
+\textbf{Settings.} For its real tasks the original Diffusion Policy looks at the last 2 pictures, plans 16 commands and executes 8 of them, in one task only 6. It was trained with 100 steps. The long version of the paper (\citeref{chi2025ijrr}) names 10 steps on the robot and 0.1\,s on an RTX 3080, and lists 16 in its table of settings for the real tasks. The variant with a convolutional network has 67 million weights, and 22 million more for the pictures. With diffusion, commands that say \emph{where} the hand should be worked better than commands that say how fast it should move. For two older methods it was the other way round. Our tree model has 50 steps, two layers with 256 neurons, and about 77,000 weights. The relation to flow matching is explained in \see{D3.G4}.
+
+\deeptopic{D2.G19}{Copycats and shortcuts}
+The training rewards every rule that fits the recordings. It cannot see what is cause and what is effect. In the recordings the lamp on the dashboard is a \emph{consequence} of what the teacher did. On the robot it is a consequence of what the copy did, and so the copy waits for itself. This lamp is a thought experiment. A measured case comes from a video game (\citeref{wang2019planview}): a driving network without the history of its own path fitted the recordings less well and drove better, 269 against 145 metres between two interventions. The interventions came from the driver program of the game, when the car was stuck or stood still for 30 seconds. The error on the recordings can point in the wrong direction.
+
+\textbf{Copycats.} At 20 commands per second the next command is nearly the last one. A copy that gets its own last command can learn “the same again”, with a tiny error on the recordings. \citeref{spencer2021} describe the loop: a copy that has once braked goes on braking. Several pictures in a row contain hints about the last command, because they show how the robot has just moved. The hint is not exact, but it can be enough for this rule. So a history of pictures can make a copy worse, although it is useful for the task. The time since the start is another shortcut: “at second 4, close the gripper” is right on the recordings and wrong as soon as the cup stands elsewhere.
+
+\textbf{What helps.} Leave an input out and test whether the \emph{robot} gets better. Vary light, background and start, so that a shadow no longer predicts the answer. Ask the teacher at the places of the copy: with DAgger the wrong rule makes visible mistakes, and the new pairs contradict it. And intervene: change one input by hand and look whether the action changes. For a camera robot this is cheap. Cover the window in the picture. If the action changes, the copy uses the window. More recordings of the same kind do not help, because the wrong rule fits them, too. Pieces of movement reduce the copycat problem, since “the same again” is a bad answer for the later commands of a piece.
+
+\deeptopic{D2.G20}{How success grows with data}
+\citeref{lin2025scaling} recorded more than 40,000 demonstrations with a gripper in the hand and made more than 15,000 tests on real robots, always with new places and new objects. Their score counts the steps of a task that were reached, from 0 to 1. The gap to a perfect score fell like a power law with the number $N$ of training pairs of place and object:
+\begin{equation}
+\text{gap}=1-\text{score}\;\approx\;\ck{b}\,N^{-\ca{c}} .
+\end{equation}
+For pouring water they found $\ck b=1.07$ and $\ca c=0.58$, for arranging a computer mouse $\ck b=1.26$ and $\ca c=0.68$. Doubling $N$ shrinks the gap to $2^{-c}$, that is 67 and 62\% of its size. With 32 pairs the formulas give a gap of 0.14 and 0.12 (\figref{law}). With a fixed number of places more demonstrations helped only up to a point. Their proposal: 32 places, each with its own object, and 50 demonstrations each. In a check with four tasks new places then reached about 90\%. The limits: only six values of $N$ for each line, and only two tasks for the fit. A score of 0.99 for the mouse would need about 1,200 pairs according to the formula, far outside the measured range from 1 to 32, and the authors say that nobody has tested this.
+
+\fig[.62]{G20_law.pdf}{The fitted lines of \citeref{lin2025scaling}, drawn from their formulas.}{law}
+
+\textbf{Teachers differ.} \citeref{mandlekar2021} let six people control a simulated arm: two with much experience, two with some, two with little. Copies learned from 100 demonstrations of each group. Between the most and the least experienced group the copies differed by 27 points in one task and by 35 in another. A network with a memory was better on these recordings of people. So a small number of calm, uniform demonstrations can be worth more than many hurried ones. And operators learn, too: the hundredth demonstration of a person is faster than the first. If you compare two networks, do not train one with the first and the other with the last recordings.
+
+\deeptopic{D2.G21}{What is an action?}
+The same demonstration can be stored with different actions, and a network that was trained with one kind cannot be used with another (\tabref{actions}).
+
+\begin{tabbox}{Four choices for the action.}{actions}{P{47mm}P{45mm}L}
+\hd{Action} & \hd{Good} & \hd{Difficult}\\\midrule
+Wanted joint angles & exact, keeps the push against a wall & fits one kind of arm only\\
+Hand pose, seen from the base & fits other arms, too & the base must stand exactly as before\\
+Change from step to step & needs no common origin & small errors add up\\
+Hand pose, relative to the start of the piece & no common origin, errors do not add up in a piece & the camera should sit at the hand\\
+\end{tabbox}
+
+The last one is used by the gripper in the hand of \citeref{chi2024}. With the pose $T$ of the hand as a $4\times4$ matrix (\deeper{A2.G3}) and the start $t_0$ of the piece it is
+\begin{equation}
+\ca{T_{\text{rel}}(t)}=\cs{T(t_0)}^{-1}\,T(t),\qquad t=t_0,\dots,t_0+k .
+\end{equation}
+
+\textbf{Delays.} A camera picture is old when it arrives. The joint angles are younger, and the arm starts late after a command. In recordings with a gripper in the hand, picture and movement belong to the same moment. On the robot they do not. So the program must align them: take the angles from the time of the picture, and throw away the first commands of a plan. An example with round numbers: the picture is 50\,ms old, the network needs 100\,ms, the arm reacts after 100\,ms. The first command that can still be executed in time belongs to 250\,ms after the picture. With 50 commands per second the first 13 commands of the plan are already in the past. Quick movements such as throwing suffer most if this is forgotten.
+
+\deeptopic{D2.G22}{Data sets}
+\textbf{Questions.} \citeref{gebru2021} order their questions into seven groups. Shortened, and with what a robot needs in addition: \emph{purpose} (which task, which robot, who paid for it), \emph{contents} (how many, which errors, who is missing, failed tries, places, light), \emph{recording} (who, when, on which legal ground, rate, delay of each sensor, calibration files), \emph{processing} (what was cut, is the original kept, is the action the wanted or the measured value), \emph{use} (what is it not good for, which commands are dangerous on another arm), \emph{passing on} (who gets it, in which form, under which licence, who may see films of people), and \emph{care} (who answers questions, how are errors corrected, versions of program and robot). A stranger must be able to use the data without calling you. In published robot data the delay of the cameras, the meaning of the action and the number of failed tries are often missing.
+
+\begin{tabbox}{Licences in plain words, read on the project pages in December 2026. No legal advice.}{licences}{P{30mm}P{42mm}P{22mm}L}
+\hd{Licence} & \hd{Example} & \hd{Commercial use?} & \hd{Conditions, in short}\\\midrule
+CC BY 4.0 & \citeref{khazatsky2024}, \citeref{walke2023} & yes & name source and licence, say what was changed\\
+CC BY-NC-SA 4.0 & \citeref{agibot2025} & no & the same, and the same licence for changed versions\\
+Apache 2.0 & \citeref{robomind2025}, \citeref{fastumi2025} & yes & keep licence text and notes, mark changed files\\
+No licence on the page & many small data sets & ask & without permission you may usually not copy it\\
+\end{tabbox}
+
+\textbf{Licences} change, and a collection can contain parts with other conditions, so open the page yourself (\tabref{licences}). “Non-commercial” is about the use and not about the user: the question is whether the use is mainly for a commercial advantage or for payment. In doubt, ask the owner. A licence does not say whether the people in the films have agreed. That is a question of data protection law and not of copyright. Whether a trained network counts as a changed version of its data is discussed, and the answer can differ between countries. Ask before you sell a product.
+
+\textbf{Versions and deletion.} A result needs the exact data set. Give every version a number, and never change a version that somebody has used. Store the chain: original films, cut version, training set, network, robot in the test, and for each step from which version it was made. A hash such as SHA-256, a short number calculated from all bytes, shows whether a file has changed. Deleting one person means finding all recordings of this person in the originals, the cut copies and the backups, and making a new version. This is easy with a number for each person in the table and nearly impossible without it. The list that connects numbers and names is personal data, too: keep it in another, protected place. In the common format of LeRobot several recordings can share one film file (\citeref{lerobot_v3}), so the file has to be written again. KVKK Article 7 and GDPR Article 17 speak about deletion, with conditions and exceptions. What has to happen with a network that has learned from the data is not settled. So decide before the first recording whether a face is necessary at all.
+
+\deeptopic{D2.G23}{Is B better than A?}
+\textbf{Where do the 63 percent come from?} A has 6 of 10 and B has 8 of 10, together 14 successes in 20 tests. If both are equally good, chance decides which 10 tests belong to A. The number $k$ of successes of A then has the hypergeometric distribution
+\begin{equation}
+P(k)=\frac{\binom{14}{k}\binom{6}{10-k}}{\binom{20}{10}} .
+\end{equation}
+This gives $P(7)=0.3715$, $P(6)=P(8)=0.2438$, $P(5)=P(9)=0.0650$ and $P(4)=P(10)=0.0054$. Add all results that are not more probable than ours, that is all except $k=7$: $1-0.3715=0.63$. The test is exact, also for small numbers, and a little careful. In our simulation it called two equal robots different in 3.5\% of the comparisons with 100 tests each, and not in 5\%.
+
+\textbf{How many tests?} For true rates $\ck p$ and $\ct q$ a plan needs about
+\begin{equation}
+\ca{n}\approx(1.96+0.84)^2\;\frac{\ck p(1-\ck p)+\ct q(1-\ct q)}{(\ck p-\ct q)^2}
+\end{equation}
+tests for each robot. The number 1.96 belongs to the limit of 5\%, and 0.84 to a chance of 80\% to find the difference. For 70 against 90\% the formula gives 59, and Fisher's test needs 69. For 70 against 80\% it is 291 and 311. You do not know $p$ and $q$ before. Take the present rate, and the smallest improvement that would matter to you.
+
+\textbf{Pairs.} Some places on the table are easy, some are hard. If A and B get the same places, this difference disappears from the comparison. Look only at the places where the two disagree. If both are equally good, each disagreement is like a coin (\citeref{mcnemar1947}). An example with 60 places: both successful 30, only A 6, only B 16, none 8. A coin that is thrown 22 times shows 16 or more on one side with $p=0.052$. Without the pairs, 36 against 46 of 60 gives $p=0.077$. In our calculation chance decided for each place, 50 to 50, whether it was easy or hard, and both robots made 60 tests. With one common list of places and the test for pairs, a real difference was found in 58\% of the cases. With a separate list for each robot and Fisher's test it was 46\%. In a simulator make the list of tests first, with its own random numbers. In our exercise the exams have such a list. So two learners with the same \codet{SEED} and the same \codet{KICK} get the same pushes, whatever happened in the practice before. Pairs do not help if the result at a place is pure chance. In the study with the felt ball the same model gave another result at 40 of 120 places when it was tested twice, and pure chance would have given 44.
+
+\textbf{Looking too early.} Two equally good robots are compared, and after 10 tests each and then after every 5 more somebody calculates $p$ and stops at the first value below 5\%. With one look at the end, after 100 tests each, there is a false alarm in 3.5\% of the comparisons. With 19 looks it is 13.4\%. Each look is a new chance for a false alarm. Fix the number before, or use a sequential test that is made for many looks (\citeref{snyder2025}). Always say how often you have looked. This alone does not repair the false alarms, but the reader then knows that the result is only a hint. The same effect appears if you test ten versions and report the best one.
+
+\deeptopic{D2.G24}{Trainings and tests}
+Train 50 copies and test each one 100 times. The results differ for two reasons: the copies are different, and 100 tests are only a sample. The two parts add up as variances, the squares of the spread:
+\begin{equation}
+\text{variance of the counted rate}=\underbrace{\ck{\sigma^2}}_{\text{trainings differ}}+\underbrace{\frac{\bar p(1-\bar p)-\ck{\sigma^2}}{\ca{n}}}_{\text{few tests}} .
+\end{equation}
+Here $\ck\sigma$ is the spread of the true rates, $\bar p$ their average and $\ca n$ the number of tests for each copy. The 50 copies of the car have $\bar p=0.717$ and a spread of 5.4 points. The tests alone would give 4.5 points, so about 3 points are left for real differences between the copies. With 10 tests each, the tests alone would give 14 points, and the differences between the copies would be hidden. Elsewhere the trainings differ more. In the study with the felt ball four trainings of the model SmolVLA with the same 50 demonstrations had 3, 9, 3 and 6 successes in 10 tests.
+
+\textbf{More trainings, or more tests?} To compare two \emph{methods}, one training of each is not enough, however many tests you make. With $m$ trainings and $n$ tests each, the variance of the average is $\sigma^2/m+(\bar p(1-\bar p)-\sigma^2)/(mn)$. \tabref{divide} divides 200 tests in different ways. The spread in it is the standard deviation of the result if somebody repeats everything, trainings and tests. For one robot that is already trained only the tests count: $\sqrt{0.7\cdot0.3/200}=3.2$ points. For the question “is this method better?” take many trainings with some tests each. For the question “is this robot good enough?” take one training and many tests. In a report say both numbers, and show every training as a point (\citeref{henderson2018}, \citeref{agarwal2021}).
+
+\begin{tabbox}{200 tests, divided in four ways. Calculated for $\bar p=0.7$ and a spread of 10 points between trainings.}{divide}{P{45mm}P{45mm}L}
+\hd{Plan} & \hd{Spread, if you repeat all} & \hd{What it can say}\\\midrule
+1 training, 200 tests & 10.5 points & about this one robot (3.2 points), not the method\\
+4 trainings, 50 tests each & 5.9 points & about the method, roughly\\
+10 trainings, 20 tests each & 4.5 points & about the method\\
+20 trainings, 10 tests each & 3.9 points & about the method, little about each robot\\
+\end{tabbox}
+
+\begin{sources}
+\source{pomerleau1988}
+\source{pomerleau1991}
+\source{ross2011}
+\source{bojarski2016}
+\source{laskey2017}
+\source{kelly2019}
+\source{dehaan2019}
+\source[Preprint]{wang2019planview}
+\source{luo2025}
+\source{zhao2023}
+\source{chi2023}
+\source{chi2025ijrr}
+\source{act_program}
+\source[Preprint]{cowling2026}
+\source{chi2024}
+\source{lin2025scaling}
+\source{mandlekar2021}
+\source{openx2024}
+\source{oxe_table}
+\source{agibot2025}
+\source{robomind2025}
+\source{khazatsky2024}
+\source{walke2023}
+\source[Preprint]{fastumi2025}
+\source{egocentric100k}
+\source{lerobot_v3}
+\source{gebru2021}
+\source{kvkk6698}
+\source{eu2016-679}
+\source{brown2001interval}
+\source{hanley1983}
+\source{newcombe1998}
+\source{snyder2025}
+\source[Preprint]{kressgazit2024}
+\source{mcnemar1947}
+\source{ross2010}
+\source{foster2024}
+\source{simchowitz2025}
+\source[Preprint]{spencer2021}
+\source{ng2000}
+\source{abbeel2004}
+\source{ziebart2008}
+\source{ho2016gail}
+\source{christiano2017}
+\source{ho2020ddpm}
+\source{song2021ddim}
+\source{henderson2018}
+\source{agarwal2021}
+\source[Models of the arms ALOHA 2 (BSD-3-Clause licence) and SO-101 (Apache 2.0 licence)]{menagerie}
+\end{sources}

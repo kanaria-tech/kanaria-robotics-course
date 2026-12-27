@@ -1,0 +1,93 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture C1 part 1: how do programs talk?"
+    "A mail robot made of five small programs drives through a corridor."
+  ]
+  title "C1 part 1 - The mail robot"
+  basicTimeStep 20
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.84
+  orientation -0.357407 0.357407 0.862856 1.717772
+  position 1.5 -6.5 8.5
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DirectionalLight { ambientIntensity 0.5 direction 0.35 0.6 -1 intensity 1.5 castShadows FALSE }
+Solid {
+  translation 2.2 2.3 -0.01
+  children [ Shape { appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.9 metalness 0 } geometry Box { size 6.4 7.0 0.02 } } ]
+  name "floor"
+  boundingObject Box { size 6.4 7.0 0.02 }
+}
+Solid {
+  translation 2.2 -0.84 0.175
+  children [ Shape { appearance PBRAppearance { baseColor 0.80 0.83 0.86 roughness 0.9 metalness 0 } geometry Box { size 5.76 0.08 0.35 } } ]
+  name "wall 0"
+  boundingObject Box { size 5.76 0.08 0.35 }
+}
+Solid {
+  translation 5.04 2.3 0.175
+  children [ Shape { appearance PBRAppearance { baseColor 0.80 0.83 0.86 roughness 0.9 metalness 0 } geometry Box { size 0.08 6.36 0.35 } } ]
+  name "wall 1"
+  boundingObject Box { size 0.08 6.36 0.35 }
+}
+Solid {
+  translation 1.4 0.84 0.175
+  children [ Shape { appearance PBRAppearance { baseColor 0.80 0.83 0.86 roughness 0.9 metalness 0 } geometry Box { size 4.0 0.08 0.35 } } ]
+  name "wall 2"
+  boundingObject Box { size 4.0 0.08 0.35 }
+}
+Solid {
+  translation 3.36 3.1 0.175
+  children [ Shape { appearance PBRAppearance { baseColor 0.80 0.83 0.86 roughness 0.9 metalness 0 } geometry Box { size 0.08 4.6 0.35 } } ]
+  name "wall 3"
+  boundingObject Box { size 0.08 4.6 0.35 }
+}
+Solid {
+  translation -0.64 0.0 0.175
+  children [ Shape { appearance PBRAppearance { baseColor 0.80 0.83 0.86 roughness 0.9 metalness 0 } geometry Box { size 0.08 1.76 0.35 } } ]
+  name "wall 4"
+  boundingObject Box { size 0.08 1.76 0.35 }
+}
+Solid {
+  translation 4.2 5.44 0.175
+  children [ Shape { appearance PBRAppearance { baseColor 0.80 0.83 0.86 roughness 0.9 metalness 0 } geometry Box { size 1.76 0.08 0.35 } } ]
+  name "wall 5"
+  boundingObject Box { size 1.76 0.08 0.35 }
+}
+Solid {
+  translation 4.2 4.2 0.15
+  children [ Shape { appearance PBRAppearance { baseColor 0.75 0.45 0.2 roughness 0.9 metalness 0 } geometry Box { size 0.8 0.4 0.3 } } ]
+  name "box"
+  boundingObject Box { size 0.8 0.4 0.3 }
+}
+Pose { translation 4.2 3.4 0.002 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 1 metalness 0 } geometry Box { size 1.4 0.03 0.002 } } ] }
+DEF MAIL Robot {
+  children [
+    Pose { translation 0 0 0.09 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.5 metalness 0 } geometry Box { size 0.28 0.22 0.1 } } ] }
+    Pose { translation -0.02 0 0.15 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.95 0.93 roughness 0.6 metalness 0 } geometry Box { size 0.17 0.12 0.02 } } ] }
+    Pose { translation 0 0.12 0.05 rotation 1 0 0 1.5708 children [ DEF WHEEL Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.5 metalness 0 } geometry Cylinder { radius 0.05 height 0.025 } } ] }
+    Pose { translation 0 -0.12 0.05 rotation 1 0 0 1.5708 children [ USE WHEEL ] }
+    Lidar {
+      translation 0 0 0.19
+      children [ Pose { translation 0 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.5 metalness 0 } geometry Cylinder { radius 0.045 height 0.05 } } ] } ]
+      name "laser"
+      horizontalResolution 360
+      fieldOfView 6.28318
+      verticalFieldOfView 0.02
+      numberOfLayers 1
+      near 0.06
+      minRange 0.08
+      maxRange 8
+      noise 0.001
+    }
+    Display { name "board" width 600 height 165 }
+  ]
+  name "mail robot"
+  controller "mail"
+  supervisor TRUE
+  window "course_panel"
+}

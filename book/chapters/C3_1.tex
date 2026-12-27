@@ -1,0 +1,1316 @@
+% Chapter for lecture C3, part 1. The figures are made by source/C3/C3_part1_book_figures.py.
+\lecture{C3}{part 1}{From pixels to positions}{Depth, markers, moving pictures, detectors}{C3_1}
+“Bring me the cup.” The robot in \figref{scene} stands at the table and takes a picture. For you the task is almost done: there is a yellow cup, a little to the right, within reach. The robot has something else. It has a table of 921,600 numbers, and none of them says “cup” or “74\,cm”.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.56\linewidth]{opening_scene.jpg}\hfill\includegraphics[width=.415\linewidth]{topic1_cup.jpg}
+\caption{Left: the robot stands at the table. The orange lines show what its camera sees. Right: the picture from this camera, $640\times480$ pixels. This picture stays with us for the whole chapter.}\label{f:C3_1:scene}\end{figure}
+
+This chapter is about the way from the numbers to the sentence \emph{“There is a cup, 74\,cm away.”} Four answers are needed: what is there, how far to the side, how far up or down, and how far ahead. In \seel{A2_1} the camera reported the last three: 0.05\,m to the right, 0.12\,m up, 0.74\,m ahead. Now we see where they come from.
+
+Between the numbers and the sentence stands robot vision. It throws away most of the picture and keeps what is useful for the next action. This makes it different from the photo app on your phone. An app must \emph{name} the picture. A robot must \emph{reach into it}. If the name is a little wrong, “mug” instead of “cup”, little happens. If the distance is wrong by 5\,cm, the hand closes in the air or pushes the cup off the table.
+
+One sentence runs through all four topics: \textbf{a camera measures directions, and the distance needs extra knowledge}. Each method adds one thing that we know in advance: the distance between two lenses, the height of the camera, the size of a printed square, the movement of the robot, or what a network has seen during its training. If this knowledge is wrong, the distance is wrong, and nothing in the picture warns you.
+
+All pictures come from a simulated room, because there we know the truth for every pixel. The errors in this chapter were measured on such pictures with added noise. Real cameras are usually a little worse.
+
+You need multiplication and division, and a few times the sine or tangent of an angle. Everything that needs more is in the part “Go deeper” at the end of the chapter. A small mark such as \deeper{C3.G1} shows the way.
+
+\answersbox{
+\ans{C3.1}{How far away is that?}
+\ans{C3.6}{What can a printed square tell a robot?}
+\ans{C3.7}{What moved, and how far?}
+\ans{C3.5}{What is it, and where?}}
+
+The topics C3.2 to C3.4 and C3.8 to C3.10 are about being unsure and about following things. They come in \seel{C3_2}.
+
+% ------------------------------------------------------------------
+\topic{C3.1}{How far away is that?}
+
+\subsection{A picture is a table of numbers}
+
+Go closer to a camera picture, and closer still. At some point you see small squares, the \term{pixels}\index{pixel}. For each pixel the camera stores how bright it is, as a number between 0 (black) and 255 (white). \figref{numbers} shows $12\times9$ pixels at the upper left edge of our cup. On the wall every number is 252. Where the cup begins, the numbers fall to about 110. This table is all that the computer receives.
+
+\fig[.72]{topic1_numbers.png}{A piece of the picture with $12\times9$ pixels, at the edge of the cup. Each pixel is one number. On the wall it is 252, on the edge of the cup about 110.}{numbers}
+
+A colour picture consists of three such tables, one for red, one for green and one for blue (\figref{rgb}). A pixel in the middle of the cup has the values 242, 168 and 59: much red, some green, little blue. Together they look yellow. With 640 columns, 480 rows and three colours, one picture has 921,600 numbers. The camera takes 30 pictures per second. That makes 28 million numbers every second, and the robot needs four.
+
+\fig[.80]{topic1_rgb.png}{The three tables of a colour picture. The circle marks the same pixel in all three.}{rgb}
+
+Where in the table is the cup? Follow one row of the picture and draw its numbers as a curve (\figref{edge}). On the wall the curve is flat. At the side of the cup it falls from about 250 to about 110 within two pixels. Such a jump is called an \term{edge}\index{edge (in a picture)}. Things in a room usually differ in brightness from what is behind them, so jumps show where one thing ends and another begins. Inside the cup the curve also rises and falls, but slowly, because the light falls on the round side at different angles. If a program does this for all rows and all columns, the picture turns into a drawing (\figref{edge}, right).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.56\linewidth]{topic1_edge.png}\hfill\includegraphics[width=.40\linewidth]{topic1_all_edges.jpg}
+\caption{Left: row 130 of the picture as a curve. The dashed lines mark places where the number changes by more than 25 from one pixel to the next. Right: the same calculation for all rows and columns. Dark means a large change.}\label{f:C3_1:edge}\end{figure}
+
+A flat part of the curve tells the computer little, because every pixel looks like its neighbour. Remember this. A white cup in front of a white wall is hard to find, two cameras cannot measure the distance of a smooth wall, and a robot cannot follow a point in the middle of an empty ceiling. All three are the same problem: \emph{no change, no information}. How a program measures change in all directions is the topic of \deeper{C3.G2}.
+
+\begin{ailink}
+“Right neighbour minus left neighbour” is a very small filter: a few numbers that slide over the picture. A \term{convolutional network} consists of many such filters (lecture D0). Its first layer learns filters that answer to edges and colours, without anybody writing them down.
+\end{ailink}
+
+\subsection{A camera loses the distance}
+
+Every pixel looks along one straight line, a \term{ray}. Everything on this ray lands on the same pixel. In \figref{ray} a cup of 12\,cm stands 0.74\,m away. A cup of 24\,cm at 1.48\,m would have the same height in the picture: 90 pixels. So would a giant cup of 36\,cm at 2.22\,m. From this one picture nobody can tell which one it is. So a pixel gives a \emph{direction}: “somewhere on this line”.
+
+\fig[.66]{topic1_ray.png}{A cup slides along the viewing cone of a camera and grows. Its picture is always 90 pixels high.}{ray}
+
+\begin{tryit}
+Close one eye and hold up your thumb so that it covers the head of a person far away. Is this head as big as your thumb? In your eye it is. You know better, because you know how big heads and thumbs usually are. This is knowledge. The eye did not measure it. Film makers use the effect to show giants and dwarfs. A network that guesses distances from a single picture relies on the same kind of knowledge.
+\end{tryit}
+
+\subsection{One number describes the lens}
+
+Light from the top and from the bottom of the cup goes through the lens and falls on the chip of the camera (\figref{lens}). This gives two triangles with the same shape, one in front of the lens and one behind it. In triangles of the same shape all sides grow by the same factor, so
+\begin{equation}\label{e:C3_1:size}
+\frac{\ca{\text{pixels}}}{f}=\frac{\text{size}}{\cs{\text{distance}}}
+\qquad\text{or}\qquad
+\cs{\text{distance}}=\frac{f\cdot\text{size}}{\ca{\text{pixels}}} .
+\end{equation}
+The number $f$ is the \term{focal length}. It says how strongly the lens enlarges, and we measure it in pixels: $f$ is the width in the picture of a thing that is 1\,m wide and 1\,m away. Our camera has $f=554$. The cup of 12\,cm at 0.74\,m is $554\cdot0.12/0.74=90$ pixels high. Twice as far away means half as large in the picture.
+
+\fig[.66]{topic1_lens.png}{The cup, the lens and the chip from the side. The two triangles have the same shape. On a real chip the picture is upside down, and the software turns it.}{lens}
+
+Where does 554 come from? The picture is 640 pixels wide, and the camera sees an angle of $60^\circ$. Half of the picture has 320 pixels and belongs to half of the angle: $f=320/\tan30^\circ=554$. A camera with a wide view has a small $f$, a telephoto lens has a large one. For a real camera the value in the data sheet is only a first guess. It is measured with a checkerboard (\see{A3.5}). The same measurement also finds the errors of the lens, which bends straight lines, most of all in the corners of the picture. The complete model is in \deeper{C3.G1}.
+
+\subsection{If you know the distance, the way back is easy}
+
+Suppose we know that the middle of the cup is 0.74\,m ahead. Now we can calculate everything else. The middle of the cup is at column 357 and row 150. The middle of the picture is at column 320 and row 240. So the cup is 37 pixels to the right and 90 pixels up (\figref{back}). This is its direction. Multiply by the distance and divide by $f$, and the pixels become metres:
+\begin{equation}\label{e:C3_1:side}
+\text{to the right}=\frac{\ca{37}\cdot\cs{0.74\,\text{m}}}{554}=0.05\,\text{m},\qquad
+\text{up}=\frac{\ca{90}\cdot\cs{0.74\,\text{m}}}{554}=0.12\,\text{m}.
+\end{equation}
+These are the three numbers from \seel{A2_1}. If the same pixel showed something at 1.48\,m, it would be 0.10\,m to the right and 0.24\,m up: the same direction, twice the distance.
+
+With letters this works for every pixel. Call its column $u$ and its row $v$. Its place seen from the camera has three numbers: $X$ to the right, $Y$ \emph{down} and $Z$ straight ahead, all in metres. Then
+\[ X=\frac{(u-320)\,Z}{f},\qquad Y=\frac{(v-240)\,Z}{f}. \]
+
+\fig[.56]{topic1_back.jpg}{The middle of the cup is 37 pixels to the right of the middle of the picture and 90 pixels above it.}{back}
+
+A real depth camera does not see the middle of the cup. It sees its front, about 4\,cm nearer. We come back to this in \see{C3.5}.
+
+\begin{careful}[Four mistakes that are easy to make]
+\textbf{The sign of “up”.} In the frame of a camera $x$ points to the right, $y$ points \emph{down} and $z$ points ahead (\see{A2.1}). So the cup is at $(0.05,\,-0.12,\,0.74)$. Forget the minus, and the hand goes under the table.
+
+\textbf{Two kinds of distance.} The number in the formula is the distance \emph{along the viewing direction}. The ray itself is longer. A depth camera gives the first, a laser scanner gives the second. At the left and right edge of this picture they differ by 15\% ($1/\cos30^\circ=1.155$). With the wrong one a flat wall appears curved.
+
+\textbf{A smaller picture.} If a program makes the picture smaller, for example for a network, then $f$ and the middle of the picture shrink with it.
+
+\textbf{The wrong frame.} The result is the place of the cup seen from the \emph{camera}. The hand needs it in the frame of the robot. This is the change of frames from \see{A2.1}.
+\end{careful}
+
+\subsection{Five ways to find the distance}
+
+So the question of this topic becomes: where does the distance come from? \tabref{five} lists five answers. The second column is the most important one. It is a list of assumptions.
+
+\begin{tabbox}{Five ways to find the distance with cameras.}{five}{P{27mm}P{47mm}LP{17mm}}
+\hd{Method} & \hd{What we must know in advance} & \hd{When it goes wrong} & \hd{Topic}\\\midrule
+Two cameras & the distance between the lenses & white walls, repeated patterns & C3.1\\
+The floor & the height of the camera, a flat floor & stairs, objects on a table & C3.1\\
+Known size & the real size of the object & wrong size typed in, half hidden & C3.6\\
+Movement & how far the camera moved & other things move too & C3.7\\
+Trained network & the scene is like the training pictures & unusual views, new objects & C3.1, C3.5\\
+\end{tabbox}
+
+There are also sensors that send out light and measure how long it needs to come back (\see{A3.2}). They do not need this kind of knowledge, but they have weak points of their own, for example glass.
+
+\subsection{The floor is a ruler}
+
+The cheapest answer lies under the wheels. Things in a room usually stand on the floor. Imagine that our robot drives through the room and sees a box on the floor. Its camera is $h=0.62$\,m above the floor and looks straight ahead. Follow the ray to the foot of the box. The ray ends where it meets the floor, and so the distance is fixed (\figref{floor}).
+
+The \term{horizon} is the row at the height of the camera. For a camera that looks straight ahead, this is the middle row of the picture. The farther the foot of the box is below the horizon, the nearer is the box:
+\begin{equation}
+\cs{\text{distance}}=\frac{h\cdot f}{\ca{\text{pixels under the horizon}}} .
+\end{equation}
+It is formula \eqref{e:C3_1:size} again. The known size is now the height of the camera. If the foot is in row 360, that is 120 pixels under the horizon, the box is $0.62\cdot554/120=2.86$\,m away.
+
+\fig[.68]{topic1_floor.png}{The floor as a ruler. The small picture shows the row in which the foot of the box appears, and the distance that belongs to it. The height is drawn larger than the distance.}{floor}
+
+This works with one cheap camera and one line of code. But the ruler gets coarse far away. At 2.9\,m one row of pixels is worth 2.4\,cm. At 4.9\,m it is already worth 7\,cm. And the camera must not nod. When the robot brakes and its camera tilts by only one degree, the picture moves by about 10 rows. The box at 4.9\,m then seems to be at 4.3\,m or at 5.7\,m. So such programs also measure the tilt with an inertial sensor (\see{A3.1}).
+
+The method fails for everything that does not stand on the floor. Try it with our cup: the program would follow the ray through the table top down to the floor behind the table.
+
+\subsection{Two cameras search along one line}
+
+Two cameras stand side by side, $b=0.12$\,m apart. This is called \term{stereo}. The cup appears at another column in the right picture than in the left one, and this shift tells the distance (\see{A3.2}). Near things shift a lot, far things a little. The formula is the third version of \eqref{e:C3_1:size}, now with the distance between the two lenses as the known size and the shift $d$ in pixels:
+\begin{equation}\label{e:C3_1:stereo}
+\cs{Z}=\frac{f\,b}{\ca{d}} .
+\end{equation}
+
+The hard part is a question that \seel{A3_1} left open. Which pixel on the right belongs to which pixel on the left? Both cameras look in the same direction, they have the same focal length, and their rows are aligned. So both pixels lie in the same row. The computer takes a small window from the left picture, moves it along this row in the right picture, and compares the numbers at every step. \figref{search} shows the difference between the two windows for all shifts.
+
+\fig[.64]{topic1_search.png}{The search for the same point. Orange: a window at the edge of the cup. The curve has one clear valley at a shift of 91 pixels. Teal: a window on the white wall. All shifts fit about equally well.}{search}
+
+For the edge of the cup there is one deep valley, at a shift of 91 pixels. This gives $554\cdot0.12/91=0.73$\,m. The window lies on the left side of the cup, and this point is really 0.72\,m away. For the white wall the curve is flat. The program still finds a smallest value, because there always is one: a shift of 8 pixels. That would mean 8.3\,m. The right shift is 22 pixels, and the wall is 3.1\,m away. The noise of the camera has decided.
+
+A program can notice this. It searches once from left to right and once from right to left, and if the two results disagree, it gives no answer. \figref{stereo} shows the result of a classical method, \citeref{hirschmuller2008}, for the whole room. Dark places have no answer. The program finds the paintings, the edges and the pattern of the floor. It loses the white walls and the smooth sides of the boxes. Only 42\% of the pixels get an answer, and 61\% of these answers are right to within one pixel. Together, a quarter of the picture is usable.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.49\linewidth]{topic1_stereo.jpg}
+\caption{Depth from two cameras. Red is near, blue is far, dark means “no answer”. At the left edge the right camera does not see the same part of the room.}\label{f:C3_1:stereo}\end{figure}
+
+Our simulated room is a hard case on purpose. Its walls are perfectly smooth. Real walls have stains and shadows, and the result is better. A freshly painted corridor comes close to our room. For this reason many depth cameras for indoor use project their own pattern of dots on the wall.
+
+Is a hole in the depth picture bad? For a robot, no answer is better than a wrong one. A hole can be treated as “unknown, drive carefully”. A wrong distance makes the robot brake for something that does not exist, or drive into something that does. How the error grows with the distance, and how modern networks fill the holes, is in \deeper{C3.G5}.
+
+\subsection{Every pixel becomes a point}
+
+If the distance is known for \emph{every} pixel, the way back works for all of them. Each pixel becomes a point in space with a colour. All points together are a \term{point cloud} (\figref{cloud}). It is the calculation of \eqref{e:C3_1:side} for each pixel. The figure was made from $480\times360$ pixels, so it was repeated 172,800 times. \deeper{C3.G1} shows it in five lines of code.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.32\linewidth]{topic1_room.jpg}\hfill\includegraphics[width=.32\linewidth]{topic1_depth.jpg}\hfill\includegraphics[width=.32\linewidth]{topic1_cloud.jpg}
+\caption{Left: the room in colour. Middle: the depth, red is near and blue is far. Right: both together as points in space, seen from the side. The orange pyramid is the camera.}\label{f:C3_1:cloud}\end{figure}
+
+Look at the right picture for a moment. The cloud is a thin shell of front sides. The back of the chair does not exist, and behind the chair there is a shadow without points. The camera did not see this place. There may be a wall socket, a cat or nothing. Good software marks such a place as “unknown” and looks again from another side.
+
+What does a robot do with the points? Everything that is higher than the floor and lower than the robot is an obstacle. The largest flat surface above the floor is probably the table. The points that stand on this surface are things to grasp, and one of these groups is our cup. The search for a flat surface uses a method with votes that comes in \see{C3.7}, and grasping from a point cloud is the topic of \seel{D1_1}. The amount of data is large: a depth camera with $640\times480$ pixels and 30 pictures per second gives 9 million points per second. So a program usually starts by keeping one point for each small cube of 1 or 2\,cm. Networks can also read point clouds directly; an early and simple one is PointNet [\citeref{qi2017}].
+
+\subsection{How far is it, with one eye closed?}
+
+Close one eye and look at the room in \figref{cloud}. You still know what is near and what is far. You use hints: the violet box covers a part of the shelf, so it is nearer. On the floor, higher in the picture means farther away. The red chair looks small for a chair, so it is far. The lines of the room run together in the distance, and the pattern of the floor gets finer. Painters use these hints to make a flat canvas look deep.
+
+\begin{ailink}[Depth from a single picture]
+A \term{neural network} is a program that learns from examples (lecture D0). It can learn the same hints from millions of pictures. In December 2026 there are open models for this, for example Depth Anything 3 [\citeref{lin2025}], and they give complete depth pictures, also on white walls where stereo has holes. But there is a limit that no training removes. A small table near the camera, and a table twice as large and twice as far away, give the same picture (\figref{scale}). So many networks give only \term{relative depth}: what is nearer, what is farther. Others promise metres and rely on the usual size of things [\citeref{bochkovskii2025}].
+
+One known distance is enough to check them: a marker, the height of the camera, or one laser point. And in front of a large poster of a valley the network sees a deep valley. For the hand that grasps the cup, measure before you trust the metres (\deeper{C3.G10}).
+\end{ailink}
+
+\fig[.58]{topic1_scale.png}{Two rooms, the same picture. The scale is lost.}{scale}
+
+% ------------------------------------------------------------------
+\topic{C3.6}{What can a printed square tell a robot?}
+
+Our robot has carried cups all day. Its battery is almost empty, and now it must find its charging station and stop in front of it to the centimetre. The people who built the station made it easy for the robot: they put a \term{marker} on it, a printed black and white square made for machines. It has strong contrast, straight edges and a number inside. Above all, its \emph{size is known}. With the known size the distance follows, and one ordinary camera is enough.
+
+To recognise all kinds of cups in new rooms is hard. Our detector learned it from many thousands of marked photos (\see{C3.5}). A simple rule for colours finds our one yellow cup in this room, but not the white cup in the next kitchen. A marker is made so that a simple program finds it in every room. But somebody has to put it on the wall and keep it clean. In a warehouse, at a charging station, on a drone landing pad or in a laboratory this is no problem. Amazon's older warehouse robots, for example, find their way with markers on the floor [\citeref{amazon_robots}]. In your living room you may not want them. The technical word is \term{fiducial marker}\idx{fiducial marker}, from the Latin word for trust.
+
+A QR code is something else. It stores a text, so its fields are small, and it must be large in the picture. A robot marker stores only a number. Its fields are big and can be read from farther away.
+
+\subsection{Five steps from a picture to a number}
+
+\fig[.95]{topic6_steps.png}{The five steps of a marker detector on a real example: grey, black or white, outlines with four sides, four corners, bits.}{steps}
+
+\figref{steps} shows how a program finds a marker. Each step is ordinary code that you can read; the detector of the exercise has about 70 lines.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Grey.} Colour is not needed.
+\item \textbf{Black or white.} A pixel becomes black if it is darker than \emph{its neighbourhood}. This word is important. With one single limit for the whole picture, a bright window or a lamp spoils the result. In the exercise you will see this happen.
+\item \textbf{Outlines.} Follow all borders and keep only the shapes with four straight sides. The plant and the shelf drop out.
+\item \textbf{Corners.} Find the four corners to a fraction of a pixel. The accuracy of the result depends on this step.
+\item \textbf{Bits.} Remove the perspective, look at the middle of each field, read black or white, and compare the pattern with a list.
+\end{enumerate}
+
+The list protects against mistakes. Inside the black border there are $4\times4$ fields. Black is 0 and white is 1. That makes 16 bits and $2^{16}=65{,}536$ possible patterns. Only 50 of them are allowed. They were chosen so that they differ in many fields, also when the marker is turned [\citeref{garridojurado2014}]. If dirt changes one field, the pattern is no longer in the list. The program can then take the nearest allowed pattern, or refuse. A painting with dark rectangles is rarely taken for a marker, because its pattern is not allowed.
+
+\subsection{A known size is a ruler}
+
+Now formula \eqref{e:C3_1:size} works in the direction that we need. The size is known, the pixels are measured, and the distance is the result. Our marker is 0.16\,m wide and high (\figref{known}). If it is 89 pixels high in the picture, it is $554\cdot0.16/89=1.00$\,m away. If it is 44 pixels high, it is about 2\,m away.
+
+\fig[.66]{topic6_known.png}{The same marker of 16\,cm from two distances. Its height in the picture and the known size give the distance. (The true value on the right is 2.00\,m. The height was rounded from 44.3 to 44 pixels.)}{known}
+
+Two numbers must be right for this: the focal length and the size. Type 0.32 instead of 0.16, and every distance is twice as large. Type a focal length of 400 instead of 554, and everything seems nearer than it is: 0.72\,m instead of 1\,m. The program runs on without any message. This is the topic of this week's exercise.
+
+\subsection{Four corners, six numbers}
+
+The marker tells more than its distance. Each corner gives two numbers, its column and its row, so four corners give eight. We look for six: three for the place and three angles for the direction. Place and direction together are the \term{pose} (\see{A2.2}). The computer asks: where must a square of 16\,cm be, so that this camera sees its corners exactly here? The puzzle is called the \term{perspective-n-point} problem\idx{PnP}, or PnP. The $n$ stands for the number of points.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.545\linewidth]{topic6_pnp.png}\hfill\includegraphics[width=.435\linewidth]{topic6_guess.png}
+\caption{Left: marker 7 in front of the camera. Place and angle are calculated from the four corners. The last line shows the error, which only the simulator knows. Right: the loop “guess, compare, move”. The teal square is the first guess, 91 pixels away from the corners in the picture.}\label{f:C3_1:pnp}\end{figure}
+
+How does the computer solve it? It starts with a rough guess of the pose. It calculates where the corners \emph{would} appear in the picture and compares them with the corners that it sees. Then it moves the guess a little, so that the difference gets smaller, and repeats (\figref{pnp}, right). In our example the first guess is 91 pixels off, the next ones 23, 9 and 3. After seven guesses less than half a pixel is left. The difference that remains is the \term{reprojection error}. You will meet this word in every program for visual navigation.
+
+If you have trained a neural network, you know this loop. Guess, compare with the truth, move the numbers a little. A network has millions of numbers to move, here there are six. The loop needs a reasonable first guess, and there are formulas that give one (\deeper{C3.G6}).
+
+In our simulated test with the marker 1.1 to 1.8\,m away, the place was wrong by 5\,mm on average and by 18\,mm in the worst picture. The angle was wrong by $2^\circ$ on average, but by $13^\circ$ in the worst picture. Keep this difference in mind.
+
+\subsection{The longer edge is nearer}
+
+You can see the direction of a marker yourself. Compare its left and its right edge (\figref{edges}). Both are 16\,cm long. In the picture the left one is 193 pixels high and the right one 164. The rule of the known size gives two distances: $554\cdot0.16/193=0.46$\,m and $554\cdot0.16/164=0.54$\,m. So the left edge is nearer, by 8\,cm. The marker is 16\,cm wide, and a board of 16\,cm whose ends differ by 8\,cm in depth is turned by the angle whose sine is $8/16$: this is $30^\circ$. (On a calculator: the inverse sine, $\arcsin$ or asin, of 0.5.)
+
+\fig[.66]{topic6_edges.png}{A marker turned by $30^\circ$. Left: seen from above. Right: in the picture. The nearer edge is longer.}{edges}
+
+The robot in the exercise uses exactly this rule to arrive straight in front of its charging station. The rule needs a camera that looks level and a marker that hangs upright and is turned only to the left or right. A marker that leans backwards has two equal edges, too. The general method with all four corners notices this.
+
+\subsection{How exact is it, and when does it flip?}
+
+The error depends on how large the marker is in the picture (\figref{accuracy}). “Typical” means in this section: half of the pictures are better, half are worse. At 1\,m our 16\,cm marker is 89 pixels wide, and the typical error of the distance is 2\,mm. At 3\,m it is 30 pixels wide and the error is 4.7\,cm; at 5\,m it is 18 pixels and 12\,cm. A mistake of a quarter of a pixel is 0.3\% of 89 pixels, but 1.4\% of 18 pixels. Sideways the typical error is below 1\,cm even at 5\,m, because a camera is good at directions. A typical error is not a limit. At 5\,m one picture in ten was worse than 17\,cm for the distance, and 23 of the 60 pictures were wrong by more than 1\,cm to the side.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_place.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_angle.pdf}
+\caption{Errors of a 16\,cm marker, measured on simulated pictures, 60 for each distance. Left: half of the pictures are better than the line. Right: the solid line again shows the middle, the dashed line the value that nine of ten pictures reach. It jumps between 2.5 and 3\,m. (Of the 600 markers one was not found. It is left out.)}\label{f:C3_1:accuracy}\end{figure}
+
+The angle behaves differently. Up to 2\,m nine of ten answers are better than $4^\circ$. At 3\,m the limit jumps to more than $30^\circ$. This is not ordinary noise. Turn a square by $25^\circ$ to the left, or by $25^\circ$ to the right. Near the camera the two look clearly different (\figref{flip}). From far away the perspective disappears, and at 4\,m the corners of the two pictures lie only a quarter of a pixel apart. Then the noise of the camera decides which answer comes out, and the angle jumps between two values from picture to picture. This is the \term{pose ambiguity} of flat markers. A robot that follows the angle swings left and right, and many beginners look for the mistake in the camera or in their controller.
+
+\fig[.62]{topic6_flip.png}{The same square, turned by $25^\circ$ to one side (orange) and to the other side (teal). At 0.5\,m the corners lie up to 16 pixels apart, at 4\,m up to 0.25 pixels.}{flip}
+
+\begin{tryit}[Try it: the brain flips, too]
+Draw a cube with its twelve edges, without perspective: two equal squares, shifted, and four lines between the corners. Look at it for a while. It turns inside out. Your brain has two solutions that fit equally well, and it jumps between them.
+\end{tryit}
+
+What helps? Use the angle only near the marker, and refuse an angle that jumps. Do not take the average of the two answers: the average of $+25^\circ$ and $-25^\circ$ is $0^\circ$, and this is wrong for both. Or use two markers at some distance from each other, because the direction of a long line is easier to measure than that of a short one. \deeper{C3.G6} shows the two answers as two valleys of the same curve.
+
+\subsection{Choose, print and place it well}
+
+From our measurement we take two rules: keep the marker larger than \textbf{30 pixels} if you need the distance, and larger than \textbf{45 pixels} if you need the angle. With \eqref{e:C3_1:size} you can turn this into centimetres. For 5\,m and $f=554$, thirty pixels mean $30\cdot5/554=0.271$\,m. A size that is needed is rounded up, so print it 28\,cm wide, almost the height of a sheet of A4 paper. Forty-five pixels mean 41\,cm.
+
+Two families of markers are common: ArUco, which is part of the OpenCV library [\citeref{opencv_aruco}], and AprilTag from the University of Michigan [\citeref{olson2011}, \citeref{wang2016}, \citeref{krogius2019}]. Take a family with few numbers if you need only a few. The fewer patterns are allowed, the more different they can be.
+
+\begin{careful}[Before you print a marker]
+Printers change the size, so measure your own print with a ruler. Measure the edge that the documentation names: for ArUco this is the black square, not the white paper around it. Use matt paper on a flat board, because glossy paper reflects lamps and bent paper has bent corners. Leave a white border around the square. Put the marker where the camera still sees it at the very end; from near, a marker leaves the picture. And remember that anybody can copy a marker and stick it on another wall. Markers are no protection against attacks.
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{C3.7}{What moved, and how far?}
+
+One picture shows a place. Two pictures show a movement, of the world or of the camera. To use it, the robot must find the same points again in the next picture.
+
+\subsection{Which points are worth following?}
+
+A program compares small windows of the picture. Imagine that you look at the world through such a window (\figref{corner}). On a flat white wall you move the window, and it still shows the same white. On an edge you notice a movement across the edge, but a movement along the edge changes nothing. Only on a corner every movement changes what you see. So robots follow \textbf{corners}\index{corner} and small spots: places where the numbers change in all directions.
+
+\fig[.64]{topic7_corner.png}{Three small patches of the room. The maps below are dark where the patch looks the same after a small shift: everywhere for the wall, along a line for the edge, in one place for the corner.}{corner}
+
+\begin{tryit}
+Cut a hole of 2\,cm into a sheet of paper and put it on a pattern of stripes. Let somebody move the stripes behind the hole. In which direction do they move? They always seem to move across the stripes, whatever the real direction is. This is the \term{aperture problem}. The barber's pole is the famous example.
+\end{tryit}
+
+It is the same problem as the white wall in stereo. There the search was along one line, here it is in two directions. The classical corner detectors, \citeref{harris1988} and \citeref{shi1994}, measure how strongly the window changes in its two main directions. A corner needs a strong change in both (\deeper{C3.G2}).
+
+\subsection{Finding the same points in another picture}
+
+Now the robot has moved by about one metre to the side and turned a little. Which point is which? The program works in three steps. It \emph{finds} corners and spots in both pictures: 536 in the left and 504 in the right one. It \emph{describes} the neighbourhood of each point by a list of numbers; the method SIFT uses 128 of them, chosen so that they change little when the picture gets brighter, larger or turned [\citeref{lowe2004}]. And it \emph{compares}: for each list on the left it looks for the most similar list on the right, and the other way round.
+
+In our room 198 pairs remain, and only 68 of them are right (\figref{match}, top). Two of three pairs are wrong. The stones on the floor look alike, and the program confuses them. Better descriptions exist, and \deeper{C3.G3} compares some of them. But with all methods that we tried some wrong pairs remain, and one needs a way to live with them.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.74\linewidth]{topic7_all_pairs.jpg}\\[2mm]\includegraphics[width=.74\linewidth]{topic7_good_pairs.jpg}
+\caption{Two pictures of the same room from different places. Top: 90 of the 198 pairs of points whose neighbourhoods look alike. Green pairs are accepted by the vote of the next section, orange pairs are refused. Bottom: all 76 accepted pairs.}\label{f:C3_1:match}\end{figure}
+
+\subsection{Let the points vote}
+
+How do you find the right pairs when most of them are wrong? A best fit through all of them does not help. It uses the wrong ones too, and one point far outside pulls it a lot.
+
+Take a simpler problem first (\figref{ransac}). There are 56 points. 26 of them lie on a line, 30 are random. Take two points at random and draw the line through them. Count how many points lie near this line, here at most 17 pixels away: these are its votes. Repeat this, and keep the line with the most votes. At the end fit the line once more, through all points that voted for it. Right points agree with each other. Wrong points are scattered, so they rarely agree. The method is called \term{RANSAC}\idx{random sample consensus}, for random sample consensus. Martin Fischler and Robert Bolles published it in 1981 [\citeref{fischler1981}], and it is still part of many programs that work with camera pictures.
+
+\fig[.52]{topic7_ransac.png}{RANSAC on a line. The dashed line is the best fit through all points. The green line has the most votes: 28 of 56.}{ransac}
+
+\begin{example}[Worked example: how many tries?]
+The chance that two random points both belong to the line is $(26/56)\cdot(25/55)=21\%$. So one try fails with a chance of 79\%. Twelve tries all fail with $0.79^{12}=6\%$, and thirty tries with 0.1\%. In our run with twelve tries the winner has 28 votes, the 26 right points and two that lie near the line by accident. The line through these 28 points is wrong by $0.2^\circ$. The best line through \emph{all} points is wrong by $9^\circ$. The general formula is in \deeper{C3.G6}.
+\end{example}
+
+With the two pictures of the room it works in the same way. Take a few pairs, calculate how the camera must have moved, and count how many other pairs agree with this movement. The winner has 76 votes (\figref{match}, bottom), and the simulator tells us that 63 of these 76 pairs are right. The other 13 agree by accident, and 5 right pairs were refused. With the focal length the movement of the camera follows from these 76 pairs. The turn is wrong by $1.0^\circ$, the direction by about $6^\circ$. (\deeper{C3.G4} does it again with a better method.) Look where the good points are: on the paintings and on the floor. The white walls and the smooth furniture give nothing. A room with many different things is easier for a camera than an empty one.
+
+The vote has a limit. If a person walks through the picture, the points on this person agree with each other. As long as the room has the majority, the person is outvoted. In a crowded station the crowd may have the majority, and then the robot calculates that it moves itself.
+
+From the winning pairs the program gets the direction in which the camera moved, and how it turned. With one camera it does not get the \emph{length} of the movement. The scale is missing again, as in \figref{scale}. The mathematics of two pictures is in \deeper{C3.G4}.
+
+\subsection{Optical flow: near points run fast}
+
+If the pictures come fast, a point moves only a few pixels from one to the next. Then the program needs no descriptions. It searches only in the near neighbourhood of the old place. The arrows in \figref{flow} show how far each point has moved. This movement in the picture is called \term{optical flow}, and the most common method for it is that of \citeref{lucas1981}. An optical computer mouse does the same with a tiny camera that looks at the table, and many small drones look at the ground in this way to hold their position.
+
+\fig[.50]{topic7_flow.png}{Optical flow during a drive through the room. The arrows are drawn four times longer than the movement. Long red arrows belong to near points, short blue ones to the far wall.}{flow}
+
+Some arrows are long and some are short. Look out of a train: the fence races past, the mountains stand still. The lens formula says why. Move the camera 1\,cm to the side. A point at 1\,m moves by $554\cdot0.01/1=5.5$ pixels, a point at 10\,m by only 0.55. So the flow contains the distances. If the robot knows how it has moved, it can calculate how far away each point is. This is stereo with one camera, and it is the fourth line of \tabref{five}. It works only for things that stand still. In a drive forward, as in \figref{flow}, there is one exception: near the point to which the camera drives all arrows are short, also those of near things.
+
+A pure turn is different. If the camera only turns, the arrow of a point depends on its place in the picture, but not on its distance. A turn says nothing about distances.
+
+\subsection{The pattern tells the robot how it moves}
+
+Every movement of the camera makes its own pattern (\figref{prints}). When you drive forward, everything flows away from one point, and this point is where you are going. When you turn to the left, everything flows to the right, and in one place of the picture near and far things have the same speed. When you slide to the right, everything flows to the left, and the near floor is faster than the wall. So a robot can read its own movement from the flow, without knowing what it sees. The formula behind the three pictures is in \deeper{C3.G7}.
+
+\fig[.88]{topic7_patterns.png}{Three patterns of the flow in a room with a floor and a wall: driving forward, turning left, sliding to the right.}{prints}
+
+Animals use such patterns. In an experiment, bees flew through a corridor between two walls with stripes. They stayed in the middle. When one wall moved along with them, so that its stripes ran more slowly in their eyes, they flew closer to this wall [\citeref{srinivasan1991}]. They kept the flow on both sides equal. A robot with two cameras can do the same: turn away from the side where the flow is faster.
+
+\begin{example}[Worked example: time left before the crash]
+A box gets larger in the picture. How long until the robot hits it? The robot knows neither the distance nor the size of the box, and it does not need its own speed. It divides the size \emph{in the picture} by the growth per second:
+\[ \text{time left}\approx\frac{\ca{100\ \text{pixels}}}{\ca{20\ \text{pixels per second}}}=5\ \text{s}. \]
+Why do the metres disappear? If the distance gets 10\% smaller in one second, the size in the picture gets about 10\% larger, for a small box as well as for a large one. The percentage is enough. The formula is right for a straight drive with constant speed. A drone can use it to brake in time. Gannets, birds that dive into the sea, seem to use a similar quantity to fold their wings at the right moment [\citeref{lee1981}].
+\end{example}
+
+\subsection{Visual odometry: count steps with a camera}
+
+Put the pieces together. Follow a few hundred corners from one picture to the next. Let them vote for the movement of the camera. Turn this movement into the frame of the start and add it to all the ones before. The result is the way of the robot. This is \term{visual odometry} [\citeref{scaramuzza2011}]. Wheel odometry (\see{B1.2}) adds turns of the wheels, and visual odometry adds movements in pictures. It does not care whether wheels slip, and it also works for drones, for legs and for a camera in your hand. NASA uses it for its Mars rovers, because wheels slip in the sand and there are no satellites for navigation [\citeref{maimone2007}, \citeref{maimone2022}]. The metres have to come from a second source: a second camera, a depth picture, the wheels or an inertial sensor.
+
+\fig[.66]{topic7_odometry.png}{A camera drives a loop of 4.8\,m through the room. Teal: the true way. Orange: the way calculated from the pictures, with a simulated depth camera for the metres.}{vo}
+
+In our simulated room the camera drove 4.8\,m in a loop (\figref{vo}). At the end the calculated place was 2.3\,cm wrong, and on the way the error was up to 4.8\,cm. The conditions were good: no blur, no people, constant light, a floor with a pattern. In the tutorial of Scaramuzza and Fraundorfer, 0.1 to 2\% of the way is given as the usual range; ours is 0.5\%.
+
+Each step has a small error, and each step is built on the one before. So the error usually grows with the way. This is \term{drift}. To correct it, the robot must recognise a place where it has been before (\see{C4.2}), or see a marker whose place it knows. Why small errors of the \emph{angle} are the worst is explained in \deeper{C3.G7}.
+
+\tabref{steps} compares three ways to count one's own steps. No column is good in every situation. If the wheels say “one metre” and the camera says “nothing”, the robot is probably stuck and its wheels are spinning. How to combine sources that are wrong in different ways is the topic of \seel{C3_2}.
+
+\begin{tabbox}{Three ways to count your own steps.}{steps}{P{45mm}LLL}
+\hd{Situation} & \hd{Wheels} & \hd{Camera} & \hd{Inertial sensor}\\\midrule
+Wet or sandy ground & slip & good & good for turning\\
+Dark, or a white corridor & good & nothing to follow & good for turning\\
+Fast turn & may slip & the picture smears & good\\
+Standing still for ten minutes & good & good & drifts away\\
+A crowd of people & good & may follow the crowd & good for turning\\
+After a kilometre & error keeps growing & error keeps growing & not usable alone\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C3.5}{What is it, and where?}
+
+We can now get metres from pixels, if we know which pixels to ask. Which ones belong to the cup? This is the job of a neural network. You learn how to train one in lecture D0. Here the question is what changes when the answer of a network moves a machine.
+
+\subsection{Four kinds of answers}
+
+A network can answer in four ways (\figref{four}). \textbf{Classification}\index{classification} gives one name for the whole picture. \textbf{Object detection}\index{object detection} gives a name, a box and a score for each thing. It is fast and common on robots. \textbf{Semantic segmentation}\index{semantic segmentation} gives a name to every pixel. It answers the question “where is floor?”. Both chairs get the same colour, so it does not say how many chairs there are. \textbf{Instance segmentation}\index{instance segmentation} gives a separate \term{mask} to each thing, that is, all pixels that belong to it. Take the cheapest answer that is good enough for the action. To sort bottles you need masks. To count cars in a car park, boxes are enough.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.40\linewidth]{topic5_classification.jpg}\hspace{4mm}\includegraphics[width=.40\linewidth]{topic5_detection.jpg}\\[2mm]
+\includegraphics[width=.40\linewidth]{topic5_semantic.jpg}\hspace{4mm}\includegraphics[width=.40\linewidth]{topic5_instance.jpg}
+\caption{Four kinds of answers to one picture. Top: classification, detection. Bottom: semantic segmentation (both chairs have the same colour), instance segmentation (every chair has its own). These are the correct answers from the simulator, for chairs, table and plant.}\label{f:C3_1:four}\end{figure}
+
+\subsection{How a network turns numbers into names}
+
+A \term{neural network} is a long calculation with millions of adjustable numbers. The table of pixels goes in, a list of names and boxes comes out. It works in layers (\figref{net}). The first layers answer to lines and colours, similar to the jumps in \figref{edge}. Later layers combine these answers into larger and larger patterns. The maps get smaller, and there are more of them: at first 32 maps with $320\times240$ points, at the end 512 maps with $20\times15$ points. (The network wants square pictures of $640\times640$ pixels. The part below our picture is filled with grey, and the figure leaves this part out.) A person can still recognise the cup in the first ones. The last ones mean nothing to us.
+
+\fig[.76]{topic5_net.png}{The picture of the cup inside the detector YOLOX-s: maps from three places in the network. Bright means a strong answer.}{net}
+
+The adjustable numbers come from training. For our detector, YOLOX-s [\citeref{ge2021}], people marked the things in more than 100,000 photos of everyday life, a collection with the name COCO [\citeref{lin2014}]. The network was changed until its answers fitted. It has 9 million adjustable numbers, and it has never seen our simulated room. More about its training is in \deeper{C3.G8}.
+
+\subsection{What a detector gives you, and what it does not say}
+
+Give our picture to the network, and it answers:
+\begin{lstlisting}
+#              score  left  top  right  bottom
+cup            0.94    318  102    421     202
+dining table   0.55      3  134    496     450
+\end{lstlisting}
+So the first question is answered: there is a cup, between the columns 318 and 421. The \term{score} between 0 and 1 says how strongly the network answers. The distance is not in the list.
+
+Look at what else is missing (\figref{missed}). The network says nothing about the plant behind the cup and about the chair at the lower edge. The plant is half hidden, and most of the chair is outside the picture. It says nothing about the paintings either, because they are not on its list. The list of COCO has 80 kinds of things. Giraffe and toaster are on it. Door, stairs and cable are not, although these matter to a robot.
+
+\fig[.52]{topic5_missed.jpg}{Solid: the complete answer of the detector with a threshold of 0.3. Dashed: some of the things that it did not report. We added these frames.}{missed}
+
+\begin{careful}[Not found does not mean not there]
+A program that reads “no object, so drive” will hit the chair that the network missed. A detector may be used to look for something. It must not be the only thing that says “the way is free”. For this the robot has distance sensors (\see{A3.2}). Near people an ordinary distance sensor is not enough either. There the robot needs a device that is made and checked for safety (\seel{E3}).
+\end{careful}
+
+How does the network find the boxes? Our detector puts the picture into a square of $640\times640$ pixels and lays three grids over it, with $80\times80$ fields for small things, $40\times40$ for medium and $20\times20$ for large ones. Each field makes one guess: a box, a score, a name. That makes $6{,}400+1{,}600+400=8{,}400$ guesses for every picture, even for an empty wall. To make all guesses in one calculation is the idea of the YOLO family, “you only look once” [\citeref{redmon2016}]; the three grids are those of YOLOX [\citeref{ge2021}]. Almost all guesses have a score near zero. In the picture of the room, 33 are left above a score of 0.3 (\figref{nms}, left), because neighbouring fields have found the same chair.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic5_33_boxes.jpg}\hfill\includegraphics[width=.485\linewidth]{topic5_4_boxes.jpg}
+\caption{Left: 33 of the 8,400 guesses have a score above 0.3. Right: after the clean-up one box per thing remains. The painting on the right is taken for a television. The small cup behind the teal chair is missing.}\label{f:C3_1:nms}\end{figure}
+
+A simple clean-up follows. Keep the box with the highest score. Delete all boxes with the same name that overlap with it strongly. Repeat with the next one. This is \term{non-maximum suppression}\idx{NMS}, or NMS. Four boxes remain. The clean-up can also go wrong: if one chair stands right behind another, two real boxes overlap, and one of them is deleted. Some newer networks, such as YOLO26 of January 2026, are trained to work without this step [\citeref{jocher2026}, \citeref{yolo26_launch}].
+
+One of the four boxes says “tv”. It is a painting. In living rooms a flat rectangle on the wall often is a television, and the network has learned what is usual.
+
+\subsection{When is a box good enough?}
+
+No box fits perfectly, so we need a rule for “right”. Divide the area that the true box and the box of the network have in common by the area that they cover together. This is the \term{intersection over union}\idx{IoU}, or IoU. It is 1 for a perfect fit and 0 if the boxes do not touch. A usual rule is: right from 0.5 on.
+
+\begin{example}
+Two square boxes of the same size, one shifted by a third of its width. They have $2/3$ of a box in common. Together they cover $1+1-2/3=4/3$. The IoU is $(2/3)/(4/3)=0.5$. So the usual rule accepts a box that is a third of its width beside the truth. For counting chairs this is good enough. A hand that is a third of a cup too far to the side knocks the cup over. For a robot, choose a measure that fits the action: centimetres for grasping, the lower edge of the box for braking.
+\end{example}
+
+\subsection{You choose the threshold}
+
+Every box has a score. Which boxes should the robot take seriously? You set a limit, the \term{threshold}. In the picture of the room, a high threshold leaves only the teal chair, with a score of 0.84. A low one finds the second chair (0.52), the plant (0.46), the table (0.14) and even the small cup on the table (0.09). But it also lets a television (0.49) and a laptop (0.08) in, which do not exist. The wrong television has a higher score than the plant. So no threshold is perfect in this picture.
+
+From near, the same cup got 0.94. A robot that gets a low score can drive closer and look again. That is often better than a clever threshold.
+
+To describe a detector you need two numbers. We tested ours on 40 pictures of the room with 150 chairs, tables and plants (\figref{found}). With a threshold of 0.3 it found 107 of them, missed 43, and marked 8 boxes that were wrong. A box is right if it has the right name and an IoU of at least 0.5.
+\begin{equation}
+\text{recall}=\frac{\text{found}}{\text{all that exist}}=\frac{107}{150}=71\%,\qquad
+\text{precision}=\frac{\text{found}}{\text{all boxes}}=\frac{107}{115}=93\%.
+\end{equation}
+\textbf{Recall}\index{recall} is the question of the person who was not warned: how many of the real things did it find? \textbf{Precision}\index{precision} is the question of the person who hears the alarm: is it true this time? With a lower threshold the recall never falls, but the precision usually does. To improve both, you need a better network or better pictures. Always ask for both numbers. A detector with a precision of 99\% is useless if it finds one thing in a hundred.
+
+The rules of a test change its result, so write them down. We counted only things with at least 700 visible pixels, and only boxes with the names chair, dining table and potted plant. The detector also called 14 paintings “tv” and gave one box each the names bench and vase. These boxes are not in our 93\%.
+
+\fig[.60]{topic5_found.png}{The test in dots. Green: found. Empty: missed. Orange: made up.}{found}
+
+\begin{tryit}[Try it in class]
+One person asks: “Were you born in the same month as I was?” Nobody knows the month yet. Everybody shows with 0 to 5 fingers how sure they are, and remembers this number. In the first round those with 4 or 5 fingers stand up, in the second round those with 2 or more. Only now the month is told. Count for each round: found, wrong, missed. Calculate recall and precision. The answers are the same in both rounds, only the threshold is lower. So the recall cannot fall. The precision usually falls, but in a small group it can also rise.
+\end{tryit}
+
+\subsection{Which mistake is worse?}
+
+So which threshold is the right one? Ask which mistake costs more. A lawn mower that misses a hedgehog does terrible damage. A false alarm costs ten seconds. It needs a low threshold. A robot that harvests tomatoes can come back tomorrow for a fruit that it missed, but a green tomato that it cut off is lost. It needs a high threshold. A delivery robot that stops for every shadow is useless, and one that does not stop for a child is unacceptable. It can use two thresholds for a smoother ride: slow down first, then stop.
+
+\begin{careful}[No threshold protects people]
+A detector can always miss somebody, also with a very low threshold, and it does not notice this. So the protection of people is the job of other parts, which are made and checked for safety (\seel{E3}). A mower has a housing that keeps hands and feet away from the blades, and devices that stop the blades by themselves. A delivery robot can have a safety laser scanner that switches the drive off by itself. Such devices must also work when the detector sees nothing.
+\end{careful}
+
+The network gives scores. The job of the robot sets the threshold. \see{C0.5} calculates the cheapest limit for a case in which each mistake has a price. The words “low” and “high” compare two jobs for one detector. The scores of two different networks cannot be compared directly.
+
+A score is not a probability either. In our test 27 boxes had a score between 0.3 and 0.5, on average 0.42. Of these, 20 were right, which is 74\%. If the score were a real probability, there would be a formula for the best threshold (\deeper{C3.G9}). Who decides on such costs, and who learns about the decision, is a question for \seel{E3}.
+
+\subsection{A better network needs more time}
+
+\begin{tabbox}{Three sizes of one network. The times are for the network alone, on one core of a laptop (Apple M5 Pro, December 2026), median of 40 pictures. They are good only for comparing. The small and the medium network get pictures of $416\times416$ pixels, the large one $640\times640$. Threshold 0.3, IoU from 0.5, 150 things.}{speed}{P{25mm}P{25mm}P{19mm}P{19mm}P{13mm}L}
+\hd{Network} & \hd{Adjustable numbers} & \hd{Found of 150} & \hd{Wrong boxes} & \hd{Time} & \hd{Way at 1\,m/s}\\\midrule
+Small (nano) & 0.9 million & 83 & 32 & 9\,ms & 0.9\,cm\\
+Medium (tiny) & 5.1 million & 95 & 6 & 13\,ms & 1.3\,cm\\
+Large (s) & 9.0 million & 107 & 8 & 43\,ms & 4.3\,cm\\
+\end{tabbox}
+
+\tabref{speed} compares three sizes of the detector. The large one finds the most things and needs almost five times as long as the small one. While the network calculates, the robot drives on old information. The last column turns the time into a distance. On a small robot computer without a graphics card all three times are longer, on a graphics card much shorter. Preparing the picture and the clean-up need 1 to 2\,ms more here. The delays of the camera and of the brakes are added to this (\see{A3.6}).
+
+There are several good ways out. Use the small network for every picture and the large one now and then. Let a tracker follow the boxes in between (\see{C3.8}, \see{C3.10}). Buy a better computer, which costs money, weight and battery. Or drive more slowly.
+
+\subsection{From a box to a place}
+
+Now the last step. The box says where the cup is \emph{in the picture}. A depth camera gives a distance for each pixel. The box covers $103\times100$ whole pixels. Which of these 10,300 distances does the robot take?
+
+The average is 1.02\,m, and that is wrong. The box also contains a piece of the table, the plant and the wall far behind (\figref{cupdepth}). So take only the middle half of the box in both directions, $53\times50$ pixels, and sort its distances by size. The value in the middle of this list is the \term{median}. (These are 2,650 values, an even number. Then two values stand in the middle, and one takes their average.) A few values that are far too large hardly change the median: the average of 1, 1, 1, 1 and 6 is 2, the median is 1. Here the median is 0.70\,m. This is the front side of the cup. Its middle is about 4\,cm behind, so the cup is 0.74\,m away. The 4\,cm belong to our cup. Half way up its radius is 4.7\,cm, and the median lies a little behind the nearest point of the round front. Another thing needs another number.
+
+\fig[.72]{topic5_cup_depth.png}{Left: the box around the cup and its middle part (black frame). Right: the distances of all pixels in the box. Yellow bars are pixels of the cup.}{cupdepth}
+
+\subsection{When something stands in front}
+
+The rule with the middle of the box is good for the cup, because nothing stands in front of it. It fails for the red chair (\figref{boxdepth}). The teal chair covers its middle. The pixel in the middle of the box says 2.1\,m, which is the wrong chair. The average says 3.0\,m, and there is nothing at this distance. The red chair is at 3.5\,m, and it covers only 18\% of its own box. With a mask the robot asks only the pixels of the red chair, and their median is right.
+
+\fig[.70]{topic5_hidden_chair.png}{All distances in the box around the half hidden red chair. The middle pixel and the average are both wrong. The red chair is the orange group at 3.5\,m.}{boxdepth}
+
+This trap is common in student projects. In a test with one bottle on an empty table the middle pixel works. In a furnished room it fails. A box contains everything that lies between its edges. A mask contains one thing.
+
+\subsection{There is a cup, 74 cm away}
+
+We can now answer the request from the beginning. The five steps use everything that this chapter has collected.
+\begin{example}[Worked example: from 921,600 numbers to a place]
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item The camera gives 921,600 numbers.
+\item The detector says “cup”, columns 318 to 421, rows 102 to 202. The middle of the box is at column 369 and row 152.
+\item The depth camera gives 0.70\,m for the middle of the box. The 4\,cm to the middle of the cup are added: $Z=0.74$\,m.
+\item The way back: $(369-320)\cdot0.74/554=0.07$\,m to the right, and $(240-152)\cdot0.74/554=0.12$\,m up.
+\item The frames of \seel{A2_1} turn this into a goal for the hand.
+\end{enumerate}
+The truth of the simulator for the middle of the cup is 0.05\,m to the right, 0.12\,m up and 0.74\,m ahead. That the distance fits so well is partly luck, because the 4\,cm are rounded; expect an error of about a centimetre. The side is wrong by 1.6\,cm. Can you see why? The box also contains the handle, so its middle lies to the right of the middle of the cup.
+\end{example}
+
+Three methods of this chapter can measure the same cup. Two cameras gave 0.73\,m for a point on its left side, which is really at 0.72\,m. The depth camera and the box gave 0.74\,m for its middle, and this is right. And the known size? The box is 101 pixels high (100.7 before rounding), the cup is 12\,cm high: $554\cdot0.12/101=0.66$\,m. This is 8\,cm too near. The formula expects a cup that is seen exactly from the side, with a height of 90 pixels. Our camera looks down a little. It sees the opening of the cup, and the front of the cup is nearer than its middle, so the box is higher. A marker is flat and has four exact corners. A cup has a curved surface and no corners. That is why the same formula works so much better for markers.
+
+The answer is true for the moment when the picture was taken. If the robot or the cup has moved since then, use the time stamp of the picture (\see{A3.6}). And each of the five steps can be wrong without a warning. That is why \seel{C3_2} has the title “How sure are you?”.
+
+\subsection{The robot's day differs from the photo album}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.74\linewidth]{topic5_spoiled.jpg}
+\caption{The same picture, spoiled by the computer: good light, dark and noisy, glare; low contrast, motion blur, upside down.}\label{f:C3_1:spoiled}\end{figure}
+
+We spoiled our 40 pictures in five ways (\figref{spoiled}) and counted again. In which pictures does the detector still find many things, and in which only a few? Write down an order before you look at \tabref{spoiled}.
+
+\begin{tabbox}{The large network on spoiled pictures. Threshold 0.3, IoU from 0.5, 150 things. Only boxes with the names chair, table and plant are counted.}{spoiled}{LP{17mm}P{17mm}P{17mm}P{17mm}P{17mm}P{17mm}}
+ & \hd{Good light} & \hd{Low contrast} & \hd{Dark, noisy} & \hd{Glare} & \hd{Motion blur} & \hd{Upside down}\\\midrule
+Found & 107 & 112 & 100 & 102 & 35 & 0\\
+Wrong boxes & 8 & 8 & 17 & 10 & 3 & 0\\
+\end{tabbox}
+
+Low contrast, as in fog, hardly matters. Darkness costs a few things and doubles the wrong boxes. Motion blur, as from a robot that shakes, removes two thirds of the results. Upside down the network finds none of the 150 things. It still answers: it reports three times a “tv”. A likely reason is that its training photos were taken by people who held the camera upright. Which robots see the world upside down? A drone in a loop, an arm with a camera at its gripper, a robot that has fallen over.
+
+How hard a picture is for a person does not tell how hard it is for the network. So measure it, with pictures of your own robot on a bad day. In machine learning the problem is called \term{distribution shift}: the pictures of the robot differ from the pictures of the training. Against blur a shorter exposure and more light help (\see{A3.2}), and driving slowly while looking. If you know that the camera hangs upside down, turn the picture before the network sees it.
+
+\subsection{Which network, and how do you teach it your own object?}
+
+\begin{ailink}[Which network, in December 2026?]
+Small detectors of the YOLO family run on the robot for every picture and know a fixed list of names. Large models such as SAM~3 [\citeref{carion2025}] return masks for whatever you describe in words, “yellow cup”, but they need a strong graphics card. The two work well together: at night the large model labels your pictures, and the small one learns from these labels and runs on the robot. Learning from the answers of a larger network is called \term{distillation} [\citeref{hinton2015}]. Finding things by words is the topic of \see{D1.6}. Names of models get old quickly [\citeref{sapkota2025}]. The questions stay: which things does it know, where does it run, what does it give, and what does its licence allow? For YOLO26, for example, its owner asks for a paid licence if you do not open your whole project (\deeper{C3.G10}).
+\end{ailink}
+
+For most robots you will need your own pictures. The work is a circle.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Pictures} from the camera of \emph{your} robot, at its height, at all times of the day. Nice phone photos from eye level do not help much.
+\item \textbf{Labels.} Draw boxes, or let a large model draw them and correct its mistakes.
+\item \textbf{Training.} Start from a network that already knows edges and everyday things. This is called \term{fine-tuning} (lecture D0), and for one object in one hall a few hundred pictures can be enough. Show it empty scenes too, otherwise it finds the object everywhere.
+\item \textbf{Driving.} Let the robot work, collect every picture where it was wrong, and start again.
+\end{enumerate}
+Most of the work is in this circle, not in the training itself.
+
+\begin{careful}[Keep the test pictures apart]
+To know how good your detector is, you keep some pictures for the test and train with the others. But two pictures from the same drive are almost the same picture. If one is in the training and the other in the test, the detector has already seen the answer. The result looks good until the robot enters another room. So split by day or by room, never at random. With data from three offices, train with two and test in the third.
+\end{careful}
+
+\subsection{Where can I drive? Ask for the floor}
+
+From here to the end of the topic the robot uses masks. Before it reaches the table, it has to drive there. Two ideas of this chapter work together for this. Ask a network only one question: which pixels are floor? Then go up each column of the picture until the floor ends. The row of this place gives the distance, because the floor is a ruler. The row gives the distance $Z$ straight ahead. In a direction to the side the way is longer, $Z\sqrt{1+(u-c_x)^2/f^2}$, as a laser scanner measures it. The result is a fan of distances, like the data of a laser scanner (\figref{free}).
+
+\fig[.74]{topic5_free.jpg}{A camera as a laser scanner. Left: the floor (green) and the line where it ends. Right: the same as a fan of free space, seen from above. Compared with the exact way of the simulator a little above this line (eight rows), half of the distances along the rays are right to within 1.6\,cm, nine of ten to within 5.5\,cm. The mask of the floor comes from the simulator and is perfect. A real network makes mistakes: with a mask that ends only 5 rows too high, the way is typically 28\,cm too long.}{free}
+
+The robot does not need to know what stands there. A box, a cat, a sculpture: it is not floor, so the robot does not drive there. This question has no list of 80 names. The method fails for a stone in the colour of the floor and for a picture painted on the floor. It also tells nothing about the height of things: the floor under a table is free, but the robot may be taller than the table. The width of the robot has to be checked, too. And this view of the free space protects nobody: it is wrong whenever the mask is wrong. Where people are, a device that is made and checked for safety stops the robot (\seel{E3}).
+
+\subsection{What does a robot do with a mask?}
+
+The mask is a step on the way. The robot calculates something from it, and each job needs something else (\figref{jobs}).
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \textbf{Drive.} The mask of the floor gives the free way in each direction. For this job the labels can even come from a depth camera. This was done for robotic wheelchairs [\citeref{wang2019drivable}].
+\item \textbf{Pick up.} A suction cup needs a flat place that is larger than the cup. The white circle is the largest one that fits into the mask of the parcel. Zeng and others trained a network to mark good places for the cup directly [\citeref{zeng2018suction}].
+\item \textbf{Clean.} The box around a long stain is mostly clean floor. Here the stain fills 16\% of its box. A published cleaning robot therefore uses boxes for solid waste and masks for wet stains [\citeref{yun2022}].
+\item \textbf{Follow.} The middle line of a cable says where a gripper can take it [\citeref{caporali2022}].
+\item \textbf{Make a map.} People leave again, so their points must not become part of the map (lecture C4). A mask says which points to throw away [\citeref{bescos2018}]. Here these are 46 of 170.
+\end{itemize}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{topic5_mask_jobs.jpg}
+\caption{Five masks and what the robot calculates from them: free way, place for the suction cup, place to mop, middle line of a cable, points that must not enter the map. All masks come from the simulator and are perfect.}\label{f:C3_1:jobs}\end{figure}
+
+Ask first what the robot calculates. Then you know which mistakes matter. Two parcels of the same colour that become one mask are a disaster for the suction cup, because it lands on the gap. For driving around the heap it does not matter.
+
+\subsection{Do you need a mask at all?}
+
+Labels for masks are expensive. So start with the action, take the cheapest answer that is good enough, and change only if a test shows that it fails (\tabref{need}).
+
+\begin{tabbox}{The cheapest answer that is good enough.}{need}{P{50mm}P{24mm}L}
+\hd{The job} & \hd{Good enough} & \hd{Why}\\\midrule
+White parts on a black belt, always the same lamp & a threshold & Brightness separates them: one comparison for each pixel. No network, no training (\see{C0.2})\\
+Count the cups on a shelf & a box & One box for each cup is one number for each cup\\
+Do not touch the furniture & a distance & A depth camera or a laser measures it. The name does not matter\\
+Take the chair behind the plant & a mask & The box contains the plant too\\
+Stay away from a cable or a puddle & a mask & The chosen depth camera may miss flat things at this distance. Colour and shape still show them\\
+\end{tabbox}
+
+\subsection{Few names, and what a label costs}
+
+Before anybody labels a picture, write down for each name what the robot does. A name is useful if the robot \emph{acts differently} because of it, or if we have to \emph{count its mistakes separately}. Our robot drives around chairs, tables and walls in the same way, so three names are enough: \textbf{floor} (drive there), \textbf{cable} (go around it) and \textbf{something else} (go around it). The robot does the same for the cable and for something else. The cable has a name of its own because it is thin and flat, and a network misses it easily. We want to see these mistakes in the numbers, and give them more weight in the training.
+
+Where exactly does the floor end? Two people draw this border differently. So people who label use one more name: “I do not know” (\figref{names}). These pixels do not count in the training. The technical word is \term{void label}. When the robot drives, it must be stricter: a network always answers with one of its names, also for a thing that it has never seen. So everything that is not clearly floor is an obstacle.
+
+\fig[.80]{topic5_mask_names.png}{Left: the picture. Right: the names. Green is floor, orange is cable, grey is everything else. The yellow band means “I do not know”: the training leaves it out.}{names}
+
+What does a label cost? For the Cityscapes data people gave a name to every pixel of 5,000 street pictures. One picture took more than an hour and a half, with the check [\citeref{cordts2016}]. For COCO the outline of one thing took 79 seconds [\citeref{lin2014}]. With Segment Anything a large network proposes a mask and a person corrects it: 14 seconds [\citeref{kirillov2023}]. And people do not agree. When different people labelled the same 30 street pictures twice, 96\% of the pixels got the same name [\citeref{cordts2016}]. So some of the mistakes that we count can come from the labels.
+
+So there are four ways to pay less. Use few names. Let a large network propose the masks. Start from a network that has already learned from other pictures. Or take pictures from a simulator, where the labels are free, and test with real ones.
+
+\subsection{More pictures, or more rooms?}
+
+We taught a small network our three names. Then it had to find the floor in four rooms that it had never seen. Which training is best for that: (A) 5 pictures from 5 rooms, (B) 20 pictures from 8 rooms, (C) 80 pictures from 8 rooms, or (D) 320 pictures from one room (\figref{rooms})? Write down an order before you read on.
+
+\fig[.74]{topic5_mask_rooms.jpg}{Pictures for the training, from our own generator of rooms. Above: one room, seen from many places. Below: eight rooms with other floors, walls, furniture and light.}{rooms}
+
+\fig[.92]{topic5_mask_curves.pdf}{Each point is one training, and there are eight for each number of pictures. The lines go through the middle value. “Several rooms” are five rooms for 5 pictures, and eight rooms for more. Dashed: tested with other pictures of the same single room.}{curves}
+
+\figref{curves} shows the answer: C, B, A, D. The most work gave the worst result. In its own room the network from one room is excellent (0.97). In new rooms the middle value is 0.55, and 64 times as many pictures do not help. It depends on the room: the best single room gives 0.71, the worst one 0.00. With one picture from each of five rooms the network reaches 0.74, and with 20 pictures from eight rooms 0.85.
+
+Each training has a partner with the same random start in the other groups. In all eight pairs, B is better than D. If both ways were equally good, chance would do this in only 2 of 256 cases (\deeper{C3.G20}). Between B and C the difference is small, so their order is not sure.
+
+Look at the dashed line again. It is the test that many projects report, with pictures from the room of the training. It says that everything is fine.
+
+These are simulated rooms and a small network that starts from zero. A network that has already learned from millions of pictures may start higher. Whether it does has to be measured for your task. The advice can be tested on every robot: \emph{change the room before you take more pictures.} A few pictures of your own room help too. After five of them and five seconds of training, the IoU of the floor in our living room rose from 0.92 to 0.95 (middle values, better in all eight trainings). More about these trainings is in \deeper{C3.G20}.
+
+\subsection{How good is a mask? Count for each name}
+
+\fig[.80]{topic5_mask_count.png}{Truth and answer for a tiny picture of 40 squares. Three squares have the wrong name.}{count}
+
+Look at \figref{count}: 37 of 40 squares are right. That is 93\%, and it sounds good. Now count for each name alone, as for the boxes: the squares that have the name in both pictures, divided by all squares that have it in at least one of them. This is the \term{IoU of a name}\idx{IoU!of a mask}.
+\begin{equation}
+\text{IoU of a name}=\frac{\text{right}}{\text{right}+\text{missed}+\text{made up}}
+\end{equation}
+\begin{example}
+Floor: 23 squares are right, 1 is missed, 2 are made up. $23/26=0.88$.\\
+Cable: 2 squares are right, 2 are missed, 1 is made up. $2/5=0.40$.\\
+The rare name is the bad one, and the 93\% hide it.
+\end{example}
+Papers often give the average over all names, the \term{mean IoU}. For a robot, ask for the name that matters.
+
+Our network shows how far this can go. In the new rooms it gives the right name to 97\% of the pixels, and the IoU of the floor is 0.88 (middle values of eight trainings, 400 pictures). The IoU of the cable is 0.02. \figref{trap} shows one example, one training and one picture: the network has not found a single one of the 583 pixels of the cable. The reason is the training. It makes the \emph{average} mistake small, and the cable covers less than 1 of 100 pixels. If the network calls the whole cable “floor”, the average is still very good.
+
+\fig[.92]{topic5_mask_trap.png}{One example: 96\% of the pixels of this picture are right, and the cable is missing. The extension lead is 10\,mm thick. In this picture it is blue.}{trap}
+
+\subsection{What helps against a rare name?}
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Larger pictures.} At a distance of 1.5\,m the cable is 0.7 pixels wide in a picture with $160\times120$ pixels, and 1.4 pixels with $320\times240$.
+\item \textbf{Another loss.} The \term{loss} is the number that the training makes small (lecture D0). It can count a mistake at the cable three times. Or it can ask for the overlap of each name, whatever its size: the \term{overlap loss} (\deeper{C3.G20}).
+\item \textbf{More pictures with a cable.} The robot can collect them: keep each picture in which it got stuck.
+\end{enumerate}
+\tabref{rare} shows our measurement. Both changes help, and together they help most (\figref{help}). The overlap loss was better than the plain one in all eight pairs with the same random start, with small and with large pictures ($p=0.008$ each). In all these trainings 94 to 98\% of the pixels were right. This number hardly shows the progress. The larger picture costs time: 29\,ms instead of 7\,ms on one processor core of our laptop. The other loss costs nothing while the robot drives.
+
+\begin{tabbox}{IoU of the cable in four new rooms. Middle value of eight trainings, in brackets the smallest and the largest.}{rare}{LP{42mm}P{42mm}}
+ & \hd{Small picture} & \hd{Large picture}\\\midrule
+Every pixel counts the same & 0.02 \enspace(0.00 to 0.15) & 0.39 \enspace(0.00 to 0.47)\\
+A mistake at the cable counts 3 times & 0.32 \enspace(0.25 to 0.37) & 0.53 \enspace(0.50 to 0.56)\\
+With the overlap loss & 0.49 \enspace(0.46 to 0.53) & 0.72 \enspace(0.71 to 0.75)\\
+\end{tabbox}
+
+\fig[.66]{topic5_mask_help.png}{Four answers for the floor of \figref{trap}: one picture as an example, one training each. With a large picture and the overlap loss the cable is almost complete.}{help}
+
+\subsection{The number that counts: the free distance}
+
+The robot does not drive with an IoU. It drives with metres. So we took two of the networks, A from the first and B from the last row of \tabref{rare} (A with the small, B with the large picture), and calculated the free way in all 100 pictures of the living room. Both give the right name to 98\% of the pixels there. \figref{distance} shows one of the pictures.
+
+\fig[.80]{topic5_mask_distance.png}{One example: two networks look at the same room. The orange line above shows where they see the end of the floor. Below, seen from above: green is the free way with a perfect mask. Orange: the network says that the way is more than 20\,cm longer.}{distance}
+
+The free way is measured along each direction, 4\,m at most, in 53 directions for each picture. We count the directions in which the end of the floor can be seen well: 1,546 end at the cable and 2,338 at furniture or a wall. We leave out 953 directions that are free for 4\,m and more, and 463 in which the end lies at the lower edge of the picture, with fewer than three rows of floor below it.
+
+Where the cable lies in the way, network A says in 91\% of the directions that the way is more than 20\,cm longer than it is (middle value of eight trainings). The robot would drive over the cable. With network B this happens in 7\% of the directions. At furniture and walls the two are closer: too long in 7 and 4\%, too short by more than 20\,cm in 13\% for both. At the lower edge, about 1.1\,m in front of the camera, only 105 directions end at a cable. There A is wrong in 79\% and B in 15\%. So B is weaker close to the robot, and nearer than 1.1\,m this camera sees no floor at all.
+
+Count the two mistakes apart. A distance that is too long is dangerous. One that is too short costs time, because the robot stops for nothing. This is the question of the threshold again (\figref{found}).
+
+The best help for the cable is outside the robot. Keep cables out of the area where it drives. Where a cable has to cross the way, put it under a cable bridge that is made for this load [\citeref{hse_cables}]. A wheel that rolls over a bare cable can damage it.
+
+\subsection{From the mask to the action}
+
+Between the mask and the wheels there are four more questions.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \textbf{Metres.} A mask has no distance. The floor is the ruler, or a depth camera measures, and the robot takes the median of the distances inside the mask.
+\item \textbf{Time.} The robot drives on while the network calculates. At 1\,m/s, 29\,ms are 3\,cm. The camera needs time too. Use the place where the robot was when the picture was taken.
+\item \textbf{Flicker.} The network answers for every picture alone, so a pixel can change its name 20 times per second. A simple rule: the way is free only if three pictures in a row say so. “Something is there” counts at once.
+\item \textbf{Light.} \figref{light} shows the same room with less and less light. The computer multiplied the pixel values and added the noise of a camera. A real dark room has more noise. Over all 100 pictures of the living room the IoU of the floor falls from 0.91 to 0.90 (one half), 0.77 (one quarter) and 0.30 (one eighth; middle values of eight trainings). With one quarter of the light the network calls the yellow box “floor”. It does not say that it is too dark. The robot has to notice this itself, for example from the average brightness of the picture.
+\end{itemize}
+
+\fig[.98]{topic5_mask_light.png}{One example: the answer “floor” (green) with full light, one half, one quarter and one eighth of it. The IoU of the floor in these four pictures is 0.89, 0.91, 0.69 and 0.00. The pictures were made darker by the computer.}{light}
+
+\begin{careful}[A mask protects nobody]
+It can miss a cable, a leg or a person, and it does not tell you when it is wrong. In front of people a separate, tested safety function stops the robot (\seel{E3}). At a first test of your own, nobody is within reach of the robot.
+\end{careful}
+
+\begin{keyidea}
+A camera gives directions. Add one piece of knowledge to get metres, and find out what happens when this knowledge is wrong.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{find the charging station}{C3_1_find_the_dock}
+A small robot with one simple camera stands in a room (\figref{dock}). It has to park 30\,cm in front of marker 7, in the middle and straight. Next to the charging station stands a shelf with marker 3. The marker detector is written for you, in about 70 lines of plain Python.
+
+\textbf{Guess before you open the world:} the program calculates with a focal length of 200 pixels, and this number is only a guess. Will the robot stop too early or too late? Write it down, because the first run starts by itself. Then open \code{worlds/find_the_dock.wbt} in Webots. (If the simulation is paused, press play.) A control panel opens in your browser. Put it beside the Webots window.
+
+\fig[.62]{dock.png}{The exercise in Webots. The robot sees marker 7 on the green station. At the top: the picture of its camera, the outline that the program found, and the way of the robot from above.}{dock}
+
+\subsection{From pixels to metres in the program}
+
+The core of the program is one function. You know all its lines.
+\begin{lstlisting}
+from math import asin
+
+F = 200        # focal length in pixels: a guess
+TAG = 0.16     # black square of the marker, metres
+
+def where_is(tag):
+    forward = F * TAG / tag.height
+    left = (160 - tag.u) / F * forward
+    left_edge  = F * TAG / tag.height_left
+    right_edge = F * TAG / tag.height_right
+    sine = (left_edge - right_edge) / TAG
+    angle = asin(max(-1.0, min(1.0, sine)))
+    return forward, left, angle
+\end{lstlisting}
+The line with \code{forward} is \eqref{e:C3_1:size}. The line with \code{left} is the way back \eqref{e:C3_1:side}. It is positive to the left, because in the frame of a robot $y$ points to the left; column 160 is the middle of this camera. The last lines compare the two edges, as in \figref{edges}. Why \code{max} and \code{min}? Far away the edges are only about 15 pixels high. If one is measured as 15 and the other as 16 pixels, the sine comes out as $277\cdot(1/15-1/16)=1.15$. No angle has this sine, and \code{asin} would stop the program with an error. Such a value means that the measurement is too coarse for an angle.
+
+The delivered program does not park well. The value of \code{F} is only a guess, and the function with the angle is switched off. The camera has $320\times240$ pixels and an opening angle of $60^\circ$. Calculate the right \code{F} before you start. (Half of the picture belongs to half of the angle.)
+
+\subsection{The control panel}
+
+Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, the robot appears on the map, and every finished run becomes a line in a table (\figref{panel}). Under \textbf{Your own values} you can change six numbers yourself: \code{F}, \code{TAG}, \code{USE_ANGLE}, \code{DOCK}, \code{STOP_AT} and \code{LIGHT}. They also stand at the top of \code{controllers/dock/dock.py}. If you prefer the program, change them there, save the file and reset the simulation.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run. The violet point on the map is the place where the calculated marker stands. Below: the distance that the robot calculates, and the real one.}\label{f:C3_1:panel}\end{figure}
+
+\subsection{Six experiments}
+
+Write down your prediction for each line of \tabref{exp} before you run it, for number 1 before you open the world. Experiments 4 to 6 keep the changes of 2 and 3; the panel does this by itself. “Docked” means: 28 to 32\,cm away, less than 3\,cm beside the middle, turned by less than $5^\circ$, and in front of marker 7. Cover \tabref{res} until you have your own results.
+
+\begin{tabbox}{Six experiments. Predict first.}{exp}{P{44mm}P{40mm}L}
+\hd{Experiment} & \hd{Line in dock.py} & \hd{Think first}\\\midrule
+1\enspace As delivered & \codet{F = 200} & Does it stop too early or too late?\\
+2\enspace The right focal length & \codet{F = 277.1} & What gets better, and what does not?\\
+3\enspace Use the two edges & \codet{USE\_ANGLE = True} & The robot comes from the right side. Which edge \emph{looks} longer?\\
+4\enspace The wrong size & \codet{TAG = 0.24} & Where does the robot want to stop now?\\
+5\enspace The wrong marker & \codet{DOCK = 3} & How well will it park?\\
+6\enspace Less light & \codet{LIGHT = 0.4} & Does a black and white marker need light?\\
+\end{tabbox}
+
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a.}{res}{P{36mm}P{15mm}P{26mm}L}
+\hd{Experiment} & \hd{Distance} & \hd{Beside, turned} & \hd{What happened}\\\midrule
+1\enspace\codet{F = 200} & 43\,cm & 15\,cm, $16^\circ$ & stops too early\\
+2\enspace\codet{F = 277.1} & 31\,cm & 12\,cm, $16^\circ$ & right distance, but comes from the side\\
+3\enspace\codet{USE\_ANGLE = True} & 31\,cm & 2\,cm, $2^\circ$ & docked after 11\,s\\
+4\enspace\codet{TAG = 0.24} & 24\,cm & 2\,cm, $4^\circ$ & the upper edge of the marker leaves the picture\\
+5\enspace\codet{DOCK = 3} & 31\,cm & 2\,cm, $3^\circ$ & parks well, but at the shelf\\
+6\enspace\codet{LIGHT = 0.4} & – & – & never finds the marker\\
+\end{tabbox}
+
+The distance in \tabref{res} is measured from the camera to the marker in a straight line. “Beside” is the distance of the middle of the robot from the middle line of the marker. “Turned” is the angle between the viewing direction of the robot and the straight line to the wall. The program itself stops when its \emph{calculated} distance ahead is below 0.305\,m.
+
+\textbf{Experiments 1 and 2.} The right value is $F=160/\tan30^\circ=277.1$. With $F=200$ all distances come out too small. The robot calculates 0.305\,m when it is really $277/200\cdot0.305=0.42$\,m away, so it stops too early. The right $F$ repairs the distance. It does not repair the direction, because the robot still drives to the marker from the side.
+
+\textbf{Experiment 3.} The angle from the two edges says how the marker is turned. With it the robot knows where the middle line of the marker is. It steers to a point on this line that is always 30\,cm nearer to the marker than the robot itself. So it comes to the line first and then follows it. It does this only when it is nearer than 1.5\,m, because the angle is too uncertain from farther away. (At 1.5\,m the marker is 30 pixels high. With the 45 pixels of our rule only 1\,m would be left, too short to reach the line.) A single angle can still jump. So the program takes the middle one of the last nine, the median, and not their average. We also started this program from 13 other places, up to 1.1\,m beside the middle line. It docked from 12 of them.
+
+\textbf{Experiment 4.} The size of the white paper instead of the black square makes all distances 1.5 times too large. The robot now wants to go as near as 20\,cm. Its camera is 20\,cm above the floor, and the upper edge of the marker is at 32\,cm. From a distance of about 28\,cm on, this edge is above the picture ($277\cdot0.12/0.28=119$ of the 120 pixels above the middle). The robot drives a few centimetres further. The program still reads the number, but the black square is cut off, and its height comes out too small. At 25\,cm the robot calculates 40\,cm, which is 1.6 times too much. At 24\,cm the program can no longer read the marker. The robot stops, waits for 13 seconds and turns to search. After 40 seconds the run ends without docking. The table shows the place before the search.
+
+\textbf{Experiment 5.} One wrong digit, and the robot does the wrong thing with good accuracy. Accuracy says nothing about the goal.
+
+\textbf{Experiment 6.} You can see the marker, the program cannot. This detector uses \emph{one} limit between black and white for the whole picture. The bright sky above the wall pulls the limit up to 175, on a scale from 0 (black) to 255 (white). The white paper in the dim light has a brightness of 174, so it counts as black. (Both numbers belong to the first picture.) Better detectors compare each pixel with its neighbourhood, as in step 2 of \figref{steps}. The README of the exercise shows a simpler repair in one line: it calculates the limit from the lower part of the picture only, without the sky.
+
+The focal length and the size turn pixels into metres. If one of them is wrong, the robot stops in the wrong place. In the simulation the console tells you so, because the simulator knows the true distance. A real robot gets no such message.
+
+\begin{takehome}
+\home{C3.1}{A pixel is a direction. A second camera, the floor, a known size or a trained network adds the distance.}
+\home{C3.6}{Four corners of a printed square give the place and the angle. Near it is exact, far away the angle flips.}
+\home{C3.7}{Follow corners, let them vote, add up the movements. That is odometry with a camera. It drifts.}
+\home{C3.5}{A detector gives names, scores and boxes. You choose the threshold, add the distance, and test it on a bad day.}
+\home{C3.5}{Semantic segmentation gives every pixel a name. Count mistakes for each name, and test in rooms that were left out of training.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A picture is 640 pixels wide, $f=554$, the middle is at column 320. A cup is at column 500, 3\,m ahead. How far to the right is it?}{$(500-320)\cdot3/554=0.97$\,m to the right.}
+\question{The camera is 40\,cm above the floor and looks straight ahead (horizon at row 240, $f=554$). A shoe stands on the floor, its foot is in row 340. How far away is it?}{The foot is $340-240=100$ pixels under the horizon. The distance is $0.40\cdot554/100=2.2$\,m.}
+\question{A marker of 20\,cm is 50 pixels high ($f=554$). How far away is it? And if somebody printed it at 10\,cm without telling you?}{$554\cdot0.20/50=2.2$\,m. If the marker really has only 10\,cm, it is half as far away: 1.1\,m.}
+\question{Why does stereo find the painting but not the white wall next to it?}{On the wall every small window looks the same, so every shift fits. The painting has edges.}
+\question{A marker 5\,m away gives a different angle in every picture. Why? What can you do?}{The marker is small in the picture. Two directions, turned to the left or to the right, give almost the same corners, and the noise decides. Use the angle only near the marker, refuse an angle that jumps, or use two markers. The average of both answers is wrong for both.}
+\question{A door is 80 pixels wide and grows by 16 pixels per second. How long until the robot arrives?}{$80/16=5$ seconds.}
+\question{A detector finds 45 of 60 bottles and also marks 5 cups as bottles. How large are precision and recall?}{Precision: $45/(45+5)=90\%$. Recall: $45/60=75\%$.}
+\question{The same detector works on two robots. One mows a lawn and stops for hedgehogs, one picks tomatoes. On which one do you set the lower threshold?}{On the mower. Then it misses fewer hedgehogs and stops more often for nothing. For the tomatoes a wrong cut is worse than a missed fruit. But no threshold protects people. This needs a housing around the blades and devices that are made and checked for safety.}
+\question{A network for masks gives the right name to 99 of 100 pixels. A cable covers 1 of 100. Which number do you ask for, and where do you test?}{Ask for the IoU of the cable. If the network calls the whole cable “floor”, 99 of 100 pixels are still right. Test in rooms that were not in the training.}
+\question{Your robot has to count parcels on a belt. Then it has to pick them up with a suction cup. For which of the two jobs does it need masks?}{For counting a box for each parcel is enough. For the suction cup it needs the free flat place on one parcel, so a mask, or a measurement of the depth.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C3.G1}{Camera model, distortion and calibration}
+This section gives the complete model of a camera, the way to measure its numbers, and the code for a point cloud. The standard book on this subject is \citeref{hartley2004}.
+
+\subsection{From the world to the pixel}
+A point $X_w$ of the world becomes a pixel in four steps.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{World to camera:} $X=R\,X_w+t$. The turn $R$ and the shift $t$ are the \term{extrinsic} numbers of the camera. The axes of the camera are $x$ to the right, $y$ down, $z$ forward.
+\item \textbf{Divide by the depth:} $x=X/Z$, $y=Y/Z$. Here the distance is lost.
+\item \textbf{Bend.} Real lenses bend straight lines (\figref{distortion}). With $r^2=x^2+y^2$ the usual model is
+\begin{equation}
+\begin{aligned}
+x_d&=x\,(1+\ca{k_1}r^2+\ca{k_2}r^4)+2\ca{p_1}xy+\ca{p_2}(r^2+2x^2),\\
+y_d&=y\,(1+\ca{k_1}r^2+\ca{k_2}r^4)+\ca{p_1}(r^2+2y^2)+2\ca{p_2}xy .
+\end{aligned}
+\end{equation}
+The numbers $k_1$ and $k_2$ move a point along the radius, $p_1$ and $p_2$ also sideways.
+\item \textbf{Scale and shift:} $u=\ct{f_x}\,x_d+\ct{c_x}$ and $v=\ct{f_y}\,y_d+\ct{c_y}$. These four are the \term{intrinsic} numbers. They are often written as a matrix $K$. If the pixels are square, $f_x=f_y=f$.
+\end{enumerate}
+
+\fig[.74]{G1_distortion.jpg}{Left: a picture through a lens with $k_1=-0.30$, $k_2=0.09$. Right: corrected. In the corner of the picture the lens moves a point by 53 pixels, half way to the corner by 8.}{distortion}
+
+A negative $k_1$ gives the shape of a barrel, a positive one the shape of a cushion. The third step has no simple inverse, so programs solve it by repetition. For very wide lenses the model fits badly, because $X/Z$ goes to infinity at $90^\circ$ from the axis. Models for fisheye lenses work with the angle instead.
+
+\subsection{Calibration: turn the board}
+To measure the numbers, one shows the camera a checkerboard with known squares from many directions [\citeref{zhang2000}]. The program looks for the intrinsic numbers $K$, the lens errors $d$ and the pose of the board in every picture, so that the sum of the squared differences between seen and calculated corners is smallest:
+\begin{equation}
+\min_{K,\,d,\,R_i,\,t_i}\ \sum_i\sum_j\big\|\,\ca{u_{ij}}-\pi(K,d,\,R_iP_j+t_i)\big\|^2 .
+\end{equation}
+Here $i$ counts the pictures, $j$ the corners, and $\pi$ stands for steps 2 to 4 above. \tabref{calib} shows a simulation of our own. The last line is a warning. If the board is almost parallel to the chip of the camera in all pictures (in our test turned by up to $2^\circ$ around each of its two axes, together at most $2.7^\circ$), the focal length is typically wrong by 136 pixels, and the reprojection error is as small as before. The reason: twice the distance and twice the focal length give the same picture. Only a tilted board separates the two. So a small reprojection error does not prove a good calibration.
+
+\begin{tabbox}{Calibration in a simulation: $f=554$, a board with $9\times6$ corners and squares of 25\,mm, noise of 0.2 pixels. Typical error (root mean square) of 40 repetitions. “Tilted”: turned at random by up to $40^\circ$ around each of its two axes, together typically $32^\circ$ and at most $56^\circ$.}{calib}{LP{34mm}P{34mm}}
+\hd{Pictures of the board} & \hd{Typical error of $f$} & \hd{Reprojection error}\\\midrule
+3, tilted & 11.4 pixels & 0.27 pixels\\
+5, tilted & 2.2 pixels & 0.27 pixels\\
+10, tilted & 1.4 pixels & 0.27 pixels\\
+20, tilted & 0.9 pixels & 0.27 pixels\\
+20, almost parallel & \ca{136 pixels} & 0.27 pixels\\
+\end{tabbox}
+
+In practice take 15 to 30 pictures, tilt the board in different directions up to about $40^\circ$, fill the corners of the picture too, fix the focus, and use a board that is really flat. Then check with pictures that the program has not used. Two cameras of a stereo pair are calibrated together. Afterwards both pictures are transformed so that partners lie in the same row. This step is called \term{rectification}.
+
+\subsection{From a depth picture to a point cloud}
+Turn step 4 around, and every pixel $(u,v)$ with the depth $Z$ becomes a point:
+\begin{equation}\label{e:C3_1:back}
+X=\frac{(\ca{u}-c_x)\,\cs{Z}}{f},\qquad Y=\frac{(\ca{v}-c_y)\,\cs{Z}}{f}.
+\end{equation}
+\begin{lstlisting}
+import numpy as np
+
+f, cx, cy = 554.0, 319.5, 239.5
+v, u = np.mgrid[0:480, 0:640]      # row, column
+
+X = (u - cx) * Z / f               # Z in metres
+Y = (v - cy) * Z / f
+points = np.stack([X, Y, Z], axis=-1)
+points = points[Z > 0]             # N x 3
+\end{lstlisting}
+Correct the lens errors of the picture first. Remove the pixels without an answer ($Z=0$), otherwise they all land in the lens. The middle is 319.5, because the columns have the numbers 0 to 639. The main text uses 320; this changes $X$ by 1\,mm at 1\,m. If your sensor gives the length of the ray instead of $Z$, divide it by $\sqrt{x^2+y^2+1}$ first. A frequent mistake is to swap row and column. Then the cloud lies on its side.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G2}{Gradients, corners and tracking}
+How does a program find corners, and how does it follow them without trying all places? One matrix answers both questions.
+
+\subsection{Two eigenvalues}
+The \term{gradient} says how fast the brightness changes to the right, $I_x$, and down, $I_y$. Take the mean of its products over the $n$ pixels of a small window:
+\begin{equation}
+M=\frac1n\sum_{\text{window}}\begin{pmatrix}I_x^2&I_xI_y\\I_xI_y&I_y^2\end{pmatrix}.
+\end{equation}
+Shift the window by a small $d$, and the brightness changes by about $d\Tr M d$ (the mean of the squared differences). So the eigenvalues $\lambda_1\ge\lambda_2$ of $M$ say how strongly the window changes in its two main directions. \citeref{harris1988} combine them in one number, without calculating them:
+\begin{equation}
+R=\det M-k\,(\operatorname{tr}M)^2=\lambda_1\lambda_2-k\,(\lambda_1+\lambda_2)^2 ,\qquad k\approx0.05 .
+\end{equation}
+\citeref{shi1994} take the smaller eigenvalue $\lambda_2$ itself. For the three patches of \figref{corner} we get, in units of $10^{-4}$ (brightness from 0 to 1, windows of $23\times23$ pixels): wall $(0.06,\,0.06)$, edge $(221,\,0.4)$, corner $(142,\,123)$. For the edge $R$ is negative, for the corner it is clearly positive (\figref{eigen}). Many programs take the sum instead of the mean. Then all eigenvalues are $n$ times larger, and a limit has to be changed with them.
+
+\fig[.60]{G2_corner.png}{The three patches of \figref{corner} with their two eigenvalues, and the limits of the two methods.}{eigen}
+
+A corner in this sense is found again after a turn of the picture. After a strong change of the size it is not, because a round corner looks straight from near. SIFT therefore searches in many sizes.
+
+\subsection{Lucas and Kanade}
+Assume that a point keeps its brightness and that its movement $\ca d$ is small. Then the change from one picture to the next, $I_t$, follows from the gradient: $I_xd_x+I_yd_y+I_t=0$. This is one equation with two unknowns, and it is the aperture problem as a formula. All pixels of a window together give a least squares problem with the solution [\citeref{lucas1981}]
+\begin{equation}
+M\,\ca{d}=-\frac1n\sum_{\text{window}}\begin{pmatrix}I_x\\I_y\end{pmatrix}I_t .
+\end{equation}
+The matrix is the same $M$. If one of its eigenvalues is small, $d$ is uncertain in this direction. This is the reason why Shi and Tomasi look at the smaller one: a good point is one that can be tracked well.
+
+The assumption “small” is the weak place. For larger movements one starts with a small version of the picture, in which the movement is small too, and refines the answer in larger versions. This is a \term{pyramid}. \figref{track} shows our measurement with 250 corners of the room. With one size only 42\% of the points survive a movement of 16 pixels. With four sizes all of them do, and at 32 pixels it is still 96\%. A useful check is to track forwards and back again: a point that does not return to its start is thrown away. Newer networks give a movement for every pixel. RAFT [\citeref{teed2020}] compares all pixels of two pictures with each other in a coarse version and refines the answer in many small steps.
+
+\fig[.66]{G2_track.png}{Points that are found again to within one pixel, for a known movement of the picture. Window of $21\times21$ pixels.}{track}
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G3}{Descriptors and matching}
+A description of a point should stay the same when the light, the size or the direction changes, and it should still be different for every point. These two wishes work against each other.
+
+\subsection{Three generations}
+\textbf{SIFT} [\citeref{lowe2004}] divides the neighbourhood of a point into $4\times4$ fields and counts in each field how often the gradient points into each of 8 directions: 128 numbers. The neighbourhood is turned to its main direction and scaled to the size of the point first. \textbf{ORB} [\citeref{rublee2011}] asks 256 questions of the form “is this pixel brighter than that one?”. The answer has 32 bytes, and two of them are compared by counting different bits. On one core of our laptop ORB needs 3.4\,ms for a picture of $800\times560$ pixels with at most 700 points, SIFT 28\,ms. In \textbf{SuperPoint} [\citeref{detone2018}] a network finds the points and writes 256 numbers for each. \textbf{SuperGlue} [\citeref{sarlin2020}] and \textbf{LightGlue} [\citeref{lindenberger2023}] go one step further. They look at all points of both pictures together and decide which ones belong together. They are made for hard cases, such as large changes of the view, and they need a graphics card to be fast. We did not measure them.
+
+\subsection{The ratio test}
+For each point, find the nearest \emph{and the second nearest} description in the other picture. If both are about equally near, the pair is unclear, and the program refuses it. Lowe accepts a pair if the nearest distance is less than 0.8 times the second one. \tabref{ratio} shows what this does for our two pictures. A pair counts as right if it is within 4 pixels of the true place.
+
+\begin{tabbox}{Number of pairs and share of right ones for different limits of the ratio test.}{ratio}{LP{42mm}P{42mm}}
+\hd{Limit} & \hd{SIFT: pairs, right} & \hd{ORB: pairs, right}\\\midrule
+No limit, both ways & 198, 34\% & 226, 62\%\\
+0.8 & 139, 39\% & 151, 85\%\\
+0.7 & 91, 53\% & 103, 94\%\\
+0.6 & 68, 62\% & 73, 96\%\\
+\end{tabbox}
+
+“Both ways” is the rule of the main text: each point must be the best partner of the other. In our room ORB does better than SIFT. Do not generalise from two pictures; test on your own. A lower limit gives a larger share of right pairs, but right pairs are lost too: with SIFT 54 of them are left at 0.8 and 42 at 0.6.
+
+\begin{lstlisting}
+# for ORB: cv2.BFMatcher(cv2.NORM_HAMMING)
+near = cv2.BFMatcher().knnMatch(list_a, list_b, k=2)
+good = [a for a, b in near if a.distance < 0.8 * b.distance]
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G4}{Two pictures: epipolar geometry and homography}
+\subsection{A point becomes a line}
+A pixel in the first picture is a ray. The second camera sees this ray as a line, the \term{epipolar line} (\figref{epipolar}). The partner of the pixel must lie on this line, whenever the two cameras stand at different places. If they stand side by side, look in the same direction, have the same focal length and have their rows aligned, all these lines are rows. This is why the search in \figref{search} goes along one row.
+
+\fig[.80]{G4_epipolar.jpg}{Four points in the left picture, and the lines on which their partners in the right picture must lie. The lines were calculated with the true positions of the cameras.}{epipolar}
+
+Let the second camera see $X'=RX+t$. The three vectors $RX$, $X'$ and $t$ lie in one plane, so $X'^{\mathsf T}(t\times RX)=0$. Write the cross product as a matrix $[t]_\times$ and divide by the two depths. With the directions $\tilde x=(x,y,1)\Tr$ and $\tilde x'$ this becomes
+\begin{equation}
+\tilde x'^{\mathsf T}E\,\tilde x=0,\qquad E=[t]_\times R .
+\end{equation}
+This is the \term{essential matrix} [\citeref{longuet1981}]. With pixels instead of directions one uses the \term{fundamental matrix} $F=K'^{-\mathsf T}E\,K^{-1}$. The matrix $E$ has five free numbers, three for the turn and two for the direction of $t$. The length of $t$ is not among them. All epipolar lines meet in one point, the \term{epipole}: the picture of the first camera in the second one. When a camera drives forward, it is the point from which everything flows away.
+
+\subsection{From pairs of points to the movement}
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item Take 5 pairs [\citeref{nister2004}] or 8 pairs and calculate $E$. The method with 8 pairs is linear and easy to program, but the pixels must be shifted and scaled first [\citeref{hartley1997}].
+\item Let the other pairs vote with their distance to the epipolar lines (RANSAC).
+\item $E$ allows four pairs of $R$ and $t$. Take the one with the most points in front of both cameras.
+\end{enumerate}
+In our two pictures the camera moved by 1.15\,m and turned by $14.9^\circ$. The five-point method finds 82 of 198 pairs that agree (with a limit of 1 pixel), and 78 of these 82 lie in front of both cameras. Some wrong pairs agree by accident. Its turn is wrong by $0.6^\circ$ and the direction of $t$ by $2.6^\circ$. The 76 pairs of the main text come from another vote. It looks for the fundamental matrix, with a limit of 1.5 pixels, and does not use the focal length. The movement from those 76 pairs is worse: $1.0^\circ$ for the turn and $5.9^\circ$ for the direction of $t$.
+
+Here $t$ is the place of the first camera in the frame of the second one, because $X'=RX+t$. Seen from the first camera, the second one stands at $-R\Tr t$. The error of this direction also contains the error of $R$. In our pictures the two partly cancel, and it is $2.1^\circ$ instead of $2.6^\circ$. Some cases are impossible. The length of $t$ is always unknown. If the camera only turns, $t=0$ and $E$ is zero. Then there are no epipolar lines: every pixel has exactly one partner, and the homography below gives it. If all points lie on one plane, the eight-point method fails.
+\begin{lstlisting}
+E, vote = cv2.findEssentialMat(a, b, K, cv2.RANSAC, 0.999, 1.0)
+n, R, t, front = cv2.recoverPose(E, a, b, K, mask=vote.copy())
+# the length of t is 1; n: points that agree and lie in front of both
+\end{lstlisting}
+
+\subsection{Two rays give a point: triangulation}
+Once $R$ and $t$ are known, every pair of pixels gives a point in space (\figref{triangle}). In the first camera the point is $X=Z\tilde x$, in the second one $X'=Z\,R\tilde x+t$. Let $r_1$, $r_2$, $r_3$ be the rows of $R$. The first direction in the second camera is the first number of $X'$ divided by the third one:
+\[ x'=\frac{Z\,r_1\tilde x+t_x}{Z\,r_3\tilde x+t_z}\qquad\Longrightarrow\qquad \cs Z=\frac{t_x-\ca{x'}\,t_z}{\ca{x'}\,r_3\tilde x-r_1\tilde x} . \]
+For two parallel cameras $R$ is the identity and $t=(-b,0,0)$. Then $Z=b/(x-x')$. This is the stereo formula $fb/d$ again.
+
+The formula fails if the lower part of the fraction is almost zero. This happens when the second camera stands exactly above the first one: then the column does not change with the distance, and the fraction is $0/0$. In this case use the row of the pixel, $Z=(t_y-y't_z)/(y'\,r_3\tilde x-r_2\tilde x)$.
+
+\fig[.60]{G4_triangle.png}{Two rays from above, for one point on the floor of the room.}{triangle}
+
+\begin{example}
+A point has the pixel $(343,\,395)$ in the first picture and $(394.4,\,403.4)$ in the second one. Both pictures have $800\times560$ pixels, $f=505$ and the middle $(399.5,\,279.5)$. So $\tilde x=(-0.112,\,0.229,\,1)$ and $x'=-0.0101$. The movement is $t=(1.090,\,-0.080,\,-0.343)$\,m, and the rows of the turn are $r_1=(0.966,\,0,\,-0.257)$ and $r_3=(0.257,\,0,\,0.966)$. Then
+\[ Z=\frac{1.090-0.0101\cdot0.343}{-0.0101\cdot0.9372+0.3652}=3.05\text{\,m}. \]
+The simulator says 3.05\,m. The row of the same pixel gives 3.09\,m. The camera moved mostly to the side, so here the column is the better choice.
+\end{example}
+
+The formula uses only the column of the second pixel. Programs use both and take the point that fits best (\code{cv2.triangulatePoints}). Check every point: $Z$ must be positive for both cameras, the point must fall on both pixels again, and the angle between the two rays must not be too small. Of our 78 pairs one does not pass the second check with the true movement, because its point falls 1.3 pixels beside. For the other 77 the middle value of the angle is $12^\circ$. With the true movement the typical error of their depth is 1.4\,cm. With the movement from the five-point method (and the true length of $t$) it is 12.3\,cm for the same 77 pairs. So the error of the movement matters more here than the error of the pixels.
+
+\subsection{Homography: a plane in two pictures}
+If all points lie on one plane, every pixel has \emph{one} partner instead of a line. Let the plane be $n\Tr X=d$ in the frame of the first camera, where $n$ has the length 1 and $d$ is the distance of the plane. Then $1=n\Tr X/d$, and $X'=RX+t=(R+t\,n\Tr/d)X$. In pixels this is a $3\times3$ matrix, the \term{homography}
+\begin{equation}
+H=K'\Big(R+\frac{t\,n\Tr}{d}\Big)K^{-1},
+\end{equation}
+which is known up to a factor. It has 8 free numbers, and each point gives 2, so four points are enough if no three of them lie on one line. The formula also holds without a plane if the camera only turns ($t=0$). It turns a picture of a flat thing to the front (\figref{homography}), joins pictures to a panorama, shows a floor from above, and reads the bits of a marker.
+
+\fig[.74]{G4_homography.jpg}{A painting seen from the side, and the same pixels after a homography from its four corners.}{homography}
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G5}{Stereo: error and matching}
+\subsection{The error grows with the square}
+How far apart should two cameras be? Differentiate $Z=fb/d$. An error $\ca{\delta d}$ of the shift gives
+\begin{equation}
+|\cs{\delta Z}|\approx\frac{Z^2}{f\,b}\;|\ca{\delta d}| .
+\end{equation}
+The two errors have opposite signs: if the shift is too large, the distance is too small. Twice as far means four times the error. With $f=554$, $b=0.12$\,m and an error of 0.25 pixels it is 4\,mm at 1\,m, 15\,mm at 2\,m and 60\,mm at 4\,m. A larger $b$ makes the error smaller, but the cameras then lose near things, because their shift becomes larger than the search range. With a range of 128 pixels the nearest distance is 0.52\,m for $b=0.12$\,m and 2.2\,m for $b=0.5$\,m.
+
+\fig[.72]{G5_error.png}{Two cameras from above, with noise of 0.25 pixels in each of them. The orange points are calculated places of the same true point.}{stereoerror}
+
+The calculated points form a long thin ellipse along the viewing direction (\figref{stereoerror}). In this figure both cameras have noise, so the error of the shift is $0.25\sqrt2=0.35$ pixels, and the spread is 2\,cm at 2\,m and 9\,cm at 4\,m. If you give such points to a filter (\seel{C3_2}), use the full ellipse and not a ball [\citeref{matthies1987}].
+
+\subsection{From windows to networks}
+Stereo programs have four steps [\citeref{scharstein2002}]: calculate how different two windows are for every shift, sum up this cost over a neighbourhood, choose a shift for each pixel, then refine and check. \tabref{matching} shows what the steps bring in our room.
+
+\begin{tabbox}{The steps of a stereo program, measured on the pair of \figref{stereo} with the same program (SGBM of OpenCV) three times. “Right” means within one pixel. “Usable” is the product of the two shares. A shift of 1 pixel or less, more than 77\,m, counts as no answer. Only columns from 96 on are counted, because the right camera does not see the left border. So the last line differs a little from the 42\%, 61\% and 25\% of the main text.}{matching}{LP{25mm}P{25mm}P{20mm}}
+\hd{Method} & \hd{Pixels with an answer} & \hd{Answers that are right} & \hd{Usable}\\\midrule
+Windows only: the best shift for each pixel alone & 99\% & 18\% & 17\%\\
+And smoothness: neighbours should have similar shifts & 99\% & 36\% & 35\%\\
+And checks: both directions agree, the best place is clear & 46\% & 61\% & 28\%\\
+\end{tabbox}
+
+The smoothness of \citeref{hirschmuller2008} adds a penalty when neighbours have different shifts. It carries answers from the edges into empty areas. The checks remove doubtful answers. (A trap in OpenCV: a limit of $-1$ for the check in both directions does not switch it off. The program changes it to 1. We used a limit of 1,000.) Networks do the same steps with learned parts. GC-Net [\citeref{kendall2017}] calculates a learned cost for every pixel and every shift and reads the result from it as a weighted average. RAFT-Stereo [\citeref{lipson2021}] refines the shift in many small steps. FoundationStereo [\citeref{wen2025}] was trained on a very large simulated collection and aims at new scenes without extra training.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G6}{Pose from points, and the second answer}
+\subsection{Least squares and a first guess}
+“Guess, compare, move” is a least squares problem. $P_i$ are known points on the object, $\ca{u_i}$ the pixels where they are seen, and $\pi$ divides by the depth:
+\begin{equation}
+\min_{R,\,t}\ \sum_i\big\|\,\ca{u_i}-\pi\big(K(R\,P_i+t)\big)\big\|^2 .
+\end{equation}
+The solvers have the names Gauss-Newton and Levenberg-Marquardt. They use the derivatives and change $R$ by three small angles in each step, so that it stays a rotation (\deeper{A2.G2}). The inverse of $J\Tr J$ ($J$: the derivatives of all pixels by the six numbers), times the variance of the corners, tells how uncertain the pose is. This holds for small errors that are independent and equally large, and it describes only the surroundings of one answer. It says nothing about the second answer of the next section.
+
+The first guess comes from a direct method. \textbf{P3P} needs three points and gives up to four answers, a fourth point decides [\citeref{gao2003}]. It is used inside RANSAC. \textbf{EPnP} is fast for many points [\citeref{lepetit2009}]. \textbf{IPPE} is made for flat objects and returns both possible answers [\citeref{collins2014}].
+
+\subsection{Two valleys}
+Take our 16\,cm marker, turned by $25^\circ$, and draw how badly the corners fit if we assume another angle (\figref{valleys}). The error in this figure is the mean distance of the four corners from their right places. (The function of OpenCV in the program below gives another number, the root mean square of the eight coordinates, which is smaller.) At 4\,m there is a second valley at $-25^\circ$, with an error of only 0.2 pixels. Noise of this size decides which valley is deeper. At 1\,m the second valley has 2.7 pixels, and there is no danger. \citeref{schweighofer2006} describe this effect.
+
+\fig[.68]{G6_two_valleys.png}{The mean error of the four corners for every assumed angle. The true angle is $25^\circ$. The place was fitted again for each angle.}{valleys}
+
+There are three ways to deal with it. Compare the two errors, and do not use the angle if they are similar. Choose the answer that fits the last pictures. Or add knowledge, for example a second marker or a robot that stands on a flat floor.
+
+\subsection{How many tries does RANSAC need?}
+Let $w$ be the share of good pairs and $n$ the number of points per try. A try contains only good points with the chance $w^n$. All $N$ tries fail with the chance $(1-w^n)^N$. Set this to $1-p$:
+\begin{equation}
+N=\left\lceil\frac{\ln(1-p)}{\ln(1-w^{\,n})}\right\rceil ,
+\end{equation}
+where the brackets mean: round up. (The chance $w^n$ is exact only if there are many pairs.)
+
+\begin{tabbox}{Tries for a safety of $p=99\%$.}{tries}{LP{26mm}P{26mm}P{26mm}P{30mm}}
+\hd{Good pairs} & \hd{$n=2$ (line)} & \hd{$n=3$ (P3P)} & \hd{$n=5$ ($E$)} & \hd{$n=8$ ($F$)}\\\midrule
+70\% & 7 & 11 & 26 & 78\\
+50\% & 17 & 35 & 146 & 1,177\\
+30\% & 49 & 169 & 1,893 & 70,188\\
+\end{tabbox}
+\tabref{tries} explains why methods with few points are popular. In practice take more tries than the formula says, because with noise not every try with only good points gives a good answer. The share $w$ is not known before. Programs start with a pessimistic value and correct it whenever they find a better answer.
+
+\subsection{The pose of a marker in code}
+This program works with the pictures of a webcam and a printed marker. Put your own calibration into \code{K}.
+\begin{lstlisting}
+import cv2, numpy as np
+
+K = np.array([[554, 0, 320], [0, 554, 240], [0, 0, 1.0]])
+S = 0.16                                      # black edge in metres
+square = np.float32([[-S, S, 0], [S, S, 0], [S, -S, 0], [-S, -S, 0]]) / 2
+
+rules = cv2.aruco.DetectorParameters()
+rules.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+marks = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+finder = cv2.aruco.ArucoDetector(marks, rules)
+
+picture = cv2.imread('marker.png')            # or a picture of the webcam
+corners, numbers, _ = finder.detectMarkers(picture)
+if numbers is not None:                       # None: no marker found
+    for four, n in zip(corners, numbers.ravel()):
+        k, turns, places, errors = cv2.solvePnPGeneric(
+            square, four, K, None, flags=cv2.SOLVEPNP_IPPE_SQUARE)
+        if k > 0:                             # number of answers
+            print(n, places[0].ravel().round(3), errors.ravel().round(2))
+\end{lstlisting}
+For our test picture it prints \code{7 [ 0.1  -0.051  1.002] [0.03 1.63]}. The marker was at $(0.10,\,-0.05,\,1.00)$\,m, in the camera frame with $y$ down. The last two numbers are the errors of both answers in pixels. Here the first one is clearly better. The function comes from OpenCV [\citeref{opencv_aruco}].
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G7}{Motion field, time to contact, drift}
+\subsection{The flow of a moving camera}
+The camera moves with the velocity $v$ and turns with $\omega$, both in its own frame ($x$ right, $y$ down, $z$ forward), and the world stands still. A point then moves in the camera frame with $\dot X=-v-\omega\times X$. Differentiate $x=X/Z$ and $y=Y/Z$, and insert this [\citeref{longuet1980}]:
+\begin{equation}
+\begin{aligned}
+\dot x&=\cs{\frac{-v_x+x\,v_z}{Z}}+\ct{xy\,\omega_x-(1+x^2)\,\omega_y+y\,\omega_z},\\[2mm]
+\dot y&=\cs{\frac{-v_y+y\,v_z}{Z}}+\ct{(1+y^2)\,\omega_x-xy\,\omega_y-x\,\omega_z}.
+\end{aligned}
+\end{equation}
+Multiply by $f$ to get pixels per second. The first part comes from the movement and is divided by the depth: near points are faster. The second part comes from the turn and does not contain $Z$. It depends on the place $(x,y)$ in the picture, but not on the distance. A gyroscope can measure the turn; subtract its part. If the direction of $v$ is known, the rest shows the relative depth. Speed and depth appear only as $v/Z$: twice the speed in a room twice as large gives the same flow. The first part is zero at $x=v_x/v_z$, $y=v_y/v_z$. This is the point from which everything flows away. Close to it the flow is almost zero for near and far things, so it says little about the depth there.
+
+\subsection{Time to contact}
+A flat thing of the width $W$ at the distance $Z$ has the width $w=fW/Z$ in the picture. The camera drives towards it with the speed $v$, so $\dot w=fWv/Z^2=wv/Z$. Divide:
+\begin{equation}
+\frac{w}{\dot w}=\cs{\frac{Z}{v}} .
+\end{equation}
+The focal length, the width and one factor $Z$ cancel. The result is the time until the \emph{lens} touches the thing. Subtract the distance from the lens to the bumper, divided by the speed. If the robot brakes, the true time is longer. The difficulty is the noise. At 3\,m and 0.5\,m/s a box of 60\,cm grows by only 0.6 pixels per picture, so one has to average over several pictures.
+
+\subsection{Drift: small angles are the worst}
+Let every step of an odometry have a small random error of its length and of its angle. We simulated 2,000 straight drives in steps of 5\,cm, with errors of 1\,mm and $0.1^\circ$ per step (\figref{drift}). After 100\,m the lengths have caused an error of 4.4\,cm. The angles have caused an error of 4.6\,m to the side. The first grows with the square root of the way. The second grows with the way to the power of 1.5, because one wrong direction carries all later steps with it.
+
+\fig[.62]{G7_drift.pdf}{Typical error (one standard deviation) of 2,000 simulated drives straight ahead.}{drift}
+
+So get the direction from somewhere else: a gyroscope, the sun, a long wall or a known marker. Programs also reduce the number of steps. They compare each picture with a \term{keyframe}, an older picture that they keep as long as enough of its points are visible.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G8}{How detectors are trained}
+\subsection{Which field learns what?}
+In YOLOX [\citeref{ge2021}] each of the 8,400 fields gives 85 numbers: 4 for the box, 1 for “something is here” and 80 for the names. The score of a box is the product of the last two kinds. In training every marked thing needs fields that are responsible for it. YOLOX takes the few fields near the thing whose guesses already fit best. Their number is the sum of the ten best IoU values, cut to a whole number, and at least one. If two things want the same field, the better fit gets it. Only these fields learn the box and the name. All other fields learn “nothing here”. The \term{loss}, the number that the training makes smaller, is
+\begin{equation}
+L=\frac{1}{\max(1,N)}\Big(\cs{5}\sum_{\text{responsible}}L_{\text{IoU}}+\sum_{\text{responsible}}L_{\text{class}}+\sum_{\text{all}}L_{\text{object}}\Big),
+\end{equation}
+where $N$ is the number of responsible fields in all pictures of one training step. The 1 is needed for a step that shows only empty pictures. This is the form in the public code [\citeref{yolox_github}]; $L_{\text{IoU}}=1-\text{IoU}^2$, and the other two are cross-entropies. From epoch 285 of 300 on, that is in the last 16 epochs, the code adds the sum of the absolute differences of the four box numbers.
+
+A picture may contain ten things and 8,400 fields, so “nothing” is far more common than “something”. \emph{Focal loss} [\citeref{lin2020}] gives a small weight to guesses that are already right. Another problem is the box: if two boxes do not touch, their IoU is zero and shows no direction for improvement. The \emph{generalised} IoU [\citeref{rezatofighi2019}] repairs this. Other families of detectors work differently. Faster R-CNN [\citeref{ren2017}] first proposes regions and then names them. DETR [\citeref{carion2020}] gives a fixed number of answers and matches each true box to exactly one of them, so it needs no clean-up.
+
+\subsection{Invented pictures}
+In every round the program changes the pictures and their boxes together: mirrored, darker, cut out, turned a little (\figref{augment}). This is \term{augmentation}. YOLOX also joins four photos into one (\emph{mosaic}) and lays two on top of each other (\emph{mixup}). It is a cheap way to more variety. Include every change that your robot will meet, and none that it cannot meet. Mirroring is harmful for text, and changed colours are harmful if the colour is the information, as with ripe tomatoes.
+
+\fig[.70]{G8_augment.jpg}{One picture and three invented ones. The label has to move with the cup.}{augment}
+
+The standard settings of YOLOX turn a picture by at most $10^\circ$. This is a likely reason why our detector found 0 of 150 things upside down. We did not train it again to prove this.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G9}{How detectors are measured}
+\subsection{Precision and recall for all thresholds}
+Let $TP$ be the number of things that were found, $FP$ the boxes that were made up, and $FN$ the things that were missed. Then precision is $TP/(TP+FP)$ and recall is $TP/(TP+FN)$. Sort all boxes by their score and lower the threshold step by step. Each step gives one point of a curve (\figref{ap}). The \term{average precision}, AP, is the average height of this curve for one kind of thing. For a recall $r$ that the detector never reaches, the height is zero:
+\begin{equation}
+AP=\frac{1}{101}\sum_{r\in\{0,\,0.01,\dots,1\}}\max_{r^*\ge r}\,p(r^*) .
+\end{equation}
+The \term{mAP} is the mean over all kinds of things. AP50 counts a box as right from an IoU of 0.5 on. This limit comes from the PASCAL VOC tests [\citeref{everingham2010}], where the IoU had to be more than 0.5. The evaluation program of COCO [\citeref{cocoapi_eval}] averages over ten limits, 0.5, 0.55 and so on up to 0.95, which rewards exact boxes.
+
+\fig[.68]{G9_curves.png}{Precision against recall for our three networks, for 40 pictures of the room. The numbers are the mean over chair, table and plant.}{ap}
+
+On our 40 pictures the large network has AP50 = 81 and AP = 61, the medium one 71 and 50, the small one 70 and 45. So the two smaller ones are almost equal in AP50, but the medium one places its boxes better. AP knows neither your threshold nor your costs. A detector with a lower AP can be better at the point of the curve where you work.
+
+\subsection{How much can you trust a small test?}
+Our recall is $107/150=71\%$. How much would it change with other pictures? Draw 40 pictures from the 40 at random, with repetitions, calculate the recall again, and do this 5,000 times. This method is called \term{bootstrap}. In 95\% of the repetitions the recall lies between 64\% and 78\%. So a difference of five points between two networks can be chance. Compare them on the same pictures, and look at the difference for each picture. Draw whole pictures and not single things, because the things in one picture are not independent.
+
+With every result report the number of pictures and things, the threshold, the limit of the IoU, and how the pictures were split. For a robot other numbers are often better: cups grasped, wrong stops per kilometre.
+
+\subsection{Is the score a probability?}
+\begin{tabbox}{Boxes of the large network in our test, in groups of their score.}{scores}{LP{24mm}P{28mm}P{28mm}}
+\hd{Score} & \hd{Boxes} & \hd{Mean score} & \hd{Really right}\\\midrule
+0.1 to 0.3 & 40 & 0.18 & 30\%\\
+0.3 to 0.5 & 27 & 0.42 & 74\%\\
+0.5 to 0.7 & 31 & 0.61 & 97\%\\
+0.7 to 0.9 & 43 & 0.83 & 100\%\\
+above 0.9 & 14 & 0.91 & 100\%\\
+\end{tabbox}
+In \tabref{scores} boxes with a score around 0.42 were right in 74\% of the cases, more often than the score says. The groups are small, so these shares are only rough. Many networks for classification show the opposite: their scores are higher than the share of right answers [\citeref{guo2017}]. One can correct the scores with extra pictures that are used neither for the training nor for the test, for example by dividing the last values of the network by one fitted number (\emph{temperature scaling}). In YOLOX the score is a product of two values, so this can change the order of the boxes and with it the clean-up and the AP. Measure again afterwards.
+
+If $p$ is a real probability, there is a formula for the best threshold. Reporting a thing costs $C_{\text{false alarm}}(1-p)$ on average, and not reporting it costs $C_{\text{miss}}\,p$. So report it if
+\begin{equation}
+p>\frac{\ca{C_{\text{false alarm}}}}{\ca{C_{\text{false alarm}}}+C_{\text{miss}}} .
+\end{equation}
+For a mower for which a missed hedgehog costs 100 times as much as a false stop, the limit is $1/101=1\%$. For a tomato robot whose wrong cut costs 4 times as much as a miss it is $4/5=80\%$. A limit of 1\% makes sense only if a score of 1\% means something. Usually it does not, and then a second sensor is better than a very low threshold.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G10}{Networks for masks and depth, and licences}
+\subsection{A name for every pixel}
+The first networks for masks of the whole picture shrink it to a coarse map of names and enlarge this map again [\citeref{long2015}]. In a \textbf{U-Net} [\citeref{ronneberger2015}] direct connections between the shrinking and the enlarging half carry the exact edges. It works with few training pictures and is a good start for “floor or not floor”. \textbf{Mask R-CNN} [\citeref{he2017}] first finds a box for each thing and then draws a small mask in it. \textbf{Segment Anything} [\citeref{kirillov2023}] needs a hint, a point or a box, and returns a mask without a name. In \textbf{SAM 3} [\citeref{carion2025}] the hint can be a short phrase or an example, and it returns all things that fit.
+
+Masks are compared by their IoU. For a robot this can mislead: a missed table leg changes the IoU of the floor very little, and the robot drives into the leg. Measure the error of the free distance too, as in \figref{distance}. How to train such a network, and which newer ones exist, is in \deeper{C3.G20}.
+
+\subsection{From relative depth to metres}
+Networks for depth from one picture go back to \citeref{eigen2014}. Many of them give a value $d$ that is larger for nearer things, with an unknown scale $s$ and an unknown shift $t$ [\citeref{ranftl2022}]. To find both, you need at least two known distances, and they must be different. One known distance can check a result in metres, but it cannot fix two unknown numbers. With more than two, take the best fit:
+\begin{equation}
+\min_{\ct s,\,\ct t}\ \sum_i\Big(\ct s\,d_i+\ct t-\frac{1}{\cs{Z_i}}\Big)^2 .
+\end{equation}
+\begin{example}
+A marker at 1.0\,m has $d=0.8$, a wall at 4.0\,m has $d=0.4$. So $1=0.8s+t$ and $0.25=0.4s+t$. This gives $s=1.875$ and $t=-0.5$. A chair with $d=0.5$ has $1/Z=0.4375$, so it is at 2.3\,m.
+\end{example}
+With more points add RANSAC against wrong ones. Calculate $s$ and $t$ again for every picture, because they can jump. For far points $1/Z$ is almost zero, and a small error of $t$ is a large error of the distance. Networks that give metres directly, such as Depth Pro [\citeref{bochkovskii2025}] or the metric version of Depth Anything 3 [\citeref{lin2025}], have to know or guess the focal length. Read what their numbers mean: the metric model of Depth Anything 3 gives a value that must be multiplied by $f$ and divided by 300 to get metres [\citeref{da3_github}]. The same picture with twice the focal length means twice the distance.
+
+\subsection{Read the licence before you build a product}
+Code, weights and training pictures can have different licences. \tabref{licences} shows the state of December 2026. It is not legal advice; read the licence file of the version that you use.
+
+\begin{tabbox}{Licences of the models in this chapter, December 2026.}{licences}{P{38mm}P{52mm}L}
+\hd{Model} & \hd{Licence} & \hd{What it means}\\\midrule
+YOLOX [\citeref{yolox_github}] & Apache 2.0 & use, change and sell it; pass on the licence and the notices\\
+YOLO26 and others from Ultralytics [\citeref{ultralytics_license}] & AGPL-3.0, or a paid licence & its owner says: open your whole project under this licence, or pay\\
+SAM 3 [\citeref{sam3_github}] & own licence of Meta & read its conditions\\
+Depth Anything 3 [\citeref{da3_github}] & Apache 2.0 (small, base, mono, metric) or CC BY-NC 4.0 (large, giant) & the largest versions are not for commercial use\\
+Depth Pro [\citeref{depthpro_license}] & own licence of Apple & read its conditions\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G20}{Training a network for masks}
+This section belongs to the second half of \see{C3.5}. It shows two losses for a name with few pixels, a complete training, the way our measurements were made, and newer networks.
+
+\subsection{Two losses for a rare name}
+Pixel $i$ has a right name. The network gives the share $p_i$ to it, a number between 0 and 1. The usual loss is the average of $-\ln p_i$. If each pixel has a weight $w_i$ that depends on its name, it becomes
+\begin{equation}
+L_{\text{names}}=-\frac{\sum_i \ca{w_i}\,\ln \ct{p_i}}{\sum_i \ca{w_i}} .
+\end{equation}
+The \term{overlap loss} looks at one name at a time. Now $p_i$ is the share that pixel $i$ gives to this name, and $g_i$ is 1 if the pixel really has the name, otherwise 0:
+\begin{equation}
+L_{\text{overlap}}=1-\frac{2\sum_i \ct{p_i}\,\cs{g_i}}{\sum_i \ct{p_i}^2+\sum_i \cs{g_i}^2} .
+\end{equation}
+It was made for medical pictures, where the interesting part is often small [\citeref{milletari2016}]. It is also called Dice loss. One calculates it for each name and adds the average to the first loss. Our program adds two details. It sums over all pixels of the 8 pictures of one step together. And it adds 1 above and 1 below the line of the fraction, so that a name that is not in the pictures does no harm.
+\begin{example}
+100 pixels, one of them is cable. The network says “1\% cable” for every pixel, so it has found nothing.
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=2pt]
+\item Every pixel counts the same: $(4.605+99\cdot0.01005)/100=0.056$. This looks almost perfect.
+\item The cable counts 50 times: $(50\cdot4.605+0.995)/149=1.55$.
+\item Overlap loss of the cable: $1-2\cdot0.01/(100\cdot0.0001+1)=0.98$. The worst value is 1. (With the 1 above and below it is $1-1.02/2.01=0.49$. With hundreds of cable pixels the 1 hardly matters.)
+\end{itemize}
+If every pixel counts the same, the cable has little influence on the average. The other two losses give it more.
+\end{example}
+How large should the weight be? An old rule takes the middle one of the shares and divides it by the share of the name. For the share of a name, only the pictures count in which it occurs [\citeref{eigen2015}]. In our 320 pictures for the training the cable is in 290. There it covers 0.40\%. The floor covers 23\% and everything else 76\%, so the rule gives the cable the weight 59. We tried 1, 3, 10, 30 and 100 with other pictures of the training rooms, one training each. The weight 3 was best. With 100 the network found more of the cable and made up much more. The overlap loss needs no such choice. There are several versions of it. Sudre and others compared some of them on medical pictures. With very rare names the most reliable one was a version that divides each name by the square of its size [\citeref{sudre2017}]. This is not our version, so \tabref{rare} shows only our own result.
+
+\subsection{A complete training}
+The program needs PyTorch and nothing else. It makes its own pictures of a wall, a floor and a thin cable, and it trains the same small network twice.
+\begin{lstlisting}
+import torch, torch.nn as nn, torch.nn.functional as F
+def pictures(n):               # 64 x 48 pixels. Names: 0 wall, 1 floor, 2 cable
+    x, y = torch.rand(n, 3, 48, 64) * 0.4, torch.zeros(n, 48, 64, dtype=torch.long)
+    x[:, :, 16:] += 0.2 + 0.4 * torch.rand(n, 3, 1, 1)   # a colour for each floor
+    y[:, 16:], rows = 1, torch.arange(19, 46)
+    for i in range(n):
+        line = (torch.randint(5, 28, ()) + torch.rand(()) * (rows - 16)).long()
+        x[i, :, rows, line] -= 0.2             # the cable is a little darker
+        y[i, rows, line] = 2
+    return x, y
+layer = lambda a, b, d: [nn.Conv2d(a, b, 3, padding=d, dilation=d), nn.ReLU()]
+for weight in (1.0, 10.0):     # how much a mistake at the cable counts
+    torch.manual_seed(0)
+    net = nn.Sequential(*layer(3, 16, 1), *layer(16, 16, 2), *layer(16, 16, 4),
+                        nn.Conv2d(16, 3, 1))
+    step = torch.optim.Adam(net.parameters(), lr=0.005)
+    for _ in range(200):
+        x, y = pictures(8)
+        loss = F.cross_entropy(net(x), y, weight=torch.tensor([1.0, 1.0, weight]))
+        step.zero_grad(), loss.backward(), step.step()
+    x, y = pictures(100)       # new pictures for the test
+    said = net(x).argmax(1)
+    iou = [((said == k) & (y == k)).sum() / ((said == k) | (y == k)).sum()
+           for k in range(3)]
+    print(weight, "right %.3f" % (said == y).float().mean(),
+          "IoU", ["%.2f" % v for v in iou])
+\end{lstlisting}
+After a few seconds it prints (PyTorch 2.16; the last digits can differ on another computer):
+\begin{lstlisting}[language={}]
+1.0 right 0.991 IoU ['1.00', '0.99', '0.00']
+10.0 right 0.983 IoU ['1.00', '0.97', '0.31']
+\end{lstlisting}
+The names stand in the order wall, floor, cable. With the weight 1 more pixels are right, and the cable is never found. With the weight 10 the network finds it, and it also makes some up. The \code{dilation} lets a layer look at pixels that are 2 or 4 places apart. So the network sees more of the picture, without the way down and up of a U-Net.
+
+\begin{tryit}
+Set the weight to 100. Then make the cable as bright as the floor (\code{-= 0.0}). No loss helps when there is nothing to see.
+\end{tryit}
+
+\subsection{How we trained, and what it does not prove}
+The network of \see{C3.5} is a U-Net [\citeref{ronneberger2015}] with four steps down and four steps up and 923,043 adjustable numbers. It starts from zero and gets 1,000 steps of 8 pictures. The pictures are mirrored and made lighter or darker by a factor of 0.6 to 1.3. This takes 16 seconds with small and 66 seconds with large pictures on the graphics unit of a laptop.
+
+One training can be luck. So we repeated each one with eight random starts, and we show all eight. The start decides the first numbers of the network, the order of the pictures, and how they are mirrored and made lighter or darker. With 5, 20 or 80 pictures it also decides which pictures are taken. The 320 pictures of eight rooms are the same set for all starts, so the losses in \tabref{rare} are always compared on the same pictures. In the measurement with one room, the start also decides which room: room and start change together there. So we trained the eight single rooms with 320 pictures once more, each with another start. The same three rooms were weak again, and two starts in the same room differed by 0.15 at most. The room matters more than the start. The settings were chosen with other pictures of the training rooms. The four new rooms stayed unseen until the end: 400 pictures, and the pixels of all pictures are counted together.
+
+Is a difference between two ways real? Two trainings with the same start are a \emph{pair}: they begin with the same numbers and have the same order of chance. So we look at the eight differences inside the pairs, as with two programs that get the same parcels (\see{C2.G19}) or two robots that get the same places on the table (\see{D2.G23}). If both ways were equally good, each of the eight differences could just as well have the other sign. This gives $2^8=256$ combinations of signs. We count how many of them have an average difference at least as large as the real one. If one way is better in all eight pairs, these are 2 of 256, $p=0.008$. This is the smallest possible value with eight pairs. We made about a dozen such comparisons, so a single $p=0.05$ would mean little.
+
+You can verify our results: the first of these programs calculates every median and test again from the single trainings. Or you can repeat the experiment: the second one trains everything from the beginning and keeps its results in a new folder.
+\begin{lstlisting}[language={}]
+python C3/C3_part1_masks_table.py
+python C3/C3_part1_masks_training.py all into=FOLDER
+\end{lstlisting}
+
+All this says nothing about real cameras, about large networks, or about networks that have already learned from millions of pictures. The four test rooms are the same for all trainings, and other rooms can give other numbers. For your robot, repeat the test with your own rooms.
+
+\subsection{Newer networks for masks, December 2026}
+\tabref{masknets} lists networks to look at first. The speeds come from the papers, each with another computer and other pictures. They cannot be compared with each other.
+
+\begin{tabbox}{Networks for masks, state of December 2026.}{masknets}{P{36mm}LP{33mm}P{33mm}}
+\hd{Network} & \hd{Idea} & \hd{Speed in the paper} & \hd{Licence of the code}\\\midrule
+U-Net 2015 [\citeref{ronneberger2015}] & down to the meaning, up to the pixels & small versions run everywhere & many versions\\
+PIDNet 2023 [\citeref{xu2023pidnet}] & one branch each for details, meaning and borders & 93 pictures/s, RTX 3090 & MIT [\citeref{pidnet_code}]\\
+Mask2Former 2022 [\citeref{cheng2022}] & one design for names and for things & – & mostly MIT; no corrections since January 2025\\
+EoMT 2025 [\citeref{kerssies2025}] & a plain transformer without extra parts & 128 pictures/s, H100 & MIT [\citeref{eomt_code}]\\
+DINOv3 2025 [\citeref{simeoni2025}] & learned without labels, a good start for your own names & – & own licence of Meta\\
+SAM 3 and 3.1, 2025 and 2026 [\citeref{carion2025}] & masks for words, clicks or examples & 30\,ms, H200 (SAM 3) & own licence of Meta [\citeref{sam3_github}]\\
+\end{tabbox}
+
+Masks that keep their names from picture to picture are the next step. VidEoMT does this for films with up to 160 pictures per second on an H100 [\citeref{norouzi2026}]. Following one thing with a mask is part of \see{C3.10}.
+
+For a robot with few names in one kind of place, a small network of your own is often enough. The large ones help you to make the labels.
+
+\begin{sources}
+\source[To read next: chapters 2, 6, 7 and 12. Free PDF from the author]{szeliski2022}
+\source[To read next. With Python code]{corke2023}
+\source{hartley2004}
+\source[A tutorial]{scaramuzza2011}
+\source[Free videos]{stachniss_teaching}
+\source{zhang2000}
+\source{opencv_calib}
+\source{hirschmuller2008}
+\source{scharstein2002}
+\source{matthies1987}
+\source{kendall2017}
+\source{lipson2021}
+\source{wen2025}
+\source{qi2017}
+\source{eigen2014}
+\source{ranftl2022}
+\source{lin2025}
+\source{da3_github}
+\source{bochkovskii2025}
+\source{garridojurado2014}
+\source{olson2011}
+\source{wang2016}
+\source{krogius2019}
+\source{opencv_aruco}
+\source{apriltag_github}
+\source{lepetit2009}
+\source{collins2014}
+\source{gao2003}
+\source{schweighofer2006}
+\source{amazon_robots}
+\source{harris1988}
+\source{shi1994}
+\source{lucas1981}
+\source{lowe2004}
+\source{rublee2011}
+\source{detone2018}
+\source{sarlin2020}
+\source{lindenberger2023}
+\source{fischler1981}
+\source{longuet1981}
+\source{hartley1997}
+\source{nister2004}
+\source{longuet1980}
+\source{teed2020}
+\source{lee1981}
+\source{srinivasan1991}
+\source{maimone2007}
+\source{maimone2022}
+\source{redmon2016}
+\source{ge2021}
+\source{yolox_github}
+\source{jocher2026}
+\source{yolo26_launch}
+\source{ultralytics_license}
+\source{sapkota2025}
+\source{ren2017}
+\source{carion2020}
+\source{lin2020}
+\source{rezatofighi2019}
+\source{lin2014}
+\source{cocoapi_eval}
+\source{everingham2010}
+\source{guo2017}
+\source{hinton2015}
+\source{long2015}
+\source{ronneberger2015}
+\source{he2017}
+\source{kirillov2023}
+\source{carion2025}
+\source{sam3_github}
+\source{wang2019drivable}
+\source{zeng2018suction}
+\source{yun2022}
+\source{caporali2022}
+\source{bescos2018}
+\source{cordts2016}
+\source{milletari2016}
+\source{eigen2015}
+\source{sudre2017}
+\source{hse_cables}
+\source{xu2023pidnet}
+\source{pidnet_code}
+\source{cheng2022}
+\source{kerssies2025}
+\source{eomt_code}
+\source{simeoni2025}
+\source{norouzi2026}
+\source{depthpro_license}
+\source{opencv}
+\source{onnxruntime}
+\end{sources}

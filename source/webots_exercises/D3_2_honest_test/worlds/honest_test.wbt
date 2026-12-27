@@ -1,0 +1,87 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture D3 part 2: three networks for sale."
+    "Three networks press the block that you name. Which one would you buy?"
+  ]
+  title "D3 part 2 - Three networks for sale"
+  basicTimeStep 20
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.8
+  orientation -0.330690 0.080306 0.940317 2.692588
+  position 1.1 -0.66 0.98
+}
+DEF SKY Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DEF LAMP DirectionalLight { ambientIntensity 0.5 direction -0.3 0.3 -1 intensity 1.4 castShadows FALSE }
+Pose { translation 0.25 0 -0.02 children [ Shape { appearance PBRAppearance { baseColor 0.62 0.64 0.66 roughness 0.8 metalness 0 } geometry Box { size 1.1 1.1 0.04 } } ] }
+Pose { translation 0.36 0 0.001 children [ Shape { appearance PBRAppearance { baseColor 0.90 0.90 0.88 roughness 0.8 metalness 0 } geometry Box { size 0.33 0.46 0.002 } } ] }
+DEF RED Solid { translation 0 0 -1 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.16 0.12 roughness 0.7 metalness 0 } geometry Box { size 0.044 0.044 0.044 } } ] name "red" }
+DEF BLUE Solid { translation 0 0 -1 children [ Shape { appearance PBRAppearance { baseColor 0.12 0.35 0.80 roughness 0.7 metalness 0 } geometry Box { size 0.044 0.044 0.044 } } ] name "blue" }
+DEF ORANGE Solid { translation 0 0 -1 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.50 0.10 roughness 0.7 metalness 0 } geometry Box { size 0.044 0.044 0.044 } } ] name "orange" }
+DEF GREEN Solid { translation 0 0 -1 children [ Shape { appearance PBRAppearance { baseColor 0.15 0.55 0.28 roughness 0.7 metalness 0 } geometry Box { size 0.044 0.044 0.044 } } ] name "green" }
+DEF SPOT Pose { translation 0 0 -1 children [ Pose { translation 0 0 0  children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.002 subdivision 24 } } ] } ] }
+Pose { translation 0.36 -0.4 0.33 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Box { size 0.025 0.025 0.66 } } ] }
+Pose { translation 0.36 -0.2 0.655 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Box { size 0.025 0.42 0.02 } } ] }
+DEF ARM Robot {
+  children [
+    Pose { translation 0 0 0.17  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.5 metalness 0 } geometry Cylinder { radius 0.055 height 0.34 subdivision 24 } } ] }
+
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 0 1 }
+      device [ RotationalMotor { name "shoulder" maxVelocity 60 maxTorque 1000 controlPID 50 0 0 } PositionSensor { name "q1" } ]
+      endPoint Solid {
+        translation 0 0 0.37
+        children [
+          Pose { translation 0.15 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.93 0.94 0.95 roughness 0.4 metalness 0 } geometry Box { size 0.3 0.06 0.05 } } ] }
+Pose { translation 0 0 0  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.4 metalness 0 } geometry Cylinder { radius 0.045 height 0.06 subdivision 24 } } ] }
+Pose { translation 0.3 0 0  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.4 metalness 0 } geometry Cylinder { radius 0.032 height 0.052 subdivision 24 } } ] }
+
+          HingeJoint {
+            jointParameters HingeJointParameters { axis 0 0 1 anchor 0.3 0 0 }
+            device [ RotationalMotor { name "elbow" maxVelocity 60 maxTorque 1000 controlPID 50 0 0 } PositionSensor { name "q2" } ]
+            endPoint Solid {
+              translation 0.3 0 0.045
+              children [
+                Pose { translation 0.125 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.93 0.94 0.95 roughness 0.4 metalness 0 } geometry Box { size 0.25 0.05 0.04 } } ] }
+Pose { translation 0 0 0  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.4 metalness 0 } geometry Cylinder { radius 0.034 height 0.045 subdivision 24 } } ] }
+Pose { translation 0.25 0 0  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.4 metalness 0 } geometry Cylinder { radius 0.028 height 0.09 subdivision 24 } } ] }
+
+                SliderJoint {
+                  jointParameters JointParameters { axis 0 0 1 }
+                  device [ LinearMotor { name "lift" maxVelocity 5 maxForce 1000 controlPID 50 0 0 } PositionSensor { name "z" } ]
+                  endPoint Solid {
+                    translation 0.25 0 0
+                    children [
+                      Pose { translation 0 0 -0.06  children [ Shape { appearance PBRAppearance { baseColor 0.62 0.67 0.71 roughness 0.3 metalness 0 } geometry Cylinder { radius 0.009 height 0.26 subdivision 24 } } ] }
+Pose { translation 0 0 -0.205  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.012 height 0.03 subdivision 24 } } ] }
+Pose { translation 0 0 -0.222 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.5 metalness 0 } geometry Sphere { radius 0.011 subdivision 3 } } ] }
+
+                    ]
+                    name "hand"
+                  }
+                }
+              ]
+              name "forearm"
+            }
+          }
+        ]
+        name "upper arm"
+      }
+    }
+    DEF EYE Pose {
+      translation 0.36 0 0.63
+      children [
+        Pose { translation 0 0 0.01  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.022 height 0.02 subdivision 24 } } ] }
+        Camera { rotation 0 1 0 1.5708 name "eye" fieldOfView 0.80 width 32 height 24 near 0.05 }
+      ]
+    }
+    Display { name "board" width 760 height 330 }
+  ]
+  name "arm"
+  controller "buyer"
+  supervisor TRUE
+  window "course_panel"
+}

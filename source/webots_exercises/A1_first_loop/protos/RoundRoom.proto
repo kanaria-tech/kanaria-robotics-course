@@ -1,0 +1,52 @@
+#VRML_SIM R2027a utf8
+# A round room with a tiled floor and a wall. Own model of this course.
+# template language: javascript
+
+PROTO RoundRoom [
+  field SFFloat radius      3      # from the middle to the wall, in metres
+  field SFFloat wallHeight  0.4
+]
+{
+  %<
+    const r = fields.radius.value, h = fields.wallHeight.value, n = 48;      // the wall has 48 straight pieces
+    const inside = r * Math.cos(Math.PI / n), width = 2 * (r + 0.04) * Math.tan(Math.PI / n), angle = k => (k + 0.5) * 2 * Math.PI / n;
+  >%
+  Solid {
+    name "round room"
+    children [
+      Shape {
+        appearance PBRAppearance { baseColorMap ImageTexture { url "textures/tiles.jpg" } roughness 0.9 metalness 0 }
+        geometry IndexedFaceSet {
+          coord Coordinate { point [ 0 0 0 %< for (let k = 0; k < n; k++) { >% %<= r * Math.cos(2 * Math.PI * k / n) >% %<= r * Math.sin(2 * Math.PI * k / n) >% 0 %< } >% ] }
+          texCoord TextureCoordinate { point [ 0 0 %< for (let k = 0; k < n; k++) { >% %<= r * Math.cos(2 * Math.PI * k / n) >% %<= r * Math.sin(2 * Math.PI * k / n) >% %< } >% ] }
+          coordIndex [ %< for (let k = 0; k < n; k++) { >% 0 %<= k + 1 >% %<= (k + 1) % n + 1 >% -1 %< } >% ]
+          texCoordIndex [ %< for (let k = 0; k < n; k++) { >% 0 %<= k + 1 >% %<= (k + 1) % n + 1 >% -1 %< } >% ]
+        }
+      }
+      DEF WALL Group {
+        children [
+          %< for (let k = 0; k < n; k++) { >%
+          Pose {
+            translation %<= (inside + 0.02) * Math.cos(angle(k)) >% %<= (inside + 0.02) * Math.sin(angle(k)) >% %<= h / 2 >%
+            rotation 0 0 1 %<= angle(k) >%
+            children [ Shape { appearance PBRAppearance { baseColor 0.6 0.68 0.74 roughness 0.8 metalness 0 } geometry Box { size 0.04 %<= width >% %<= h >% } } ]
+          }
+          %< } >%
+        ]
+      }
+    ]
+    boundingObject Group {
+      children [
+        Plane { size %<= 2 * r >% %<= 2 * r >% }
+        %< for (let k = 0; k < n; k++) { >%
+        Pose {
+          translation %<= (inside + 0.02) * Math.cos(angle(k)) >% %<= (inside + 0.02) * Math.sin(angle(k)) >% %<= h / 2 >%
+          rotation 0 0 1 %<= angle(k) >%
+          children [ Box { size 0.04 %<= width >% %<= h >% } ]
+        }
+        %< } >%
+      ]
+    }
+    locked TRUE
+  }
+}

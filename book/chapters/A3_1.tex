@@ -1,0 +1,896 @@
+% Chapter for lecture A3, part 1. The figures are made by source/A3/A3_part1_book_figures.py.
+\lecture{A3}{part 1}{What can a robot sense?}{Encoders, cameras, lasers, touch, satellites}{A3_1}
+A robot brings lunch through a hospital corridor. We call it the meal robot, and it stays with us for the whole chapter. Its laser scanner measures the distance ahead, to the centimetre. It reports 1.9\,m of free way, and in the same moment the robot hits a door (\figref{door}, left).
+
+The door is made of glass. The laser is not broken. It measured how long its light needs to come back, and the light came back from the wall behind the door. So the number was right, and the conclusion “the way is free” was wrong. Many mistakes with sensors have this form.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{opening_crash.png}\hfill\includegraphics[width=.485\linewidth]{opening_stop.png}
+\caption{Left: the light of the laser passes through the glass door, and the robot drives into it. Right: the same robot with an ultrasonic sensor in addition. Sound comes back from glass, and the robot stops half a metre before the door. The laser still reports 2.4\,m.}\label{f:A3_1:door}\end{figure}
+
+No sensor feels “a door” or “I am here”. It feels something simple: a count, a time, a brightness. The rest is calculated, and the calculation \emph{assumes} something about the world (\tabref{assume}). When the assumption is wrong, the sensor does not notice. It delivers a normal-looking, wrong number. A broken sensor that reports an error is easy to handle. A healthy sensor in the wrong situation is dangerous. (When we say that a sensor “feels” something, or that a robot “believes” or “knows” it, this is a picture. The sensor measures, and the robot calculates.)
+
+\begin{tabbox}{What a sensor feels, what we calculate from it, and what fools it.}{assume}{P{29mm}P{37mm}P{36mm}L}
+\hd{Sensor} & \hd{It feels} & \hd{We calculate} & \hd{It is fooled when}\\\midrule
+Encoder on a wheel & slots that pass by & the distance driven & the wheel slips\\
+Accelerometer & the push on a tiny weight & the tilt & the robot brakes\\
+Laser scanner & the time until light returns & the distance to an object & the light passes through glass\\
+Ultrasonic sensor & the time until an echo & the distance to an object & the wall is turned away\\
+Camera & the brightness of each pixel & “a cup, two metres away” & the lamp goes out\\
+Satellite receiver & the arrival times of radio signals & a place on Earth & a signal takes a detour\\
+\end{tabbox}
+
+So we ask three questions about each sensor. What does it feel? What do we assume? When is that wrong? And because one learns a sensor best by looking at what it really sends, the chapter shows the \emph{raw data} of each one, before any program has cleaned them.
+
+Engineers sort sensors by the question that they answer. The first group looks at the robot's own body: where are my joints, am I tilted, how hard do I push? The second looks at the world: what is there, how far away, does it move? The third asks for a place on a map that others use, too. You need multiplication, a few arrows, and sine and cosine from \see{A0.2}. Formulas that you do not need at first reading are in the part “Go deeper” at the end of the chapter.
+
+\answersbox{
+\ans{A3.1}{What does the robot know about itself?}
+\ans{A3.2}{What does it know about the world?}
+\ans{A3.7}{What does touch add?}
+\ans{A3.8}{Where on Earth am I?}}
+
+The topics A3.3 to A3.6 and A3.9, about turning a voltage into a number that one can trust, follow in \seel{A3_2}.
+
+% ------------------------------------------------------------------
+\topic{A3.1}{Eyes closed, where is your hand?}
+
+Close your eyes and touch your nose. It works, because your muscles and joints report where your arm is. Robots have such senses, too. A robot arm with six joints measures an angle, a motor current and a temperature in each joint, and some arms also measure three forces and three torques at the wrist [\citeref{ur_rtde}]. That makes 24 numbers, many times per second, before the robot has looked at anything. In papers on robot learning this list is called \term{proprioception}, the feeling for one's own body.
+
+\subsection{An encoder counts slots}
+
+How far has a wheel turned? An \term{encoder} measures it by counting. In its simplest form a disc with slots sits on the axle. A lamp shines from one side, and a light sensor looks from the other. Slot, no slot, slot. So the raw data are a signal that is on or off. A circuit counts its changes, and the program reads one whole number, the \textbf{count}. A wheel with 4,096 counts per turn that shows 1,024 has made a quarter turn, $90^\circ$:
+\begin{equation}
+\text{angle}=\frac{\cs{\text{count}}}{\text{counts per turn}}\cdot360^\circ .
+\end{equation}
+Many robots use a small magnet and a chip that feels its direction. The result is again a count.
+
+With one light sensor the robot can count, but it cannot tell forwards from backwards. So there are two, $A$ and $B$, a quarter of a slot apart (\figref{enc}). If $A$ changes first, the wheel turns left, and the count goes up. If $B$ changes first, it turns right, and the count goes down. Both sensors together change four times per slot, so 16 slots give 64 counts per turn.
+
+\fig[.66]{topic1_encoder.png}{An encoder with 16 slots. For the signals the two light sensors $A$ and $B$ stand a quarter of a slot apart. (In the drawing there are two whole slots more between them, to make room.) The order in which they change shows the direction.}{enc}
+
+An encoder is fooled when the program looks too rarely, because then slots pass unseen. At 1\,m/s a wheel with a radius of 33\,mm and 4,096 counts per turn makes almost 20,000 counts per second. So a special circuit in the microcontroller does the counting, and the program only reads the result. How a program can notice lost counts, and how it gets a smooth speed out of them, is in \deeper{A3.G1}.
+
+\subsection{Some encoders forget the angle}
+
+An \term{incremental encoder} counts changes. After switching on, the count is zero, wherever the arm stands. The robot must first drive to a known point. This is called \term{homing}. A 3D printer does it at each start: it drives slowly against a switch in the corner. An \term{absolute encoder} has a pattern that is different at every angle, so it knows the angle at once (\figref{discs}). Joints of robot arms usually have this kind, because an arm that moves without knowing where it is can hit something.
+
+\fig[.66]{topic1_discs.png}{Left: one ring of equal slots, to be counted. Right: four rings with 16 different patterns. From field to field only one ring changes, so a reader on a border is wrong by one field at most.}{discs}
+
+\begin{example}[Worked example: is 4,096 fine enough?]
+One count is $360^\circ/4{,}096=0.088^\circ$. To get a path from an angle, one needs the angle in radians, 0.00153, and multiplies it by the radius.
+
+\textbf{On a wheel} with a radius of 33\,mm: $0.00153\cdot33=0.05$\,mm of driving. That is plenty.
+
+\textbf{In the shoulder of an arm} with a reach of 850\,mm: $0.00153\cdot850=1.3$\,mm at the hand. That is too coarse for an arm that should come back to its point within a few hundredths of a millimetre.
+
+The count belongs to the sensor. What it means depends on the machine. So ask: what does one count mean at the place where it matters?
+\end{example}
+
+Many arms have the encoder on the motor side of the gear. With a gear of 100 to 1 the counts at the joint become 100 times finer, but the play and the bending of the gear are not seen. So some arms have two encoders per joint, one before and one after the gear.
+
+\subsection{From two wheel counts to a place on the floor}
+
+If both wheels of a small robot turn by the same amount, it drives straight on. If the right wheel goes farther, it drives a curve to the left. If one goes forwards and the other goes equally far backwards, it turns on the spot. The computer adds up many such small steps and always knows where the robot \emph{should} be. This is called \term{odometry}. It works in the dark, needs no extra part, and never looks at the world.
+
+\begin{tryit}[Predict]
+The wheels of a robot are 16\,cm apart. The right one is 1\% larger than the program assumes. The robot drives a square with sides of 2\,m, together 8\,m, and turns left on the spot at each corner. How far from the start does it end? Write a number down before you look at \figref{odo}.
+\end{tryit}
+
+\fig[.68]{topic1_odometry.png}{The robot believes that it drove the dotted square. In truth it followed the orange line. The only cause is a wheel that is 1\% too large.}{odo}
+
+One per cent of 8\,m would be 8\,cm. The robot is wrong by 70\,cm. The reason is the direction. The larger wheel goes 1\,cm farther in each metre, and the wheels stand only 16\,cm apart. This turns the robot by $1/16$ of a radian, $3.6^\circ$, in each metre, and it does not notice. After a few metres it drives in a wrong direction, and each further metre adds to the error. Remember the rule: \textbf{errors of direction hurt more than errors of distance.} Slipping wheels, carpets and worn tyres have the same effect. Because odometry only adds, its error grows without limit. \seel{B1_1} makes it smaller, and a map removes it (\see{C4.1}).
+
+\subsection{A weight on springs}
+
+In your phone sits a tiny weight on tiny springs. A chip measures how far the weight is pushed aside. Such a sensor is called an \term{accelerometer} (\figref{acc}). Its raw data are three numbers, the push along $x$, $y$ and $z$. They are given in \textbf{g}\idx{g (unit)}, the pull of gravity, 9.81\,m/s\textsuperscript{2}.
+
+\fig[.70]{topic1_accelerometer.png}{The same weight on the same springs. Left: tilted by $28^\circ$. Middle: standing upright, but pushed to the side. Right: falling. In the first two boxes the weight hangs to one side.}{acc}
+
+Standing still, the weight sags, because gravity pulls. The sensor reports $(0,0,1)$\,g, although nothing moves. This seems strange at first, and it is useful, because it shows which way is down. Falling, the weight floats, and the sensor reports zero. Pushed to the side, the weight stays behind.
+
+From two of the numbers the robot calculates how much it is tilted. The left box in the picture reports 0.47\,g along its floor and 0.88\,g upwards. The tilt is the angle whose tangent is $0.47/0.88$:
+\begin{equation}
+\text{size of the tilt}=\operatorname{atan2}(\text{along the floor},\ \text{upwards})=\operatorname{atan2}(0.47,\ 0.88)=28^\circ .
+\end{equation}
+(\code{atan2} is the inverse of the tangent, as programming languages have it. It looks at the signs of both numbers. For a tilt with a sign one has to look at the directions of the axes: that comes with the filter below.) Now take the middle box. It stands upright and is pushed. It reports 0.6\,g along the floor and 1\,g upwards, and the same calculation gives $31^\circ$. This is wrong. The sensor measures gravity and push as \emph{one} arrow, and it cannot tell which part is which. For such a strong push the length of the arrow is a hint: 1.17\,g instead of 1\,g. In daily work the hint is too small. When the meal robot brakes from 1\,m/s within half a metre, the length is 1.005\,g, and the usual offset of a sensor hides this difference. The calculated tilt is almost $6^\circ$, on a flat floor.
+
+Each start, stop, curve and bump looks like a tilt. So the tilt is right only on average, or while the robot stands or drives straight on at constant speed. No better product helps here. A weight on springs feels gravity and acceleration in the same way. Physicists call this the equivalence principle.
+
+\begin{tryit}
+Hang a key on a string. Stand still: it shows down. Walk off quickly: it swings back. Now hide your legs behind a desk. Can somebody who sees only the string tell whether you started to walk or stand on a slope?
+\end{tryit}
+
+\subsection{A sensor that feels turning, and hardly anything else}
+
+A \term{gyroscope} measures how fast a body turns, in degrees per second. A push hardly disturbs it. Inside the chip a small mass vibrates, and when the chip turns, the vibration is pushed sideways. Three accelerometers and three gyroscopes fit on one chip, called an \term{IMU}\idx{inertial measurement unit}, for \emph{inertial measurement unit}. Phones and drones have one.
+
+\figref{imu} shows the six raw curves of such a chip. The robot is first tilted forwards by $20^\circ$. The gyroscope shows a short peak while the robot is turning and goes back to zero. The accelerometer changes and stays changed: $x$, the direction forwards, now points down a little and shows $-0.33$\,g. Later the robot is pushed without tilting. Now only the accelerometer reacts clearly. (A real gyroscope feels a push a little. The data sheet of this chip names $0.1^\circ$ per second for a push of 1\,g. Our simulation leaves it out.) So with both kinds of sensors a computer can tell a push from a tilt. The free app phyphox shows the same six curves of your own phone [\citeref{staacks2018}].
+
+\fig[.68]{topic1_imu.png}{Raw data of an IMU. The tilt shows in both groups of curves, the push only in the accelerometer. Simulated with the noise and the offset of a real chip [\citeref{bmi088_datasheet}].}{imu}
+
+To get an angle from the gyroscope, the computer adds up: speed times time, again and again. Over a few seconds this is excellent. But a gyroscope never shows exactly zero when it stands still. This small constant error is called \term{offset}, or \textbf{bias}\idx{bias}. The data sheet of a good chip allows $1^\circ$ per second [\citeref{bmi088_datasheet}]. Added up for a minute, it becomes $60^\circ$ (\figref{gyro}, left). The curve has the right shape, but it wanders away from the truth. This is called \term{drift}. Adding up turns a constant error into a growing one, for the gyroscope as for the wheels.
+
+\figtwo{s12_book.pdf}{s13_book.pdf}{Left: the angle from the gyroscope drifts by one degree per second. Right: a robot that is pushed around. The accelerometer is right on average, but each push disturbs it. The mixture of both follows the truth.}{gyro}
+
+Many drones therefore measure the offset after switching on and subtract it. In this second they must not be moved. The offset changes when the chip becomes warm, so a part of the problem returns. \deeper{A3.G2} shows how to read all this in a data sheet.
+
+\subsection{Two weak sensors make one good one}
+
+The accelerometer is right on average, but each push disturbs it. The gyroscope is smooth and quick, but it drifts. Their mistakes are opposite. So take the quick movements from the gyroscope, and let the accelerometer pull the result back slowly. One line of code does it, a hundred times per second:
+\begin{equation}
+\ck{\text{new tilt}}=0.99\,\bigl(\ck{\text{old tilt}}+\ca{\text{gyro}}\cdot\Delta t\bigr)+0.01\cdot\cs{\text{tilt from the accelerometer}} .
+\end{equation}
+This is called a \term{complementary filter}. The computer keeps 99\% of its own calculation and takes 1\% from the tilt that the accelerometer shows, calculated with \code{atan2} as before. Now the sign matters. Let $x$ point forwards and $z$ upwards, and call a tilt forwards positive. A robot that leans forwards reports a negative $a_x$, so
+\begin{equation}
+\cs{\text{tilt from the accelerometer}}=\operatorname{atan2}(-\cs{a_x},\ \cs{a_z}),
+\end{equation}
+in degrees if the gyroscope counts in degrees. Without the minus sign the accelerometer would pull a robot that leans by $+20^\circ$ towards $-20^\circ$.
+
+\begin{example}[Worked example: one step of the filter]
+The old tilt is $10^\circ$. The gyroscope reports $5^\circ$ per second. In $\Delta t=0.01$\,s, a hundredth of a second, the robot has turned by $0.05^\circ$. The tilt from the accelerometer is $13^\circ$.
+\[
+\ck{\text{new tilt}}=0.99\,(\ck{10^\circ}+\ca{0.05^\circ})+0.01\cdot\cs{13^\circ}=10.08^\circ .
+\]
+The accelerometer says three degrees more, and the result moves by three hundredths of a degree. If this was a push, it disappears again. If the difference lasts, the same small correction comes a hundred times per second, and after about a second the result has moved most of the way.
+\end{example}
+
+In our simulation of a robot that is pushed around (\figref{gyro}, right), the accelerometer alone is wrong by $4.6^\circ$, the mixture by $2.6^\circ$, and it does not drift. These are root mean square errors of the whole minute, and the picture shows its first 20 seconds: square all errors, take the average, take the root. Combining sensors like this is called \term{sensor fusion}. The same idea with a better way to choose the weights is the Kalman filter (\see{C3.3}). How the weights 0.99 and 0.01 are chosen, and how the filter can learn the offset by itself, is in \deeper{A3.G3}.
+
+\begin{ailink}
+“Keep 99\% of the old value and add 1\% of the new one” is the moving average that many training programs use. With 0.999 the result is smoother and follows more slowly. With 0.9 it follows at once and shows each disturbance. The choice is the same on a robot.
+\end{ailink}
+
+\subsection{Adding up twice: why a phone loses its place in seconds}
+
+An accelerometer knows each push. In theory a phone can add up the pushes and find out where it is. In practice a small offset spoils it. A good chip may be wrong by 20 thousandths of g, about 0.2\,m/s\textsuperscript{2} [\citeref{bmi088_datasheet}]. Added up once, this gives a wrong speed, and added up again a wrong place. The error grows with the square of time:
+\begin{equation}
+\text{error}=\tfrac12\cdot\text{offset}\cdot t^2,\qquad \tfrac12\cdot0.2\,\tfrac{\text{m}}{\text{s}^2}\cdot(10\,\text{s})^2\approx\ca{10\,\text{m}} .
+\end{equation}
+After one second it is 10\,cm, after ten seconds the phone believes that it is in the next room, and after a minute, 350\,m away, in the next street. So an IMU tells a robot how it turns, and for the place it needs help from wheels, a camera, a laser or satellites. Phones and many drones combine it with the camera: the camera recognises the same points again and again, and the IMU fills the time between two pictures [\citeref{leutenegger2015}].
+
+\subsection{A motor can feel, too}
+
+The harder a motor pushes, the more electric current flows. Its turning force is called \term{torque}: force times lever, measured in newton metres (Nm). The current is measured anyway, so the robot gets a feeling for force without an extra part. The robot also has a model of itself, with masses and friction (\see{A2.4}), and knows which torque the next movement should need. If the measured torque differs clearly from the expected one, larger or smaller, something probably touches the arm (\figref{coll}).
+
+\fig[.70]{topic1_collision.png}{A collision, felt without a force sensor. The measured torque leaves the curve that the model expects. The arm has turned round and moved back.}{coll}
+
+In our simulation the program gives the alarm when the difference is larger than 1.5\,Nm. This happens 16 thousandths of a second after the first contact. An alarm is not a stop. At this moment the arm still moves into the hand. The program orders it to go back, the motor has to brake it first, and after 8 more thousandths of a second it turns round. The largest push on the hand comes in between: 17\,N, a little more than the weight of a full bottle of 1.5 litres. Why not take a much smaller limit? Because friction is never known exactly, and the arm would turn back all the time without a reason. A low limit gives false alarms, a high limit gives bruises. This conflict comes back with each alarm in robotics.
+
+Between motor and arm sits a gear, and its friction can hide a light touch. Very sensitive arms therefore have a \term{joint torque sensor} behind the gear, a metal part that bends a little. Glued strips on it change their electrical resistance when they are stretched. Many robot dogs go another way: strong motors and gears with a small ratio, so there is little friction, and the leg feels the ground through the motor. An overview of the methods is [\citeref{haddadin2017}]; a method that needs no noisy accelerations is in \deeper{A3.G4}.
+
+\begin{careful}[An alarm does not protect people]
+An alarm that your own program calculates from a sensor is no protective device. The program can be too slow, the model can be wrong, and the computer can hang. Nobody stands within reach of a real arm while such a program is tried out, and nobody tests it with a hand or pushes the arm to see what its sensor does. That is what a simulator is for. In arms for work next to people the maker has built such functions in and had them checked for safety (\see{E3.1}).
+\end{careful}
+
+\begin{tabbox}{The senses of the robot's own body.}{body}{P{29mm}P{37mm}P{37mm}L}
+\hd{Sensor} & \hd{It feels} & \hd{Good at} & \hd{Fooled by}\\\midrule
+Encoder & slots or a magnet that turns & angles of joints and wheels & slipping wheels, play in the gear\\
+Accelerometer & gravity and pushes together & which way is down, on average & starts, stops, curves, vibration\\
+Gyroscope & how fast it turns & quick rotations & its own offset: the angle drifts\\
+Motor current & torque of the motor & collisions, without extra parts & friction in the gear\\
+Joint torque sensor & how much a metal part bends & gentle contact, guiding by hand & overload, temperature\\
+\end{tabbox}
+
+None of the sensors in \tabref{body} looks at the world. A robot with only these senses walks straight into a wall.
+
+% ------------------------------------------------------------------
+\topic{A3.2}{What is out there, and how far away?}
+
+Light, laser, sound and radio waves each bring back a different part of the world. \figref{room} shows one room at one moment, seen by four sensors on the same robot. Take your time with it. The camera sees colours, shapes and the frame of the glass wall on the right, but not one distance. The depth camera has a distance for nearly every pixel, and black where it has no answer. The laser scanner gives a precise slice through the room, 17\,cm above the floor, in which the table exists only as four legs. The ultrasonic sensor gives one number for its whole cone: something is 2.41\,m away. It is a leg of the table, but the sensor does not say so.
+
+\begin{figure}[htbp]\centering\sffamily\footnotesize
+\begin{tabular}{@{}c@{\hspace{4mm}}c@{}}
+\includegraphics[width=.41\linewidth]{topic2_room_camera.jpg} & \includegraphics[width=.41\linewidth]{topic2_room_depth.jpg}\\
+\textbf{Camera} & \textbf{Depth camera}\enspace\cg{red near, blue far, black: no answer}\\[1.5mm]
+\includegraphics[width=.41\linewidth]{topic2_room_laser.png} & \includegraphics[width=.41\linewidth]{topic2_room_ultrasonic.png}\\
+\textbf{Laser scanner}\enspace\cg{from above} & \textbf{Ultrasonic sensor}\enspace\cg{from above}\\
+\end{tabular}
+\caption{One room, four sensors. Search for the glass wall in each picture. The camera shows its frame. In the laser scan it is missing, and the scanner reports the shelf behind it.}\label{f:A3_1:room}\end{figure}
+
+\subsection{A camera sends numbers, and no names}
+
+For us a picture shows a cup. The computer receives a table of numbers, one for the brightness of each small square, called \term{pixel} (\figref{pixels}). Small numbers are dark, large numbers are bright. Nothing in this table says “cup”. To find the cup is the work of software, today mostly a neural network (\see{C3.5}). Where light and background are always the same, a few simple comparisons can be enough (\see{C0.2}). The table is also large. One HD picture has $1280\times720$ pixels with three colours each, together 2.8 million numbers. Thirty pictures per second make 83 megabytes per second.
+
+\fig[.66]{topic2_pixels.png}{A piece of a picture, as the computer gets it. The numbers change where the cup ends, but nothing says that this is the edge of a cup.}{pixels}
+
+Cameras are small and cheap, and they see colours, texts and shapes. This is why so many robots have one. What is missing is the distance. In \figref{cups} both cups seem to have the same size. In truth the green one is three times as big and three times as far away. Each pixel tells a \emph{direction}. Along this direction the object may be near and small, or far and large. People know how big a cup is, and guess. Neural networks learn to guess in a similar way [\citeref{ranftl2022}], and they fail on unusual things. To \emph{measure} the distance a robot needs more: a second camera, a movement, or its own light.
+
+\figtwo[.44]{topic2_cups_camera.jpg}{topic2_cups_side.jpg}{Left: what the camera sees. Right: the same two cups from the side. One picture cannot tell a small near cup from a large far one.}{cups}
+
+The other weakness of a camera is the light itself (\figref{light}). In the dark little light arrives, and the picture is full of noise. If the camera moves while the shutter is open, each point becomes a line. If the sun shines into the lens, a part of the picture is white, and what was never measured cannot be saved by any program. In dim light the shutter stays open longer, so darkness and blur come together. A network that was trained only on pictures with good light will have trouble with the other three. This is one reason why robots work in the laboratory and fail outside.
+
+\begin{figure}[htbp]\centering\sffamily\footnotesize
+\begin{tabular}{@{}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{}}
+\includegraphics[width=.235\linewidth]{topic2_light_good.jpg} & \includegraphics[width=.235\linewidth]{topic2_light_dark.jpg} & \includegraphics[width=.235\linewidth]{topic2_light_moving.jpg} & \includegraphics[width=.235\linewidth]{topic2_light_glare.jpg}\\
+\ck{good light} & \ca{too dark} & \ca{moving} & \ca{glare}\\
+\end{tabular}
+\caption{The same view of the same room, four times.}\label{f:A3_1:light}\end{figure}
+
+\subsection{Two cameras measure distance}
+
+\begin{tryit}
+Hold up a finger, close one eye, then the other. The finger jumps. A near finger jumps a lot, a far tree hardly moves.
+\end{tryit}
+
+A \term{stereo camera} uses this effect. It has two lenses a few centimetres apart. A program looks for the same point in both pictures and measures by how many pixels it has shifted (\figref{stereo}). A large shift means near, a small shift means far. The technical word for the shift is \term{disparity}. On a white wall all places look alike. The program finds no matching point, and there is no distance.
+
+\fig[.70]{topic2_two_cameras.png}{Two cameras see the same box at different places in their pictures. At 2.2\,m the shift is 38 pixels. At 0.5\,m it is 168 pixels.}{stereo}
+
+From the shift to the distance it is one division. Let $z$ be the distance, $d$ the shift in pixels, $b$ the distance between the two lenses and $f$ the \term{focal length}. In this formula $f$ is counted in pixels: it says how many pixels wide an object of 1\,m appears at a distance of 1\,m. Then
+\begin{equation}\label{e:A3_1:stereo}
+z=\frac{f\,b}{\ca{d}},\qquad\text{for our camera with a shift of 84 pixels:}\quad \frac{700\cdot0.12\,\text{m}}{\ca{84}}=1.00\,\text{m} .
+\end{equation}
+The upper part, $700\cdot0.12=84$, belongs to the camera and never changes. A shift of 42 pixels means 2\,m. Nearby a few centimetres change the shift by many pixels. Far away hardly anything happens: between 8 and 10\,m the shift changes by only two pixels, from 10.5 to 8.4.
+
+The program never finds the matching point perfectly. Let it be wrong by a quarter of a pixel. Nearby the shift is large, and the mistake hardly matters. Far away the shift is small, and the same mistake is a large part of it. Twice the distance gives four times the error (\figref{error}): 0.3\,cm at one metre, 1.2\,cm at two, 4.8\,cm at four and 30\,cm at ten. A laser measures a time, and its error stays almost the same. So depth cameras belong near the \emph{hand}, for grasping within two or three metres. Lasers belong on the \emph{wheels}.
+
+\fig[.48]{s23_book.pdf}{The error of two cameras grows with the square of the distance. For the laser a data sheet gives a standard deviation of at most 2\,cm at 10\,m [\citeref{livox_mid360}]. We draw this value over the whole range, to compare.}{error}
+
+\subsection{What a depth camera sends: a picture with holes}
+
+A \term{depth camera} does this calculation for each pixel. Its raw data are a picture in which each pixel is a distance. Many depth cameras help the search with their own light, for example with a pattern of dots that we cannot see [\citeref{keselman2017}]. Then even a white wall has something to find.
+
+\fig[.60]{topic2_depth_holes.png}{The raw picture of a depth camera, computed for our room. Red is near, blue is far, black means “no answer”.}{holes}
+
+\figref{holes} shows three typical mistakes. \textbf{1.} Beside the box lies a black shadow. The second lens cannot see this part. \textbf{2.} The wall is too far away for this camera. \textbf{3.} The glass is missing. The camera reports the shelf \emph{behind} it, 0.9\,m too far away. With black pixels the robot knows that it knows nothing. Number 3 is dangerous: a wrong distance that looks right. Glasses and bottles are so difficult for depth cameras that grasping them is a research topic of its own [\citeref{sajjan2020}]. Four ways to build such a camera, and what each does badly, are compared in \deeper{A3.G5}.
+
+\begin{careful}[What does your program do with a black pixel?]
+Many programs store it as the number 0. If the next program looks for the smallest distance, it finds an obstacle at 0\,m, in the middle of the camera. Other programs treat black as “very far”, and the robot drives on. Both are wrong. The right meaning is “I do not know”, and somebody has to decide what the robot does then.
+\end{careful}
+
+\subsection{A laser scanner is a stopwatch for light}
+
+A laser sends a very short flash. It hits something, a little light comes back, and a stopwatch measures the time $t$. The light has travelled there and back, so with the speed of light $c$ the distance is
+\begin{equation}
+\text{distance}=\frac{c\cdot\ca{t}}{2} .
+\end{equation}
+Light is quick. Three metres there and back take 20 billionths of a second. To measure one centimetre, the stopwatch must be good to 67 thousandths of a billionth of a second. Then the beam turns a little, and the next flash follows. After one turn the robot has a map of the walls around it (\figref{lidar}). It brings its own light, so darkness does not matter. The method is called \term{LiDAR}, light detection and ranging.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic2_laser.png}\hfill\includegraphics[width=.485\linewidth]{topic2_laser_list.png}
+\caption{Left: one flash, and the points of one turn. Right: the raw data of one turn. For each angle the computer gets one distance.}\label{f:A3_1:lidar}\end{figure}
+
+The raw data are a list: for each angle one distance, 360 numbers per turn for a small scanner. There are no walls and no doors in this list. To find them is again the work of a program. An angle $\alpha$ and a distance $r$ together give a point on the floor, $x=r\cos\alpha$ and $y=r\sin\alpha$. All points of one turn are called a \term{scan}. Between two beams there is a gap. With one beam per degree it is 9\,cm wide at a distance of 5\,m, and a thin pole can hide in it.
+
+Many scanners measure in \emph{one horizontal plane}. On the robot in \figref{flat} this plane lies 17\,cm above the floor. The scanner sees the legs of the table and misses the table top. A robot that is taller than the table drives into it. The scanner also misses everything lower than the plane: a doorstep, a cable, a sleeping cat. A \textbf{3D scanner}\idx{3D laser scanner} has many planes. It costs more and sends far more data. In both cases ask: what does the sensor see at the height where my robot can hit something?
+
+\fig[.58]{topic2_laser_plane.jpg}{A flat laser sees a flat world. The orange dots are all that this robot knows about the room.}{flat}
+
+\subsection{Glass, black cloth and edges fool a laser}
+
+\fig[.70]{topic2_laser_fooled.png}{Three ways to fool a laser. In each case the stopwatch works well.}{fooled}
+
+\textbf{Glass.} The light passes through, and the scanner reports the wall behind the door. Only when the beam hits the pane at about a right angle does enough light come back. A robot that drives along a glass front sees single points there, and special programs collect them [\citeref{foster2013}]. \textbf{Black cloth.} It swallows the light. Too little comes back, and the scanner has no answer. \textbf{Edges.} The light spot is some millimetres wide. It can hit a box \emph{and} the wall behind it. Then the scanner reports a point in between, in the empty air [\citeref{tuley2005}]. A map program can take it for a small obstacle in a doorway, and the robot does not want to pass. Direct \textbf{sunlight} disturbs some scanners as well. The data sheet names the limit: for the small scanner of a TurtleBot3 it is 25,000 lux [\citeref{lds02_manual}], and direct sun has around 100,000.
+
+In each case the assumption “the light came straight back from the first object” is wrong. How strong an echo is, and how one writes these mistakes as a formula that a program can use, is in \deeper{A3.G6}.
+
+\subsection{Ultrasonic: send a sound, wait for the echo}
+
+Bats do it, and many cars do it when they park. An \term{ultrasonic sensor} sends a short sound, too high for our ears, and waits for the echo. Sound travels 343\,m per second, almost a million times slower than light. So a simple stopwatch is enough, and the sensor is cheap. For a wall 1\,m away the echo begins to come back after 5.83 thousandths of a second:
+\begin{equation}
+\frac{343\,\frac{\text{m}}{\text{s}}\cdot\ca{0.00583\,\text{s}}}{2}=1.00\,\text{m} .
+\end{equation}
+It \emph{sees glass}, because glass sends sound back. Colour and darkness do not matter. That makes it a good partner for a laser. It is fooled when a turned wall sends the echo elsewhere, or a curtain swallows it (\figref{sonar}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic2_ultrasonic.png}\hfill\includegraphics[width=.485\linewidth]{topic2_echo.png}
+\caption{Left: three echoes on their way. The straight wall sends the sound back, the turned wall sends it elsewhere, the curtain has swallowed it. Right: what the sensor hears. The curves are computed.}\label{f:A3_1:sonar}\end{figure}
+
+On the right of \figref{sonar} are the raw data: a loudness that rises and falls. At first the sensor hears its own sound. This part, grey in the picture, is not counted. Then a small circuit compares the loudness with a fixed level, the \term{threshold}, and the first moment above it counts as the echo. So the whole curve becomes one time. The echo needs a moment to become loud, so the circuit notices it a little late, after 5.9 thousandths of a second, and the sensor reports 1.01\,m. Such small constant errors are removed by calibration (\see{A3.5}). From a curtain only a weak echo returns, from a turned wall almost none. Both stay below the threshold. Why not lower it? Then noise and echoes from the floor would count as well, and the robot would stop for nothing. This is the conflict of the motor that feels a hand, once more.
+
+There are smaller limits, too. As long as the sensor does not count, it is blind for very near things. The sound spreads in a cone, so the sensor knows how far, but not where in the cone. A common hobby sensor needs 60 thousandths of a second between two measurements, because the old echo has to die away first [\citeref{hcsr04_datasheet}]. And sound is about 5\% slower in the freezing cold than on a hot day.
+
+\begin{careful}[“No echo” is not “the way is free”]
+Many programs translate “no echo” into “largest distance”, and the next program reads this as “nothing there”. For a turned wall that is dangerous. Keep two different answers in your own programs: “I see that the way is free” and “I do not know”.
+\end{careful}
+
+\subsection{Radar measures how fast something approaches}
+
+\term{Radar} sends radio waves. The time until the echo returns gives the distance, as with the laser. If the object comes closer, the waves of the echo are pushed together, like the siren of an approaching ambulance (\figref{radar}, left). This \term{Doppler effect} gives the speed at once, from one measurement. A camera or a laser needs two positions and the time between them, and the result is noisy. Radar measures only the speed \emph{towards} the radar or away from it. When somebody walks past, it is zero only at the moment when the person is nearest. One second later, at 1\,m/s and with a smallest distance of 3\,m, it is already 0.3\,m/s, and after four seconds 0.8\,m/s.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic2_doppler.png}\hfill\includegraphics[width=.485\linewidth]{topic2_radar.png}
+\caption{Left: the Doppler effect, drawn much too strong. In reality the change is less than a millionth. Right: what a radar sends after a first calculation. To the right the distance, upwards the speed towards the radar. Simulated.}\label{f:A3_1:radar}\end{figure}
+
+The waves of a car radar are about 4\,mm long [\citeref{patole2017}]. A drop of fog is far smaller, so the wave hardly notices it. Radar passes through fog, dust and plastic. After a first calculation its data are bright spots on a map of distance and speed (\figref{radar}, right). In our example a person comes closer and a trolley moves away, while a post and the wall stand still, on the middle line. The person makes three spots, because arms and legs swing back and forth. So a radar finds things that move at once, even among many things that stand still. It does not say which spot is the person. It has no colours, no shapes, and only a rough direction. \deeper{A3.G7} explains how the map is calculated, and what limits its detail.
+
+\subsection{What each of them misses}
+
+\begin{tryit}[Predict]
+Cover \tabref{matrix} and take a sheet of paper. For a glass door, a black sofa and a dark room, write down for each of the five sensors: works, depends, or fails. The question is always: does the sensor notice that something is there?
+\end{tryit}
+
+\begin{tabbox}{Which sensor notices what. The depth camera brings its own light; two ordinary cameras would fail in the dark. These are tendencies, judged by us from the physics and the sources of this chapter.}{matrix}{P{41mm}LLLLL}
+\hd{Situation} & \hd{Camera} & \hd{Depth cam.} & \hd{Laser} & \hd{Radar} & \hd{Ultrasonic}\\\midrule
+Glass door & \cp{depends} & \ca{\textbf{fails}} & \ca{\textbf{fails}} & \cp{depends} & \ck{works}\\
+Black sofa & \cp{depends} & \cp{depends} & \cp{depends} & \cp{depends} & \cp{depends}\\
+Thin pole, cable & \cp{depends} & \cp{depends} & \cp{depends} & \cp{depends} & \cp{depends}\\
+Smooth wall, turned away & \cp{depends} & \ck{works} & \ck{works} & \cp{depends} & \ca{\textbf{fails}}\\
+Darkness & \ca{\textbf{fails}} & \ck{works} & \ck{works} & \ck{works} & \ck{works}\\
+Direct sun & \cp{depends} & \cp{depends} & \cp{depends} & \ck{works} & \ck{works}\\
+Thick dust or fog & \ca{\textbf{fails}} & \ca{\textbf{fails}} & \ca{\textbf{fails}} & \ck{works} & \cp{depends}\\
+\end{tabbox}
+
+Each column has a weak field, so one sensor is seldom enough. Look at the rows with “depends” as well. A thin pole may fall between two beams or two pixels. Soft black cloth swallows light \emph{and} sound, and what is left there is a \term{bumper}, a switch that closes on contact. It reports the touch and does not avoid it. Devices differ, so test the case that matters to you.
+
+\begin{tabbox}{Four real devices. Values of the manufacturers, December 2026: \citeref{hcsr04_datasheet}, \citeref{lds02_manual}, \citeref{realsense_d435i}, \citeref{livox_mid360}.}{devices}{P{46mm}P{30mm}LP{27mm}}
+\hd{Device} & \hd{Good up to} & \hd{It sees} & \hd{Distances per second}\\\midrule
+HC-SR04, ultrasonic & 4\,m & one cone, $15^\circ$ wide & about 16\\
+LDS-02, laser scanner & 8\,m & a flat slice, all around & 2,300\\
+RealSense D435i, depth camera & 3\,m & a picture, $87^\circ\times58^\circ$ & 28 million\\
+Livox Mid-360, 3D laser scanner & 40\,m on dark surfaces & all around, $59^\circ$ high & 200,000\\
+\end{tabbox}
+
+\tabref{devices} compares four devices that you will meet in papers and in shops. “Good up to” does not mean the same in each row. For the depth camera it is the end of the recommended range, and it still sees something farther away; for the others it is the largest distance. There is a near end, too: 2\,cm for the ultrasonic sensor, 16\,cm for the small scanner, about 28\,cm for the depth camera with its largest picture. And there is an error, which each maker gives in another way. Small scanner: $\pm10$\,mm from 16 to 30\,cm, $\pm3$\% up to 6\,m, $\pm5$\% up to 8\,m. Depth camera: below 2\% at 2\,m. 3D scanner: a standard deviation (\see{A0.5}) of at most 2\,cm at 10\,m, on a surface that reflects 80\% of the light. The last one is a spread and no largest error, so single distances can be wrong by more. The 28 million are our own calculation, $1280\times720$ pixels times 30 pictures per second. The depth camera sends the most data and reaches the least far. The largest number does not decide. Ask which device sees what can hurt \emph{your} robot.
+
+\subsection{Two sensors help if they fail differently}
+
+Give the meal robot a laser and an ultrasonic sensor. The laser misses the glass door, the ultrasonic sensor misses the turned wall, and together they miss neither. Two lasers would not help, because both miss the glass for the same reason. Two devices of the same kind protect against a \emph{broken device}. Two different kinds protect against a \emph{difficult situation}. Even this pair has a gap: a black curtain swallows light and sound. There the robot needs a third partner, the bumper, and it reports only the touch itself.
+
+How should a program combine two answers of the kind “yes, I see something” or “no”? There are two simple rules (\tabref{orand}). With \textbf{or}, one sensor is enough to stop the robot. Little gets lost, but each \term{false alarm} of each sensor stops the robot, too. With \textbf{and}, both must see something. False alarms become rare, but one blind sensor is enough for a crash.
+
+\begin{tabbox}{Two rules for two sensors. The robot stops, or it does not.}{orand}{P{44mm}P{34mm}LL}
+\hd{Situation} & \hd{Laser / ultrasonic} & \hd{“Or”: one is enough} & \hd{“And”: both must see it}\\\midrule
+Wooden box & yes / yes & \ck{stops} & \ck{stops}\\
+Glass door & no / yes & \ck{stops} & \ca{\textbf{crash}}\\
+Smooth wall, turned away & yes / no & \ck{stops} & \ca{\textbf{crash}}\\
+Free way, but a false echo & no / yes & \ca{\textbf{stops for nothing}} & \ck{drives on}\\
+\end{tabbox}
+
+For a brake, “or” is the right choice. A stop for nothing costs a few seconds, and a crash costs more. “And” is better when an alarm is expensive, for example before a machine throws a good part away. The task decides. (These rules help a robot to get along with chairs and doors. The protection of people never hangs on them: it needs devices that are made and checked for safety, \see{E3.1}.) If the sensors deliver probabilities instead of yes and no, one can do better than both rules (\deeper{A3.G8}).
+
+\begin{ailink}
+How many of the real objects are found is called \emph{recall}. How many of the alarms are right is called \emph{precision}. “Or” raises the first. “And” usually raises the second, because false alarms rarely come from both sensors at once. Whoever has moved the threshold of a classifier knows this conflict.
+\end{ailink}
+
+\subsection{Choosing sensors: five questions}
+
+It is tempting to start with a catalogue. Start with the task and leave the catalogue closed. After the third question most devices are already out.
+
+\begin{example}[Worked example: sensors for the meal robot]
+\textbf{1. What must the robot know?} Whether the way in front of it is free.
+
+\textbf{2. How far, how fine, how often?} At 1\,m/s the robot needs 0.2\,s to react and drives 0.2\,m meanwhile. Then it brakes with 1\,m/s\textsuperscript{2}, which takes one second and another 0.5\,m. Together 0.7\,m in 1.2\,s. In this time a person who walks towards it at 1.5\,m/s comes 1.8\,m closer. Together 2.5\,m. With a little reserve we choose 3\,m ahead, ten times per second.
+
+\textbf{3. What does the place look like?} Glass doors, a shiny floor, day and night, people in dark clothes.
+
+\textbf{4. What can the robot carry?} One shift with one battery, a medium computer.
+
+\textbf{5. How does it fail, and who notices?} The laser misses glass. The wheels of the beds lie below its plane.
+
+\textbf{Our choice:} a flat laser for the corridor, ultrasonic for the glass, a depth camera that looks down for low things, and a bumper that reports a touch if all others have missed something. It comes too late to avoid the touch: at 1\,m/s the robot still needs its 0.7\,m to stop. If the robot drove twice as fast, it would need 2.4\,m and 2.2\,s to stop, and the person would come 3.3\,m closer: 5.7\,m instead of 2.5\,m. (This is an exercise with simple assumptions. For a real product, safety standards say how one has to calculate, and a robot among people needs a checked safety device that can stop it without your program, \see{E3.1}.)
+\end{example}
+
+\begin{tryit}[Five robots in trouble]
+Which sensor fails, why, and what would you add? \textbf{1.} A robot vacuum cleaner runs into the black sofa again and again. The white one is no problem. \textbf{2.} A delivery robot drives at full speed towards the glass door of an office. \textbf{3.} A drone drifts slowly away over a lake, although there is no wind. \textbf{4.} A robot arm grasps cardboard boxes well and clear plastic bottles never. \textbf{5.} A tractor stops every few minutes in an empty field, always on dry days. Write your answers down before you read on.
+\end{tryit}
+
+\textbf{Our answers.} \textbf{1.} The black cloth swallowed the light, and the program took “no answer” for “free”. Add a bumper: a light, slow robot may touch a sofa. \textbf{2.} The light passed through the glass. Add ultrasonic, or a strip of foil on the door at the height of the laser. \textbf{3.} The drone holds its place with a camera that looks down and assumes that the ground stands still. The waves moved. Add satellites. \textbf{4.} The depth camera sees the table through the bottle. Add fingers that feel, or a trained network. \textbf{5.} The laser took a cloud of dust for something solid. Add radar. Other answers are possible. In all five cases the sensor measured something correctly, but not the thing that we wanted.
+
+% ------------------------------------------------------------------
+\topic{A3.7}{What does the hand know that the eye does not?}
+
+When a hand closes around an object, it covers the view of the camera. From this moment on, feeling helps more than seeing. Put a key, a coin and a rubber into a bag and find the key without looking. It is easy for a child and hard for a robot. This section is a first look, and \seel{B3} continues with friction, pushing, slipping and putting parts together.
+
+\subsection{Six numbers at the wrist}
+
+A \term{force and torque sensor} sits between the arm and the hand (\figref{wrist}, left). Inside is a metal cross that bends a tiny bit under load, with the same glued strips as in the joint torque sensor of \see{A3.1}. The raw data are six numbers: three forces, and three torques around the same three directions. The sensor feels everything that the hand holds. When a hammer touches a nail, the robot feels it at the wrist, as you do.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.23\linewidth]{topic7_wrist_sensor.png}\hspace{.03\linewidth}\includegraphics[width=.58\linewidth]{topic7_wrist.png}
+\caption{Left: a robot arm holds a hammer. The teal ring is the force and torque sensor. Right: its raw data while the arm lowers the hammer onto a table. Simulated.}\label{f:A3_1:wrist}\end{figure}
+
+\begin{example}[Worked example: how heavy, and where?]
+The robot holds the hammer still and level. The sensor reports a force of 4.9\,N downwards and a torque of 0.59\,Nm.
+
+\textbf{How heavy?} Each kilogram is pulled down with 9.81\,N. So the mass is $4.9/9.81=0.50$\,kg.
+
+\textbf{Where is the weight?} Torque is force times lever, so the lever is $0.59/4.9=0.12$\,m. The weight sits 12\,cm away from the wrist, near the head of the hammer. The robot knows without a camera that it holds something heavy at the far end.
+
+\textbf{Where does it touch?} Now the arm lowers the hammer (\figref{wrist}, right). When the head touches the table, both curves fall, because the table carries a part of the weight. The force falls by 3.1\,N, the torque by 0.59\,Nm. The changes tell the place of the contact: $0.59/3.1=0.19$\,m, at the tip of the head.
+\end{example}
+
+The sensor is fooled by the hand itself, which has a weight, too. Before measuring, the robot must subtract it. This is called \term{taring}, as on a kitchen scale. When the hand turns, the direction of its weight in the sensor changes, so the subtraction has to be calculated for each direction. \deeper{A3.G9} shows how the robot weighs its own hand. The sensor also feels the push of heavy things when the arm accelerates. The simple divisions above hold only while the hand is still.
+
+\subsection{Finding a hole by feeling}
+
+A robot puts a pin into a hole that is only a tenth of a millimetre wider. The camera is not precise enough, and the hand covers the view. So the robot does what you do with a key in the dark. It presses lightly, moves around, and waits until the resistance disappears. \figref{peg} tells the story as a curve: contact, search, a sudden drop when the pin slips into the hole, and a clear stop at the bottom. A robot that only follows positions would press harder and harder beside the hole. One that controls the force gives way like a soft spring (\see{A2.5}). Pressing gently and searching needs less precision than hitting the hole at once.
+
+\fig[.68]{s36_book.pdf}{Finding a hole by feeling. The curve is a sketch of the typical shape, not a measurement.}{peg}
+
+\subsection{A skin with a camera inside}
+
+A finger tip that feels thousands of points can be built with a \emph{camera behind a soft gel} (\figref{gel}). The object presses into the gel. Three coloured lamps shine from three sides, so each slope gets its own colour, and a computer turns the colours into a shape. The idea was published in 2009 [\citeref{johnson2009}] and is known as \term{GelSight}. DIGIT is an open design that laboratories can build themselves [\citeref{lambeta2020}]. The raw data are pictures, like from any camera, so neural networks for pictures can be used for touch.
+
+\fig[.66]{topic7_gel.png}{A skin with a camera inside. Left: a hexagon nut is pressed into the gel from below and pulled to the side. Right: what the camera behind the gel sees. Simulated.}{gel}
+
+Such a finger sees details of 0.03 to 0.1\,mm [\citeref{yuan2017}]. A human finger tip can feel the direction of grooves that are about 1\,mm wide [\citeref{vanboven1994}]. The two tests are not the same, but the difference is large. The skin tells three things. \textbf{Contact:} the shape appears in the gel. \textbf{Pull:} black dots are printed on the gel, and when the object is pulled sideways, they move with it. \textbf{Slip:} the object moves on, and the dots jump back. Now the hand must grip harder. You do the same with a glass: you hold it with a little more force than needed, and your fingers close when it starts to slip, faster than you can think [\citeref{johansson1987}]. A robot without this sense has to grip too hard, and breaks the strawberry. How three colours become a height is in \deeper{A3.G9}.
+
+There are thinner and simpler kinds of robot skin, which give less detail. In a foam or a foil, pressure changes the electrical resistance. Other skins work like the screen of a phone: two layers come closer, and even a hand nearby is noticed. In a third kind a chip feels how a small magnet in soft rubber moves.
+
+\subsection{A camera that reports only changes}
+
+One more unusual eye belongs here. An ordinary camera collects light for a while, sends a whole picture, and begins again. What moves meanwhile is blurred, and most of what it sends is the same as before. In an \term{event camera} each pixel works for itself. As long as nothing changes, it is silent. When it becomes brighter or darker, it reports this at once [\citeref{gallego2022}].
+
+\fig[.74]{topic7_event.png}{A ball flies through the room. Left: the last finished picture of an ordinary camera, one of 12. It collected light for 33\,ms, so the ball is blurred, and behind. Right: the events of the last 8\,ms. Simulated.}{event}
+
+The raw data are a list. Each line says when, which pixel, and brighter or darker. Four lines from the flight in \figref{event}, with the time in millionths of a second:
+
+\begin{center}\sffamily\small
+\begin{tabular}{rrl}
+\hd{Time (µs)} & \hd{Pixel (column, row)} & \hd{Change}\\\midrule
+100,000 & 121, 192 & brighter\\
+100,000 & 171, 193 & darker\\
+100,833 & 122, 193 & brighter\\
+100,833 & 128, 193 & darker\\
+\end{tabular}
+\end{center}
+
+During this flight of 0.42 seconds the ordinary camera sends 2.9 million values, the event camera about 70,000 events. A real event sensor (December 2026) answers within a tenth of a millisecond in good light [\citeref{imx636_page}]; an ordinary camera with 30 pictures per second needs 33\,ms to the next picture. That is good for very quick things, and for scenes with bright and dark parts. It is fooled when nothing moves: a person who stands still is invisible. It is also a new kind of data. Networks for pictures expect pictures, so one collects the events of a few milliseconds into a picture, or uses other methods (\see{D4.7}).
+
+% ------------------------------------------------------------------
+\topic{A3.8}{Where on Earth am I?}
+
+Wheels drift, and inertial sensors drift. From time to time somebody from outside has to say: you are here. Outdoors, clocks in the sky do it.
+
+Many people believe that satellites send them their position. They do not even know that you exist. Each satellite says again and again: “It is now exactly this time, and I am here.” The later the signal arrives, the farther away is the satellite. The raw data are one arrival time for each satellite, and the phone calculates the place. The American GPS is one such system; Galileo, GLONASS and BeiDou are others. Together they are called \term{GNSS}\idx{GPS}, global navigation satellite systems.
+
+In a flat world one distance puts you somewhere on a circle. Two circles meet at two points. Three leave one place. In space the circles become spheres, like the skin of a ball. Three spheres leave two points. Often only one of them is near the ground, but not always. Light travels 30\,cm in a billionth of a second, so everything depends on good clocks.
+
+\subsection{The phone's own clock is wrong}
+
+The satellites carry atomic clocks. The clock in your phone is cheap. If it is ahead by only 100 billionths of a second, all distances come out 30\,m too long. Then the circles do not meet in one point (\figref{sat}, left). But the error is the same for all satellites. So the phone moves its clock until all circles meet. Now it knows the place \emph{and} the exact time.
+
+\figtwo{topic8_clock_wrong.png}{topic8_clock_right.png}{A flat world with three satellites. Left: the clock of the receiver is ahead by 100 billionths of a second (ns). All distances are 30\,m too long. Right: there is only one setting of the clock for which the circles meet.}{sat}
+
+In space there are three numbers for the place and one for the clock: four unknowns. So the receiver needs \textbf{four satellites}. With more than four it takes the best compromise. The calculation, a small program of six lines, is in \deeper{A3.G10}. The clocks need one more correction. In orbit they run faster than on the ground, by 38 millionths of a second per day, because of their speed and the weaker gravity. Without the correction, the distances would be wrong by about 11\,km more each day [\citeref{ashby2003}]. So the theory of relativity is at work in each phone.
+
+\subsection{In the city the signal takes a detour}
+
+Between tall buildings the direct way to a satellite is often blocked, and only a signal arrives that a glass front has reflected. Its way is longer. The receiver assumes a straight line, so it calculates that the satellite is farther away, and the place comes out wrong. In other cases the direct signal and a reflected one arrive together and disturb each other. This is called \term{multipath}. Then the distance can come out too long or too short. Under trees and bridges the signal becomes weak, and indoors almost nothing arrives. The upper layers of the air also slow the signal down a little; better receivers calculate this away with two radio frequencies.
+
+\fig[.68]{topic8_cloud.png}{200 positions of a receiver that does not move, one after the other. Left under an open sky, right between tall buildings. Simulated.}{cloud}
+
+\figref{cloud} shows what a receiver at rest really reports. Under an open sky the positions form a small cloud. A phone is usually within 5 metres of the true place [\citeref{gpsgov_accuracy}]. In a narrow street the cloud is large, and its middle is wrong. In our simulation half of the positions are more than 20\,m away; in cities with very tall buildings more than 50\,m have been reported [\citeref{hsu2017}]. An average helps only in part. Random errors go to both sides, and their average becomes smaller. A detour makes a distance too long and never too short, so its error stays: in our simulation the average of all 200 positions is still 11\,m wrong. For a person this is a nuisance. A delivery robot that believes it is on the other side of the street has a problem. In cities robots therefore use satellites for the rough place, and a laser or a camera with a map for the exact one (\see{C4.3}).
+
+\subsection{It matters where the satellites stand}
+
+Each distance has a small error, so each circle is really a \emph{band}. You are somewhere in the area where the bands cross (\figref{dop}). If the satellites stand far apart in the sky, this area is small. If they stand close together, it becomes long and thin, and the same receiver gives a much worse place. Receivers report a number for this, the \term{DOP}\idx{dilution of precision}, for \emph{dilution of precision}. It says by which factor the error grows. Suppose that each distance is wrong by about 3\,m. With satellites all over the sky the DOP is 1 to 2, and the error of the place is 3 to 6\,m. If a part of the sky is hidden, a DOP of 5 makes 15\,m of it. The program can compare this with its task: 6\,m may be good enough on a wide field, and on a pavement they are not. The DOP knows only where the satellites stand. It does not notice a detour, so with a DOP of 1 the place can still be 30\,m wrong. Under an open sky the height is as a rule less precise than the place on the map, because all satellites are above you and none below.
+
+\fig[.55]{topic8_bands.png}{The same receiver, the same error in each distance. Satellites far apart give a small area, satellites close together a long one.}{dop}
+
+\subsection{A second receiver gives centimetres}
+
+A tractor drives between two rows of plants. An error of five metres is useless there. So a second receiver, the \textbf{base}\idx{base station}, stands at a point that is known exactly (\figref{rtk}). It knows how far each satellite really is, and so it finds the error of its measurement, one \emph{per satellite}. The signals to the tractor nearby have passed through almost the same air and have the same errors. They are subtracted, one by one, before the tractor calculates its place. (In real systems the base sends its own measurements and its known place by radio, and the receiver on the tractor does the whole calculation. The result is the same.)
+
+\fig[.58]{topic8_base.png}{The base finds an error for each satellite and sends them to the tractor. The numbers are an example.}{rtk}
+
+Both receivers also measure the radio wave itself. It is 19\,cm long, and a small part of a wave can be measured. The method is called \term{RTK}, real-time kinematic. With a free sky and a good antenna a common module reaches 1\,cm, plus 1\,mm for each kilometre to the base, within ten seconds [\citeref{zedf9p_page}]. (Values of December 2026.) The manufacturer means the whole sum: half of the positions are better than it, the other half is worse. So 10\,km from the base it is 2\,cm. Under trees it takes longer or does not work. As long as the receiver is not sure of the whole number of waves, it reports \emph{float}, and the error can be some decimetres. Later it reports \emph{fix}. Your program must look at this word. A robot that treats float like fix drives over the plants.
+
+\subsection{Indoors: your own satellites on the walls}
+
+In a hall there is no sky. So one hangs four small radio devices on the walls, at measured places. They are called \textbf{anchors}\idx{anchor (radio)}. The robot asks, the anchor answers after a known time, and the robot measures the whole round with its own clock (\figref{uwb}). The flight time is the round time minus the reply time, divided by two. \textbf{Ultra-wideband}\idx{ultra-wideband}\idx{UWB} radio (UWB) uses very short pulses, so the moment of arrival can be measured very finely. Ten centimetres are a third of a billionth of a second.
+
+\fig[.58]{topic8_uwb.png}{Left: question and answer between the robot and one anchor. Right: four anchors on the walls of a hall, and the positions that the robot calculates while it drives a figure of eight. Simulated.}{uwb}
+
+With a free view the place is good to about 10\,cm. In a comparison in a hall of $8\times6$\,m nine of ten positions were about as good as that [\citeref{bastiaens2022}]. People and metal shelves make it worse. This is enough for a transport robot, and too coarse for grasping.
+
+\begin{tabbox}{Finding the place: which method works where.}{place}{P{25mm}P{68mm}L}
+\hd{Place} & \hd{What works} & \hd{Why}\\\midrule
+Open field & Satellites with a base (RTK) & Free sky, corrections by radio\\
+City street & Satellites for the rough place, laser or camera with a map for the exact one & The signal takes detours\\
+Warehouse & Radio anchors, markers, or a laser with a map & No sky, but one may install something\\
+Tunnel, mine & Wheels, IMU, laser & Nothing comes in from outside\\
+Under water & Sound, IMU & Radio hardly gets through water\\
+\end{tabbox}
+
+Most rows of \tabref{place} follow one pattern: something quick that drifts is corrected by something slow that does not drift. You have seen it in small, with the gyroscope and the accelerometer.
+
+\begin{keyidea}
+A sensor feels one simple thing, and the rest is calculated with an assumption. Know the assumption, and choose a partner that fails differently.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{who sees the glass?}{A3_1_blind_spots}
+A cart drives past seven objects: a wooden box, a glass pane, a white box in front of a white wall, a smooth board that is turned by $40^\circ$, a thin pole, a table, and a poster, a flat brown picture of a box. A laser, an ultrasonic sensor and a simple camera look at each of them. None of the three gets all seven right. Before you begin, write down which sensor misses which object. Then open \code{worlds/blind_spots.wbt} in Webots and press play. A control panel opens in your browser. Put it beside the Webots window.
+
+A \emph{rule} decides from the three sensors whether something stands in the way, “stop” or “go on”. The rules stand in the function \code{obstacle} in \code{controllers/survey/survey.py}. Two of them:
+
+\begin{lstlisting}
+"laser": laser < NEAR,                 # distances in metres, NEAR = 1.2
+"laser and ultrasonic": laser < NEAR and ultrasonic < NEAR,
+\end{lstlisting}
+
+Open an experiment in the panel, choose what you expect, and press \textbf{Run}. The panel sets the values, and its map shows the route from above. A line that stays at the wall has missed the object (\figref{panel}). Under \textbf{Your own values} you can choose the rule, the distance \code{NEAR}, the speed of the cart, the angle of the board, and the light yourself. They also stand at the top of the program. If you prefer the program, change them there, save the file and load the world again. Write down your predictions before you run the experiments in \tabref{expa}.
+
+\begin{tabbox}{Six experiments. The numbers are the same as in the panel. Cover the last column, predict, then run.}{expa}{P{50mm}P{42mm}L}
+\hd{Change} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace One sensor alone: laser, then ultrasonic, then camera & Which one is best? Which objects does it miss? & 5, 6 and 4 of 7\\
+2\enspace Combine two sensors with \codet{or} and \codet{and}, then all three & Can you get 7 of 7? Does the third sensor help? & Laser \codet{or} ultrasonic: 7. With \codet{and}: 4. With the camera as a third \codet{or}: 6\\
+3\enspace\codet{BOARD\_ANGLE = 30}, then \codet{35}, ultrasonic alone & When does the echo get lost? & Seen at $30^\circ$, lost at $35^\circ$\\
+4\enspace\codet{SPEED = 2.0}, then \codet{3.0}, laser alone & Does the laser still see the thin pole? & At 2\,m/s it is lost: 4 of 7. At 3\,m/s it is hit: 5 of 7\\
+5\enspace\codet{DARK = True}, each sensor alone & For which sensor does it matter? & Camera alone: 1 of 7. The others do not change\\
+6\enspace Your own rule: stop if at least two of the three sensors report something in the same moment & Which objects are missed now? & 6 of 7. The glass pane is missed\\
+\end{tabbox}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=68mm]{exercise_panel_experiments.png}\hspace{8mm}\raisebox{10mm}{\includegraphics[height=48mm]{exercise_panel_run.png}}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with the route from above and the reports of the sensors.}\label{f:A3_1:panel}\end{figure}
+
+The program also draws the two distances in the 3D view (\figref{exercise}). The cart itself does not stop. It only writes down where the rule says “stop”. An object counts as found if this happens within 12\,cm of its middle. At the end the program prints a table. Can you get 7 of 7?
+
+\fig[.42]{exercise.png}{Recorded in the exercise. Top: the seven objects. Below: the camera picture, the two distances, and two bars that show where the camera and the rule (here the laser alone) report something.}{exercise}
+
+In experiment 1 the laser misses the glass pane and the table, whose top lies above its beam. (It sees the legs of the table, but they stand 20\,cm beside the middle and do not count.) The ultrasonic sensor misses only the turned board. The camera misses the glass pane and the white box, and it gives a false alarm at the poster.
+
+A second sensor helped, and a third one made the result worse, because the camera program gives a false alarm at the poster. It compares 105 points of its picture with the brightness of the empty wall. If at least 8 of them are brighter or darker by more than 20 of 255 steps, it reports something. The brown poster is darker, and the program cannot know that it is flat. What counts is where each sensor fails. The rule of experiment 6 gives no false alarm at the poster, but then it misses the glass, which only one sensor sees. Fewer false alarms often mean more misses. In experiment 4 the cart moves 32 or 48\,mm between two measurements of the laser, and the pole is 12\,mm thick. So it depends on where exactly the pole stands. We moved it ten times by 3\,mm, and at 2\,m/s the laser hit it in 4 of 10 runs. One good test proves nothing. This is the first topic of \seel{A3_2}.
+
+A simulated laser does not know that light often passes through glass. So the pane in our world has a narrow slot at the height of the beam. A simulator knows only what somebody has built in.
+
+\begin{takehome}
+\home{A3.1}{A robot feels its own body with encoders, inertial sensors and motor current. They are quick, they never look at the world, and most of them drift.}
+\home{A3.2}{Camera for “what”, depth and laser for “where”, radar for “how fast”, ultrasonic for glass. Each of them is blind to something.}
+\home{A3.7}{After contact the hand knows more than the eye: how heavy, where it touches, whether it slips.}
+\home{A3.8}{Satellites send the time, the receiver calculates the place. Its own clock is the fourth unknown.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{An encoder has 4,096 counts per turn. What is one count at the end of an arm of 50\,cm?}{$0.088^\circ$ is 0.00153 radians. Times 500\,mm: 0.77\,mm.}
+\question{A robot brakes on a flat floor. Why does its accelerometer report a tilt?}{The weight on the springs moves on, as if the robot leaned. The sensor cannot tell a push from a tilt.}
+\question{A gyroscope has an offset of $0.5^\circ$ per second. How wrong is the angle after two minutes?}{The offset is added up: $0.5\cdot120=60^\circ$.}
+\question{Two cameras are wrong by 1\,cm at a distance of 2\,m. What do you expect at 4\,m?}{About 4\,cm. Twice the distance gives four times the error.}
+\question{A laser looks at a wall 15\,m away. After which time does the light return?}{30\,m there and back, at 300,000\,km per second: 100 billionths of a second.}
+\question{A robot stops at walls but not at a glass door. Which sensor does it use, and what do you add?}{A laser (or a depth camera), because its light passes through the glass. Add an ultrasonic sensor. A second laser would fail in the same way.}
+\question{A place in space has three numbers. Why does a satellite receiver need four satellites?}{Its own clock is not exact. The error of the clock is a fourth unknown.}
+\question{The wrist feels 7.85\,N and 1.2\,Nm. How heavy is the object, and how long is the lever?}{$7.85/9.81=0.80$\,kg, and $1.2/7.85=0.15$\,m.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A3.G1}{Encoders: lost counts, Gray code, speed}
+After this section you can write an encoder program that notices its own mistakes, and get a smooth speed from it.
+
+\subsection{Four states, and a test for lost counts}
+The two light sensors together have four states. Turning left goes round the circle $00$, $10$, $11$, $01$ (first digit $A$, second digit $B$; \figref{states}, left), and each step is one count. A jump across the circle, for example from $00$ to $11$, is impossible for the disc. If the program sees one, at least one count was lost, or a disturbance on the cable has changed a signal. With the state $s=2A+B$ the whole logic is a table with 16 entries, one for each pair “old state, new state”. Before the first look, \code{count} and \code{invalid} are 0, and \code{old} is the state at the start. Then at each look:
+
+\Needspace{10\baselineskip}
+\begin{lstlisting}
+X = None                       # impossible
+STEP = [ 0, -1, +1,  X,    +1,  0,  X, -1,
+        -1,  X,  0, +1,     X, +1, -1,  0]
+step = STEP[4*old + new]       # old, new = 2*A + B
+if step is X: invalid += 1
+else:         count += step
+old = new
+\end{lstlisting}
+
+The test finds a jump of two steps, but not how many counts were lost. If the disc makes three steps between two looks, the program sees one step in the wrong direction and does not notice. So it must look often enough. The wheel from \see{A3.1}, with a radius of 33\,mm, turns 4.8 times per second at 1\,m/s. That is 19,800 counts per second, one every 51 millionths of a second. This is why microcontrollers have a counter circuit for encoders.
+
+\fig[.68]{G1_states.png}{Left: the four states. Green arrows count up, violet arrows count down, the dotted jumps are impossible. Right: the speed of a slowly turning shaft, from the same counts in two ways.}{states}
+
+\subsection{Gray code: neighbours differ in one ring}
+An absolute disc has one light sensor per ring, and they never switch at exactly the same moment. With ordinary binary numbers the step from 7 to 8 changes all four rings: $0111$ becomes $1000$. For a short time any number from 0 to 15 can appear. In a \term{Gray code} only one ring changes, from $0100$ to $1100$. While it switches, the disc reads 7 or 8, and nothing else. The last and the first field also differ in one ring only, so the code closes around the disc. The conversion is short in both directions (\code{^} is “exclusive or”, \code{>>} shifts the digits to the right):
+
+\Needspace{7\baselineskip}
+\begin{lstlisting}
+gray = b ^ (b >> 1)
+
+b = 0
+while gray:
+    b ^= gray
+    gray >>= 1
+\end{lstlisting}
+
+With $n$ rings a disc has $2^n$ fields; 12 rings give 4,096. Encoders in robot joints often use one track with a long sequence of marks instead of many rings. The idea, a different pattern at every angle, is the same.
+
+\subsection{A speed from counts}
+A controller with a D part (\see{A2.5}) needs the speed. There are two ways to get it, with $N$ counts per turn:
+\begin{equation}
+\omega\approx\frac{2\pi}{N}\cdot\frac{\ca{\Delta n}}{T}\quad\text{(counts in a fixed time $T$)},\qquad
+\omega\approx\frac{2\pi}{N}\cdot\frac{1}{\cs{\Delta t}}\quad\text{(time between two counts)}.
+\end{equation}
+With $N=4{,}096$ and $T=10$\,ms the first way can only give multiples of 0.024 turns per second. At low speed this is a staircase (\figref{states}, right). It goes through the D part directly into the motor, and one hears it as a rough noise. A shorter $T$ is quicker and even coarser. The second way is fine and smooth at low speed, but at high speed the times become too short to measure well. A common solution switches between both, or a small filter estimates angle and speed together.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G2}{Errors of an inertial sensor, and the Allan deviation}
+After this section you can read the noise lines of a data sheet and say how wrong an angle is after a minute. A common model for what an inertial sensor reports is
+\begin{equation}
+\cs{\omega_m}=\omega+\ca{b(t)}+\cg{n(t)},\qquad \cs{a_m}=R\Tr(a-g)+\ca{b_a(t)}+\cg{n_a(t)} .
+\end{equation}
+On the left stands the measured value, on the right the truth, an offset $b$ that wanders slowly, and white noise $n$. $R$ is the orientation of the sensor, $a$ its acceleration in the world and $g$ the arrow of gravity, which points down. The minus sign says that a sensor at rest feels the push of the table, upwards. Camera and inertial systems use this model, and the offsets are among their unknowns [\citeref{leutenegger2015}]. Scale errors (a turn of $100^\circ$ is reported as $101^\circ$) and axes that are not exactly at right angles are left out here; \see{A3.5} calibrates the scale.
+
+\begin{tabbox}{What the gyroscope of the BMI088 may do wrong [\citeref{bmi088_datasheet}; wandering offset: \citeref{bmi088_flyer}]. December 2026. Last column: our calculation.}{imuerr}{P{54mm}LP{36mm}}
+\hd{Part of the error} & \hd{Manufacturer} & \hd{Angle error after 1 minute}\\\midrule
+Offset after switching on & up to $1^\circ$/s & $60^\circ$\\
+Offset when it becomes $10\,^\circ$C warmer & $0.015^\circ$/s for each $^\circ$C & $9^\circ$\\
+White noise & $0.014^\circ$/s per $\sqrt{\text{Hz}}$ & $0.08^\circ$\\
+Wandering offset, at constant temperature & below $2^\circ$ per hour & $0.03^\circ$, if it stayed at $2^\circ$ per hour\\
+\end{tabbox}
+
+\tabref{imuerr} gives the order of work. First subtract the offset at rest. Then care about the temperature. Noise and wandering matter little in a minute. (The value for the wandering offset comes from a statistical test. It is typical for the chip, and no guarantee. It is also no constant error, so the $0.03^\circ$ only show the size. In our simulation below, where the offset really wanders, the angle is wrong by $0.06^\circ$ after a minute, as a standard deviation.)
+
+\textbf{Why the noise grows slowly.} \term{White noise} is different in each measurement, and positive and negative errors partly cancel. The error of the angle grows with the square root of time,
+\begin{equation}
+\sigma_\theta=N\sqrt{t},
+\end{equation}
+where $\sigma_\theta$ is its standard deviation and $N$ is called the \emph{angle random walk}. It follows from the \term{noise density} in the data sheet, $0.014^\circ$/s per $\sqrt{\text{Hz}}$. The data sheet counts only positive frequencies, and the formula for the sum counts positive and negative ones, so half of the power belongs to each: $N=0.014/\sqrt2=0.010$. This gives $0.01^\circ$ after one second and $0.08^\circ$ after a minute. (Many programs leave out the factor $\sqrt2$ and get $0.11^\circ$. Degrees per second per root hertz is the same unit as degrees per root second.) A constant offset does not cancel. It grows with $t$ in the angle and with $t^2$ in the position. Even an offset of $0.005^\circ$ per second that was left after subtracting overtakes the noise after four seconds. For the accelerometer the noise part of the position grows with $t^{1.5}$: for the same chip, with $160\cdot10^{-6}$\,g per $\sqrt{\text{Hz}}$, it is 0.30\,m after a minute, against 350\,m from its offset. A wrong tilt is dangerous, too, because a part of gravity then looks like a movement. One degree of tilt gives 0.17\,m/s\textsuperscript{2} and 8.6\,m after ten seconds.
+
+\textbf{The Allan deviation} shows noise and wandering offset in one plot (\figref{allan}). Let the sensor lie still for hours. Cut the record into pieces of the length $\tau$, take the average $\bar\omega_k$ of each piece, and look at the differences between neighbours:
+\begin{equation}
+\sigma^2(\tau)=\tfrac12\Bigl\langle\bigl(\bar\omega_{k+1}-\bar\omega_k\bigr)^2\Bigr\rangle ,
+\end{equation}
+where the angle brackets mean the average over all $k$. For short pieces the noise dominates, and the curve falls with the slope $-\tfrac12$. At $\tau=1$\,s one reads $N$. For long pieces the offset itself wanders, and the curve becomes flat and rises. The lowest point says how long averaging helps at most. In our simulated sensor it is $1.8^\circ$ per hour at about 26 minutes. With other random numbers it moves by some minutes, because only few long pieces fit into 100 hours. This is a test for the laboratory. A robot that measures its offset after switching on needs only some seconds of rest. David Allan developed the method in 1966 for clocks; [\citeref{elsheimy2008}] shows how to use it for inertial sensors. In Python two lines are enough for pieces of \code{m} values, where \code{w} is the record. (These pieces do not overlap. For \figref{allan} we used pieces that overlap, which gives a smoother curve.)
+
+\Needspace{4\baselineskip}
+\begin{lstlisting}
+means = w[:len(w)//m*m].reshape(-1, m).mean(1)
+adev = np.sqrt(0.5 * np.mean(np.diff(means)**2))
+\end{lstlisting}
+
+\fig[.62]{G2_allan.png}{Allan deviation of a simulated gyroscope with the values of the BMI088, 100 hours at rest. Both axes are logarithmic. The factor 0.66 connects the flat part with the number “bias instability” in data sheets.}{allan}
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G3}{The complementary filter, seen as two filters}
+After this section you can choose the weights of the filter on purpose, and let it learn the offset. In the language of the Laplace transform, where $1/s$ means “added up over time”, the line of code of \see{A3.1} is
+\begin{equation}
+\ck{\hat\theta}=\cs{\frac{1}{1+\tau s}}\,\theta_{\text{acc}}+\ca{\frac{\tau s}{1+\tau s}}\cdot\frac{\omega_{\text{gyro}}}{s},\qquad
+\tau=\frac{\alpha}{1-\alpha}\,\Delta t=\frac{0.99}{0.01}\cdot0.01\,\text{s}\approx1\,\text{s}.
+\end{equation}
+The tilt from the accelerometer goes through a \textbf{low-pass filter}\idx{low-pass filter}: slow changes pass. The sum of the gyroscope goes through a \textbf{high-pass filter}\idx{high-pass filter}: quick changes pass. The two fractions add up to 1: nothing is lost, and nothing counts twice. This is where the name “complementary” comes from. The border between slow and quick is the \term{time constant} $\tau$, and it is gradual. The curves in \figref{filters}, left, show the size of each part. They cross at $1/(2\pi\tau)=0.16$ swings per second, one swing in about six seconds. There each part has the size 0.71. The two are then shifted against each other in time, so their sum is still 1. The time constant follows from the weight $\alpha=0.99$ and the time $\Delta t$ between two steps.
+
+\fig[.70]{G3_filters.png}{Left: how much of each sensor gets through, for slow and for quick changes. Right: the error of the result for different time constants, with a large and with a small offset of the gyroscope. Simulation of the main text.}{filters}
+
+\figref{filters}, right, shows how to choose $\tau$. If it is short, the pushes on the accelerometer get through. If it is long, the offset of the gyroscope gets through and leaves a constant error of about offset times $\tau$. With an offset of $1^\circ$ per second the best $\tau$ is about one second, and the error is $2.6^\circ$. If one first measures the offset at rest and subtracts it, so that $0.05^\circ$ per second remain, the best $\tau$ is about 12 seconds, and the error falls to $1.1^\circ$. So work on the offset first, and then on the filter.
+
+The filter can also learn the offset. If the accelerometer says “more” again and again, the gyroscope must have an offset. So the difference is added up slowly and becomes the estimate $\hat b$:
+\begin{equation}
+\dot{\hat\theta}=\omega_m-\ca{\hat b}+k_P\,(\theta_{\text{acc}}-\ck{\hat\theta}),\qquad
+\dot{\hat b}=-k_I\,(\theta_{\text{acc}}-\ck{\hat\theta}) .
+\end{equation}
+This is a PI controller for the tilt (\see{A2.5}). In three dimensions it is known as the \term{Mahony filter} [\citeref{mahony2008}], and many small drones fly with it.
+
+\Needspace{8\baselineskip}
+\begin{lstlisting}
+tilt, b = 0.0, 0.0
+while True:
+    w, a = read_gyro(), tilt_from_accelerometer()
+    e = a - tilt
+    b    -= KI * e * dt              # learn the offset
+    tilt += (w - b + KP * e) * dt    # turn, and correct
+\end{lstlisting}
+
+Good values to start with are $k_P=1$ per second, which is $1/\tau$, and $k_I=0.1$ per second squared. Two warnings. During a long acceleration, in a car or in the curve of a plane, the accelerometer is wrong all the time, and the filter learns a wrong offset. Good programs switch the correction off when the length of the measured acceleration is far from 1\,g. And gravity says nothing about a turn around the vertical axis. For the heading a robot needs a compass, wheels, a camera or satellites. The Kalman filter has the same form with the same two unknowns, and it calculates $k_P$ and $k_I$ from the noise of the two sensors (\see{C3.3}).
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G4}{Feeling a collision without a sensor}
+After this section you can estimate the torque of a contact from the motor current and the encoder. The simple way, “measured torque minus expected torque”, needs the acceleration. That means differentiating the encoder twice, and the result is very noisy. The \textbf{momentum}\idx{momentum observer} $p$ of the arm needs only the speed. Its change must come from the motor, from gravity and friction, or from outside. The observer adds up what is known, and the rest $r$ follows the torque from outside [\citeref{deluca2006}].
+
+The equation of motion is $M(q)\ddot q+C(q,\dot q)\dot q+g(q)+\tau_f=\tau+\tau_{\text{ext}}$, with the joint angles $q$, the mass matrix $M$, the centrifugal and Coriolis terms $C$, gravity $g$, friction $\tau_f$, motor torque $\tau$ and the torque from outside, $\tau_{\text{ext}}$. With $\dot M=C+C\Tr$ one gets
+\begin{align}
+p&=M(q)\,\dot q,\qquad \dot p=\tau+C\Tr(q,\dot q)\,\dot q-g(q)-\tau_f+\ca{\tau_{\text{ext}}},\\
+\cs{r}&=K\Bigl(p(t)-p(0)-\int_0^t\bigl(\tau+C\Tr\dot q-g-\tau_f+\cs{r}\bigr)\,dt\Bigr),\\
+\dot{\cs{r}}&=K\,(\ca{\tau_{\text{ext}}}-\cs{r}).
+\end{align}
+The arm obeys the first line. The observer computes the second one with numbers that the robot has, and no acceleration is among them. The third line follows by differentiating the second: $r$ follows the torque from outside through a low-pass filter with the time constant $1/K$.
+
+\fig[.60]{G4_observer.png}{One joint in simulation. A hand pushes against the arm with 4\,Nm (a negative torque). A larger $K$ follows faster. The model has a mass that is 5\% wrong, so the estimate is $-0.17$\,Nm before anything touches.}{observer}
+
+$K$ is the only number to choose. A large $K$ is quick and noisy, a small one slow and smooth. In \figref{observer}, with an alarm at 1.5\,Nm, the alarm comes 4\,ms after the contact for $K=100$ per second and 20\,ms after it for $K=20$. Then the program knows of the contact, and the arm still has to brake. For an arm with several joints $r$ is a list. A contact at link 3 changes only $r_1$, $r_2$ and $r_3$, so the last joint with a large $r$ is a clue to the link that was touched [\citeref{haddadin2017}]. It is no proof. A force whose line passes through the axis of joint 3 gives no torque there.
+
+The method fails when the model is wrong. Friction and unknown loads look like a contact, and the alarm level must be above all such errors. Friction in the gear is usually the largest part, and it changes with temperature. With a torque sensor behind the gear, the friction of the motor side drops out, and much lower levels are possible.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G5}{Depth cameras: four principles and their errors}
+After this section you can choose the kind of depth camera for a place. All four kinds in \tabref{depth} deliver the same kind of picture.
+
+\begin{tabbox}{Four kinds of depth cameras. Active stereo: \citeref{keselman2017}. Structured light: \citeref{zhang2012}. Time of flight: \citeref{foix2011}.}{depth}{P{27mm}P{42mm}LL}
+\hd{Kind} & \hd{How it works} & \hd{Strong} & \hd{Weak}\\\midrule
+Passive stereo & Two cameras, find the same point & Sunlight, large distances & Darkness, white walls\\
+Active stereo & The same, plus projected infrared dots & White walls, darkness & In the sun the dots disappear\\
+Structured light & One camera, one projector with a known pattern & Fine detail indoors & Sunlight, foreign patterns\\
+Time of flight & Its own light; each pixel measures the travel time & White walls, darkness, small size & Sunlight, corners (light bounces twice)\\
+\end{tabbox}
+
+Glass, mirrors, shiny metal and black velvet are difficult for all of them. If several cameras look into one room, passive stereo does not care, and the dots of other cameras rather help active stereo. A structured-light camera is disturbed by a foreign pattern, and a time-of-flight camera by foreign light of the same frequency.
+
+\textbf{Why the error of stereo grows with the square.} The distance is $z=fb/d$. How much does $z$ change when the shift $d$ is wrong by a little? The derivative says it, and then $d$ is replaced by $fb/z$:
+\begin{equation}
+\frac{dz}{dd}=-\frac{f\,b}{d^2}=-\frac{z^2}{f\,b}\quad\Rightarrow\quad \ca{\sigma_z}=\frac{z^2}{f\,b}\,\sigma_d .
+\end{equation}
+$\sigma_d$ is the error of the shift in pixels. For our camera and a quarter of a pixel this gives 0.3\,cm at 1\,m, 1.2\,cm at 2\,m, 4.8\,cm at 4\,m and 19\,cm at 8\,m. The formula also shows what a designer can do: a larger distance $b$ between the lenses, a longer focal length $f$, or better matching. Each of them costs something: a blind zone nearby, a narrow view, more computing. If the search for the shift ends at 128 pixels, everything nearer than $84/128=0.66$\,m has no answer. Far away the errors towards “too far” are larger than those towards “too near”. Programs that build maps therefore often work with $1/z$, the \term{inverse depth}, where the error is nearly symmetric.
+
+\textbf{Time of flight with waves.} Many cameras do not time a flash. Their lamp becomes brighter and darker many million times per second, and each pixel measures how far the returning wave is shifted, its phase $\varphi$. With the frequency $f_m$ of the lamp,
+\begin{equation}
+z=\frac{c}{4\pi f_m}\,\cs{\varphi},\qquad z_{\max}=\frac{c}{2f_m}.
+\end{equation}
+After a full wave the shift starts again at zero (\figref{phase}). At 100\,MHz an object at 0.5\,m, 2.0\,m and 3.5\,m gives the same answer, because the measurement repeats every 1.5\,m. High frequencies are fine but repeat early, low ones are coarse and repeat late. With 20\,MHz and 100\,MHz together only one distance below 7.5\,m fits both. The same idea returns with satellites in \see{A3.G10}, where the receiver counts whole radio waves. Such cameras have trouble in corners, where a part of the light bounces from wall to wall and arrives later, and at edges, where one pixel sees two surfaces.
+
+\fig[.62]{G5_phase.png}{The measured phase over the true distance, for two frequencies of the lamp. The fine one repeats every 1.5\,m, the coarse one is unique up to 7.5\,m.}{phase}
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G6}{Lasers: echo strength, beam width, a sensor model}
+After this section you can explain why a data sheet names a surface with each range, and write the mistakes of a laser as a formula.
+
+\textbf{How much light comes back.} A rough surface scatters the light in all directions. The part that reaches the lens falls with the square of the distance $z$. It also depends on the brightness $\rho$ of the surface for this light and on the angle $\alpha$ between the beam and the direction in which the surface faces:
+\begin{equation}
+P_{\text{received}}\;\propto\;P_{\text{sent}}\cdot\frac{\ca{\rho}\,\cos\alpha}{z^2} .
+\end{equation}
+This holds when the light spot is smaller than the object. The data sheet of the Mid-360 gives a range of 40\,m on a surface that reflects 10\% of the light and 70\,m on one that reflects 80\% [\citeref{livox_mid360}]. Eight times more light would give $\sqrt8=2.8$ times the range, if only the received light counted. The data sheet gives a factor of 1.75. So the formula shows the direction, and other limits, for example sunlight, play a role as well. Many scanners also report the strength of the echo. Lane markings, reflectors and foil stand out in it, and so one can find a strip of foil on a glass door.
+
+\textbf{One beam, two surfaces, one wrong point.} The spot of a laser grows with the distance. At an edge it lies on the box \emph{and} on the wall (\figref{echoes}, left). If both are far apart, two echoes come back one after the other, and a good scanner reports both, or the stronger one. If they are close together, the two echoes melt into one. Here the box stands at 3.0\,m, the wall at 3.6\,m, and the scanner reports 3.3\,m, the middle of the echo, where there is nothing. The width of the pulse decides what can be separated: a pulse of 5 billionths of a second is 1.5\,m long, so there and back 0.75\,m. Such points are called \term{mixed pixels}. Programs remove them by a test: a point with no neighbour at a similar distance is dropped [\citeref{tuley2005}].
+
+\fig[.70]{G6_echoes.png}{Left: a beam on an edge, and the light that comes back, over the distance. Below, both echoes have melted into one. Right: how likely each reported distance is when an object stands at 4\,m. The numbers belong to the four parts in the text.}{echoes}
+
+\textbf{A sensor model.} A robot that compares its scan with a map must know which errors to expect. The \term{beam model} [\citeref{thrun2005}, chapter 6] says how likely a measured distance $z$ is and adds four parts (\figref{echoes}, right): (1) a hit near the true distance, with a little noise; (2) something unexpected in front, for example a person; (3) no echo, reported as the largest value; (4) a random value:
+\begin{equation}
+p(z)=w_1\,p_{\text{hit}}+w_2\,p_{\text{short}}+w_3\,p_{\text{max}}+w_4\,p_{\text{random}},\qquad w_1+w_2+w_3+w_4=1 .
+\end{equation}
+The weights are learned from data: drive through a known map, collect thousands of beams, and fit them. Without the parts 2 to 4 one person in the corridor could make the robot believe that it is lost. Programs multiply the values of all beams of a scan. But neighbouring beams hit the same person, so they are not independent, and the product becomes too sure. In practice one uses only some of the beams. \see{C4.3} finds the place of a robot in this way.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G7}{Radar: from a frequency ramp to distance and speed}
+After this section you can say how fine a radar sees, from three numbers in its data sheet. Most radars in cars send a wave whose frequency rises again and again, a \textbf{ramp}\idx{ramp (radar)}\idx{FMCW} (\figref{ramps}, left). The echo returns later. In the meantime the radar has moved on to a higher frequency. The difference between both is a constant tone, the \term{beat frequency} $f_b$. Far objects give a high tone, near ones a low tone. With the sweep $B$ and the time $T$ of one ramp,
+\begin{equation}
+\cs{f_b}=\frac{2z}{c}\cdot\frac{B}{T}\quad\Rightarrow\quad z=\frac{c\,T}{2B}\,\cs{f_b} .
+\end{equation}
+For a sweep of 1\,GHz in 50 millionths of a second and an object at 30\,m the tone is 4\,MHz. An ordinary converter can measure that, and nothing has to time billionths of a second. A Fourier transform finds all tones at once, and with them all distances. An overview is [\citeref{patole2017}].
+
+\fig[.70]{G7_radar.png}{Left: the ramps that are sent, and their echo a little later. The gap between the lines gives the distance. Right: when the object moves, the wave of the gap shifts from ramp to ramp. The shift gives the speed.}{ramps}
+
+When the object moves, the echo of each ramp has a slightly different way, and its phase shifts from ramp to ramp (\figref{ramps}, right). A second Fourier transform, over the ramps, gives the speed. A third one, over several antennas in a row, gives the direction. Three formulas say when two things can still be told apart:
+\begin{equation}
+\Delta z=\frac{c}{2B},\qquad \Delta v=\frac{\lambda}{2\,N\,T_c},\qquad \Delta\theta\approx\frac{2}{n\cos\theta}\text{ rad} .
+\end{equation}
+\textbf{Distance} depends only on the sweep $B$: 1\,GHz gives 15\,cm, 4\,GHz about 4\,cm. \textbf{Speed} depends on the wavelength $\lambda$ and on how long one looks, $N$ ramps of the duration $T_c$: 20\,ms at 77\,GHz give 0.1\,m/s. \textbf{Direction} depends on the number $n$ of antennas, in a row and half a wavelength apart, and on the angle $\theta$ to the side. Straight ahead ($\theta=0$) 8 antennas give $14^\circ$, 192 give $0.6^\circ$; at $60^\circ$ to the side both values are twice as large. The map in \figref{radar} does not reach the best values. Its spots are almost one and a half times as wide, because the calculation fades every measurement in and out, so that no false spots appear beside the strong ones. A laser scanner has a fraction of a degree. This is why a radar knows “how fast” and hardly “what”.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G8}{Combining alarms with probabilities}
+After this section you can compare alarm rules with numbers. A sensor reports a strength. It is about 0 when nothing is there and about 2 when an object is there, both with normal noise of standard deviation 1 (\figref{roc}, left). The threshold is 1. Then the sensor finds 84\% of the objects and gives 16\% false alarms. A lower threshold finds more and gives more false alarms. All possible thresholds together form a curve, the \textbf{ROC curve}\idx{ROC curve} [\citeref{fawcett2006}]. Which point of the curve is best depends on the price of each mistake; \see{C0.5} calculates an example.
+
+\fig[.70]{G8_threshold.png}{Left: one sensor and one threshold. The two coloured areas are the two kinds of mistakes. Right: objects found over false alarms. A perfect sensor would sit in the upper left corner.}{roc}
+
+Now take two such sensors with independent noise. “Or” finds 97.5\% and gives 29\% false alarms. “And” finds 71\% and gives 2.5\%. They are two single points. If the program adds both strengths first and compares the \emph{sum} with a threshold, it gets a better curve: with 16\% false alarms it finds 97\%. So keep the numbers as long as possible, and decide late. This holds when both sensors can see the object. For a glass door the laser has no signal at all, and “or” is the better idea. The model of the situation is a part of the decision.
+
+\textbf{Bayes: each sensor multiplies the odds.} The odds are the probability of yes, divided by the probability of no; 1\% is 1 to 99. Let $z_1$ and $z_2$ be the measurements of two sensors whose errors are independent, both when an object is there and when none is. Then
+\begin{equation}
+\underbrace{\frac{P(\text{object}\mid z_1,z_2)}{P(\text{free}\mid z_1,z_2)}}_{\text{odds after}}
+=\underbrace{\frac{P(\text{object})}{P(\text{free})}}_{\text{odds before}}
+\cdot\cs{\frac{P(z_1\mid\text{object})}{P(z_1\mid\text{free})}}
+\cdot\ct{\frac{P(z_2\mid\text{object})}{P(z_2\mid\text{free})}} .
+\end{equation}
+
+\begin{example}[Worked example: how sure are we after an alarm?]
+In one of 100 cases an object is there. Each of our sensors gives an alarm in 84.1\% of the cases with an object and in 15.9\% of the cases without. So one alarm multiplies the odds by $0.841/0.159=5.3$, and silence multiplies them by 0.19.
+
+Before any measurement the probability is 1\%. After one alarm it is 5\%, after two alarms from independent sensors 22\%, after three 60\%.
+
+After a single alarm nothing is there in 95 of 100 cases. That does not contradict the 16\% of false alarms: 16 of 100 free cases give an alarm, and there are 99 times more free cases than others. A robot that brakes at the first alarm brakes for nothing most of the time. That may still be right, because it depends on the cost of both mistakes.
+\end{example}
+
+\textbf{Independent?} Two lasers in front of a glass door are both silent for the same reason. If a program multiplies their answers, it becomes very sure of something wrong. This is “sensors must fail differently”, written as mathematics. In the maps of \see{C4.1} each cell stores its odds as a logarithm, so that multiplying becomes adding.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G9}{Touch: calibrating the wrist, shape from colours}
+\textbf{The robot weighs its own hand.} After this part you can subtract the weight of a resting hand in any orientation. The wrist sensor reports the weight of the hand, turned into its own axes, plus an offset:
+\begin{equation}
+\cs{F}=R\Tr m\,g+\ca{F_0},\qquad \ct{M}=c\times\bigl(R\Tr m\,g\bigr)+\ca{M_0} .
+\end{equation}
+$F$ and $M$ are the measured force and torque. $R$ is the orientation of the sensor in the world, known from the joint angles (\see{A2.2}), and $g$ is gravity as an arrow that points down. Ten numbers are unknown: the mass $m$, the centre $c$ of the hand (three numbers) and the offsets $F_0$ and $M_0$ (six numbers). Turn the hand into six or more different orientations and hold it still. Each gives six equations. Solve in two steps with least squares: first the force equation for $m$ and $F_0$, then the torque equation for $c$ and $M_0$. From then on, measured minus calculated is the contact.
+
+The formula is for a hand at rest. If the hand accelerates with $a$, its share of the force becomes $R\Tr m\,(g-a)$, and turning adds more torques. Three mistakes are common. If all orientations are similar, the equations are nearly the same, and $c$ becomes wrong; turn the hand upside down as well. A cable that pulls at the hand is not in the model. And the glued strips drift with temperature, so many programs set the sensor to zero directly before each contact. The same method, once with and once without an object in the hand, finds the mass and the centre of the object. That is the hammer of \see{A3.7}, in any posture.
+
+\textbf{Three lamps, one surface.} How does a gel finger calculate a shape from colours? Red, green and blue lamps shine from three sides. The brightness in each colour depends on the angle between the lamp and the surface. For a dull surface, with the directions $l_1$, $l_2$, $l_3$ of the lamps, the direction $n$ in which the surface faces and its brightness $\rho$,
+\begin{equation}
+\begin{bmatrix}I_1\\I_2\\I_3\end{bmatrix}=\rho\begin{bmatrix}l_1\Tr\\l_2\Tr\\l_3\Tr\end{bmatrix}n\quad\Rightarrow\quad n\propto L^{-1}I,\qquad
+\frac{\partial h}{\partial x}=-\frac{n_x}{n_z},\quad\frac{\partial h}{\partial y}=-\frac{n_y}{n_z} .
+\end{equation}
+Three brightness values $I$ give $n$, and from $n$ follow the slopes of the height $h$ in $x$ and $y$. Adding up the slopes gives the height (\figref{colours}). With noise the slopes of neighbouring points contradict each other a little, and one takes the best fit, usually with a Fourier transform. The method is called \term{photometric stereo} [\citeref{woodham1980}].
+
+\fig[.74]{G9_colours.png}{A nut, pressed 0.6\,mm into a gel. From left to right: what the camera sees, the slope in one direction, and a cut through the calculated height. Our simulation.}{colours}
+
+In our simulation, with 1\% noise and otherwise ideal conditions, the average error of the height (root mean square) is below a thousandth of a millimetre. We assume that the border of the gel is flat. Real fingers are not so perfect. The lamps are near and not equally bright, the gel shines, and steep edges lie in the shadow. So one presses a ball of known size into the gel at many places and stores a table from colour to slope, or trains a small neural network. Published sensors for fingers resolve 0.03 to 0.1\,mm [\citeref{yuan2017}].
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G10}{Satellites and radio: equations, geometry, clocks}
+After this section you can write a small program that finds a position from satellite distances, and say how good it can be. A textbook for all of it is [\citeref{teunissen2017}].
+
+\subsection{Four unknowns}
+The measured distance to satellite $i$ is the true distance plus the clock error. It is called \term{pseudorange}:
+\begin{equation}
+\cs{\rho_i}=\sqrt{(\ca{x}-x_i)^2+(\ca{y}-y_i)^2+(\ca{z}-z_i)^2}+c\,\ca{\delta t} .
+\end{equation}
+The place $(x_i,y_i,z_i)$ of the satellite is in its message. $\delta t$ is positive when the clock of the receiver is ahead; then all distances look too long. Guess a place, compare calculated and measured distances, correct, repeat. This is Newton's method, as in the inverse kinematics (\see{A2.3}). One step is
+\begin{equation}
+\Delta x=(H\Tr H)^{-1}H\Tr\Delta\rho,\qquad H_i=\bigl(-e_i\Tr\;\;1\bigr),
+\end{equation}
+where $\Delta\rho$ is measured minus calculated, $e_i$ is an arrow of length 1 from the receiver to satellite $i$, and $H$ has one row per satellite. With more than four satellites this is the best compromise in the sense of least squares. The centre of the Earth is a good enough first guess, because the satellites are far away. In a test with seven satellites the program below was right to a millimetre after four steps.
+
+\Needspace{9\baselineskip}
+\begin{lstlisting}
+x = np.zeros(4)                          # place and c*dt
+for k in range(6):
+    d = np.linalg.norm(sat - x[:3], axis=1)
+    e = (sat - x[:3]) / d[:, None]
+    H = np.c_[-e, np.ones(len(sat))]
+    x += np.linalg.lstsq(H, rho - (d + x[3]))[0]
+\end{lstlisting}
+
+“An unknown place, an unknown offset, more equations than unknowns, solved by least squares” is a pattern that returns in calibration (\see{A3.5}) and in maps (\see{C4.2}).
+
+\subsection{DOP: geometry as a number}
+The matrix $H$ contains only directions. So one can calculate how the positions of the satellites enlarge the error, before measuring anything:
+\begin{equation}
+\sigma_{\text{east}}=\sigma_\rho\sqrt{Q_{11}},\qquad Q=(H\Tr H)^{-1},
+\end{equation}
+with the error $\sigma_\rho$ of one distance, and the other directions in the same way. The arrows in $H$ are written in the directions east, north and up here, and all distances must have independent errors of the same size. Under the open sky of \figref{sky} the error of one distance is multiplied by 0.6 to the east, 0.7 to the north and 2.0 upwards. In a street from south to north it is 1.2 along the street and 7.0 across it. An error of 3\,m in each distance becomes 21\,m across the street, without any detour. The height is worst in the open sky for a reason. Moving up makes all distances shorter, because all satellites are above. A clock that is ahead makes all of them longer. The two can nearly cancel each other, so the receiver can hardly tell them apart. What separates the two is that the satellites stand at different heights in the sky: moving up changes the distance to a high satellite much and to a low one little. If all stood at the same height, high or low, height and clock could not be separated at all. Most satellites stand high, so the low ones are valuable: without those below $40^\circ$ the 2.0 of our open sky becomes 5.4. In narrow streets a model of the buildings helps: the program calculates which satellites can be visible from which side of the street [\citeref{groves2011}].
+
+\fig[.70]{G10_sky.png}{Two maps of the sky, with the horizon as the outer circle. In the street only a strip from south to north is visible. The numbers say by which factor the error of one distance grows.}{sky}
+
+\subsection{RTK: find the whole number of waves}
+A receiver can measure the phase $\varphi$ of the radio wave to a few millimetres. But it can only count on from the moment when it begins to listen. The whole waves that lie on the way at that moment it has never seen. So in the equation of each satellite a \emph{whole} number $N_i$ stays unknown:
+\begin{equation}
+\lambda\,\cs{\varphi_i}=\text{distance}_i+c\,\delta t+\text{errors}_i+\lambda\,\ca{N_i},\qquad \lambda=19\,\text{cm} .
+\end{equation}
+$\varphi_i$ is the phase in waves, counted on as long as the signal does not break off. $N_i$ belongs to the start of this count, has a sign, and does not change while the count goes on. An example without other errors: the satellite is 10.25 waves away, and the receiver begins with the part that it sees, $\varphi=0.25$. Then $0.25=10.25+N$ and $N=-10$. If the satellite moves away by three waves, the count says 3.25, the distance is 13.25, and $N$ is still $-10$.
+
+The base removes the errors that both receivers share, and differences between satellites remove the clocks. What is left are the place and whole numbers. Two satellites leave many candidates; in \figref{waves} there are 19 places within half a metre. A third satellite leaves 5, if one allows an error of 2\,cm. With more satellites, two frequencies and some time, only one place fits, and the receiver reports \emph{fix}. Rounding each number separately would often be wrong, because their errors are strongly linked. The usual method changes the variables first, so that their errors are hardly linked any more. Then it searches the whole numbers that fit best and tests whether they fit clearly better than the second best [\citeref{teunissen1995}]. Under a bridge the count breaks off, $N$ becomes another number, and the search starts again. A wrong fix is possible, too. It is fine to the centimetre and half a metre wrong, so good programs compare it with the wheels.
+
+\fig[.64]{G10_waves.png}{Each line is a place where a whole number of waves fits to one satellite. The black points are the candidates within half a metre, the green one is the true place. Left with two satellites, right with three. A flat world, and the clocks are known.}{waves}
+
+\subsection{Radio ranging: two clocks that run differently}
+In UWB the robot subtracts the reply time of the anchor. But the anchor measures this time with \emph{its own} clock. Suppose that the clock of the anchor is 20 millionths too fast. We call this $e$. The reply takes 300 millionths of a second, so the error is $\tfrac12\,e\,t_{\text{reply}}=3$ billionths of a second, or 90\,cm. A third message helps (\figref{messages}). Robot and anchor each measure a round ($R_1$, $R_2$) and a reply ($D_1$, $D_2$) [\citeref{neirynck2016}]:
+\begin{equation}
+\text{flight time}=\frac{R_1R_2-D_1D_2}{R_1+R_2+D_1+D_2} .
+\end{equation}
+Here the clock error almost disappears. In our calculation for a distance of 10\,m and two replies of the same length it falls from 90\,cm to 0.1\,mm. What remains in practice are noise, detours, and the delay in the antennas, which has to be calibrated once. The unknown clock appears twice in this chapter: satellites solve it with one more satellite, UWB with one more message.
+
+\fig[.52]{G10_messages.png}{Time runs downwards. Left: two messages. The robot measures the round $R_1$, the anchor its reply time $D_1$. Right: with a third message each of them measures a round and a reply.}{messages}
+
+\begin{sources}
+\source[To read next: chapter 4 is about perception]{siegwart2011}
+\source[A textbook with Python examples]{corke2023}
+\source[To play with: the free app phyphox shows the sensors of your phone as live curves]{staacks2018}
+\source{thrun2005}
+\source{ur_rtde}
+\source{bmi088_datasheet}
+\source{bmi088_flyer}
+\source{leutenegger2015}
+\source{haddadin2017}
+\source{ranftl2022}
+\source{keselman2017}
+\source{sajjan2020}
+\source{livox_mid360}
+\source{lds02_manual}
+\source{hcsr04_datasheet}
+\source{realsense_d435i}
+\source{foster2013}
+\source{tuley2005}
+\source{patole2017}
+\source{johnson2009}
+\source{lambeta2020}
+\source{yuan2017}
+\source{vanboven1994}
+\source{johansson1987}
+\source{gallego2022}
+\source{imx636_page}
+\source{ashby2003}
+\source{gpsgov_accuracy}
+\source{hsu2017}
+\source{zedf9p_page}
+\source{bastiaens2022}
+\source{elsheimy2008}
+\source{mahony2008}
+\source{deluca2006}
+\source{zhang2012}
+\source{foix2011}
+\source{fawcett2006}
+\source{woodham1980}
+\source{teunissen2017}
+\source{groves2011}
+\source{teunissen1995}
+\source{neirynck2016}
+\source[Models of the UR5e, the Unitree Go2 and the Shadow Hand in the pictures]{menagerie}
+\source[Model of the small mobile robot in the pictures]{turtlebot3}
+\end{sources}

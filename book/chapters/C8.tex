@@ -1,0 +1,932 @@
+% Chapter for lecture C8 (single deck)
+\lecture{C8}{}{How sure is sure enough?}{Beliefs, prices, one more look, and when to ask somebody}{C8}
+“I am 95\% sure.” Is this enough to cross a road? To buy a train ticket? To operate on a knee? Nobody can answer without a second number: what happens if it is wrong. A robot is never completely sure of anything. Its sensors make mistakes, its map is old, and people move things. Chapter C3 showed how it calculates how sure it is. This chapter shows what it does with the result. The robot is never completely sure: how does it know when it is sure enough?
+
+The picture above shows the example of the whole chapter. It is night in the museum of chapter C4. A guard robot carries a box to the workshop in the west wing. It was switched off and on again, and now it stands in one of two halls that look the same to its laser. It faces the wall of the office. From the north hall the way to the workshop is to the right, from the south hall to the left. On the other side lies the east wing, which is closed at night, and whoever enters it sets off the alarm (\figref{c8-job}).
+
+\fig[.62]{opening_job.png}{The job of this chapter. The same scan and the same robot, but opposite actions.}{c8-job}
+
+The example is so small that everything in it can be calculated exactly. All its numbers are invented, and we say so once here: the prices, the quality of the camera, the time for a question. The method does not depend on them. When you have finished the chapter, you can put in the numbers of your own robot.
+
+You need the word \emph{belief} from \see{C3.2}, but we build it again from zero with two halls. The first five topics follow one line of thought: what the robot believes, what a mistake costs, whether one more look pays, where to look, and how all this becomes a program (\figref{c8-loop}). The sixth topic asks what happens if the numbers themselves are wrong.
+
+\fig[.66]{opening_loop.png}{From an answer to a belief, and from a belief to an action. The arrow goes back, because a robot can choose what to look at next.}{c8-loop}
+
+\answersbox{
+\ans{C8.1}{Where am I, if two halls look the same?}
+\ans{C8.2}{What does a mistake cost?}
+\ans{C8.3}{Is one more look worth its time?}
+\ans{C8.4}{Where should it look?}
+\ans{C8.5}{What does a plan with “if” look like?}
+\ans{C8.6}{When should it ask, or give up?}}
+
+% ------------------------------------------------------------------
+\topic{C8.1}{Where am I, if two halls look the same?}
+
+The laser of our robot measures distances at the height of a knee. In both halls it finds the same walls, the same openings and one exhibit on the same kind of base. The figure on the base is above the laser. \figref{c8-scan} shows one simulated scan from each hall, made with the map of chapter C4. The two scans differ only by the error of the laser, 5\,cm for each beam, and in the next scan they differ in another way. In \see{C4.3} the bases had different shapes, and still the program gave only 58\% to the true hall and 42\% to the other one. Here they are equal, and the laser tells nothing.
+
+\fig[.72]{topic1_scan.png}{Two simulated scans, one from each hall. The laser cannot separate them.}{c8-scan}
+
+Something else is different. In the north hall stands a statue, in the south hall a vase. To see it, the robot has to turn round and use its camera. That takes time, and the light is bad. We come back to the camera in a moment.
+
+\subsection{Two places in the memory}
+
+A simple program would have a line such as “I am in the north hall”. It would be wrong on half of the evenings, and nothing in the program would show it. So our robot stores both halls, and next to each one a number that says how much it believes in it. This list is its \term{belief}. The numbers always add up to 100\%. Before the first look the robot has no idea, so it starts with 50\% and 50\%.
+
+The word sounds like an opinion or a feeling. It is a technical word for a list of numbers. But what does “50\%” mean, if the robot stands in exactly one hall? Imagine 100 evenings on which it has seen exactly the same as now. On 50 of them it stands in the north hall. All percentages of this chapter can be read in this way.
+
+Where do the first numbers come from? From counting earlier evenings, or from a good reason. “No idea” is a choice as well, and somebody has to write it down. One thing is forbidden: never write 0\% for a place that is possible. In this calculation no later answer could bring it back.
+
+In chapter C3 the belief had many places on a line, in chapter C4 it was a cloud of thousands of guesses. Two halls are the smallest case. The method of this chapter works with more places, too. Only the pictures become harder to draw, and one short way that you will meet soon, the lead, is made for two.
+
+\subsection{One look at the exhibit}
+
+Now the camera looks, and the program that recognises pictures answers “statue”. In this light it is right in 80 of 100 looks at the statue, and also in 80 of 100 looks at the vase. How sure can the robot be that it stands in the north hall? Write down a number before you read on.
+
+Do not look for a formula. Count (\figref{c8-count}). Take 100 evenings. On 50 of them the robot stands in the north hall. There the camera says “statue” on 80\% of the evenings, that is on 40. On the other 50 evenings it stands in the south hall. There the camera says “statue” by mistake on 20\% of the evenings, that is on 10. Now the robot has heard “statue”. This happens on $40+10=50$ evenings. On 40 of these 50 it stands in the north. The belief is $40/50=80\%$.
+
+\fig[.60]{topic1_count.png}{100 evenings. Keep those that fit the answer “statue”, and count.}{c8-count}
+
+This is the rule of Bayes from \see{C3.2}: throw away every case that does not fit the answer, and count what is left. If $\ct b$ is the belief in the north hall and $\cs e$ the share of right answers of the camera, then after “statue”
+\begin{equation}\label{e:C8:bayes}
+\ct{b_{\text{new}}}=\frac{\cs e\cdot\ct b}{\cs e\cdot\ct b+(1-\cs e)\cdot(1-\ct b)} .
+\end{equation}
+Above the line stand the evenings in the north on which the camera says “statue”. Below the line stand all evenings on which it says so. After “vase”, $\cs e$ and $1-\cs e$ change places.
+
+\begin{careful}
+The camera is right in 80\% of the looks, and the belief is 80\%. These are two different numbers. They are equal here because the robot started with 50\%. Suppose that it had come from the south, and started with 90\% for the south hall. Of 100 evenings 10 are in the north, with 8 times “statue”. 90 are in the south, with 18 times “statue” by mistake. After the answer “statue” the belief in the north is $8/26=31\%$. The south is still more likely, although the camera has said “statue”.
+\end{careful}
+
+\subsection{The second look}
+
+The robot drives a little further and looks again. The camera says “statue” once more. We start where we stopped: 50 evenings are left, 40 in the north and 10 in the south. In the north the camera says “statue” again on 80\% of 40, that is on 32. In the south it makes the same mistake again on 20\% of 10, that is on 2. The belief is now $32/34=94\%$.
+
+Nothing else had to be stored: no pictures, and no number of looks. The old belief is the start of the new calculation. Look at the evenings in the south: first 50, then 10, then 2. Every equal answer divides them by five. The evenings in the north are only divided by 1.25. So the relation of north to south becomes four times as large each time: $1:1$, $4:1$, $16:1$, $64:1$. After three equal answers the belief is $64/65=98.5\%$.
+
+“It drives a little further” is there for a reason. We have multiplied by 80\% and 20\% a second time. This is right only if, in a given hall, the second look is as often right as the first, whatever the first one said. It must be able to make its own mistake. In \see{C8.6} the robot looks twice from the same place, and this goes badly.
+
+\subsection{Only the lead counts}
+
+What if the answers disagree? After “statue” there are 40 and 10 evenings left. Now the camera says “vase”. In the north this is a mistake and happens on 8 of the 40 evenings. In the south it is right and happens on 8 of the 10. So 8 and 8 are left, and the belief is back at 50\%. One answer pulls up, one pulls down, and they cancel completely.
+
+For two halls and looks of the same quality this gives a short way: count. The \term{lead} is the number of answers “statue” minus the number of answers “vase”. It decides the belief alone (\figref{c8-lead}). Seven against five gives the same 94\% as two against nothing. Many people do not like this, because seven to five looks doubtful and two to nothing looks clear. But the five pairs of “statue” and “vase” have the same chance in both halls, $0.8\cdot0.2$ for each pair, so they tell nothing about the hall.
+
+\fig[.60]{topic1_lead.png}{The belief depends on the lead only. From lead 0 to 1 it grows by 30 points, from 3 to 4 by one point.}{c8-lead}
+
+The values are 50, 80, 94.1, 98.5 and 99.6\%. There is nothing between them. A robot that wants to be “95\% sure” always stops at 98.5\%. And the curve never reaches 100\%. Why the answers can be added like this, and how looks of different quality are added, is in \deeper{C8.G3}.
+
+\figref{c8-evening} shows one evening from the exercise. The robot stands in the north hall, but its first look is wrong. The belief falls to 20\%. Is the program broken now? No: with this camera it happens on every fifth evening. Four times “statue” follow, and the belief climbs over 50, 80 and 94.1 to 98.5\%. Then the robot turns back to the office and goes to the right, and the box arrives.
+
+\fig[.84]{topic1_evening.jpg}{One evening from the exercise in Webots: no look yet, after the first look, after the third, and at the end. The two violet towers on the office show the belief in the north and in the south hall.}{c8-evening}
+
+\subsection{Do not throw the number away}
+
+Many programs hand over only the most likely place. With a belief of 52\% and with one of 98\% they say the same: “probably north”. \figref{c8-same} shows what is lost. The first robot ends in the alarm on 48 of 100 evenings, the second on 2. The part of the program that decides cannot know this if it gets only the word. So the belief has to go into the decision, and that is the subject of the next five topics.
+
+\fig[.60]{topic1_same_answer.png}{Two beliefs, one word, and very different evenings.}{c8-same}
+
+Is a robot with 98\% good enough? That depends on what the two bad evenings cost.
+
+% ------------------------------------------------------------------
+\topic{C8.2}{What does a mistake cost?}
+
+In every moment our robot can do one of four things: look once more, ask the guard, give up, or go to one side. To compare them, we need one unit for all. We take seconds, because the robot has to finish its work in this night. Money would do as well. \tabref{c8-prices} is the list of prices.
+
+\begin{tabbox}{The prices of our evening. All numbers are invented.}{c8-prices}{P{32mm}LP{16mm}}
+\hd{Action} & \hd{What happens} & \hd{Price}\\\midrule
+Look once more & turn to the exhibit, take one picture, move on a little & 10\,s\\
+Ask the guard & he stops his work, looks at the picture and tells the right side & 90\,s\\
+Give up & leave the box here; a person fetches it later & 240\,s\\
+Go to one side & the right side: the box arrives & 0\,s\\
+ & the wrong side: alarm, a search, everything again & 600\,s\\
+\end{tabbox}
+
+Why does the right side cost nothing? The robot has to drive to the workshop in every case. A time that is the same for all choices changes no choice, so we leave it out. Only the extra time counts.
+
+\subsection{The average over many evenings}
+
+The belief is 80\% for the north. The robot goes to the right at once. What does this cost? One evening costs nothing or 600 seconds. But over 100 evenings with this belief, 20 end in the alarm. Together they cost 12,000 seconds, and that is 120 seconds for each evening on average (\figref{c8-exp}). This average is called the \term{expected price}: take each possible result, multiply its chance by its price, and add up,
+\begin{equation}\label{e:C8:exp}
+\text{expected price}=\ct{b_1}\cdot C_1+\ct{b_2}\cdot C_2=0.80\cdot0+0.20\cdot600=120\ \text{s}.
+\end{equation}
+
+\fig[.60]{topic2_expected.png}{100 evenings with a belief of 80\%. No single evening costs 120 seconds, but the average does.}{c8-exp}
+
+“Expected” is a strange word, because 120 seconds never happen. Think of a die: the six costs 600 points, all other numbers cost nothing. What would you pay for not having to throw it? Over many throws, 100 points is the fair price. The expected price turns an uncertain future into one number that can be compared with a certain one. When this is the wrong thing to do, we shall see at the end of \see{C8.3}.
+
+\subsection{Go now, or ask?}
+
+Suppose for a moment that the robot may not look again. It can go now, or it can ask the guard. The guard costs 90 seconds, and his answer is right. The belief is 80\%. What would you do?
+
+Going costs 120 seconds on average, asking costs 90. So asking is cheaper, although the robot is quite sure. Where does this change? The \emph{doubt} is $100\%$ minus the belief in the more likely hall: the chance that going now is wrong. Going costs the doubt times 600 seconds. The two actions cost the same if
+\[
+600\,\text{s}\cdot\text{doubt}=90\,\text{s},\qquad \text{doubt}=\frac{90}{600}=15\%.
+\]
+Below a belief of 85\% the robot should ask, above it should go (\figref{c8-ask}). Such a border is called a \term{threshold}.
+
+\fig[.66]{topic2_ask.png}{Going becomes cheaper with every point of belief. Asking always costs the same. The lines cross at 85\%.}{c8-ask}
+
+This is the first answer to the question of the chapter. The robot is sure enough when the doubt times the price of the mistake is less than the price of the way out. Nobody has chosen the 85\% by feeling. It follows from two prices. If somebody shows you a robot with a “confidence threshold of 0.5”, ask for the two prices behind it. The library cart in \see{E2.3} has the same border with other numbers: a wrong book costs 60 seconds and a question 5, so it asks below 92\%.
+
+\subsection{The same belief, another job}
+
+Now the robot is 90\% sure. \tabref{c8-jobs} gives it three different boxes.
+
+\begin{tabbox}{One belief of 90\%, three jobs. The question to the guard costs 90\,s in all of them.}{c8-jobs}{LP{24mm}P{36mm}P{34mm}}
+\hd{The box contains} & \hd{Wrong side} & \hd{Going costs on average} & \hd{Sure enough from}\\\midrule
+old newspapers; the alarm is switched off & 120\,s & 12\,s: go & 25\%, so it never asks\\
+tools for the workshop & 600\,s & 60\,s: go & 85\%\\
+a borrowed painting & 9,000\,s & 900\,s: ask & 99\%\\
+\end{tabbox}
+
+The belief is the same in the three rows, and the decision is not. So the sentence “my robot is 90\% sure” is only half of a statement. The other half is: sure of what, and what happens if it is wrong? There is no number that is sure enough for every job.
+
+It can even be right to prepare for something that is most likely not there. The robot drives through a hall. Is there a glass case in front of it, or a reflection? Glass is hard for a laser (\see{C4.4}), and the belief in a case is only 5\%. A robot that acts on its best guess drives straight on. But a broken case costs 2,000 seconds. So driving on costs $0.05\cdot2{,}000=100$ seconds on average, and a small detour costs 20 (\figref{c8-unlikely}). You do the same when you lock your bicycle. On most days nobody would have taken it.
+
+\fig[.66]{topic2_unlikely.png}{The best action does not have to fit the most likely case. The border is at a belief of 1\%.}{c8-unlikely}
+
+\subsection{Who writes the prices down?}
+
+The robot calculates, but it does not know what an alarm is worth. People write this down. A wrong price gives a wrong behaviour, and no program finds the error, because there is none in the program. So test the prices: does the decision change if one of them is half as large, or twice as large? With 300 seconds for the wrong side the border falls from 85 to 70\%, with 1,200 it rises to 92.5\% (\figref{c8-who}). A robot with a belief of 95\% goes in all three cases. For this robot the exact price is not important. A robot with 80\% goes if the mistake costs 300 seconds, and it asks if the mistake costs 600. If the decision changes, talk to the people who pay for the mistake: the guard, the owner of the exhibits, the company that waits for the box. The programmer alone is the wrong person.
+
+\fig[.66]{topic2_who.png}{The price of the mistake moves the border.}{c8-who}
+
+\begin{ailink}
+A robot that learns by trying gets such a list, too. There it is called the reward (\see{D2.1}). The same problem appears: the robot does exactly what the list says, also where the list forgot something.
+\end{ailink}
+
+\subsection{Where this calculation has to stop}
+
+A person in the way is not a line in this list. If the injury of a person had a price, then every price can be paid: with enough saved seconds on the other side, the sum would choose the dangerous action. A very high price does not repair this. It only makes the case rarer. And the belief itself can be wrong. In \see{C8.6} you meet a robot that says 98.5\% and is right in only 90\% of the cases.
+
+So the order is fixed. First come hard rules that cross out actions: the protective stop, a speed limit near people, forbidden areas. They work without the belief of the planner, and they are built, tested and proved as chapter E3 describes. Then come the prices, and the robot chooses the cheapest action among those that are left. The car in \see{C6.G18} decides in this order, too.
+
+% ------------------------------------------------------------------
+\topic{C8.3}{Is one more look worth its time?}
+
+The guard is far away, and the camera is here. When should the robot take one more picture, and when should it stop looking and go? If it goes too early, it pays for alarms. If it looks too long, it pays for time. Between the two lies the best moment.
+
+\subsection{Look once, then go}
+
+Begin with no idea, 50\% and 50\%. For a moment the robot must choose a side: it can neither ask nor give up. If it goes at once, half of the evenings end in the alarm. That is 300 seconds on average. Now it may look once, and then it follows the answer. Whatever the camera says, the belief in the hall that it names is 80\%, so 20 of 100 evenings end in the alarm. The bill is 120 seconds for the mistakes and 10 for the look, together 130 (\figref{c8-once}).
+
+\fig[.60]{topic3_once.png}{Going at once, and looking once before going.}{c8-once}
+
+The look has made the decision better by $300-120=180$ seconds. This is what the look is \emph{worth}. Its price is 10 seconds, so the robot should buy it. In general:
+\begin{quote}
+worth of a look $=$ price if the robot decides now $-$ price if it decides after the answer.
+\end{quote}
+Buy the look if its worth is larger than its price. The idea is known as the \term{value of information} [\citeref{howard1966}]. It is never below zero, because after the answer the robot may still do what it wanted to do before. You buy information in the same way when you try on shoes before you pay.
+
+The worth depends on what else the robot may do. If it may also give up for 240 seconds, deciding now costs 240, and the look is worth $240-120=120$ seconds. With the guard on duty, deciding now costs only 90 seconds. After one look he is still the cheapest choice, 90 seconds against 120. So then this one look alone is worth nothing. We shall see that a plan with several looks beats him all the same.
+
+\subsection{A look that is worth nothing}
+
+It can be exactly zero, however. Tonight a cleaner passes and says: “This is the north hall.” She is right on 98 of 100 evenings, so the belief starts at 98\%. The robot has a camera, so it takes a picture. If the camera says “statue”, the belief rises to 99.5\%, and the robot goes to the right. If the camera says “vase”, the belief falls to 92.5\%, and the robot goes to the right as well (\figref{c8-nothing}). The ten seconds are lost. The robot has learned something, but nothing that it could use.
+
+\fig[.62]{topic3_nothing.png}{After both answers the action is the same. So the look is worth nothing.}{c8-nothing}
+
+This is a useful question outside of robotics, too. Before you order a test, ask: what would I do differently after each result? If the answer is “nothing”, do not pay for the test.
+
+\subsection{One look brings nothing, several bring much}
+
+Back to an evening without a hint. The robot has looked once, and the belief is 80\%. Going now costs 120 seconds. Suppose that it may look once more, and then it must choose a side. What happens to the 120 seconds? Most people expect that they become much smaller, because the belief can rise to 94\%. Draw both answers before you read on.
+
+In 68 of 100 cases the camera says “statue” again. The belief is 94\%, and 4 of these cases end in the alarm. In the other 32 cases it says “vase”. The belief is back at 50\%. The robot has to go somewhere, and in 16 of these cases it is wrong. Together that is 20 alarms, exactly as many as without the look. One more look is worth nothing.
+
+But who says that the robot must go after the second look? If the two answers disagree, it can look a third time. If it goes on until one side leads by three, the evening costs 48 seconds from here instead of 120 (\figref{c8-three}). So a single step looks useless, and the plan with several steps is worth a lot. A third person can settle a disagreement between two. A second person alone can only agree, or create a tie.
+
+\fig[.66]{topic3_three.png}{At a belief of 80\%: go now, one more look, or look until one side leads by three.}{c8-three}
+
+\begin{keyidea}
+Do not ask what the next look brings. Ask what the plan brings to which it belongs.
+\end{keyidea}
+
+A robot that always thinks only one look ahead stops here, and pays. What such shortcuts lose is the subject of \deeper{C8.G6}, and the formula behind the worth of a look is in \deeper{C8.G5}.
+
+\subsection{The best moment to stop}
+
+Now we can answer the question for our evening. Take the rule “go as soon as one side leads by $k$ answers”, and calculate the bill for each $k$. \figref{c8-stop} shows it, split into two parts.
+
+\fig[.66]{topic3_lead.png}{The average bill of an evening. Red: alarms. Teal: looks. The guard is not asked.}{c8-stop}
+
+With a lead of one the robot looks once and pays for many alarms: 130 seconds. With two the bill falls to 64.7. With three the robot takes 4.85 looks on average, and the alarm rings on 1.54\% of the evenings: $4.85\cdot10+0.0154\cdot600=57.7$ seconds. With four it rises again to 68.5, and with five to 83.8. Then there is almost no alarm any more, but 8.3 looks cost more than the last alarms did. (The mean number of looks comes from following all possible orders of the answers; the formula is in \deeper{C8.G3}.)
+
+So for these prices and this camera, sure enough is a lead of three, or 98.5\%. Is there a better rule, perhaps one that becomes impatient after many looks? No. In \see{C8.5} the computer searches among all rules, and it finds this one.
+
+\figref{c8-walks} shows 200 evenings with this rule. Each line is one evening, and all robots stand in the north hall. An answer “statue” moves the line up, “vase” moves it down. Half of the evenings end after three looks. The difficult ones take long, up to 17 looks here. Two of the 200 robots end in the alarm. They are no fault in the program. With this camera and this rule they belong to it. If there must be fewer of them, the borders have to move outwards, and then all other evenings become longer.
+
+\fig[.72]{topic3_walks.png}{200 simulated evenings between two borders. The exact share of alarms is 1.5\%.}{c8-walks}
+
+\subsection{A fixed number of looks is a bad plan}
+
+Many programs contain a sentence like this: “Take five pictures, then follow the majority.” Is that much worse? We compare with the best number, because a comparison with a bad one would say nothing. For this program the best one is five, and it costs 84.8 seconds, almost half more than 57.7 (\figref{c8-fixed}). It loses at both ends. After three equal answers it still looks twice more, although the case is clear. After three against two it has to go, although the belief is only 80\%. A better program would ask the guard if the pictures disagree too much. Then four pictures are the best number, and the evening costs 70.1 seconds. This is still 12 more than with the rule that stops by itself.
+
+\fig[.62]{topic3_fixed.png}{The bill for a fixed odd number of looks, if the robot follows the majority. Even numbers are left out, because after a tie the majority says nothing.}{c8-fixed}
+
+Tests that stop by themselves were developed by Abraham Wald in the 1940s [\citeref{wald1945}]. They help wherever each single test costs something. A number of looks is a bad goal for a robot. A belief is a good one.
+
+\subsection{Expensive mistakes, and dark halls}
+
+What if the wrong side costs 100 times as much? Guess before you look at \figref{c8-dear}: how many looks more does the best rule need, if nobody can be asked?
+
+\fig[.62]{topic3_dear.png}{The best rule without the guard, for four prices of the mistake. The number of looks grows slowly.}{c8-dear}
+
+If the mistake costs 60 seconds, one look is enough. If it costs 6,000, the robot waits for a lead of five and looks 8.3 times on average. That is seven looks more for a mistake that is 100 times as expensive. The reason lies in the numbers of \see{C8.1}: every answer more in the lead divides the doubt by about four, from 20 to 5.9, 1.5, 0.39 and 0.10\%. High safety against such a mistake is cheap, as long as every look brings something new. (With the guard for 90 seconds the last row changes: at 60,000 seconds asking at once is cheaper than ten looks.)
+
+The camera is another matter. Let the light become worse, so that the camera is right less often. Should the robot look longer? At first, yes. But at 60\% it would need so many looks that the best rule without the guard costs 219 seconds (\figref{c8-cam}). With a camera of less than 58.5\%, giving up is cheaper than looking. Below about 73\% the robot should not look at all. It should ask the guard at once. With a camera of 95\%, two or three looks are enough, and the evening costs 24 seconds. So a weak sensor is a reason to ask, and not a reason to look for ever. For the engineer it follows: measure how often the camera is right in the worst light, before you write the program. This one number decides more than the program.
+
+\fig[.66]{topic3_camera.png}{Teal: the bill of the best rule for a robot that looks and must choose a side in the end. Yellow: asking the guard at once. Grey: giving up at once.}{c8-cam}
+
+\subsection{What the average hides}
+
+57.7 seconds sounds harmless. But no evening looks like this. Half of the evenings cost 30 seconds, and 1.5\% cost more than 600 (\figref{c8-hidden}). If the robot works on 365 evenings, the alarm rings 5.6 times a year on average. With a lead of five the average is 83.8 seconds, and there is on average one alarm in about three years.
+
+\fig[.80]{topic3_hidden.png}{How the single evenings are distributed, for a lead of three and for a lead of five.}{c8-hidden}
+
+Which robot would the guard choose? Perhaps the second one, although its evenings cost 26 seconds more on average. The average cannot decide this alone. There are two ways to tell the robot. Give the alarm a higher price, because the first price was too low. Or set a limit: at most one alarm in 100 evenings. \deeper{C8.G11} has measures for bad evenings, and rules that keep a limit.
+
+% ------------------------------------------------------------------
+\topic{C8.4}{Where should it look?}
+
+Until now every look was the same. A real robot can choose where it stands, what it photographs and what it asks. Which look is the best one?
+
+\subsection{A sharp picture that tells nothing}
+
+The robot stands directly in front of the office wall and takes a perfect picture of three paintings. But the same paintings hang on both sides of the office. The answer will be the same in the north and in the south, so it cannot tell the halls apart (\figref{c8-wall}). The exhibit is far away and in bad light. Its picture is worse, and it helps.
+
+\fig[.66]{topic4_wall.png}{A look helps if the expected answers are different in the two halls. The quality of the picture is a second question.}{c8-wall}
+
+The rule for the choice is short. For each possible place, write down the answer that you expect. If the lists are equal, do not look there.
+
+\subsection{How much does a look tell?}
+
+Then one can count how much an answer tells. The unit is the \term{bit}. One bit is what a perfect answer to a fair yes-or-no question tells. “North or south?” needs one bit, if both are equally likely. \figref{c8-bits} shows how many bits one look brings [\citeref{shannon1948}]. A camera that is right in 95\% of the looks brings 0.71 bits. With 80\% it brings only 0.28 bits. This surprises many readers, because “right in 80\%” sounds like most of the information. A coin is right in 50\%, and it brings nothing. The curve is flat on the left and steep on the right. So the step from 90 to 99\% is worth much more than the step from 50 to 60\%.
+
+\fig[.58]{topic4_bits.png}{The information of one look at a belief of 50\%, over the share of right answers.}{c8-bits}
+
+The formula is in \deeper{C8.G4}. For the moment the curve is enough.
+
+\subsection{One quick look and one careful look}
+
+Our robot can look from three places (\tabref{c8-places}). Which one is best?
+
+\begin{tabbox}{Three places to look from. The last column is the exact bill of the evening, if the robot always uses this place and stops at the best moment. All shares and times are invented.}{c8-places}{LP{20mm}P{16mm}P{24mm}P{26mm}}
+\hd{Place} & \hd{Right in} & \hd{Time} & \hd{Information} & \hd{Evening costs}\\\midrule
+From here, bad light & 80\% & 10\,s & 0.28 bits & 57.7\,s\\
+Near the exhibit & 95\% & 25\,s & 0.71 bits & 55.0\,s\\
+Round the corner, with lamps & 99\% & 50\,s & 0.92 bits & 56.0\,s\\
+\end{tabbox}
+
+The best camera does not win, because the way round the corner takes too long. The quickest look does not win either. What counts is the information for the time, and the mistake that remains at the end.
+
+But the robot may also mix the places. We let a program try all mixtures, with the method of the next topic. The best one takes one quick look from here and one careful look near the exhibit. If both say the same, the belief is 98.7\%, and the robot goes. If they disagree, it looks near again (\figref{c8-mix}). This costs 49.8 seconds instead of 55.0. Two different looks together can be cheaper than the best one alone.
+
+The order makes no difference here. Careful first and then quick costs the same 49.8 seconds, because each look has the same price at any time. Quick first is natural, because the robot is already here. Notice that after the first look the robot does the same in both cases: it looks again. Still this first look was not useless. It decides what the robot does after the second one.
+
+\fig[.66]{topic4_mix.png}{The best mixture of the three places. The place round the corner is not used.}{c8-mix}
+
+\subsection{Good questions}
+
+A visitor has lost her bag in one of eight rooms. She can only answer yes or no. “Is it in room 1?” The answer is mostly no, and only one room is removed. “Is it in the west half?” Whatever she says, four rooms are removed (\figref{c8-eight}). With halves the robot always needs three questions. Room by room it needs 4.4 on average. A good question is one whose answer you cannot guess.
+
+\fig[.66]{topic4_eight.png}{Eight rooms. A question that removes half of them needs three rounds.}{c8-eight}
+
+This is right if all questions cost the same. If the robot has to drive to a room to look inside, the way decides, and the nearest likely room comes first. In \see{C4.8} a robot searches a home like this, with hints: the bed is in the bedroom.
+
+\subsection{Much information, no help}
+
+Is the look with the most bits always the best one? Our robot does not know either how far along the hall it stands. Suppose that there are eight possible places, and that a laser scan along the hall finds the right one. That is 3 bits, ten times as much as the camera tells. But the way to the workshop is to the right from each of the eight places in the north, and to the left from each one in the south. The decision does not depend on these 3 bits. Going after this scan still costs 300 seconds on average. Going after the camera picture with its 0.28 bits costs 120 (\figref{c8-help}).
+
+\fig[.66]{topic4_help.png}{Bits measure how much sharper the belief becomes. They do not know which decision has to be made.}{c8-help}
+
+Bits are a good guide if the whole belief is needed later, for example for a map. In all other cases, calculate the worth of the look in seconds, as in \see{C8.3}, or count only the bits of the part that matters.
+
+\subsection{A way can be a look, too}
+
+The robot has to drive 10 metres through an empty hall to a door in a glass wall. The laser cannot see glass well, and there is nothing else on the way. So the place of the robot becomes less sure with every metre: after 10 metres the usual error is 20\,cm. The door leaves 20\,cm on each side. In our simulation the robot touches the frame in 32\% of the drives (\figref{c8-way}). It drives half a metre in a second.
+
+\fig[.66]{topic4_way.png}{The straight way, and a way past the statue. The band shows where the robot could be, twice the usual error to each side. Own simulation with 20,000 drives for each way.}{c8-way}
+
+Now it drives past the statue. This way is 35\,cm longer. Near the statue the laser finds its place again, and the error becomes small. The robot touches the frame in 4\% of the drives. If a touch costs 60 seconds, the longer way is the cheaper one: 23 seconds against 39. A planner that counts only metres (\see{C5.1}) cannot find it. The method is called \term{coastal navigation}, because ships stay near a coast where the sailors can tell where they are. The robot guide Minerva drove like this in a museum in Washington [\citeref{roy1999}]. How the belief gets into the planner is in \deeper{C8.G10}.
+
+\subsection{The next picture of the statue}
+
+The guard wants a complete 3D picture of the statue. One picture shows only the side in front of the camera. Where should the camera go next? If it moves a little, it sees almost the same again. If it moves a third of the round, most of the picture is new (\figref{c8-views}). In our simulation with 300 random statues, three pictures with steps of a third show 89\% of the outline. Three pictures with steps of $30^\circ$ show 46\%.
+
+\fig[.60]{topic4_views.png}{One of the 300 statues from above, and what three pictures show. For this one it is 87\%, the mean of all is 89\%.}{c8-views}
+
+The question has a name of its own, the \term{next best view} [\citeref{connolly1985}]. A good next picture shows what is still missing. Small steps have a good side, too: neighbouring pictures must share some points, so that a program can put them together. \deeper{C8.G9} compares five ways to choose.
+
+\subsection{An unknown building}
+
+In \see{C4.8} a robot drew the map of a building that it did not know. Its rule was: drive to the nearest edge between known and unknown floor, the nearest \term{frontier}. There is another idea. Choose an edge with much unknown floor behind it, if it is not too far away. \figref{c8-explore} shows both robots in the same building after about the same way.
+
+\fig[.84]{topic4_explore.png}{Two explorers in the same building, after 26 and after 142 metres. Left: always to the nearest edge. Right: much unknown floor behind the edge, but not too far. White is known, grey is unknown.}{c8-explore}
+
+The right robot first drives along the corridor and looks into many rooms. After 26 metres it knows half as much again as the left one. But it leaves small corners behind and must come back for them. In this building the left robot is finished after 184 metres, the right one after 273.
+
+One building proves little. We let both robots explore 100 random buildings (\figref{c8-compare}). Until 90\% of the floor is known, “much behind it” drives 126 metres on average, and the nearest edge 154. Until no edge is left, it is 316 against 196 metres. (Then at least 99.9\% of the floor is known in every building. Edges of one or two squares do not count.) So neither rule is the better one. A rescue team wants 90\% soon. An architect wants every room. You have to know what the map is for before you can choose. Position and map are perfect in this simulation. What changes if the robot can also get lost, and how the second rule is calculated, is in \deeper{C8.G8}.
+
+\fig[.66]{topic4_compare.png}{Mean way in 100 random buildings of 26 by 18 metres, with a laser that reaches 5 metres.}{c8-compare}
+
+\subsection{When is the map good enough?}
+
+The last corners are the most expensive ones. With the rule “nearest edge” the last 10\% of the floor take 21\% of the way (\figref{c8-enough}). Many exploring programs stop when no edge is left. This is easy to program, but it is a decision without a price. The question of the two halls fits here, too: does the next look change what the robot does? If the map is needed for one way to the exit, it may have been good enough for a long time. If it is needed for an evacuation plan, one missing room is too much.
+
+\fig[.62]{topic4_enough.png}{The way that is needed for each share of the floor, mean of 100 buildings. 100\% stands for “no edge is left”. The band contains 80 of them.}{c8-enough}
+
+% ------------------------------------------------------------------
+\topic{C8.5}{What does a plan with “if” look like?}
+
+In \see{C6.5} a plan was a list: do this, then this, then this. Such a list is written before the robot starts. In this chapter the next action depends on an answer that nobody knows yet.
+
+\subsection{A list never looks}
+
+“Look five times, then follow the majority, then go” is a list with one small “if” at its very end. It costs 84.8 seconds. “If one side leads by three, go; if not, look once more” reads every answer. It costs 57.7. Both plans use the same camera and the same prices (\figref{c8-list}). The difference of 27 seconds comes from the word “if”.
+
+\fig[.66]{topic5_list.png}{The same looks as a list, and as a plan that reads every answer.}{c8-list}
+
+There is a second reason to be careful with lists. A planner that can only make lists without any “if” never buys information. Nothing that follows depends on the answer, so a look would only cost time. The planner would remove all looks and do the cheapest thing at once: ask, give up or go. The robot in C6 made a list and planned again after a surprise. This works well if surprises are rare and planning is fast. Here every answer is a kind of surprise, so the reaction belongs into the plan. Such a plan with branches is called a \term{contingency plan}. The recipe for a cake is one: “If the needle comes out clean, take the cake out.”
+
+\subsection{A plan as a tree}
+
+Take another evening. A cleaner says that this is the north hall, and she is right in 80\% of the cases. The guard is near tonight, so a question costs only 50 seconds. \figref{c8-tree} shows the best plan. First the robot looks. If the camera disagrees with the cleaner, the belief falls to 50\%, and the robot asks the guard. If it agrees, the robot looks once more. After a second “statue” it goes. After a “vase” the belief is 80\% again, and the robot starts again at the beginning of the plan. This happens on 16 of 100 evenings. A robot that went to the right there would pay 120 seconds on average, and the whole plan would cost 56.8 seconds.
+
+\fig[.80]{topic5_tree.png}{The best plan for a belief of 80\% at the start and a question that costs 50 seconds. The robot chooses the action, the world chooses the answer.}{c8-tree}
+
+The robot does not ask because it has run out of time. It asks because the hint and the camera contradict each other. Then many looks would be needed, and a person is quicker. With the way back to the start, the plan costs 44.8 seconds. Asking at once would cost 50, and never asking 47.7. The guard is needed on 38 of 100 evenings.
+
+How does one find the price of a tree? From right to left. At each end the price is known. One step before the end, take the average over the answers and add the price of the look. At a point where the robot chooses, take the cheapest action. Then go one step further to the left.
+
+\begin{example}[Worked example: the short way may be closed]
+A robot has two ways to its goal. The long way takes 100 seconds and is always open. The short way takes 40, but there is a door in it after 30 seconds. On 3 of 10 evenings the door is closed. Then the robot drives 30 seconds back and takes the long way, 160 seconds in all.
+
+Always the long way: 100 seconds. Try the short way: $0.7\cdot40+0.3\cdot160=76$ seconds on average.
+
+Now the robot may ask the door by radio before it starts. The question takes 5 seconds, and the answer is right. Then it takes the short way if the door is open, and the long way if it is closed: $5+0.7\cdot40+0.3\cdot100=63$ seconds. This plan has an “if”, and it beats both others. Without the 5 seconds it would be 58, so the answer is worth $76-58=18$ seconds. The robot should ask as long as the question takes less than that.
+\end{example}
+
+\subsection{The tree grows, and grows together again}
+
+Every look has two possible answers, so every look doubles the number of branches (\figref{c8-grow}). After 10 looks there are 1,024 ends, after 20 more than a million. If the robot can also choose between three places, the tree grows much faster. Finding the best plan with hidden states is one of the very hard problems of computer science, even for a limited number of steps [\citeref{papadimitriou1987}]. A plan that lists each branch is possible for a few steps only. A robot with a simulator can let such a tree grow only where it is interesting; this is \deeper{C8.G7}.
+
+\fig[.66]{topic5_grow.png}{Two answers for each look: the number of branches doubles.}{c8-grow}
+
+Our museum is easy for one reason. “Statue, vase” and “vase, statue” are two different branches, but they lead to the same belief of 50\%. What the robot should do now depends only on its belief, and no longer on the order of the answers. So the two branches may be drawn as one point (\figref{c8-meet}). With the rule of \see{C8.3}, seven beliefs are left instead of millions of branches: 1.5, 6, 20, 50, 80, 94 and 98.5\%. The belief is a summary of everything that the robot has seen.
+
+\fig[.66]{topic5_meet.png}{Branches with the same belief meet in one point.}{c8-meet}
+
+\subsection{An action for every belief}
+
+So the robot needs no tree. It needs a table that says which action belongs to which belief. Such a rule is called a \term{policy}. Our best policy fits on a line (\figref{c8-ruler}): look between 4.2 and 95.8\%, otherwise go. If a hint or a noise changes the belief, the robot reads the new action from the line and does not have to plan again. A plan is a list for one future. A policy has an action for every belief.
+
+\fig[.72]{topic5_ruler.png}{The best policy of our evening. All the thinking of this chapter is stored in two borders.}{c8-ruler}
+
+The robot on the wet floor in \see{C5.G18} had a policy, too: for each square, the next step. There the state was a place, here it is a belief. When a problem has hidden states, specialists call it a POMDP, and \deeper{C8.G2} explains the general case.
+
+\subsection{How the computer finds the borders}
+
+Nobody has to guess the two borders. Start with a robot that may not look at all and must choose a side. For every belief its price is the doubt times 600 seconds. Now allow one look. For every belief the program compares “go now” with “look, and then do the best thing that we know from the last round”, and it keeps the smaller price. Then allow one look more, and so on. \figref{c8-borders} shows the result after 1, 2, 4 and 40 rounds. The price at 50\% falls from 300 to 130, 85.6 and 57.7 seconds. After about 40 rounds nothing changes any more. This method is called \term{value iteration} [\citeref{bellman1957}].
+
+\fig[.92]{topic5_borders.png}{Value iteration after 1, 2, 4 and 40 rounds. Violet: price from here on. Dashed: going at once. Teal: beliefs at which a look is the best action.}{c8-borders}
+
+Look at the second round: the price at 50\% stays at 130 seconds. From 50\%, two looks give either two equal answers or a tie. That is the surprise of \see{C8.3} again. The third look breaks the tie. Nobody has told the program that a lead of three is a good idea. It comes out.
+
+\Needspace{60mm}
+The complete program has 12 lines:
+
+\begin{lstlisting}
+LOOK, WRONG, ASK = 10, 600, 90
+b = [4**k / (4**k + 1) for k in range(-20, 21)]
+stop = [min(WRONG * min(p, 1 - p), ASK) for p in b]
+V = stop[:]                # price from here on
+
+for round in range(100):
+    for i in range(1, 40):
+        yes = 0.8 * b[i] + 0.2 * (1 - b[i])
+        look = LOOK + yes * V[i+1] + (1-yes) * V[i-1]
+        V[i] = min(stop[i], look)
+
+print(V[20])               # lead 0: 57.69
+\end{lstlisting}
+
+\code{b} is the belief for each lead from $-20$ to $+20$. \code{stop} is the cheapest way to end now: go, or ask the guard. \code{yes} is the chance that the next answer is “statue”. An answer moves the lead by one, so \code{look} is 10 seconds plus the average of the two neighbours in the list. \code{V} keeps the smaller price. In the end the robot looks wherever \code{V} is smaller than \code{stop}. The rounds of this program are not those of \figref{c8-borders}, for two reasons. Here the guard may be asked from the start, and each new price is written into the list at once, so that the next line already uses it. The end is the same. If you change the camera, change \code{0.8}, \code{0.2} and also the 4 in the second line, which is $0.8/0.2$. The program in \see{C5.G18} has the same loop over the squares of a floor. How decisions with chance look in general is in \deeper{C8.G1}.
+
+\subsection{Simple rules, and what they lose}
+
+In a real robot the belief is much larger, and the best policy cannot be calculated. Then one takes a simple rule. In the museum we can measure what a simple rule loses, because we know the best one (\tabref{c8-simple}).
+
+\begin{tabbox}{Four rules, start at 50\%, the guard can be asked for 90 seconds. Calculated exactly.}{c8-simple}{P{30mm}LP{18mm}P{18mm}}
+\hd{Rule} & \hd{What it does} & \hd{Camera 80\%} & \hd{Camera 60\%}\\\midrule
+Most likely hall & takes its best guess as the truth and goes & 300\,s & 300\,s\\
+One look ahead & looks only if the next look alone is worth it & 90\,s & 90\,s\\
+Go at 95\% & looks until it is 95\% sure, without a limit for the looks & 57.7\,s & 392\,s\\
+Best rule & knows all prices and has an action for every belief & 57.7\,s & 90\,s\\
+\end{tabbox}
+
+“Go at 95\%” is as good as the best rule with our camera. With the weak camera it is a disaster: it needs 37 looks on average, because a fixed limit does not know how little a look tells. (In the exercise the same rule stops after 20 looks and asks. Then it costs 254 seconds.) The best rule asks at once. A simple rule can be good, but only where somebody has tested it. A new camera or a new price can break it, and nobody notices.
+
+In the program of a robot, the policy fits into a behaviour tree from \see{C6.2} (\figref{c8-bt}). The conditions ask the belief, the actions are go, look and ask, and the last branch gives up in an orderly way. The numbers in the conditions come from the calculation.
+
+\fig[.72]{topic5_bt.png}{The policy as a behaviour tree. After each look the tree is asked again from the start.}{c8-bt}
+
+% ------------------------------------------------------------------
+\topic{C8.6}{When should it ask, or give up?}
+
+Help from a person has a price, and so has giving up. This is the smaller half of the topic. The larger half is a warning: everything until here depends on the numbers in the belief, and these numbers can be wrong.
+
+\subsection{Look, ask, or give up}
+
+Two numbers decide about the first action: how good is the camera, and what does a question cost? \figref{c8-map} shows the best first action for each pair. With a good camera and an expensive question the robot looks. With a weak camera or a cheap question it asks at once. If both are bad, it gives up. The black point is our evening. New lamps would move it to the right. A guard who is asleep would move it up, and a question by radio would move it down.
+
+\fig[.66]{topic6_map.png}{The best first action at a belief of 50\%. Asking is the cheapest action in the yellow area, and no failure of the robot.}{c8-map}
+
+\subsection{A question takes the time of a person}
+
+One guard answers in 90 seconds on average. How many robots can share him? Suppose that a robot works for 30 minutes on average after each answer, and then has its next question. While it waits, it asks nothing new, and the guard has no other work. If two robots ask at the same time, one of them waits. With 10 robots an answer takes 148 seconds, with 20 robots 340 (\figref{c8-guard}). From 17 robots on, asking costs more than giving up. “The robot can always ask” is a good plan for one robot and no plan for a large fleet. The numbers come from the formula for queues in \see{C6.G10}, and a simulation gives the same values within two seconds.
+
+\fig[.62]{topic6_guard.png}{Waiting and answer together, if several robots ask the same guard. Own calculation.}{c8-guard}
+
+\subsection{Giving up well}
+
+At night there may be nobody to ask. With a camera of 60\% the best rule costs 219 seconds, so the robot looks, although 23\% of these evenings end in the alarm. With a camera of 55\% a robot that must choose a side in the end pays 280 seconds. Giving up costs 240, and looking once before it would only add 10 seconds. So the robot gives up at once.
+
+Giving up is an action, and it can be done well or badly. A robot that stops in a doorway and shows “error 17” has done it badly. A good one stops in a place where it is not in the way and where the box is safe. It says what it knows: “North or south hall, 50 to 50. The light is too weak for my camera.” And it makes helping easy: it sends the picture, and one tap of the guard is enough to go on. Stopping is not the safe action for every machine. A car on a motorway, a drone in the air and an arm that holds a hot pan need another end. It has to be chosen before the first drive (\see{C6.7}).
+
+\subsection{Is 98\% really 98\%?}
+
+Now the robot does not move between the looks. It takes all pictures from the same place. On one evening in ten a reflection on the glass fools the camera there, and it fools it every time. The first look of an evening is still right on 80 of 100 evenings. The robot does not know about the reflection. Its program applies the rule of Bayes without any error, and it stops when it says “98.5\% sure”. In how many of 100 cases is it right?
+
+It is right in 90 (\figref{c8-samep}). On the bad evenings all looks are wrong together, and the robot becomes very sure of the wrong hall. More looks do not help. With a lead of five it says 99.9\%, and it is still right in 90\%. The program has counted one mistake many times, as if each were a new one.
+
+\fig[.62]{topic6_same.png}{A robot that moves before each look, and one that stays where it is.}{c8-samep}
+
+Looks whose mistakes, in a given hall, have nothing to do with each other are called \textbf{independent}\idx{independent looks}. The multiplication of \see{C8.1} is allowed only for them. So change something before you look again: the place, the light or the sensor. You know the trap from daily life. Five websites say the same, and all five have copied from one source. In a robot, ten neural networks that were trained with the same photos make the same mistakes together, and two safety sensors can become blind in the same steam. Chapter E3 calls this a common cause.
+
+\subsection{Count how often it is right}
+
+There is a second silent mistake. The program believes that the camera is right in 80\%, but the lamp is old, and in truth it is 65\%. The robot still says 98.5\% after a lead of three. It is right in 86.5\%. It cannot notice this from its own belief. We have to count. Collect all evenings on which the robot said 80\%, and look how many of them were right. Do the same for 94\% and for 98.5\%. \figref{c8-cal} shows the result. If the points lie on the dashed line, the belief is called \textbf{calibrated}\idx{calibration!of a belief}.
+
+\fig[.62]{topic6_calibration.png}{What the robot says, and how often it is right. Green: the program knows the true quality of its camera. Red: it does not.}{c8-cal}
+
+How many evenings do you need? If a robot says 98.5\%, one or two of 100 evenings should be wrong, and four can happen by chance. To test 98.5\% well you need several hundred evenings. A robot that is right in 86.5\% shows it much earlier. So write down the belief and the truth on every evening. In the museum the alarm tells the truth. In other jobs somebody has to find it out, and this has a price. It is the only test of the numbers on which this whole chapter stands. The scores of neural networks have the same problem (\see{D0.G8}). What to do with a belief that is too sure is in \deeper{C8.G12}.
+
+\subsection{A real search}
+
+On 1 June 2009 an airliner on the way from Rio de Janeiro to Paris crashed into the Atlantic. 228 people died. The wreck lay deep on the sea floor. Flight recorders carry beacons that send sound signals for some weeks. Ships listened along the last known way and heard nothing, so this area seemed to be excluded. Other areas were searched in 2009 and 2010, without success.
+
+In 2011 a team put everything into one map of belief, also the searches that had found nothing [\citeref{stone2014}]. “We heard nothing” can mean two things: the wreck is not here, or the beacons are silent. How much the silence counts depends on how surely a beacon works. One beacon was taken to work in 80\% of such cases. If two beacons fail independently of each other, at least one of them works in 96\%, and the silence is strong evidence. But both were in the same crash. If the same crash destroys both or none, the number is only 80\%. The team gave this second case three quarters of the weight. A microphone can also miss a beacon that works, so in the end the silence counted like a search that finds the beacons in 77\% of the cases. The team still had doubts, and it also calculated the map for the case that both beacons had failed. Then the area near the last known position became the most likely one again (\figref{c8-search}). The search began there, and after one week the wreck was found. Tests of one beacon showed that it was damaged. Probably both had failed.
+
+\fig[.72]{topic6_search.png}{The idea, drawn with invented numbers. Left: the silence is trusted, and the belief moves out of the searched box. Right: the beacons may be broken.}{c8-search}
+
+Two beacons in one crash are like two looks from the same place. And “nothing found” is an answer, too. It can be wrong, like any other.
+
+\subsection{The whole chapter in five lines}
+
+\begin{enumerate}
+\item \textbf{Rules first.} Cross out the actions that could hurt a person. No belief can bring them back.
+\item \textbf{Belief.} Keep every possible place with a number, and work every answer into the numbers.
+\item \textbf{Prices.} For every action, multiply the chance of each result by its price and add up. Looking and asking are actions, too.
+\item \textbf{Choose.} Take the cheapest action, and think more than one look ahead.
+\item \textbf{Check.} Count how often “98\% sure” was right, and correct the numbers of the sensor.
+\end{enumerate}
+Sure enough means: going now costs less on average than every other plan, also than every plan that begins with one more look.
+
+\begin{tryit}[Try it on another robot]
+A robot brings medicine to one of two rooms in a hospital. Go through the five lines. Which action is crossed out at once? Which number does each line need, and who can give it to you? Line 2 needs the share of right answers of a sensor, measured in the worst light. Line 3 needs prices from the people who pay for a mistake. Line 5 needs time after the robot was delivered. If a line stays empty, you have found the work that comes before the program.
+\end{tryit}
+
+\simulation{left or right?}{C8_left_or_right}
+The evening of this chapter runs in Webots, with a control panel in the browser. You see the belief of the robot as two violet towers on the roof of the office, and you change the prices, the camera, the first belief and the rule. After the evening in the museum the program calculates the average bill of the same rule without chance, and it also plays 10,000 evenings without the simulator. So you see at once whether a good evening was skill or luck. Nothing is collected and nothing is graded.
+
+\textbf{Guess first,} because the first run starts by itself. A look is right with a chance of 80\%, and both halls are equally probable. The robot goes as soon as it is at least 90\% sure. On how many of 100 evenings does the alarm ring? Write it down. Then open \code{worlds/left_or_right.wbt} in Webots, and press play if the simulation is paused. The control panel opens in your browser (\figref{c8-panel}).
+
+\figtwo{exercise_panel_map.png}{exercise_panel_curve.png}{Two drawings of the control panel at the end of a run. Left: the way of the robot, and the belief on a scale. Right: the belief over time between the two borders of the rule. The first look was wrong. Thin grey lines: the run before.}{c8-panel}
+
+For every other run open an experiment in the panel, choose what you expect, and press Run. If you prefer code, change the numbers in \code{controllers/left_or_right/left_or_right.py}:
+
+\begin{lstlisting}
+RULE = "limit"     # "limit", "best" or "mine"
+SURE = 0.90        # rule "limit": go when the belief is at least this
+MOST_LOOKS = 20    # rule "limit": after so many looks it asks
+EYE = 0.80         # chance that a look is right
+START = 0.50       # chance of the north hall, known before the first look
+NEW_PLACE = True   # False: it looks again from the same place
+PRICE_LOOK = 10
+PRICE_WRONG = 600
+PRICE_ASK = 90     # None: nobody is there
+PRICE_LEAVE = 240
+LUCK = 1           # another number: another evening in the museum
+\end{lstlisting}
+
+The camera of the exercise is a random number that is right in 80\% of the looks. The program does not recognise pictures. With a real camera you would have to count this share first. The movement is an animation. The program puts the robot from place to place along ways that we have checked. It does not avoid collisions and has no protective stop, and a real robot near people needs both (\see{C8.2}). No robot looks for ever: the rule \code{"limit"} stops after 20 looks and asks. Every other rule may look 200 times. If it then wants one more look, the robot asks, or gives up if nobody is there. The rule \code{"best"} is calculated with this end.
+
+\begin{enumerate}
+\item \textbf{As delivered.} It goes when it is 90\% sure. On how many of 100 evenings does the alarm ring?
+\item \textbf{How sure is sure enough?} Try the limits 75, 95, 99 and 99.99\%. Which one has the smallest bill?
+\item \textbf{The price of a mistake.} The rule is now \code{"best"}, and the wrong side costs 60, 600 or 6,000 seconds. A mistake costs 6,000 seconds and not 60. How many looks more does the robot take?
+\item \textbf{Dark and bright.} The best rule with a camera of 60\%, then 95\%. What does it do in the dark?
+\item \textbf{A hint.} The belief starts at 80\%, then at 98\%. Does the robot still look?
+\item \textbf{Nobody there.} \code{PRICE_ASK = None}, with a camera of 55\% and one of 60\%. What does the best rule do in each case?
+\item \textbf{The same place.} \code{SURE = 0.95} and \code{NEW_PLACE = False}. It says that it is 98.5\% sure. How often is it right? \code{LUCK = 15} shows an evening with the reflection.
+\item \textbf{Your own rule.} Write \code{my_rule(belief, looks)}. As delivered it goes at once and costs 300 seconds. Can you come below 60? The buttons set all other values as delivered, and the second one takes a camera of 60\%. Is your rule still good?
+\end{enumerate}
+
+\begin{tabbox}{The results of the experiments. Cover the table until you have written down your guesses. All numbers are calculated without chance. The average of 10,000 played evenings lies near them, for example $62.7\pm2.8$ seconds in experiment 1.}{c8-exp}{LP{18mm}P{20mm}P{32mm}P{22mm}}
+\hd{Experiment} & \hd{Looks} & \hd{Alarm} & \hd{Asks or gives up} & \hd{Average bill}\\\midrule
+1: sure to 90\% & 2.9 & 5.9\% & 0\% & 64.7\,s\\
+2: sure to 75\% & 1.0 & 20.0\% & 0\% & 130.0\,s\\
+\phantom{2: }sure to 95\% & 4.8 & 1.5\% & 0.1\% & 57.8\,s\\
+\phantom{2: }sure to 99\% & 6.6 & 0.4\% & 0.5\% & 68.7\,s\\
+\phantom{2: }sure to 99.99\% & 11.4 & 0.01\% & 5.6\% & 119.4\,s\\
+3: mistake 60\,s & 1.0 & 20.0\% & 0\% & 22.0\,s\\
+\phantom{3: }mistake 6,000\,s & 8.3 & 0.1\% & 0\% & 89.0\,s\\
+4: camera 60\% & 0 & 0\% & asks at once & 90.0\,s\\
+\phantom{4: }camera 95\% & 2.2 & 0.3\% & 0\% & 23.8\,s\\
+5: hint of 80\% & 3.8 & 1.5\% & 0\% & 47.7\,s\\
+\phantom{5: }hint of 98\% & 0 & 2.0\% & 0\% & 12.0\,s\\
+6: camera 55\% & 0 & 0\% & gives up at once & 240.0\,s\\
+\phantom{6: }camera 60\% & 8.1 & 22.9\% & 0\% & 218.6\,s\\
+7: the same place & 3.8 & 10.2\% & 0\% & 98.6\,s\\
+8: \code{my_rule} as delivered & 0 & 50.0\% & 0\% & 300.0\,s\\
+\end{tabbox}
+
+A few remarks for afterwards. In experiment 2 the limits 95 and 98\% are the same rule, because the belief jumps from 94.1 to 98.5\%. The limit of 95\% costs 57.8 seconds and not 57.7, because this rule stops after 20 looks and asks. In experiment 8 a short rule is already very good: look as long as the expected price of a mistake is larger than the price of one look, \code{min(belief, 1 - belief) * PRICE_WRONG > PRICE_LOOK}. After that go to the right if the belief is at least 50\%, otherwise to the left. This costs 57.7 seconds. With a camera of 60\% the same rule needs 53.6 looks on average and costs 543 seconds, because it does not know how little such a look tells. Asking at once would cost 90. The best bill in the panel is calculated for independent looks. The robot of experiment 7 cannot reach it. A single average of 10,000 evenings is not exact, because the expensive evenings are rare: for the delivered \code{my_rule} it is $292.7\pm6.0$ seconds.
+
+\begin{takehome}
+\home{C8.1}{Keep every possible place with a number. Work each answer into the numbers.}
+\home{C8.2}{Sure enough depends on the price of the mistake. No number fits every job.}
+\home{C8.3}{A look is worth something only if it can change what the robot does later.}
+\home{C8.4}{Look where the answers would be different, and where they matter for the decision.}
+\home{C8.5}{A policy has an action for every belief. A list has only one future.}
+\home{C8.6}{Asking and giving up have a price, too. And count how often “98\%” is right.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Belief 90\% north. The wrong side costs 400\,s, a question 30\,s. Go or ask? Where is the border?}{Going costs $0.10\cdot400=40$\,s on average, asking 30\,s: ask. The border is at a doubt of $30/400=7.5\%$, a belief of 92.5\%.}
+\question{The camera is right in 80\% of the looks in both halls. It says: statue, vase, statue, statue. How large is the lead, and what is the belief, if it started at 50\%?}{Three minus one: lead 2, belief 94\%.}
+\question{A robot is at 50\%, and the wrong side costs 100\,s. One look is right in 90\% and costs 15\,s. After it the robot must go. Is the look worth it?}{Without the look 50\,s, after it $0.10\cdot100=10$\,s. The look is worth 40\,s and costs 15\,s: yes.}
+\question{A lift is free on 8 of 10 evenings, and then the robot needs 60\,s. If it is taken, the robot needs 200\,s in all. The ramp always takes 90\,s. A radio question to the lift takes 4\,s. What is best?}{Lift: $0.8\cdot60+0.2\cdot200=88$\,s. Ramp: 90\,s. Ask first: $4+0.8\cdot60+0.2\cdot90=70$\,s. Ask first.}
+\question{Somebody says: “My robot is 95\% sure, so it may go.” Which two questions do you ask?}{What does a mistake cost? And who has counted that “95\%” is right in 95 of 100 cases? Also good: what else could the robot do, look again or ask?}
+\question{Give an example of a look that brings much information and still does not help.}{For example the scan along the hall: 3 bits about the place in the hall, and nothing about left or right.}
+\question{The robot stands still and takes ten pictures in one second. In the same light all ten are right, or all ten are wrong. All say “statue”. How sure may it be?}{80\%, as after one picture. The other nine can only repeat it. The answer depends on how the mistakes belong together. With the reflection of \see{C8.6}, on one evening in ten, it would be 73.5\% (\see{C8.G12}).}
+\question{On 40 evenings the robot said “98\% sure”. It was right on 34 of them. What do you conclude, and what do you check first?}{34 of 40 is 85\%. One mistake was expected, and six came. If the evenings have nothing to do with each other, this happens by chance in fewer than 1 of 5,000 such tests. So “98\%” is very probably wrong. First check how often the camera is right in this light, and whether several looks came from the same place.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C8.G1}{Decisions with chance: MDP}
+You get the general form of a decision problem with chance, three ways to solve it, and an answer to the question what changes if there is a deadline.
+
+A \term{Markov decision process} (MDP) has four parts: states $s$, actions $\ca a$, chances $P(s'\mid s,\ca a)$ and prices $c(s,\ca a)$. “Markov” means that the chances depend only on the present state, and not on the way to it. The robot always knows its state, but it does not know where its next action will lead. If $\ck{V(s)}$ is the expected price from $s$ on, for a robot that always acts in the best way, then
+\begin{equation}\label{e:C8:bell}
+\ck{V(s)}=\min_{\ca a}\Bigl[\,c(s,\ca a)+\sum_{s'}P(s'\mid s,\ca a)\,\ck{V(s')}\Bigr].
+\end{equation}
+This is Bellman's equation. It is one equation for each state, and all of them belong together. The expression in the brackets is often written as $\ck{Q(s,\ca a)}$: the price if the first action is $\ca a$ and all later ones are the best. The policy takes the action with the smallest $\ck Q$. The literature on learning uses rewards and the maximum instead (\see{D2.G1}); the change is only a sign. If a task has no end, one also multiplies the future by a number a little below 1, the discount factor. Our tasks end by themselves.
+
+The wet floor beside the stairs in \see{C5.G18} is such a problem: 59 free squares as states, four directions as actions, 80\% to go where one wants and 10\% for each side, a price of 1 for a step and 100 for a fall. We solved it again in three ways (\tabref{c8-three}). All three give the same price from the start, 19.90 steps.
+
+\begin{tabbox}{Three ways to the same policy, own programs on the wet floor of \see{C5.G18}.}{c8-three}{P{29mm}LP{40mm}P{29mm}}
+\hd{Method} & \hd{Idea} & \hd{Work} & \hd{Good if}\\\midrule
+Value iteration & improve $V$ in all states, round by round & 109 cheap rounds & there are many states\\
+Policy iteration & calculate the price of a policy exactly, then improve the policy & 7 rounds, each with 59 linear equations & rounds must be few\\
+Linear program & the largest $V$ that keeps all conditions & 59 unknowns, 236 conditions & there is a limit for accidents\\
+\end{tabbox}
+
+(\see{C5.G18} counts 150 rounds, because it stops only when no value changes by more than $10^{-10}$. We stop at $10^{-6}$.) The linear program looks for the largest numbers that never exceed the right side of \eqref{e:C8:bell}:
+\begin{equation}
+\max\sum_s\ck{V(s)}\quad\text{so that}\quad\ck{V(s)}\le c(s,\ca a)+\sum_{s'}P(s'\mid s,\ca a)\,\ck{V(s')}\ \text{ for all } s,\ca a .
+\end{equation}
+The third method is useful when somebody adds a limit, for example “the chance of a fall must stay below 1\%”. Then one turns the program around. The unknowns are $x(s,\ca a)$: how often, on average, does the robot take action $\ca a$ in state $s$? In each square it must leave as often as it arrives, and at the start the beginning counts as one more arrival. The goal and a fall are ends and have no such line. The chance of a fall is the sum of $x(s,\ca a)$ times the chance that this step ends in a fall, so the limit is one more line of the program [\citeref{altman1999}]. \see{C8.G11} shows a result. The three methods are in the textbook of Puterman [\citeref{puterman1994}].
+
+\subsection{With a deadline}
+
+Now the robot has $n$ steps left, and it wants the largest chance $\ck{W_n(s)}$ to arrive dry and in time. The chance for $n$ steps follows from the chance for $n-1$ steps:
+\begin{equation}
+\ck{W_n(s)}=\max_{\ca a}\sum_{s'}P(s'\mid s,\ca a)\,\ck{W_{n-1}(s')},\qquad \ck{W_n(\text{goal})}=1 .
+\end{equation}
+Start with $\ck{W_0}$, which is 1 at the goal and 0 everywhere else, and calculate backwards from the end. \figref{c8-dead} shows the result for the start square. With 10 steps only the shortest way is possible, and nothing may go wrong: $0.8^{10}=10.7\%$. The ways directly above and directly below the stairs are equally long, so both are equally good then. With 11 to 13 steps left the best first step goes above the stairs, where a slip against the wall costs only one step. With 14 to 21 it goes below them, where there is room for a way of 14 steps that keeps more distance from the stairs. From 22 steps on there is time for one step away from the stairs first, to a place where a slip to the side cannot end on them. The policy with the smallest average begins with the same step, and it does not look at the clock. So in a hurry a risky way can be the best one, and “time that is left” belongs into the state.
+
+\fig[.62]{G1_deadline.png}{The best chance to arrive dry within a number of steps, on the wet floor of \see{C5.G18}. The colours show where the first step goes.}{c8-dead}
+
+\deeptopic{C8.G2}{Hidden states: POMDP}
+You get the general model behind the whole chapter, its two equations, and the ideas that make it usable for robots.
+
+A \term{POMDP} (partially observable Markov decision process) is an MDP whose state cannot be seen. It has two parts more: the possible answers $\cs z$, and the chance $\cs{O(z\mid s',a)}$ of each answer in each state [\citeref{kaelbling1998}]. After action $\ca a$ and answer $\cs z$ the belief $\ct b$ becomes
+\begin{equation}
+\ct{b'(s')}=\frac{\cs{O(z\mid s',a)}\sum_s P(s'\mid s,\ca a)\,\ct{b(s)}}{P(\cs z\mid\ct b,\ca a)} .
+\end{equation}
+The sum is the prediction: where can the action lead? The factor $\cs O$ is the correction: how well does the answer fit? The number below the line makes the sum of the belief 1. This is the filter of \see{C3.2}. On beliefs, the problem is an MDP again:
+\begin{equation}
+\ck{V(\ct b)}=\min_{\ca a}\Bigl[\sum_s\ct{b(s)}\,c(s,\ca a)+\sum_{\cs z}P(\cs z\mid\ct b,\ca a)\,\ck V(\ct{b'_{\ca a\cs z}})\Bigr].
+\end{equation}
+Our evening has two states, five actions and two answers. A look does not move the state. It has a price, and it changes the belief. The equation needs no extra rule for it: the value of information is inside.
+
+\subsection{The best price is the lowest of many lines}
+
+Take one fixed plan with “if”. In the north it costs $\alpha(\text{north})$, in the south $\alpha(\text{south})$. For a belief between them its price is the average of the two, so it is a straight line over the belief. The best price at each belief is the lowest of all lines [\citeref{smallwood1973}],
+\begin{equation}
+\ck{V_n(\ct b)}=\min_{\alpha\in\Gamma_n}\sum_s\alpha(s)\,\ct{b(s)},
+\end{equation}
+where $\Gamma_n$ is the set of the plans with at most $n$ looks (\figref{c8-lines}). A lowest line of straight lines always bends the same way. So the price is low at both ends and high in the middle, and a look, which replaces one belief by two beliefs with the same average, can never make the expected price larger, if the look itself is free.
+
+\fig[.66]{G2_lines.png}{The nine plans that are the cheapest somewhere, with up to three looks. The robot must choose a side in the end: no guard, no giving up.}{c8-lines}
+
+Where do the lines come from? Take two old plans and put a look in front of them: after “statue” the first plan, after “vase” the second. With “go right” and “go left” the new plan costs $10+0.8\cdot0+0.2\cdot600=130$ seconds in the north, and the same in the south. So its line is flat. Every pair of old plans gives one new line. After each round, exact programs throw away all plans that are nowhere the cheapest. For our evening 3, 5, 9, 13, 17, 23 and 27 lines are left, with up to one to seven looks. Without this cleaning, $n$ plans become $A\cdot n^{Z}$ plans in one round, with $A$ actions and $Z$ answers.
+
+\subsection{Too hard to solve exactly}
+
+With $n$ states the belief is a point in a space with $n-1$ dimensions. A map with 10,000 squares gives 9,999 dimensions. And the number of possible histories grows with every step. Even with a limited number of steps the problem is PSPACE-complete [\citeref{papadimitriou1987}]. Four ideas help.
+
+\begin{tabbox}{Four ways to a good policy without the exact solution.}{c8-pomdp}{P{40mm}P{50mm}L}
+\hd{Idea} & \hd{Method} & \hd{What is calculated}\\\midrule
+Only some beliefs & point-based value iteration [\citeref{pineau2006}] & $V$ at chosen beliefs; the lines fill the gaps\\
+Only beliefs that good plans reach & SARSOP [\citeref{kurniawati2008}] & the same, with a better choice of the beliefs\\
+Only the next action, with samples & POMCP [\citeref{silver2010}] & a search tree of simulated futures\\
+A fixed set of possible worlds & DESPOT [\citeref{ye2017}] & a small plan that is good on average over these worlds\\
+\end{tabbox}
+
+The first two calculate a policy before the drive. The other two think during the drive, and only about beliefs that can happen from here. Two reviews show where such methods are used in robots: localisation, search, driving, grasping, and work with people [\citeref{kurniawati2022}, \citeref{lauri2023}]. Many robots avoid the general problem and allow only beliefs of a simple shape, for example a normal distribution (\see{C8.G10}).
+
+\deeptopic{C8.G3}{The test that stops by itself}
+You get the formula behind “only the lead counts”, also for looks of different quality, and the way from an allowed share of mistakes to a border.
+
+The \emph{odds} are the relation of two chances: 80\% to 20\% is 4 to 1. Each answer multiplies the odds by a fixed factor. In logarithms, multiplying becomes adding:
+\begin{equation}
+\ln\frac{\ct b}{1-\ct b}=\ln\frac{\ct{b_0}}{1-\ct{b_0}}+\ct k\cdot\ln\frac{\cs e}{1-\cs e},
+\end{equation}
+with the belief $\ct{b_0}$ before the first look, the lead $\ct k$ and the share $\cs e$ of right answers. The last term is the \emph{weight} of one answer. It is 0.41 for a camera of 60\%, 1.39 for 80\%, 2.94 for 95\% and 4.60 for 99\%. So one careful look with 95\% tells as much as 2.1 quick looks that agree. A hint from a person has the same unit. A cleaner who is right in 80\% is worth one quick look.
+
+If the camera makes different mistakes in the two halls, the two answers have different weights. Suppose that it takes the statue for a vase in 20\% of the looks, and the vase for a statue in only 5\%. Then “statue” adds $\ln(0.80/0.05)=2.77$ for the north, and “vase” subtracts $\ln(0.95/0.20)=1.56$. Counting the lead is not enough any more. The sum with these two weights still is. The grid map in \see{C4.G1} adds weights of the same kind for each of its squares.
+
+\subsection{From the allowed mistakes to the border}
+
+Choose the share of mistakes $\varepsilon$ that you allow. Wald's test stops when the added evidence reaches the border that belongs to it [\citeref{wald1945}]. With equal weights, equal prices of both mistakes and a start at 50\%, the robot stops when one side leads by $\ct K$, the smallest whole number with
+\begin{equation}
+\ct K\ \ge\ \frac{\ln\frac{1-\varepsilon}{\varepsilon}}{\ln\frac{\cs e}{1-\cs e}} .
+\end{equation}
+For $\varepsilon=1/65=1.54\%$ and our camera this is $\ln64/\ln4=3$. The lead $\ct k$ moves between $-\ct K$ and $+\ct K$. In our case the evidence hits the border exactly, because the lead moves by one. Then the share of mistakes and the mean number of looks have exact formulas, with $r=\cs e/(1-\cs e)$:
+\begin{equation}
+\text{wrong}=\frac{1}{1+r^{\ct K}},\qquad\text{looks}=\frac{\ct K}{2\cs e-1}\cdot\frac{r^{\ct K}-1}{r^{\ct K}+1} .
+\end{equation}
+For a lead of three they give $1/65=1.54\%$ and $\frac{3}{0.6}\cdot\frac{63}{65}=4.85$ looks. In general the evidence jumps over the border, and Wald's border is an approximation.
+
+Among all tests with the same shares of mistakes, this one needs the fewest looks on average [\citeref{wald1948}]. For our case, a coin with two possible biases, there is a short proof that can be read for free [\citeref{pabbaraju2025}]. \figref{c8-wald} compares it with a number of looks that is fixed before. Where this test needs 4.8 looks, a fixed number needs 11.
+
+\fig[.60]{G3_wald.png}{Mean number of looks, against the smallest fixed odd number that makes at most as many mistakes. Own calculation.}{c8-wald}
+
+The border from prices in \see{C8.3} and the border from allowed mistakes are two views of the same rule. If the two mistakes have different prices, the two borders are different. With 600 seconds for one wrong side and 6,000 for the other, the best rule goes to the cheap side at 98.5\% and to the expensive one only at 99.9\%. This evening costs 73.1 seconds.
+
+\deeptopic{C8.G4}{Information in numbers}
+You get the formula for the bits of \see{C8.4}, for the information gain that many robots use, and an example in which the rule “most bits first” fails.
+
+The uncertainty of a whole belief is measured by its \term{entropy} [\citeref{shannon1948}],
+\begin{equation}
+H(\ct b)=-\sum_s\ct{b(s)}\log_2\ct{b(s)} .
+\end{equation}
+It is 1 bit at 50\%, 0.72 at 80\%, 0.32 at 94\% and 0.12 at 98.5\%. The \term{information gain} of a look is the uncertainty before it, minus the average uncertainty after its answer:
+\begin{equation}
+I=H(\ct b)-\sum_{\cs z}P(\cs z)\,H(\ct{b'_{\cs z}})\ \ge 0 .
+\end{equation}
+Our camera gains 0.28 bits at a belief of 50\%, 0.18 at 80\%, and 0.02 at 98.5\% (\figref{c8-gain}). The gain is never negative, but a single answer can raise the uncertainty. At 80\% the answer “vase” brings the belief back to 50\%, and $H$ grows from 0.72 to 1 bit. For a normal distribution and a direct measurement with a known error, the gain depends only on the width before and after. So a robot can calculate it before it measures.
+
+\fig[.60]{G4_gain.png}{Expected information of a look with three cameras. The dashed curve is $H$ itself, the most that a look can remove.}{c8-gain}
+
+If the gain does not know the decision (\see{C8.4}), why do so many robots use it? It needs no prices, and no plan for the time after the look. For a map whose later use is not known, this is a good reason.
+
+\begin{careful}[A trap: most bits first]
+A lost bag is in place A or B with 40\% each, and in C or D with 10\% each. Each question gets a yes or a no, and all questions cost the same. “Is it in A?” brings 0.97 bits. “Is it in A or C?” brings 1 bit, so it looks better. But after it, one more question is always needed: 2.0 in all. After “Is it in A?” and then “Is it in B?”, the average is $0.4\cdot1+0.4\cdot2+0.2\cdot3=1.8$ questions. A good first question also leaves good second questions.
+\end{careful}
+
+\deeptopic{C8.G5}{The value of a look}
+You get the formula of \see{C8.3} for any number of states and actions, and an upper limit for what a look may cost.
+
+Write $c(s,\ca a)$ for the price of action $\ca a$ in state $s$. Then
+\begin{equation}
+\text{worth}=\min_{\ca a}\sum_s\ct{b(s)}\,c(s,\ca a)\;-\;\sum_{\cs z}P(\cs z)\,\min_{\ca a}\sum_s\ct{b'_{\cs z}(s)}\,c(s,\ca a)\ \ge 0 .
+\end{equation}
+The first part is the best decision now, the second part the average of the best decisions after each answer. The worth is zero if the same action is the best one after each answer. The formula is for one look with a decision directly after it. In a plan with several looks, “the best action after each answer” can be another look. An answer without mistakes would be worth
+\begin{equation}
+\min_{\ca a}\sum_s\ct{b(s)}\,c(s,\ca a)-\sum_s\ct{b(s)}\min_{\ca a}c(s,\ca a) .
+\end{equation}
+This is the value of \emph{perfect information}. No look and no number of looks can be worth more, so it often ends the thinking early. For a robot that must choose a side it is 120 seconds at a belief of 80\%, and 12 at 98\%. With the guard on duty it is never more than his price, 90 seconds. If one look costs more than this, do not look. The classic paper is by Howard [\citeref{howard1966}]. He warned against counting only probabilities without their consequences.
+
+\begin{tabbox}{Looks that are bought together at a belief of 80\%. After them the robot must choose a side. Without a look the mistakes cost 120\,s.}{c8-several}{LP{28mm}P{28mm}P{36mm}}
+\hd{Plan} & \hd{Mistakes} & \hd{Worth} & \hd{Price of the looks}\\\midrule
+1 look & 20\% & 0\,s & 10\,s\\
+2 looks & 10.4\% & 57.6\,s & 20\,s\\
+4 looks & 5.8\% & 85.2\,s & 40\,s\\
+until the lead is three & 1.5\% & 110.8\,s & 38.5\,s on average\\
+\end{tabbox}
+
+\tabref{c8-several} shows that two looks can be worth more than twice one look. Many quick methods assume the opposite, namely that every further piece of information brings less than the one before (\see{C8.G8}). For decisions this is not true in general. So if one look is not worth its price, test two and four before you decide that looking does not pay.
+
+\deeptopic{C8.G6}{Shortcuts and what they lose}
+You see a shortcut that is often used, one case in which it looks far too long, and a comparison of six rules.
+
+\term{QMDP} first solves the problem as if the state were visible. This gives $\ck{Q_{\text{MDP}}(s,\ca a)}$ for every state and action, and it is quick, because there are no beliefs in it. Then it takes the average over the belief [\citeref{littman1995}]:
+\begin{equation}
+\ca a=\arg\min_{\ca a}\sum_s\ct{b(s)}\,\ck{Q_{\text{MDP}}(s,\ca a)} .
+\end{equation}
+In effect it believes that all doubt will be gone after the next step. In our evening a visible state would make the way free: a look costs $10+0$ seconds, going to the right costs 0 in the north and 600 in the south, and asking costs 90. So QMDP looks until the doubt is below $10/600=1.7\%$, whatever the camera is worth. With our camera this is a lead of three, the best rule by luck. With a camera of 60\% it costs 544 seconds, and it never asks.
+
+In many other problems QMDP has the opposite fault. If a look needs several steps, for example a drive to a sign, it is never chosen, because the doubt seems to disappear for nothing. A survey says that the method is not suited for tasks in which the robot has to collect information [\citeref{lauri2023}]. Both faults have one reason: the method does not know how much a look tells.
+
+\begin{tabbox}{Six rules, start at 50\%, the guard costs 90\,s. All values are exact.}{c8-six}{LP{26mm}P{26mm}P{26mm}}
+\hd{Rule} & \hd{Camera 60\%} & \hd{Camera 80\%} & \hd{Camera 95\%}\\\midrule
+Best rule & 90\,s & 57.7\,s & 23.8\,s\\
+Most likely hall, at once & 300\,s & 300\,s & 300\,s\\
+One look ahead & 90\,s & 90\,s & 23.8\,s\\
+Two looks ahead & 90\,s & 57.7\,s & 23.8\,s\\
+QMDP & 544\,s & 57.7\,s & 23.8\,s\\
+Go at 95\% & 392\,s & 57.7\,s & 40\,s\\
+\end{tabbox}
+
+At 80\% four of the rules in \tabref{c8-six} look equally good. Only the other two cameras show the difference. “Go at 95\%” fails on both sides: with the camera of 95\% it goes after one look, although a second one would be cheap. So test a shortcut over the whole range of the numbers, and not only at the usual place.
+
+\deeptopic{C8.G7}{Planning with samples}
+You see how a robot can plan if it has a simulator and no formulas, and why rare accidents make this hard.
+
+The method is \term{Monte Carlo tree search} on beliefs. Its best-known form is POMCP [\citeref{silver2010}]. (1) Draw a hall from the belief, for example north with 80\%. (2) Walk through a tree of actions and answers. At each point choose the action
+\begin{equation}
+\ca a=\arg\min_{\ca a}\Bigl[\,\bar Q(\ca a)-c\sqrt{\frac{\ln N}{n(\ca a)}}\,\Bigr],
+\end{equation}
+where $\bar Q$ is the average price so far, $N$ the number of visits of this point, $n(\ca a)$ the number of times that $\ca a$ was tried, and $c$ the size of the bonus for actions that were tried seldom. (3) Play the evening to its end with simulated answers. (4) Write the price into all points on the way. Repeat this many times, do the best first action, get the real answer, and start again. The robot can stop thinking at any time, and it thinks only about beliefs that can happen from here.
+
+\fig[.62]{G7_samples.png}{The price of the real evening, over the number of simulated evenings before each decision. Own small program, not the published one.}{c8-samples}
+
+\figref{c8-samples} shows the weak side. With 100 simulated evenings before each decision, the real evening costs 131 seconds, more than asking at once. With 100,000 it costs 65, and the exact table 57.7. The search goes too early. At a lead of two, one more look is better than going by only 7 seconds. But a single evening costs either almost nothing or 600 seconds, so a difference of 7 seconds disappears in the noise of a small sample. Planning with samples has the same enemy as every test: the rare expensive case. Our settings: $c=300$ seconds, at most 12 looks ahead, an action that was never tried comes first, and outside the tree the robot goes to the likelier hall. For each number of samples we repeated the search at each lead from $-6$ to 6 (4,000 times for the two smallest numbers, 100 times for the largest), and calculated the price of the resulting rule for both halls. A repetition would change the prices by one or two seconds. The two sides have to be measured separately, because the search tries “right” before “left” and does not treat them alike. POMCP itself also stores the belief as particles, and we use the exact one.
+
+There are remedies: known average prices at the ends of the tree, rare events that are drawn more often and get a smaller weight, or a fixed set of possible worlds as in DESPOT. In our museum the exact table is faster and better. The search is for problems that have no table.
+
+\deeptopic{C8.G8}{Exploring an unknown map}
+You get the rule of the second explorer in \see{C8.4}, a guarantee for choosing one view after the other, and a look at robots that can get lost while they explore.
+
+The nearest frontier is the oldest rule [\citeref{yamauchi1997}]. The second explorer gives every edge $\ca f$ a score:
+\begin{equation}
+\text{score}(\ca f)=\cs{A(f)}\cdot e^{-\lambda\,\ca{d(f)}} .
+\end{equation}
+$\cs{A(f)}$ is the unknown floor that a scan from this edge could show, and $\ca{d(f)}$ is the way to it. The idea to weigh expected new view against the way was used for indoor maps early on [\citeref{gonzalezbanos2002}]. For $\cs A$ we draw 180 beams of 5 metres into the map and treat unknown squares as empty. This is too optimistic, because walls will come. If $\lambda$ is very large, the nearest edge wins. If it is zero, the largest area wins, however far away it is.
+
+\begin{tabbox}{Mean way in 100 random buildings until a share of the floor is known, and to the end of the drive. We chose $\lambda$ with 30 other buildings and then did not change it.}{c8-scoretab}{LP{20mm}P{20mm}P{20mm}P{20mm}}
+\hd{Rule} & \hd{50\%} & \hd{90\%} & \hd{95\%} & \hd{the end}\\\midrule
+Nearest edge & 64\,m & 154\,m & 172\,m & 196\,m\\
+Score, $\lambda=0.2$ per metre & 42\,m & 126\,m & 157\,m & 316\,m\\
+Largest area & 54\,m & 217\,m & 311\,m & 698\,m\\
+\end{tabbox}
+
+The score is shorter than the nearest edge in 88 of the 100 buildings until 50\% are known, in 75 until 90\%, and in none until the end (\tabref{c8-scoretab}). The map has squares of 20\,cm. An edge needs at least three of them, and the drive ends when no such edge can be reached. In all three programs the robot keeps its goal as long as a scan there would show at least 12 unknown squares, and it checks this after every five squares. When it was allowed to change its mind after every metre, “largest area” drove to and fro and became much worse. So a score also needs a rule for keeping a decision. A flying robot can plan a short tree of views, fly only the first step and plan again [\citeref{bircher2016}]. Several robots must not choose the same edge [\citeref{burgard2005}]. More rules are compared in [\citeref{julia2012}].
+
+\subsection{How bad can “always the best next view” be?}
+
+Choose $k$ views out of many, so that together they see as much as possible. Trying all combinations is impossible for large $k$. The \textbf{greedy}\idx{greedy choice} way takes the view that adds most, then again the one that adds most, and so on. Let $\cs f$ be the seen area. It never becomes smaller with more views, and every further view helps less, the more one has already seen. A function with this property is called \emph{submodular}, and for it
+\begin{equation}
+\cs f(\text{greedy},k)\ \ge\ \Bigl(1-\bigl(1-\tfrac1k\bigr)^{k}\Bigr)\,\cs f(\text{best},k)\ \ge\ 0.63\,\cs f(\text{best},k)
+\end{equation}
+holds [\citeref{nemhauser1978}]. For two views that is at least 75\%, for three 70\%. The guarantee does not cover the way between the views, and it does not cover the value of a decision, as \tabref{c8-several} has shown. In an unknown building $\cs f$ is only an estimate, and the guarantee is about this estimate.
+
+\subsection{Exploring with a robot that can get lost}
+
+In our simulation the position was perfect. In reality the error grows as long as the robot sees only new places. If it recognises an old place, it closes a loop, and the whole map becomes better (\see{C4.2}). So a good explorer sometimes drives to a known place on purpose. This problem is called \term{active SLAM} [\citeref{placed2023}]. The usual way has three steps: collect candidates (new edges, and old places that could close a loop), estimate for each one how sharp map and position will be after it, and drive to the best. New area, a sure position and a short way pull in different directions. One can add them with weights, or explore as long as the error stays below a limit. The end of the exploration follows from \see{C8.3}: stop when no further drive can change what the map is needed for.
+
+\deeptopic{C8.G9}{The next best view}
+You see how much a clever choice of the next picture is worth, and when a simple one is enough.
+
+We drew 300 random statues in the plane. The camera can stand at 24 places on a circle, $15^\circ$ apart. It sees a point of the outline if nothing hides it, and if it does not look at it too flatly, at less than $15^\circ$. \figref{c8-five} compares five ways to choose the next place.
+
+\fig[.72]{G9_views.png}{Share of the outline that is seen, mean of 300 random statues.}{c8-five}
+
+Steps of $30^\circ$ need 9.2 pictures on average until 95\% of the outline is seen, random places 7.1. “A third of the round further” needs 4.8. After three pictures this rule takes the places between them. The fourth way calculates. It keeps a grid in which each square is empty, surface or unknown, and for each place it counts the unknown squares that the beams of the camera would meet first. It needs 4.9. A program that knows the statue already and always takes the best next picture needs 3.9. No real robot can do that. It is the measure for the others.
+
+So here the simple rule is as good as the calculation. The statues are roughly round and stand free. For a shelf, a machine or a cave there is no such simple rule, and there a calculation should help more. We have not simulated this. In three dimensions one uses a map of small boxes with probabilities, and estimates for each view how much it will change them [\citeref{isler2016}]. Our model leaves three things out: neighbouring pictures must overlap, the camera needs time to move, and an arm cannot reach every place. When you read about a clever planner, look for the good simple rule in the comparison. A random choice is a weak opponent.
+
+\deeptopic{C8.G10}{Ways that keep the robot sure}
+You see how the way past the statue in \see{C8.4} was calculated, and which methods plan with the belief itself.
+
+The belief across the way is a normal distribution with the standard deviation $\ct\sigma$. While the robot drives without seeing anything known, the variance grows with every piece $\Delta$ of the way. A sighting of the statue measures the place directly, with the error $\cs r$, and makes the variance small again. All these errors are independent of each other:
+\begin{equation}
+\ct{\sigma^2(d+\Delta)}=\ct{\sigma^2(d)}+q\,\Delta,\qquad \frac{1}{\ct{\sigma_{\text{new}}^2}}=\frac{1}{\ct{\sigma^2}}+\frac{1}{\cs{r^2}} .
+\end{equation}
+With $q=0.004\,\text{m}^2$ per metre the error after 10 metres is $\sqrt{0.04}=0.20$\,m. The door leaves $w=0.20$\,m on each side, so
+\begin{equation}
+P(\text{touch})=2\,\Phi\Bigl(-\frac{w}{\ct\sigma}\Bigr)=2\,\Phi(-1)=32\%,
+\end{equation}
+where $\Phi$ is the area under the normal curve up to this value. The statue is seen from 1.5\,m or nearer, with $\cs r=4$\,cm. After it the error at the door is 9.7\,cm, and the chance is 4\% (\figref{c8-width}).
+
+\fig[.62]{G10_width.png}{The usual error across the way, for the straight way and for the way past the statue.}{c8-width}
+
+The planner is the search of \see{C5.1} with one number more. A state is now a place \emph{and} a width: 41 by 33 places with 60 steps of the variance. The price is the time at 0.5 metres per second, plus 60 seconds times the chance of a touch at the door. With a touch price of 2 seconds the straight way is the best one, from 5 seconds on the way goes past the statue. This works before the drive, because in this simple model the width after a sighting does not depend on what is seen. If the error of the sensor depends on the place that it measures, this is no longer exact.
+
+\begin{tabbox}{Planning in the space of beliefs.}{c8-space}{P{38mm}LP{45mm}}
+\hd{Idea} & \hd{What the state contains} & \hd{Source}\\\midrule
+Coastal navigation & the place; the planner knows where the robot can localise & \citeref{roy1999}\\
+Belief roadmap & place and covariance; the change along each edge is calculated once & \citeref{prentice2009}\\
+Most likely answer, then plan again & the belief without branches & common shortcut\\
+Tasks in belief space & facts such as “sure to 95\% where the cup is” & \citeref{kaelbling2013}\\
+\end{tabbox}
+
+The third row of \tabref{c8-space} assumes that the most likely answer always comes. Then the future has no branches, and the plan is an ordinary one. If another answer comes, the robot plans again. This is quick, but the plan contains no “if”. And all methods with one normal distribution share a limit: one hill cannot say “north hall \emph{or} south hall”. For two hills the plan needs branches again.
+
+\deeptopic{C8.G11}{Risk: more than the average}
+You get measures for what the average hides, and rules that keep a limit for the chance of an accident.
+
+\fig[.62]{G11_risk.png}{Three numbers for the rule “stop at a lead of $k$”.}{c8-risk}
+
+\figref{c8-risk} shows three numbers for the same evenings. The first is the average. The second is the 95\% \term{quantile}, also called value at risk: 95 of 100 evenings do not cost more. At a lead of three it is 110 seconds, although 1.5\% of the evenings cost more than 600. It does not see what lies behind it. The third is the \term{conditional value at risk}, CVaR: the average of the worst 5 evenings of 100. It can be written as
+\begin{equation}
+\text{CVaR}_{\beta}=\min_t\Bigl[\,t+\frac{1}{1-\beta}\,\mathbb E\max(0,\,C-t)\Bigr]
+\end{equation}
+with $\beta=0.95$ and the price $C$ of an evening [\citeref{rockafellar2000}]. In the minimum, $t$ is the quantile. The form is useful because a program can optimise it. Our evenings have only a few possible prices. If the worst 5\% cut a group of equal evenings in two, only the needed part of the group counts [\citeref{rockafellar2002}]. The average is lowest at a lead of three. The CVaR is 295 seconds there, 206 at a lead of four and 205 at five.
+
+Which measure is a good one? Majumdar and Pavone list six rules that a measure of risk for a robot should keep [\citeref{majumdar2020}]. One of them says: if one plan never costs more than another, whatever happens, its risk must not be larger. The average plus the variance breaks this rule. The CVaR keeps all six.
+
+\subsection{A limit for the chance}
+
+Sometimes nobody can name a price, but everybody can name a limit: at most one alarm in 100 evenings. Then the robot takes the cheapest policy $\pi$ among those that keep the limit $\delta$,
+\begin{equation}
+\min_\pi\ \mathbb E\,C\qquad\text{so that}\qquad P(\text{alarm})\le\delta .
+\end{equation}
+This is a \term{chance constraint}.
+
+\begin{tabbox}{The cheapest rule for three limits, among the rules with one fixed lead.}{c8-limit}{LP{30mm}P{30mm}P{30mm}}
+\hd{At most} & \hd{Rule} & \hd{Alarms} & \hd{Average}\\\midrule
+5\% alarms & lead 3 & 1.54\% & 57.7\,s\\
+1\% alarms & lead 4 & 0.39\% & 68.5\,s\\
+0.1\% alarms & lead 5 & 0.098\% & 83.8\,s\\
+\end{tabbox}
+
+If the robot may throw a coin before the evening, it can use the limit fully. A lead of three on 53\% of the evenings and a lead of four on the others gives 0.998\% alarms, just below the limit, and costs 62.8 seconds instead of 68.5. This is typical for limits: the best policy needs chance, but with one limit in at most one state [\citeref{altman1999}]. On the wet floor of \see{C5.G18}, with a price of 20 for a fall, the cheapest policy falls in 13\% of the cases. With the limit of 1\% the linear program of \see{C8.G1} finds a policy with 19.5 instead of 15.0 steps on average, and a coin in exactly one square.
+
+A limit is a hidden price. Compared with a lead of three, a lead of four needs 1.77 looks more, which is 17.7 seconds, and it lowers the share of evenings with an alarm by 1.15 percentage points. It pays if an alarm costs more than $17.7/0.0115\approx1{,}540$ seconds. Whoever asks for “at most 1\%” has said that an alarm is worth at least about as much.
+
+For ways between obstacles, the chance of a collision on the whole way is divided over the walls and the moments. A simple and safe rule is used: the chance that this or that happens is at most the sum of the two chances [\citeref{blackmore2011}]. Two warnings remain. A limit counts events and does not see how bad they are. And it holds in the model only. If the numbers of the camera are wrong, the true share of alarms is another one. For the safety of people a chance constraint of the planner is not enough; chapter E3 shows what is.
+
+\deeptopic{C8.G12}{Beliefs that are too sure}
+You see how a robot can include “perhaps I am fooled here” in its belief, how one gives a mark to beliefs, and three repairs.
+
+On a share $c$ of the evenings all looks from one place are wrong together. On the other evenings a look is right with the chance $\cs g=\cs e/(1-c)$, so that the first look of an evening is still right on the share $\cs e$ of all evenings. (So $\cs e$ cannot be larger than $1-c$.) With $c=10\%$ and $\cs e=80\%$ this is $\cs g=88.9\%$. After $\cs n$ equal answers “statue” the odds of the two halls are
+\begin{equation}
+\frac{P(\cs n\text{ times “statue”}\mid\text{north})}{P(\cs n\text{ times “statue”}\mid\text{south})}=\frac{(1-c)\,\cs g^{\,n}}{(1-c)(1-\cs g)^{n}+c} .
+\end{equation}
+The belief is 80\% after one answer and 86.5\% after two. Then it \emph{falls}, to 77.8\% after eight and 73.5\% after ten equal answers (\figref{c8-equal}). On a good evening the camera is wrong now and then. Eight equal answers become unusual there, and they are certain on a bad evening. One different answer helps: after three times “statue” and once “vase” the belief is 98.5\%, because a fooled camera never changes its answer. The state is now “hall and kind of evening”, so the belief has four numbers, and the lead is not enough any more. The hidden cause belongs into the state. The search team of \see{C8.6} wrote afterwards that this would have been the better way for its beacons: one belief about the place of the wreck and the beacons together, and not two separate maps.
+
+What should such a robot do? With the guard it asks at once, for 90 seconds. Without him its best rule stops at a lead of two and costs 92.7 seconds. The robot of \see{C8.6}, which does not know about the reflection, pays 98.6.
+
+\fig[.60]{G12_equal.png}{Belief after equal answers from the same place. Red: every look counts as new. Green: the robot knows that it may be fooled.}{c8-equal}
+
+In many filters one makes the assumed noise larger instead. This is easier. But the filter still becomes sure of the wrong thing, only more slowly.
+
+\subsection{A mark for beliefs}
+
+The \term{Brier score} compares each belief $\ct{p_i}$ that was written down with what was true, $y_i=1$ or $0$ [\citeref{brier1950}]:
+\begin{equation}
+\text{Brier score}=\frac1n\sum_i(\ct{p_i}-y_i)^2 .
+\end{equation}
+Zero is perfect. Always saying 50\% gives 0.25. After five looks, a camera of 80\% with a program that knows it gets 0.048. A camera of 65\% with a program that believes 80\% gets 0.182, and with the true number 0.165. The last two robots choose the same hall on every evening. The third one only says smaller numbers. But the true number is worth something. If the robot does not take five pictures but looks until one side leads by three, an evening with this camera costs 154 seconds on average. With the true number the robot knows that asking for 90 seconds is cheaper.
+
+The score mixes two things: is the number true, and does it separate the cases? A robot that always says 50\% can be perfectly calibrated, and it is useless. So a low score alone does not prove that a belief is calibrated.
+
+First measure the share of right answers again, in the real light. Then name the hidden cause and put it into the state. Correct the scores of a network with examples that were kept back [\citeref{guo2017}], as in \see{D0.G8}. Sets of answers with a guarantee are in \see{E2.G8}.
+
+\begin{sources}
+\source[Chapters 14 to 17]{thrun2005}
+\source{kaelbling1998}
+\source[What works on robots today]{kurniawati2022}
+\source{wald1945}
+\source{wald1948}
+\source{pabbaraju2025}
+\source{shannon1948}
+\source{bellman1957}
+\source{howard1966}
+\source{puterman1994}
+\source{altman1999}
+\source{smallwood1973}
+\source{papadimitriou1987}
+\source{littman1995}
+\source{pineau2006}
+\source{kurniawati2008}
+\source{silver2010}
+\source{ye2017}
+\source{kaelbling2013}
+\source{lauri2023}
+\source{connolly1985}
+\source{yamauchi1997}
+\source{roy1999}
+\source{gonzalezbanos2002}
+\source{burgard2005}
+\source{prentice2009}
+\source{julia2012}
+\source{bircher2016}
+\source{isler2016}
+\source{placed2023}
+\source{nemhauser1978}
+\source{brier1950}
+\source{rockafellar2000}
+\source{rockafellar2002}
+\source{blackmore2011}
+\source{stone2014}
+\source{guo2017}
+\source{majumdar2020}
+\end{sources}

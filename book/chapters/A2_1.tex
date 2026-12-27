@@ -1,0 +1,865 @@
+% Chapter for lecture A2, part 1. This file is the model for all other chapters.
+\providecommand\cx[1]{\textcolor[HTML]{D93B2B}{#1}}% x is red, y is green (\ck), z is blue, as in the pictures
+\providecommand\cz[1]{\textcolor[HTML]{2E70DB}{#1}}
+\lecture{A2}{part 1}{Where is the hand?}{Frames, rotations and the geometry of arms}{A2_1}
+A robot arm has six joints. A sensor in each joint measures one angle, and none of these sensors knows where the hand is. A camera above the table sees a cup, but it reports where the cup is \emph{for the camera}. The arm is bolted down somewhere else and cannot use this number directly.
+
+Between seeing the cup and closing the hand around it lies a chain of exact questions. Where is the cup, seen from the robot? Which joint angles put the hand there? How fast must each joint turn so that the hand moves in a straight line? This chapter answers them with geometry alone. Mass, motors and feedback follow in \seel{A2_2}.
+
+You need to be able to add and multiply. Arrows, sine, cosine and matrices are explained here in a few lines; lecture A0 teaches them slowly. Formulas that you do not need at first reading are in the part “Go deeper” at the end of the chapter.
+
+\answersbox{
+\ans{A2.1}{Three numbers are not yet a place. What is missing?}
+\ans{A2.2}{The joint angles are known. Where is the hand?}
+\ans{A2.3}{The hand should be there. Which angles does it need?}
+\ans{A2.7}{Which way does it point?}
+\ans{A2.8}{How fast and how strong, in which direction?}}
+
+% ------------------------------------------------------------------
+\topic{A2.1}{Three numbers are not yet a place}
+
+“The cup is at $(0.62, 0.05, 0.06)$.” Seen from where? The three numbers become a place only when we know where the measuring started, and in which directions. In \figref{frames} the cup stands still. Seen from the base of the robot, its three numbers stay the same. The camera moves, so \emph{its} numbers change all the time, although nothing has happened to the cup. Both observers are right. Such numbers are called \term{coordinates}, and they always describe two things together: the point, and the place it was measured from.
+
+\fig[.66]{topic1_two_observers.png}{One cup, two observers. The robot base and the camera report different numbers for the same place. Red is $x$, green is $y$, blue is $z$, in this book and in most robot programs.}{frames}
+
+A starting point with three directions is called a \term{frame}. The starting point is the \term{origin}. The directions are three arrows, $x$, $y$ and $z$, at right angles to each other and one unit long. A frame is attached to a thing: a wheel, a camera, the corner of a table. When the thing moves, its frame moves with it.
+
+If you choose where $x$ and $y$ point, only one direction is correct for $z$. Your right hand shows it: thumb $x$, index finger $y$, middle finger $z$ (\figref{hand}, left). This is the \term{right-hand rule}. With the left hand, $z$ comes out the other way. Some 3D programs, such as Unity, use left-handed frames, and their numbers must be converted before a robot can use them.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=39mm]{topic1_right_hand.png}\hfill\includegraphics[height=39mm]{topic1_body.png}\hfill\includegraphics[height=36mm]{topic1_camera.png}
+\caption{Left: the right-hand rule. Middle: the frame of a robot body, $x$ forward, $y$ to the left, $z$ up. Right: the frame of a camera, $z$ into the scene, $x$ to the right, $y$ down.}\label{f:A2_1:hand}\end{figure}
+
+Where $x$ points is a free choice, and two choices are very common. For the body of a robot, $x$ is forward, $y$ is left and $z$ is up. This is the rule in ROS, a widely used collection of robot software [\citeref{rep103}]. For a camera, $z$ points into the scene, $x$ to the right and $y$ \emph{down}, because the rows of an image are counted from the top. A typical mistake is to read the camera's $z$ as “up”. Then the cup in front of the camera seems to float above the robot. More programs and their axes are in \deeper{A2.G1}.
+
+\subsection{An arrow is a walk}
+
+Much of this chapter is about arrows. Read an arrow as a walk: so many steps to the right, so many steps up. The walk $a$ in \figref{vector} is $(3,1)$. A list of numbers like this is called a \term{vector}. Two walks, one after the other: add the numbers, $(3,1)+(1,3)=(4,4)$. The same walk twice: multiply both numbers by two, $2\cdot(3,1)=(6,2)$. In space there is a third number, for the height.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic1_vector.png}\hfill\includegraphics[width=.485\linewidth]{topic1_sincos.png}
+\caption{Left: two walks, one after the other. Right: an arrow of length 1. Its steps to the right and up are the cosine and the sine of its angle.}\label{f:A2_1:vector}\end{figure}
+
+Now take an arrow of length 1 and turn it by an angle $\theta$ (say “theta”). How far does it go to the right, and how far up? The step to the right is the \term{cosine}, $\cos\theta$. The step up is the \term{sine}, $\sin\theta$. You can see both as shadows of the arrow, one on the floor and one on the wall. So the arrow is the walk $(\cos\theta,\sin\theta)$, and at $30^\circ$ this is $(0.87, 0.50)$. For an arrow of length 5, multiply both numbers by five. The two numbers have a sign. Beyond $90^\circ$ the arrow leans to the left, and the cosine is negative. Below the floor the sine is negative.
+
+\subsection{A rotation matrix is two arrows side by side}
+
+Frame $A$ is fixed to the floor. Frame $B$ is fixed to a toy car, seen from above, and the car turns by the angle $\theta$ (\figref{rot2d}). A sticker is glued to the car at $(2,1)$. Seen from the car it stays there. Seen from the floor it moves on a circle. To find it on the floor, walk in the car's own directions: two steps along the red arrow, one step along the green arrow. One question is left. Where do these two arrows point on the floor?
+
+\fig[.52]{topic1_columns.png}{The sticker never moves for the car. Its place on the floor is a walk along the arrows of the car: two steps along red, one step along green.}{rot2d}
+
+The red arrow has length 1 and stands at the angle $\theta$, so its numbers are $(\cos\theta,\sin\theta)$. The green arrow is a quarter turn further: $(-\sin\theta,\cos\theta)$. The minus says that it leans to the left. Write both side by side, as columns. A table of numbers is called a \term{matrix}, and this one is a \term{rotation matrix}:
+\begin{equation}
+{}^{A}\!R_{B}=\begin{bmatrix}\cx{\cos\theta} & \ck{-\sin\theta}\\ \cx{\sin\theta} & \ck{\cos\theta}\end{bmatrix}
+\end{equation}
+The two letters say what it describes: the arrows of $B$, seen from $A$. You do not have to remember where the minus sign goes, if you remember this: \textbf{each column is one arrow of $B$, seen from $A$.} In space there is one more column, for $z$, and the reading is the same. When you meet a rotation matrix in a program, read its columns first. They tell you which way the thing is turned.
+
+\begin{example}[Worked example: a matrix times a vector]
+The car has turned by $30^\circ$, and the sticker is at $(2,1)$ for the car. Take the first number times the first column, the second number times the second column, and add:
+\[
+\begin{bmatrix}\cx{0.866}&\ck{-0.500}\\\cx{0.500}&\ck{0.866}\end{bmatrix}\begin{bmatrix}2\\1\end{bmatrix}
+=2\begin{bmatrix}\cx{0.866}\\\cx{0.500}\end{bmatrix}+1\begin{bmatrix}\ck{-0.500}\\\ck{0.866}\end{bmatrix}
+=\begin{bmatrix}1.232\\1.866\end{bmatrix}.
+\]
+This is called matrix times vector, and it is the walk of \figref{rot2d}. Check: the distance from the origin is $\sqrt{2^2+1^2}=2.236$ before and $\sqrt{1.232^2+1.866^2}=2.236$ after. Turning does not stretch anything.
+\end{example}
+
+How to test a rotation matrix, repair it and compute with it as an axis and an angle: \deeper{A2.G2}.
+
+\subsection{First turn, then shift}
+
+A camera is turned, and it also stands somewhere else. The camera in \figref{walk} hangs above the table and looks straight down. It reports the cup at $(0.05, -0.12, 0.74)$, in metres and in its own frame. The robot needs the same place, seen from its base.
+
+\fig[.50]{topic1_camera_walk.png}{The walk to the cup. The robot knows where the camera hangs, and the camera knows where the cup is.}{walk}
+
+\textbf{Turn.} The camera's $z$ points down, its $x$ points to the robot's right, and its $y$ points backwards. So 0.05 along $x$ is 0.05 to the right, $-0.12$ along $y$ is 0.12 \emph{forward}, and 0.74 along $z$ is 0.74 down. In the directions of the robot the report is the walk $(0.12,-0.05,-0.74)$. \textbf{Shift.} The walk starts at the camera, which hangs at $(0.50, 0.10, 0.80)$. Add the two, and the cup is at $(0.62, 0.05, 0.06)$: 62\,cm in front of the base, 5\,cm to the left and 6\,cm above the table.
+
+Which way a thing is turned is its \term{orientation}. Where it stands is its \term{position}. Both together are its \term{pose}. In numbers, turn and shift look like this:
+\begin{equation}\label{e:A2_1:pose}
+\begin{bmatrix}0.62\\0.05\\0.06\end{bmatrix}=\begin{bmatrix}\ct{0}&\ct{-1}&\ct{0}\\ \ct{-1}&\ct{0}&\ct{0}\\ \ct{0}&\ct{0}&\ct{-1}\end{bmatrix}\begin{bmatrix}\cs{0.05}\\\cs{-0.12}\\\cs{0.74}\end{bmatrix}+\begin{bmatrix}\ca{0.50}\\\ca{0.10}\\\ca{0.80}\end{bmatrix}
+\end{equation}
+Violet is the orientation of the camera, orange its position, and teal is what the camera has measured. \textbf{Read before you calculate.} The third violet column is the camera's $z$, its viewing direction: $(0,0,-1)$, straight down. \textbf{Test afterwards.} Put in $(0,0,0)$, the camera's own origin. The result must be the place where the camera hangs. If it is $(0.10,0.50,0.80)$, the pose was used backwards. If it is $(0,0,0)$, the shift is missing. The test takes ten seconds and finds two common mistakes. Programs pack turn and shift into one $4\times4$ table; how and why is in \deeper{A2.G3}.
+
+\subsection{Chains and trees of frames}
+
+A pose leads from one frame to the next. To go further, write the poses side by side. Neighbouring names must be equal, and then they disappear:
+\begin{equation}
+\T{\text{base}}{\text{cup}}=\T{\text{base}}{\ca{\text{cam}}}\;\T{\ca{\text{cam}}}{\text{cup}}
+\end{equation}
+Here $T$ is a pose. The left name says who looks, the right name says at what. To grasp the cup, the robot wants to know where it is for its own hand. Then the chain starts with a step \emph{backwards}, from the hand to the base, and goes forward to the camera and the cup. A pose used backwards is called the \term{inverse pose}. Give your variables names that show the frames. In \code{base_T_cam @ cam_T_cup}, “cam” meets “cam”, and a mistake becomes visible in the line itself.
+
+Even a small robot carries several frames: body, two wheels, motion sensor, laser scanner. Some poses never change, because the laser is screwed on. Others change all the time, because the wheels turn and the robot drives. One frame is at the top, usually the map. Every other frame hangs on exactly one frame, its parent, so there is one way from any frame to any other. This is the \term{tree of frames}. In ROS~2 a library called tf2\idx{tf2} keeps it (\see{C1.2}), with the poses of the last ten seconds [\citeref{tf2_buffer}]. A program can ask it: “Where was the laser, seen from the map, 0.2 seconds ago?” The time matters. A robot that drives at 0.22\,m/s moves 4.4\,cm in 0.2\,s. Combine an old image with a new position, and the cup is 4.4\,cm off.
+
+\begin{tabbox}{Five ways to get a frame wrong. One rule helps against all of them: draw the frames before you read the code.}{wrong}{P{44mm}LL}
+\hd{What you see} & \hd{Possible cause} & \hd{Quick test}\\\midrule
+The cup appears above the robot & Camera $z$ was read as “up” & Draw the three arrows. Which one points to the cup?\\
+The arm reaches below the floor & The pose was used backwards & Put in $(0,0,0)$. You must get the place of the camera\\
+Everything is 1,000 times too far away & Millimetres mixed with metres & Print the largest number\\
+Right while standing, wrong while moving & Image and position are from different moments & Compare the two times\\
+Always wrong by the same few centimetres & The camera is not where the program expects it & Look at one marker from two positions; then calibrate (\see{D1.4})\\
+\end{tabbox}
+
+\begin{tryit}[Two minutes with paper and pencil]
+A small robot stands on the floor at $(2,1)$, seen from the map. It has turned by $90^\circ$, so its nose points along the $y$ axis of the map. Its camera reports a cup 3\,m ahead and 1\,m to the left. Where is the cup on the map? Draw it first.
+
+\textbf{Answer.} “Ahead” is up on the map, “to the left” is to the left. $(2,1)+3\cdot(0,1)+1\cdot(-1,0)=(1,4)$. A common wrong answer is $(5,2)$: adding 3 and 1 without turning first.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A2.2}{The angles are known. Where is the hand?}
+
+Usually no sensor measures where the hand of a robot is. The hand is \emph{computed}, many times per second, from the angles of the joints. This is \term{forward kinematics}.
+
+A robot arm is a chain. The stiff pieces are called \textbf{links}\idx{link}, and the places where it bends are the \textbf{joints}\idx{joint}. Our example has two of each (\figref{fk}). The first link points at the angle $q_1$. The second link sits on the first, so it points at $q_1+q_2$: angles add up along the arm. Walk along link 1 and then along link 2, and you are at the hand. Each link is an arrow. Its steps are its length times the cosine, to the right, and its length times the sine, up:
+\begin{equation}\label{e:A2_1:fk}
+\begin{aligned}
+x&=l_1\cos\ct{q_1}+l_2\cos(\ct{q_1}+\ca{q_2}),\\
+y&=l_1\sin\ct{q_1}+l_2\sin(\ct{q_1}+\ca{q_2}).
+\end{aligned}
+\end{equation}
+
+\fig[.62]{topic2_worked_example.png}{Forward kinematics with two arrows. This arm, with links of 0.40\,m and 0.30\,m, stays with us for the rest of the chapter.}{fk}
+
+\begin{example}
+With $l_1=0.40$\,m, $l_2=0.30$\,m, $q_1=30^\circ$ and $q_2=45^\circ$ the second link points at $75^\circ$:
+$x=0.346+0.078=0.424$\,m and $y=0.200+0.290=0.490$\,m, rounded to millimetres. A classic mistake is to write $\cos q_2$ instead of $\cos(q_1+q_2)$. Here it would give $x=0.559$\,m, 13\,cm too much. Test your program with a \emph{turned} shoulder, for example $q_1=30^\circ$ and $q_2=0$: the arm is straight, and the hand must be at $(0.606,0.350)$. With $q_1=0$ this mistake stays hidden.
+\end{example}
+
+There is always exactly one answer. Remember this, because the opposite question will be less friendly.
+
+Now try very many pairs of angles and mark the hand each time. The cloud of dots is the \term{workspace}, all places that the hand can reach (\figref{work}). With the arm straight, the hand is 0.70\,m from the shoulder. With the arm folded back it is 0.10\,m away, and it cannot come closer. So the workspace is a ring. Real joints have stops, and the real workspace is smaller. Near the edge the hand arrives only with a nearly straight arm, pointing outwards. Put the work in the middle of the ring.
+
+\fig[.68]{topic2_workspace.png}{Every dot is one random pair of joint angles. Left: both joints turn freely. Right: the same arm with joint limits.}{work}
+
+\subsection{Turn, walk, turn, walk}
+
+Now tell the same story in the language of frames (\figref{turnwalk}). A small frame starts at the shoulder and travels to the hand. It turns by $30^\circ$ and walks 0.40\,m along its own red arrow. Now it is at the elbow. It turns by $45^\circ$ and walks 0.30\,m along its red arrow, which points in a new direction by now. It has arrived at the hand. One turn and one walk together are one pose. $T_1(q_1)$ belongs to joint 1 with its link, $T_2(q_2)$ to joint 2 with its link:
+\begin{equation}
+\T{\text{shoulder}}{\text{hand}}=\underbrace{\operatorname{turn}(\ct{q_1})\,\operatorname{walk}(0.40)}_{T_1(\ct{q_1})}\;\underbrace{\operatorname{turn}(\ca{q_2})\,\operatorname{walk}(0.30)}_{T_2(\ca{q_2})}
+\end{equation}
+The place is $(0.424, 0.490)$, as before. The chain also tells which way the hand points: $30^\circ+45^\circ=75^\circ$. The order matters. If the frame walks first and turns afterwards, it ends somewhere else.
+
+\fig[.62]{topic2_turn_and_walk.png}{The two-link arm as a chain of frames. The pale frames are the stops on the way: shoulder, turned at the shoulder, elbow, turned at the elbow.}{turnwalk}
+
+\subsection{Six joints: a chain of six poses}
+
+For six joints in space, the formula with all sines and cosines fills a page. The idea stays small: put a frame on every joint (\figref{chain}). $T_1(q_1)$ says: turn about joint 1 by $q_1$, then move to joint 2. $T_2$ to $T_6$ work in the same way, and the chain leads from the base to the hand:
+\begin{equation}
+\T{\text{base}}{\text{hand}}=T_1(\ct{q_1})\,T_2(\ct{q_2})\,T_3(\ct{q_3})\,T_4(\ct{q_4})\,T_5(\ct{q_5})\,T_6(\ct{q_6}).
+\end{equation}
+The angles change when the robot moves. The lengths of the links never change. They are written once, in a file that describes the robot. In ROS this file is called \term{URDF}, a list of links, joints and poses that a program reads (\see{A5.6}). The table of a real arm, a program of fifteen lines and a method that needs no frames on the links are in \deeper{A2.G4}.
+
+\fig[.44]{topic2_chain.png}{A UR5e with a frame on every joint. Six poses in a row lead from the base to the hand.}{chain}
+
+\subsection{Repeatable is not the same as accurate}
+
+\textbf{Repeatability}\idx{repeatability} asks: if the robot gets the same command many times, under the same conditions, how far apart are the results? For a UR5e the data sheet gives $\pm0.03$\,mm (December 2026), less than the thickness of a hair [\citeref{ur5e_data}]. The way to measure this number is laid down in the standard ISO~9283 [\citeref{iso9283-1998}]. \textbf{Accuracy}\idx{accuracy} asks: how close does the hand come to a place that is given in numbers? This is harder, because the hand is computed from a model. If the upper arm is half a millimetre longer than the file says, the hand is half a millimetre off, and the program does not notice. Think of a clock that is always exactly five minutes late: it is repeatable, but not accurate.
+
+When a person shows the arm its points and neither the tool nor the work is moved later, repeatability is enough. When a camera sends the points as numbers, accuracy matters. Then the model has to be calibrated.
+
+A long arm makes small errors big. If one joint stands at a slightly wrong angle, the rest of the arm turns with it, and the hand is off by
+\[
+\text{distance of the hand from the axis of this joint}\;\times\;\text{angle in radians.}
+\]
+A \textbf{radian}\idx{radian} is another unit for angles, the one that programs use. One radian is about $57^\circ$, and $1^\circ$ is about 0.0175 radians. In \tabref{angle} the arm is stretched out level, and the shoulder is the joint with the error, and we take a distance of 0.85\,m, the reach in the data sheet. An error in the last wrist joint matters much less, because the hand is close to that axis. (Never plan a safety distance with this reach. By our calculation the end of the last joint gets up to 0.97\,m away from the axis of the base, and a gripper reaches even further.)
+
+\begin{tabbox}{Error at the hand when the shoulder is wrong by a small angle, with the hand 0.85\,m from its axis.}{angle}{Lrrrrr}
+\hd{Error of the joint} & $0.01^\circ$ & $0.05^\circ$ & $0.1^\circ$ & $0.5^\circ$ & $1^\circ$\\\midrule
+\hd{Error at the hand (mm)} & 0.1 & 0.7 & 1.5 & 7.4 & 14.8\\
+\end{tabbox}
+
+Read the other way, 0.03\,mm at this distance corresponds to an angle of only $0.002^\circ$.
+
+% ------------------------------------------------------------------
+\topic{A2.3}{The hand should be there. Which angles does it need?}
+
+The useful question runs backwards. We know where the hand should be and look for the joint angles. This is \term{inverse kinematics}. It can have no answer, one answer, several answers or infinitely many.
+
+\begin{tryit}
+Touch the desk with one finger. Now move only your elbow while the finger stays where it is. You have just shown that the inverse kinematics of your arm has infinitely many answers.
+\end{tryit}
+
+For our two-link arm there are two answers inside the ring, one with the elbow up and one with the elbow down (\figref{ik2}). Both put the hand on exactly the same point. At the outer edge, 0.70\,m from the shoulder, the two become one, the straight arm. One millimetre further out there is none. So a program for inverse kinematics must tell you \emph{which} answer it chose, and it must say so when there is none.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic3_two_answers.png}\hfill\includegraphics[width=.485\linewidth]{topic3_flip.png}
+\caption{Left: two postures, one position of the hand. The second angles are equal and opposite. Right: the program changes from one answer to the other. Halfway, the hand is 18\,cm away from its target.}\label{f:A2_1:ik2}\end{figure}
+
+Changing the answer in the middle of a motion is dangerous. Suppose the hand should stay where it is. The program first finds one elbow, and a moment later the other. Both are correct answers, but the arm has to swing through the room to get from one to the other. This can hurt people. The usual rule: take the answer that is closest to where the joints are now, and check the way there. If there is no answer nearby, or if the way is not free, the program stops with a message.
+
+\subsection{For two joints, a triangle is enough}
+
+Shoulder, elbow and hand form a triangle. We know the lengths of all three sides, so we can compute its angles (\figref{tri}). Take the hand position from above, $(0.424, 0.490)$, and find the two angles again.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.40\linewidth]{topic3_triangle.png}\hfill\includegraphics[width=.55\linewidth]{topic3_elbow_angle.png}
+\caption{Left: the triangle of shoulder, elbow and hand. The pale arm is the second answer, with the other elbow. Right: its angles. The joint angle of $45^\circ$ counts from the straight arm, the angle of $135^\circ$ lies inside the triangle.}\label{f:A2_1:tri}\end{figure}
+
+The tool is the \term{law of cosines}. It is the theorem of Pythagoras for triangles without a right angle. For a triangle with the sides $a$, $b$ and $c$ it says $c^2=a^2+b^2-2ab\cos\gamma$, where $\gamma$ is the angle opposite the side $c$. With $90^\circ$ the last term is zero, and Pythagoras is left.
+
+\begin{example}[Worked example: the elbow angle in four small steps]
+\textbf{1. The distance.} The target is $d$ away from the shoulder: $d^2=0.424^2+0.490^2=0.420$, so $d=0.648$\,m. In the calculator keep all the digits, 0.419876 and 0.647978, and round only at the end.
+
+\textbf{2. The elbow.} The links are $l_1=0.40$\,m and $l_2=0.30$\,m, with the squares 0.160 and 0.090. The angle inside the triangle and the joint angle $q_2$ add up to $180^\circ$, because the joint angle counts from the straight arm. This changes the sign in the law of cosines, and we get
+\[
+\cos \ca{q_2}=\frac{d^2-l_1^2-l_2^2}{2\,l_1l_2}=\frac{0.419876-0.160-0.090}{2\cdot0.40\cdot0.30}=0.708 .
+\]
+\textbf{3. Back to the angle.} The calculator key $\cos^{-1}$ (arccosine) finds the angle for a cosine: $q_2=45^\circ$. (It shows $44.9^\circ$, because we rounded the target to millimetres.) Inside the triangle it is $180^\circ-45^\circ=135^\circ$. The elbow can bend to one side or to the other, so $-45^\circ$ is an answer, too.
+
+\textbf{4. The shoulder.} The target lies in the direction $49.1^\circ$: this is the angle whose tangent is $0.490/0.424$. The law of cosines gives $19.1^\circ$ for the angle of the triangle at the shoulder:
+\[
+\cos\beta=\frac{l_1^2+d^2-l_2^2}{2\,l_1 d}=\frac{0.160+0.419876-0.090}{2\cdot0.40\cdot0.647978}=0.945 .
+\]
+The two answers are
+
+$q_1=49.1^\circ-19.1^\circ=30.0^\circ$ with $q_2=+45^\circ$, \quad and \quad $q_1=49.1^\circ+19.1^\circ=68.2^\circ$ with $q_2=-45^\circ$.
+
+\textbf{Check.} Put $30^\circ$ and $45^\circ$ into the forward kinematics \eqref{e:A2_1:fk}. You are back at $(0.424, 0.490)$. Make this a habit: finding the angles is hard work, checking them takes one line.
+\end{example}
+
+The same steps as formulas for a program are in \deeper{A2.G5}. They are the function \code{ik} in this week's exercise.
+
+\subsection{A UR5e can reach one pose in eight ways}
+
+For a UR5e there are two shoulders (facing the target, or reaching over the back), times two elbows, times two wrists. That makes up to eight separate postures with the same hand (\figref{eight}). For an arm like this one, formulas give all eight at once, and then the program has to \emph{choose}. In the figure, postures 1, 2, 7 and 8 run into the table. From the others it takes the one closest to where the arm is now, if the way there is free. In a few special poses there are even infinitely many answers (\deeper{A2.G5}). A joint can also make a full extra turn. For the arm this is the same posture. For the cable of the gripper it is not.
+
+\fig[.74]{topic3_eight.png}{Eight postures of a UR5e. The hand is in the same place and points down in every picture.}{eight}
+
+\subsection{No formula? Walk towards the target}
+
+For many arms there is no ready formula. Then a program does what you do in the dark: take a step, feel how far it still is, take the next step. It computes how each joint would move the hand, and turns the joints so that the hand gets closer. This calculation is only right nearby, so we never ask for more than 15\,cm in one step. In \figref{ikit} the distance falls from 705 to 543, 406, 264, 116, 15 and 0.4\,mm in six steps.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic3_steps_1.png}\hfill\includegraphics[width=.485\linewidth]{topic3_steps_6.png}
+\caption{Walking towards the target, after the first and after the sixth step. The bars show the distance that is left.}\label{f:A2_1:ikit}\end{figure}
+
+The method works for any arm, and it has two weak spots. It can get stuck. And it finds only one answer. If it starts from the present posture, this is often the nearest one, but nothing guarantees it: near some postures a single step can turn the joints by hundreds of degrees. How it works inside, and which method fits which arm, is in \deeper{A2.G5}.
+
+\begin{careful}[Careful: from a calculation to a real arm]
+Never send computed angles to a real arm without a check. Forward kinematics shows that the \emph{last} posture is right. It says nothing about the way there. So a program checks the whole path before the start: the limits of every joint, the change of every joint from one step to the next, the speed, and whether the way is free of people and things. If one check fails, the arm does not move. Try it in a simulation first. Before anybody touches the arm, for example to change the gripper: arm down on a support, power disconnected, checked. An emergency stop is not enough (\see{A5.7}).
+\end{careful}
+
+\subsection{Seven joints: the hand stays, the elbow moves}
+
+A hand in space can move in six independent ways: three for the place, three for the orientation. Such an independent way of moving is called a \term{degree of freedom}. An arm with \emph{seven} joints has one more than it needs. This is called \term{redundancy}. A pose well inside the reach then has infinitely many answers, and the arm can slide from one to the next while the hand stands still (\figref{null}), until a joint reaches its stop. This is useful. The elbow can go around an obstacle, or make room for a person. Your own arm can do it, too. The formula is in \deeper{A2.G6}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.30\linewidth]{s37_a_f0.png}\hfill\includegraphics[width=.30\linewidth]{s37_a_f41.png}\hfill\includegraphics[width=.30\linewidth]{s37_a_f108.png}
+\caption{Seven joints. The first joint of this Panda arm swings through $131^\circ$, and the hand moves by less than a hundredth of a millimetre.}\label{f:A2_1:null}\end{figure}
+
+\subsection{Near some postures, a slow hand needs fast joints}
+
+Let the hand travel along a straight line at a steady, gentle speed. The line passes close to the shoulder (\figref{sing}). Far away the joints turn slowly. Near the shoulder they have to hurry: the shoulder joint would need $205^\circ$ per second, and a UR5e joint can do $180^\circ$ (December 2026) [\citeref{ur5e_data}]. This line passes the red disc at the side. Moving \emph{straight towards} the shoulder is worse. The same 0.25\,m/s then need $145^\circ$ per second when the hand is 20\,mm away from the disc, $363^\circ$ at 5\,mm and $864^\circ$ at 1\,mm. At the edge of the disc the arm is folded back completely, and no joint speed is enough.
+
+\fig[.70]{topic3_near_shoulder.png}{The hand never changes its speed. The curves on the right show what the joints must do: near the shoulder the violet curve rises above the limit of $180^\circ$ per second.}{sing}
+
+A posture in which the hand has lost one way of moving, whatever the joints do, is called a \term{singularity}. You can feel one yourself. Stretch your arm completely and try to move the hand further forward: impossible, whatever you do with the joints. In practice a robot near a singularity slows down, or it stops with an error message in the middle of a line that looks harmless on the drawing.
+
+Six-joint arms of the common type have three kinds of singular postures (\figref{stuck}) [\citeref{ur_singularity}]. In each of them some motions are impossible. \textbf{Elbow:} the arm is straight. Without turning, the hand cannot go further out. \textbf{Wrist:} the axes of joints 4 and 6 are parallel. Without turning, the hand cannot go sideways. It could go there only if it turned at the same time. This case is unpleasant, because it can happen in the middle of the workspace, and nothing looks unusual. \textbf{Shoulder:} the wrist is as close to the axis of joint 1 as it can get. Here, too, the hand cannot go sideways without turning. On a UR5e “as close as it can get” is 13\,cm, because the wrist sits beside the arm. So around the base there is a column that the wrist cannot enter.
+
+\begin{figure}[htbp]\centering\sffamily\footnotesize
+\begin{tabular}{cccc}
+\includegraphics[height=36mm]{topic3_sing_ordinary.png}&\includegraphics[height=36mm]{topic3_sing_elbow.png}&\includegraphics[height=36mm]{topic3_sing_wrist.png}&\includegraphics[height=36mm]{topic3_sing_shoulder.png}\\
+\ck{ordinary posture}&\ca{elbow}&\ca{wrist}&\ca{shoulder}
+\end{tabular}
+\caption{An ordinary posture of a UR5e and the three postures in which it gets stuck.}\label{f:A2_1:stuck}\end{figure}
+
+There are four things to do about it, in the order of their cost. Place the work well: away from the edge and from the shoulder, with the gripper mounted at an angle, so that the wrist joints do not line up. Move the joints and not the hand, if the path does not matter: every joint goes directly from its first angle to its last. The hand then travels on a curve, so check that this curve is free, too. Allow a small deviation: the hand leaves the line a little or slows down, and the joints stay calm. This is called \term{damping}, and \deeper{A2.G10} has the formula. Or use an arm with seven joints, which can often go around the bad posture.
+
+% ------------------------------------------------------------------
+\topic{A2.7}{Which way does it point?}
+
+A place needs three numbers, and everybody agrees how to use them. An orientation is harder. It says where the nose points, and also how the thing is turned about its nose. There are several ways to write it down, and each has a weak spot.
+
+Start with the reason. Two toy aircraft make the same two quarter turns, one about the red $x$ axis and one about the blue $z$ axis (\figref{order}). Only the order is different. One ends with its nose to the left, the other with its nose up. With walks this never happens: two steps right, one step up is the same as one step up, two steps right. Turns in space cannot change places. Try it with a book. Tip it towards you, then turn it to the left. Start again and do it the other way round.
+
+\fig[.68]{topic7_order.png}{The same two quarter turns in a different order. The arrows stand still in the room.}{order}
+
+\subsection{Roll, pitch and yaw}
+
+Every orientation can be reached with three turns about the axes. Sailors and pilots named them \term{roll}, \term{pitch} and \term{yaw}. You can learn them with your head: roll is the ear to the shoulder, pitch is nodding “yes”, yaw is shaking “no”. This is how people talk about orientation. For a robot on wheels, the yaw alone is enough. Mind the sign: with $y$ to the left, as in ROS, a positive pitch lowers the nose. With $y$ to the right, as in aircraft, it raises the nose.
+
+Descriptions with three angles have the common name \term{Euler angles}, and they hide a trap. A colleague sends you the orientation $(40^\circ, 50^\circ, 70^\circ)$. Which axis comes first? Do the axes stand still, or do they turn with the aircraft? The three numbers do not say it. \figref{euler} shows two correct ways to read them, and the results are $75^\circ$ apart. Small angles hide the mistake: at $5^\circ$ each, the two readings differ by less than $1^\circ$. So the first tests go well, and the arm crashes later. Never send three angles without the name of the convention. There are 24 conventions with this name; \deeper{A2.G7} explains where this number comes from.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=46mm]{topic7_conv_fixed.png}\hspace{16mm}\includegraphics[height=46mm]{topic7_conv_moving.png}
+\caption{The same three angles, $40^\circ$, $50^\circ$ and $70^\circ$. Left: roll, pitch, yaw about axes that stand still, as in ROS. Right: $x$, then $y$, then $z$, about axes that turn with the aircraft.}\label{f:A2_1:euler}\end{figure}
+
+\subsection{Gimbal lock: three angles, but only two motions}
+
+Think of three rings, one inside the other (\figref{gimbal}). Each ring turns the aircraft about one axis: blue for yaw, green for pitch, red for roll. At the start the nose is level. Turn any ring, and the aircraft does something different. Then the nose goes straight up. With our sign rule this is a pitch of $-90^\circ$. The red ring tilts with it, until its axis lies on the same line as the axis of the blue ring. From here on, turning red and turning blue do the same thing.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.45\linewidth]{topic7_gimbal_level.png}\hspace{6mm}\includegraphics[width=.45\linewidth]{topic7_gimbal_lock.png}
+\caption{Gimbal lock. Left: three rings, three different motions. Right: the nose points straight up, a pitch of $-90^\circ$. The axes of the blue and the red ring lie on one line, and one direction of turning is lost.}\label{f:A2_1:gimbal}\end{figure}
+
+This loss of one motion is called \term{gimbal lock}. Three angles are still there, but two of them do the same job. For a small turn about the missing axis, two of the angles must jump. With roll, pitch and yaw you meet it when the nose, the $x$ axis of the moving thing, points straight up or straight down: a pitch of $-90^\circ$ or $+90^\circ$. So it depends on the axes. The camera of \figref{walk} looks straight down along its $z$ axis, and its angles are harmless: roll $180^\circ$, pitch $0^\circ$, yaw $-90^\circ$. A gripper with its $x$ axis along the fingers would be in gimbal lock in the same place. The crews of the Apollo spacecraft had to keep away from it, because their measuring platform sat inside three rings [\citeref{jones2000}]. Every set of three angles has such a place. You can only move it to where the robot never goes, or use another form.
+
+\subsection{One axis and one angle are enough}
+
+Leonhard Euler showed in the 18th century [\citeref{euler1776}]: whatever orientation you want, one single turn gets you there. You only need the right axis. In \figref{axis} the violet arrow $n$ is the axis of the turn, and $\theta$ is the angle. This form is called \term{axis and angle}, and it has no gimbal lock. The display of a UR arm uses a version of it: $n$ and $\theta$ as one arrow with three numbers, a \term{rotation vector} [\citeref{ur_orientation}]. Its direction is the axis, and its length is the angle in radians.
+
+\fig[.32]{topic7_axis.png}{One turn about one axis leads from the pale aircraft to the bright one.}{axis}
+
+A \term{unit quaternion} packs axis and angle into four numbers:
+\begin{equation}\label{e:A2_1:quat}
+q=\bigl(\,\ca{\cos\tfrac{\theta}{2}},\;\ct{n_x}\sin\tfrac{\theta}{2},\;\ct{n_y}\sin\tfrac{\theta}{2},\;\ct{n_z}\sin\tfrac{\theta}{2}\,\bigr).
+\end{equation}
+The first number, $w$, is the cosine of \emph{half} the angle. The other three are the axis, multiplied by the sine of half the angle. A quarter turn about $z$ is $(0.71, 0, 0, 0.71)$, because half of $90^\circ$ is $45^\circ$. Computers like quaternions: they are small, they have no gimbal lock, and they are easy to chain. For people the numbers say little, but $w$ is a useful hint: 1 means not turned, 0.71 a quarter turn, 0 a half turn. All four numbers with the opposite sign describe the same orientation. Convert them to angles when you want to see more.
+
+\begin{careful}[Careful: two orders are in use]
+Some programs write $w$ first, others write it last. The four numbers $0.71, 0, 0, 0.71$ are a quarter turn about $z$ if $w$ comes first, and a quarter turn about $x$ if $w$ comes last. Both are perfectly good quaternions, so the four numbers do not show the mistake. Test each program once with a turn that you know (\deeper{A2.G1}).
+\end{careful}
+
+\subsection{Halfway between two orientations}
+
+A camera should turn smoothly from one view to another. What lies in the middle? Our example starts level and ends at roll $150^\circ$, pitch $80^\circ$, yaw $100^\circ$. If we average the three angles, every step is a correct orientation, but the way is a detour (\figref{slerp}). Added up, the aircraft turns by $142^\circ$, sometimes faster and sometimes slower. The better way is to find the single axis between start and end and to turn about it at a steady speed. This takes only $106^\circ$, the shortest way. The method is called \term{slerp}, spherical linear interpolation [\citeref{shoemake1985}]. With quaternions it is one line in most libraries. The formulas, and the reason why neural networks prefer six numbers, are in \deeper{A2.G8}.
+
+\fig[.68]{topic7_halfway.png}{Same start, same end, same duration. The coloured line is the path of the nose; the numbers count how far the whole aircraft has turned.}{slerp}
+
+\begin{tabbox}{Four ways to write an orientation. In short: store quaternions, calculate with matrices, show angles to people.}{orient}{P{30mm}P{16mm}LL}
+\hd{Form} & \hd{Numbers} & \hd{Good for} & \hd{Weak spot}\\\midrule
+Rotation matrix & 9 & Calculating: turning points, chains of frames & Many numbers. Rounding errors add up\\
+Roll, pitch, yaw & 3 & Talking to people. Settings and displays & Many conventions. Gimbal lock. Jump from $180^\circ$ to $-180^\circ$\\
+Axis and angle & 3 or 4 & Small turns. Displays of some robots & No axis at $0^\circ$, two possible ones at $180^\circ$\\
+Quaternion & 4 & Storing, sending, smooth turning & Two orders in use. $q$ and $-q$ mean the same\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{A2.8}{How fast and how strong, in which direction?}
+
+Turn only the shoulder of our arm, slowly. The hand moves along the violet arrow in \figref{jac}. Turn only the elbow, and it moves along the orange arrow. If both joints turn, the two motions add up. Every motion of the hand is a mixture of these two arrows.
+
+\fig[.62]{topic8_two_arrows.png}{Our posture, $30^\circ$ and $45^\circ$. Each arrow shows the speed of the hand when one joint turns at 1 radian per second.}{jac}
+
+Let one joint at a time turn at 1 radian per second. The shoulder moves the hand at 0.49\,m/s to the left and 0.42\,m/s up. The elbow moves it at 0.29\,m/s to the left and 0.08\,m/s up. The violet arrow is longer, because the shoulder is further away from the hand than the elbow. Write the two arrows side by side as columns, with “left” as a minus. This matrix is the \term{Jacobian}, $J$. It turns joint speeds into the speed of the hand:
+\begin{equation}\label{e:A2_1:jac}
+\begin{bmatrix}\text{right}\\\text{up}\end{bmatrix}=\begin{bmatrix}\ct{-0.49}&\ca{-0.29}\\\ct{0.42}&\ca{0.08}\end{bmatrix}\begin{bmatrix}\ct{\text{shoulder}}\\\ca{\text{elbow}}\end{bmatrix}
+\end{equation}
+It is only valid for this posture. When the arm moves, the arrows change, and the program computes a new Jacobian. When the arm is fully straight, both arrows lie on one line, and no mixture moves the hand further out. That is the singularity of \see{A2.3}, seen from the inside. Shortly before, it still works, but only with very fast joints.
+
+\subsection{Used backwards, it steers the hand}
+
+The more useful question: the hand should move straight down at 10\,cm/s. How fast must each joint turn? Look for a mixture of the two arrows that points straight down (\figref{mix}). The violet arrow, backwards, moves down but also to the right. Some of the orange arrow brings it back to the left.
+
+\fig[.62]{topic8_mix.png}{Straight down as a mixture of the two arrows: a part of the violet one, backwards, and a part of the orange one.}{mix}
+
+\begin{example}
+With the exact entries of $J$, $-0.342$ times the violet arrow is $(0.167,-0.145)$ and $+0.577$ times the orange arrow is $(-0.167, 0.045)$. Added: $(0,-0.10)$\,m/s, straight down. So the shoulder turns at $-0.342$\,rad/s, which is $-20^\circ$ per second, and the elbow at $+0.577$\,rad/s, which is $+33^\circ$ per second.
+\end{example}
+
+Repeat this many times per second, with a fresh Jacobian each time, and the hand follows a joystick. In this way a person can steer a robot hand from far away (\see{B2.5}). How a program computes the Jacobian of any arm is in \deeper{A2.G9}.
+
+\subsection{Easy directions and hard directions}
+
+Give both joints together a fixed budget of speed and let them use it in all combinations. The possible speeds of the hand fill an ellipse (yellow in \figref{ell}). Its long axis is the direction in which the hand moves easily. Its short axis is the hard direction. Round means equally fast in every direction. Thin means fast along one line and slow across it. In a singularity the ellipse is flat. The size of the ellipse, written as one number, is called \term{manipulability} [\citeref{yoshikawa1985}]. Use it like a comfort rating. A robot that can choose where to stand should choose a large and round ellipse. You do this at the board: when your arm is nearly straight, you step closer.
+
+\subsection{The same bag feels heavier on a stretched arm}
+
+Hold a bag of 2\,kg close to your body, then with a stretched arm. The second one is harder. The turning effect of a force about a joint is called \term{torque}: force times the distance from the joint, measured across the force. Its unit is the newton metre, Nm. The bag pulls down with 19.6\,N. In \figref{torque} it first hangs 0.16\,m beside the shoulder, and the shoulder needs 3.1\,Nm. With the arm stretched to 0.69\,m it needs 13.5\,Nm, more than four times as much. This is why the load that a robot arm can lift depends on how far it reaches. Look at the elbow, too. In the left picture the bag hangs 0.14\,m to the left of the elbow, and in the right picture 0.29\,m to its right. So the motor of the elbow must push the other way: $-2.7$\,Nm on the left, clockwise, and $+5.8$\,Nm on the right.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic8_torque_near.png}\hfill\includegraphics[width=.485\linewidth]{topic8_torque_far.png}
+\caption{The same bag, near the shoulder and far from it. Plus: the motor pushes anticlockwise. Minus: clockwise. The weight of the arm itself is left out.}\label{f:A2_1:torque}\end{figure}
+
+The Jacobian answers this question, too. Swap its rows and columns. The result, $J$ transposed, turns the force of the hand into the torques of the joints:
+\begin{equation}\label{e:A2_1:tau}
+\tau=J\Tr F .
+\end{equation}
+Here $\tau$ (say “tau”) stands for the torques of the motors. In this book $F$ is always the force that the hand exerts on its surroundings. Our hand lifts the bag with $F=(0,\,+19.6)$\,N, and with the stretched arm the formula gives 13.5\,Nm for the shoulder and 5.8\,Nm for the elbow. If the force \emph{on} the hand is given, the sign changes: the torque that holds against it is $\tau_{\text{hold}}=-J\Tr F_{\text{ext}}$. The weight of the arm itself is not included and must be added.
+
+The formula can also be read the other way. The robot measures its torques and compares them with what its model expects. A lasting difference can mean that something touches the arm. In this way many arms that work beside people notice a touch and stop (\see{B2.3}). The difference can also come from friction, from an unknown load or from an error of the sensor. So the program reacts only above a \textbf{threshold}. If the threshold is too low, the robot stops for no reason. If it is too high, it misses a light touch. Such a line in a program of your own protects nobody. For work beside people an arm needs a safety function that was built and tested for this purpose, and a check of the whole workplace (\see{B2.G24}).
+
+\subsection{Where the hand is fast, it is weak}
+
+\fig[.86]{topic8_speed_and_force.png}{Speed (yellow) and force (violet) of the same hand, with the elbow bent and nearly straight.}{ell}
+
+Yellow shows how fast the hand can move in each direction, violet how hard it can push. The two ellipses stand at right angles. It is like the gears of a bicycle: the fast gear makes every push weak. The nearly straight arm is slow almost along its own direction, but it pushes there with 131\,N. Bent, the same motors give 19 to 45\,N (\tabref{fast}). That is why people push a car with nearly straight arms.
+
+\begin{tabbox}{Speed and force of the hand along the two axes of the ellipses. Both joints share a budget of 1 radian per second, both motors a budget of 10\,Nm. Speed times force is the same in every row.}{fast}{Lrr}
+\hd{Posture and direction} & \hd{Speed} & \hd{Force}\\\midrule
+Elbow $90^\circ$, fast direction & 0.54\,m/s & 19\,N\\
+Elbow $90^\circ$, slow direction & 0.22\,m/s & 45\,N\\
+Elbow $28^\circ$, fast direction, almost across the arm & 0.74\,m/s & 14\,N\\
+Elbow $28^\circ$, slow direction, almost along the arm & 0.08\,m/s & 131\,N\\
+\end{tabbox}
+
+So a posture near a singularity can also be useful. Many humanoid robots walk with bent knees, because their controllers keep away from the straight leg. Walking with straighter legs needs less torque in the knees, and it has been shown on a real robot [\citeref{griffin2018}].
+
+One small matrix has many jobs. It steers the hand from a joystick, pushes with a known force and feels a touch. A second Jacobian, for the image of a camera, says how the picture moves when the camera moves, so that a robot can follow with its eyes. A third one says how the hand moves when a link is a little longer, and with it the model is calibrated.
+
+\begin{keyidea}
+Write down the frame of every number, chain poses along the arm to find the hand, and use the Jacobian for everything that is small or fast.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{teach an arm to draw}{A2_1_drawing_arm}
+An arm with two joints, a pen and paper. It is the arm of this chapter at half its size: the links are 0.20 and 0.15\,m long. You see it from above, $x$ points forwards and $y$ to the left. The program uses only what you have read in this chapter: \code{fk} is forward kinematics, \code{ik} is the triangle. In 20 seconds the arm draws a heart, 16\,cm wide.
+
+\textbf{Guess first,} because the first run starts by itself. In every time step the program tells the two motors where the pen has to be, and the motors always arrive a little late. How far is the pen from its plan at most: 0.1\,mm, 1\,mm or 1\,cm? Write it down. Then open \code{worlds/drawing_arm.wbt} in Webots and press play. A control panel opens in your browser. Put it beside the Webots window.
+
+Open an experiment in the panel, choose what you expect, and press \textbf{Run}. The panel sets the numbers, the pen appears on the map, and every finished run becomes a line in a table (\figref{panel}). Under \textbf{Your own values} you can change the five numbers yourself. They also stand at the top of \code{controllers/draw/draw.py}. If you prefer the program, change them there, save the file and load the world again.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=84mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=84mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run while the arm moves to its start point. The plan lies on the paper, and the pen has not drawn yet.}\label{f:A2_1:panel}\end{figure}
+
+Each run ends with four results. The first two are the largest distance between the plan and the pen while the arm draws. For the first one the program computes the pen from the joint sensors with \emph{its own} link lengths. The second one uses the place where the pen really is, as a camera above the table would see it. Both look only at points for which \code{ik} finds an answer with the lengths in the program. The third result counts the points without an answer, and the fourth is the speed of the fastest joint. A pen that is late, but on the right line, has a distance, too. Write down your predictions before you run the experiments in \tabref{exp}, and cover its last column until then.
+
+\begin{tabbox}{Five experiments. The numbers are the same as in the panel. Predict first, then run.}{exp}{P{42mm}P{36mm}L}
+\hd{Change in draw.py} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace\codet{ELBOW = -1} & Does the drawing change? & No. Same heart, and 1.0\,mm in both runs. Only the arm looks different\\
+2\enspace\codet{CENTRE = (0.30, 0.0)} & Which part of the heart gets lost? & The far edge: 23\% of the points are out of reach. The pen waits at the edge\\
+3\enspace\codet{SECONDS = 5}, then \codet{2}, then \codet{1} & When does the heart lose its shape? & 3.8, 9.5 and 54\,mm. In the last run the joints reach their speed limit of 3\,rad/s, and the shape is lost\\
+4\enspace\codet{L1 = 0.21}, the real link stays 0.20\,m & What distance does the program compute? What do you see? & It reports 1.0\,mm, as before. From outside it is 10.7\,mm: the whole heart is out of place\\
+5\enspace your own curve, one line, in \codet{drawing(s)} & Will it fit into the reach of the arm? & Your turn\\
+\end{tabbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.36\linewidth]{experiment_elbow.png}\hspace{6mm}\includegraphics[width=.36\linewidth]{experiment_far.png}\\[2mm]
+\includegraphics[width=.36\linewidth]{experiment_fast.png}\hspace{6mm}\includegraphics[width=.36\linewidth]{experiment_long.png}
+\caption{Recorded in the exercise, seen from above. Top: experiment 1, the same heart with both elbows, and experiment 2, a drawing beyond the reach of 0.35\,m. Bottom: experiment 3, drawn in one second, and experiment 4, with a wrong link length in the program. Dotted: the plan. Violet: the pen.}\label{f:A2_1:draw}\end{figure}
+
+The answer to your guess: with the delivered values the pen is at most 1.0\,mm away from its plan. \figref{draw} shows what the pen drew. In experiment 2 you move the drawing; the paper stays where it is. The program also reports 60\,mm. This number comes from the moment when the plan returns into the reach: the pen has waited at the edge, and the plan is already 60\,mm further on. The part of the heart that is cut off goes at most 12\,mm beyond the edge. Then the motors turn to the new point at full speed, and the pen moves faster than 1\,m/s. A real arm must not do this. Its program checks the whole path before the start: reach, joint limits, speed and collisions. Separate protection keeps people out of its reach. In experiment 3 most of the distance is delay. With 2 seconds the pen is late, but never more than 0.3\,mm beside the line, so the heart looks good. With 1 second it is up to 18\,mm beside the line.
+
+Experiment 4 is the most important one. The heart is out of place everywhere, and the program's own check misses it: 1.0\,mm, as before. It computes the pen with the same wrong length that it used for the plan. Only a measurement that does not use this length shows the mistake. Here it is the view from outside with its 10.7\,mm, and for a real arm it can be a camera above the table.
+
+\begin{takehome}
+\home{A2.1}{Three numbers need a frame. The columns of a rotation matrix are the arrows of the turned frame.}
+\home{A2.2}{Forward kinematics is a chain of poses. It has exactly one answer, as good as the lengths in the model.}
+\home{A2.3}{Inverse kinematics can have no answer, one, several or infinitely many. The program has to choose.}
+\home{A2.7}{Every way of writing an orientation has a weak spot. Store quaternions, show angles, and write down the convention.}
+\home{A2.8}{The Jacobian turns joint speeds into the speed of the hand. Transposed, it turns the force of the hand into the torques of the motors.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The rotation matrix of a camera has the third column $(0,0,-1)$. Where is the camera looking?}{The third column is the camera's $z$ arrow, its viewing direction: straight down.}
+\question{You put $(0,0,0)$ into the pose of a camera and do not get its place. Name a possible mistake. How do you find out?}{The pose may be used backwards (the inverse), or the shift is missing; then the result is $(0,0,0)$. Print the shift: it must be the place of the camera.}
+\question{A laser scanner sits 3.2\,cm behind the origin of the robot. It sees a wall 1.00\,m straight ahead. How far is the wall from the origin?}{$1.00-0.032=0.968$\,m. Three centimetres decide whether you scratch the wall.}
+\question{Our two-link arm: $q_1=90^\circ$, $q_2=-90^\circ$. Where is the hand? Draw it first.}{$x=0.4\cos 90^\circ+0.3\cos 0^\circ=0.3$\,m and $y=0.4\sin 90^\circ+0.3\sin 0^\circ=0.4$\,m. The first link points straight up, the second is horizontal.}
+\question{Can the same arm (0.40\,m and 0.30\,m) reach the point $(0.6, 0.5)$?}{No. The distance is $\sqrt{0.6^2+0.5^2}=0.78$\,m, more than 0.70\,m.}
+\question{A drone reports the quaternion $(w,x,y,z)=(0,1,0,0)$. How is it flying?}{The cosine of half the angle is 0, so the angle is $180^\circ$, and the axis is $x$. It flies upside down.}
+\question{You receive an orientation as three angles. What else do you have to ask?}{The order of the turns, and whether the axes stand still or turn along. Also the unit: degrees or radians.}
+\question{The two arrows of the Jacobian lie on one line. What does the two-link arm look like?}{It is straight or folded back completely. It is in a singularity.}
+\question{A UR5e holds 5\,kg, 0.85\,m beside its shoulder, with the arm level. How much torque does the shoulder need for the load?}{5\,kg weigh 49\,N, and $49\cdot0.85=41.7$\,Nm, without the weight of the arm itself.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A2.G1}{Axis conventions, and how to convert}
+This section helps you to connect two programs without a mirrored or tilted world. \tabref{conv} lists the axes of common programs. Look up both sides before you write code.
+
+\begin{tabbox}{Axis conventions of common programs. Sources: \citeref{rep103}, \citeref{px4_notation}, \citeref{unity_ros}, \citeref{webots_worldinfo}.}{conv}{P{38mm}P{31mm}P{16mm}L}
+\hd{Where} & \hd{x, y, z} & \hd{Hand} & \hd{Watch out}\\\midrule
+Robot body, ROS & forward, left, up & right & Metres and radians\\
+Camera, ROS optical frame & right, down, forward & right & $z$ is the depth. $-y$ is the height only for a level camera\\
+World, ROS and Webots & east, north, up & right & Webots can be set to other axes\\
+World, PX4 (drones) & north, east, down & right & Climbing makes $z$ smaller\\
+Drone body, PX4 & forward, right, down & right & $y$ and $z$ opposite to the robot body of ROS\\
+Unity & right, up, forward & \ca{left} & One axis must be mirrored\\
+CAD files & different in each & mostly right & Often millimetres: a factor of 1,000\\
+\end{tabbox}
+
+Who converts? You do. The bridge between PX4 and ROS~2 hands the numbers over as they are, and the guide of PX4 says (December 2026) that ROS~2 programs must take care of the frames themselves [\citeref{px4_ros2}]. Keep world and body apart, too. “Climbing makes $z$ smaller” is a statement about the world frame. When the drone is tilted, the $z$ axis of its body does not point straight down.
+
+A change of axes is a matrix $C$. Its rows say where each new axis comes from. From a camera to a robot body it is a rotation. From Unity to ROS it has the determinant $-1$, a mirror:
+\begin{equation}
+{}^{\text{body}}R_{\text{camera}}=\begin{bmatrix}0&0&1\\-1&0&0\\0&-1&0\end{bmatrix},\qquad
+p_{\text{ROS}}=C\,p_{\text{Unity}},\quad C=\begin{bmatrix}0&0&1\\-1&0&0\\0&1&0\end{bmatrix},\quad \det C=\ca{-1}.
+\end{equation}
+A point is multiplied once. A rotation matrix needs $C$ on both sides, $R'=C\,R\,C\Tr$, because its input and its output change. A quaternion $(x,y,z,w)$ from Unity becomes $(z,-x,y,-w)$ in ROS. We checked this rule against the matrix formula with random rotations.
+
+The order of the four quaternion numbers is a convention of its own. ROS messages and Unity use $x,y,z,w$. SciPy does the same and, from version 1.14 on, takes $w$ first on request [\citeref{scipy_rotation}; \citeref{scipy_1_14}]. MuJoCo writes $w$ first [\citeref{mujoco_doc}]. The C++ library Eigen takes $w$ first in its constructor, but stores $x,y,z,w$ in memory [\citeref{eigen_quaternion}]. Test each program once with a turn you know, $90^\circ$ about $z$. Convert once, in one place, as soon as a number enters your program, and use one convention inside.
+
+\deeptopic{A2.G2}{Rotations as a group, and the exponential map}
+This section shows how to recognise, repair and compare rotations. A rotation stretches nothing and mirrors nothing. All such matrices together are the group $SO(3)$, the special orthogonal group\idx{SO(3)}. “Group” means that the product of two rotations is a rotation, and that every rotation has an inverse. Three facts follow, and each one is a test for your program:
+\begin{itemize}
+\item $R^{-1}=R\Tr$. Swap rows and columns, and the rotation goes back. The test fails when rounding errors have bent the arrows.
+\item $\lVert R\,v\rVert=\lVert v\rVert$. Lengths never change. The test fails if a scale is hidden in the matrix, for example millimetres.
+\item $\det R=+1$. A right hand stays a right hand. Minus one means that an axis was swapped or flipped, for example in data from a left-handed program.
+\end{itemize}
+
+\subsection{Rounding errors, and the repair}
+We multiplied many small rotations with 32-bit numbers and looked at the largest entry of $R\Tr R-I$, which is zero for a true rotation (\tabref{drift}). Ten thousand products do little harm. After a million, the fourth digit after the point is wrong. A program that runs at 1,000\,Hz gets there in 17 minutes.
+
+\begin{tabbox}{How far a product of many rotations is from a true rotation, in 32-bit numbers. Computed for this course.}{drift}{Lrrrrr}
+\hd{Number of products} & 100 & 1,000 & 10,000 & 100,000 & 1,000,000\\\midrule
+\hd{Error} & $7\cdot10^{-7}$ & $2\cdot10^{-6}$ & $5\cdot10^{-6}$ & $3\cdot10^{-5}$ & $2\cdot10^{-4}$\\
+\end{tabbox}
+
+The repair uses the singular value decomposition $R=U\Sigma V\Tr$, with the largest value in $\Sigma$ first. Replace the three values by 1, 1 and $\det(UV\Tr)$. The result is the rotation closest to $R$, in the sense of the smallest sum of squared differences of the nine numbers [\citeref{higham1986}; \citeref{lawrence2019}]:
+\begin{equation}\label{e:A2_1:repair}
+R'=U\operatorname{diag}\bigl(1,\,1,\,\det(UV\Tr)\bigr)V\Tr .
+\end{equation}
+The determinant of $UV\Tr$ is $+1$ or $-1$. If we put three ones, the result could be a mirror. For the repair we converted the matrix to 64-bit numbers, and the error of the result is below $10^{-14}$. Stored again with 32 bits, it is about $10^{-7}$. With quaternions the repair is easier: divide by the length.
+
+\subsection{The exponential map}
+A body turns steadily about the axis $n$. Its arrows follow a linear differential equation, and the solution is a matrix exponential\idx{exponential map}. For rotations it has a short closed form, \term{Rodrigues' formula}:
+\begin{equation}
+R=\exp\bigl(\ca{\theta}\,[\ct{n}]_\times\bigr)=I+\sin\ca{\theta}\,[\ct{n}]_\times+(1-\cos\ca{\theta})\,[\ct{n}]_\times^2,\qquad
+[\ct{n}]_\times=\begin{bmatrix}0&-n_z&n_y\\n_z&0&-n_x\\-n_y&n_x&0\end{bmatrix}.
+\end{equation}
+The matrix $[n]_\times$ does the cross product: $[n]_\times v=n\times v$. For $\theta=0$ only $I$ is left. For $n=z$ you get the rotation matrix of \see{A2.1}. The arrow $\theta n$ is the rotation vector. It lives in a flat space, the \term{tangent space}. A rotation matrix plus a small matrix is no rotation any more, so filters and optimisers make their small steps in the tangent space and come back with the exponential. \citeref{sola2018} is a good introduction for roboticists.
+
+\subsection{The logarithm: how far apart are two rotations?}
+The matrix $R_1\Tr R_2$ is the rotation that leads from the first to the second. Its angle is the natural distance between two orientations, and its trace, the sum of the diagonal, gives this angle:
+\begin{equation}
+\ca{\theta}=\arccos\frac{\operatorname{tr}(R_1\Tr R_2)-1}{2},\qquad
+\ct{n}=\frac{1}{2\sin\ca{\theta}}\begin{bmatrix}R_{32}-R_{23}\\R_{13}-R_{31}\\R_{21}-R_{12}\end{bmatrix}\quad\text{with }R=R_1\Tr R_2 .
+\end{equation}
+Together they are the logarithm, the reverse of the exponential map. The two readings of $(40^\circ,50^\circ,70^\circ)$ in \figref{euler} are $75.4^\circ$ apart in this sense. In a controller the vector $\theta n$ is the orientation error; never subtract Euler angles for this purpose. The formulas have weak spots. At $0^\circ$ and at $180^\circ$ the formula for the axis divides by zero. Rounding can push the argument of the arccosine slightly beyond $1$ or $-1$, and near $0^\circ$ the arccosine is inexact. A better formula for the angle uses the bracket above. Call it $a$. Its length is $2\sin\theta$, and the trace minus 1 is $2\cos\theta$, so
+\begin{equation}
+\theta=\operatorname{atan2}\bigl(\lVert a\rVert,\;\operatorname{tr}R-1\bigr).
+\end{equation}
+Near $180^\circ$ the bracket is almost zero, and the axis must be read from $R+R\Tr$. Good libraries do all this for you:
+
+\Needspace{11\baselineskip}
+\begin{lstlisting}
+from math import degrees
+from scipy.spatial.transform import Rotation as Rot
+
+a = Rot.from_euler('xyz', [40, 50, 70], degrees=True)  # fixed axes
+b = Rot.from_euler('XYZ', [40, 50, 70], degrees=True)  # moving axes
+error = a.inv() * b
+print(error.as_rotvec().round(3))                      # [ 0.235 -0.767  1.043]
+print(round(degrees(error.magnitude()), 1))            # 75.4
+\end{lstlisting}
+
+\deeptopic{A2.G3}{Poses as 4 × 4 matrices}
+This section shows the form in which programs store a pose: a $4\times4$ matrix, called a \term{homogeneous transform}. The point gets a fourth number, 1. The matrix gets a fourth row, $0\;0\;0\;1$. Now one multiplication turns \emph{and} shifts, and a chain of poses is a product of matrices:
+\begin{equation}
+\begin{bmatrix}p_A\\1\end{bmatrix}=\begin{bmatrix}\ct{{}^{A}\!R_{B}} & \ca{{}^{A}t_{B}}\\ 0\;\;0\;\;0 & 1\end{bmatrix}\begin{bmatrix}p_B\\1\end{bmatrix},\qquad
+\begin{bmatrix}0.62\\0.05\\0.06\\1\end{bmatrix}=\begin{bmatrix}\ct{0}&\ct{-1}&\ct{0}&\ca{0.50}\\ \ct{-1}&\ct{0}&\ct{0}&\ca{0.10}\\ \ct{0}&\ct{0}&\ct{-1}&\ca{0.80}\\0&0&0&1\end{bmatrix}\begin{bmatrix}\cs{0.05}\\\cs{-0.12}\\\cs{0.74}\\1\end{bmatrix}.
+\end{equation}
+A direction, such as a velocity, gets the fourth number 0. Then the shift does not touch it. All such matrices form the group $SE(3)$, the rigid motions in space\idx{SE(3)}.
+
+\textbf{Going backwards.} To grasp the cup, the robot needs it in the frame of the hand:
+\begin{equation}
+\T{\text{hand}}{\text{cup}}=\bigl(\T{\text{base}}{\text{hand}}\bigr)^{-1}\;\T{\text{base}}{\text{cam}}\;\T{\text{cam}}{\text{cup}},
+\qquad
+T^{-1}=\begin{bmatrix}\ct{R\Tr} & \ca{-R\Tr t}\\ 0\;\;0\;\;0 & 1\end{bmatrix}.
+\end{equation}
+Changing the sign of $t$ is not enough. The shift must also be turned into the other frame.
+
+\Needspace{23\baselineskip}
+\begin{lstlisting}
+import numpy as np
+
+def pose(R, t):
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = R, t
+    return T
+
+# camera above the table, looking straight down
+R = np.array([[0, -1, 0], [-1, 0, 0], [0, 0, -1]])
+base_T_cam = pose(R, [0.50, 0.10, 0.80])
+
+cup_cam = np.array([0.05, -0.12, 0.74, 1])
+print(base_T_cam @ cup_cam)                 # [0.62 0.05 0.06 1.  ]
+
+cam_T_base = np.linalg.inv(base_T_cam)
+print(cam_T_base @ base_T_cam @ cup_cam)    # [ 0.05 -0.12  0.74  1.  ]
+
+assert np.allclose(R.T @ R, np.eye(3))      # length one, right angles
+assert np.isclose(np.linalg.det(R), 1)      # no mirror
+\end{lstlisting}
+
+The way there and back again tests the calculation. It cannot tell whether the camera really hangs where the program thinks; that must be measured. The last two lines test $R$, and both are needed. The matrix $\operatorname{diag}(2,\,0.5,\,1)$ has the determinant 1, but it stretches $x$ and squeezes $y$.
+
+\textbf{Finding an unknown pose.} Where exactly is a camera fixed on the hand? This is \term{hand-eye calibration} [\citeref{tsai1989}]. Move the hand to many poses and look at a printed marker that stands still. At moment $i$, let $H_i$ be the pose of the hand, seen from the base, known from the joint angles. Let $C_i$ be the pose of the marker, seen from the camera, known from the image. Let $X$ be the pose of the camera, seen from the hand. The marker does not move, so $H_iXC_i$, its pose seen from the base, is the same at every moment. From $H_iXC_i=H_jXC_j$ follows
+\begin{equation}
+A\,\ca{X}=\ca{X}\,B\qquad\text{with}\quad A=H_j^{-1}H_i,\quad B=C_j\,C_i^{-1}.
+\end{equation}
+Mind the order in $B$. With $C_i^{-1}C_j$ the equation is wrong. At least two motions are needed, about axes that are \emph{not parallel}, and many more are better [\citeref{opencv_handeye}]. Fifteen to thirty poses with large turns in different directions are a common habit; this range is experience and not a theorem. For a test, compute where the marker is with every pose. The scatter shows how well everything fits together. An error that is the same in all poses stays hidden. For the real accuracy, compare with a place that was measured in another way.
+
+\deeptopic{A2.G4}{Forward kinematics of a real arm}
+This section computes the hand of a real arm from its data sheet, in two ways, and shows how to correct a wrong data sheet. A free pose has six numbers. \citeref{denavit1955} place the frames so that four numbers per joint are enough\idx{Denavit--Hartenberg parameters}: turn by $q$ about the joint axis, move by $d$ along it, move by $a$ across it, and twist by $\alpha$ to the next axis:
+\begin{equation}
+T_i=R_z(\ct{q_i})\,\mathrm{Trans}_z(d_i)\,\mathrm{Trans}_x(a_i)\,R_x(\alpha_i).
+\end{equation}
+
+\begin{tabbox}{Denavit-Hartenberg table of a UR5e. Numbers: \citeref{ur_dh}.}{dh}{Lrrrrrr}
+\hd{Joint} & 1 base & 2 shoulder & 3 elbow & 4 wrist 1 & 5 wrist 2 & 6 wrist 3\\\midrule
+\hd{$d$ (m)} & 0.1625 & 0 & 0 & 0.1333 & 0.0997 & 0.0996\\
+\hd{$a$ (m)} & 0 & $-0.425$ & $-0.3922$ & 0 & 0 & 0\\
+\hd{$\alpha$} & $90^\circ$ & $0^\circ$ & $0^\circ$ & $90^\circ$ & $-90^\circ$ & $0^\circ$\\
+\end{tabbox}
+
+Joints 2, 3 and 4 have parallel axes, so the arm folds like a ruler. Two versions of the method are in use, “standard” and “modified”. Their tables look alike and must not be mixed; this one is standard. The program below is complete. Change the table, and you have a different robot.
+
+\Needspace{23\baselineskip}
+\begin{lstlisting}
+from math import cos, sin, pi, radians
+import numpy as np
+
+# one row per joint: a [m], d [m], alpha [rad]
+UR5E = [(0, .1625, pi/2), (-.425, 0, 0), (-.3922, 0, 0),
+        (0, .1333, pi/2), (0, .0997, -pi/2), (0, .0996, 0)]
+
+def link(q, a, d, al):
+    c, s, ca, sa = cos(q), sin(q), cos(al), sin(al)
+    return np.array([[c, -s*ca,  s*sa, a*c],
+                     [s,  c*ca, -c*sa, a*s],
+                     [0,    sa,    ca,   d],
+                     [0,     0,     0,   1]])
+
+T = np.eye(4)
+for q, row in zip([30, -60, 80, -110, -90, 0], UR5E):
+    T = T @ link(radians(q), *row)
+print(T[:3, 3].round(3))                    # [-0.523 -0.456  0.297]
+\end{lstlisting}
+
+Why is $x$ negative? In the maker's own frame $x$ points backwards. The ROS description of the arm turns it by $180^\circ$, so that $x$ points forward [\citeref{ur_description}]. For 200 random postures the result of this table and of the UR5e model in our simulator agree within 1.5\,mm. The rest comes from rounded lengths in the simulator model.
+
+\subsection{Screw axes: no frames on the links needed}
+Put the arm in its zero posture. Write down the hand pose $M$ and, for each joint, the line about which it turns: a direction $a$ and any point $o$ on the line (\figref{screw}). These numbers give the \term{screw axis} of the joint. Every rigid motion is a turn about a line with a shift along it, like a screw. The hand pose is then the \term{product of exponentials} [\citeref{brockett1984}], one factor per joint:
+\begin{equation}
+T(q)=e^{[\mathcal S_1]\ct{q_1}}\,e^{[\mathcal S_2]\ct{q_2}}\cdots e^{[\mathcal S_6]\ct{q_6}}\,M,\qquad
+\mathcal S_i=\begin{bmatrix}a_i\\-a_i\times o_i\end{bmatrix}.
+\end{equation}
+
+\fig[.46]{G4_joint_axes.png}{The six joint axes of a UR5e. For the product of exponentials you need only these lines and the pose of the hand in the zero posture.}{screw}
+
+The $4\times4$ matrix $[\mathcal S]$ has $[a]_\times$ at the upper left, $-a\times o$ as its last column and zeros in the last row. For joint 2 of the UR5e, $a=(0,-1,0)$ and the axis lies 0.1625\,m above the base, so $\mathcal S_2=(0,-1,0,\,0.1625,0,0)$. Only two frames are needed, base and hand, and there are no two versions to confuse. For 200 random postures the result agrees with the Denavit-Hartenberg table to 14 digits. \citeref{lynch2017} build on this formula from chapter 4 on.
+
+\subsection{Calibration: let measurements correct the model}
+Drive the arm to many postures, with nobody inside its reach, and measure the hand from outside, with a laser tracker or a camera. A second Jacobian $J_p$ says how the hand moves when a parameter $p$ changes: a length, a twist, the zero position of a joint. Solve
+\begin{equation}
+\text{measured}-\text{computed}\;\approx\;J_p\,\ca{\Delta p}
+\end{equation}
+for the correction $\Delta p$ by least squares, and repeat. We tried it in a simulation. A UR5e got hidden errors of up to 0.5\,mm and $0.1^\circ$ in all 24 numbers of its table. After a fit to 40 postures, measured with 0.05\,mm of noise, the mean error at 500 new postures fell from 1.34 to 0.03\,mm, and the largest from 2.39 to 0.07\,mm. Real arms also bend and warm up, so the gain is smaller there. \citeref{hollerbach1996} give an overview of the methods.
+
+\deeptopic{A2.G5}{Inverse kinematics: formulas and solvers}
+This section gives you the formulas of the exercise and shows how solvers for real arms work. For the two-link arm the distance to the target follows from the theorem of Pythagoras, the elbow from the law of cosines, and the shoulder from the direction of the target minus the angle inside the triangle:
+\begin{gather}
+d^2=x^2+y^2,\qquad \cos \ca{q_2}=\frac{d^2-l_1^2-l_2^2}{2\,l_1l_2},\\
+\ct{q_1}=\operatorname{atan2}(y,x)-\operatorname{atan2}\bigl(l_2\sin \ca{q_2},\;l_1+l_2\cos \ca{q_2}\bigr).
+\end{gather}
+The plus and the minus sign of $q_2$ are the two elbows. For the target $(0.424, 0.490)$: $d^2=0.419876$, $\cos q_2=0.169876/0.24=0.708$, $q_2=\pm45^\circ$. Use \code{atan2(y, x)}. It looks at both signs and covers the full circle; the arctangent of $y/x$ cannot tell front from back.
+
+And check the cosine. Above 1 the target is too far: more than $l_1+l_2$ from the shoulder. Below $-1$ it is too close: less than $\lvert l_1-l_2\rvert$. A target exactly at the edge needs care. With links of 0.20 and 0.15\,m, as in the exercise, the point $(0.05, 0)$ lies on the inner edge, and the computer gets $-1.0000000000000002$. In Python \code{math.acos} then stops with an error, and NumPy returns “not a number”. So accept a tiny difference and set the value to $\pm1$:
+
+\begin{lstlisting}
+if abs(c2) > 1 + 1e-12:
+    return None                             # out of reach
+q2 = ELBOW * acos(max(-1.0, min(1.0, c2)))
+\end{lstlisting}
+These lines stand in the function \code{ik} of the exercise.
+
+\subsection{Which arms have formulas?}
+\begin{itemize}
+\item \textbf{Three neighbouring axes meet in one point.} When they are the last three, this is a “spherical wrist”: they only turn the hand about this point. Solve for the point first, then for the direction.
+\item \textbf{Three neighbouring axes are parallel,} as joints 2, 3 and 4 in the UR arms. Seen along these axes, the arm works like our two-link arm. Both kinds have up to 8 separate answers.
+\item \textbf{Any other six-joint arm.} In general there is no short formula, and there are at most 16 separate answers [\citeref{lynch2017}, chapter 6]. Programs search over one angle or over two, or they walk.
+\item \textbf{Seven joints or more.} Inside the reach there are usually infinitely many answers. With seven joints one number is free, for example how far the elbow is swung out. With $n$ joints there are $n-6$ free numbers. Fix them, and a problem with six joints is left. Whether it has a formula depends on the shape of the arm.
+\end{itemize}
+These numbers count separate answers. Extra full turns of a joint are not counted, and joint limits and collisions can remove some. In some singular poses the answers are not separate any more. In the wrist singularity of \figref{stuck} we turned joint 6 of the UR5e by $20^\circ$. Joints 2, 3 and 4 can follow so that the hand does not move at all, so this pose has infinitely many answers. \citeref{elias2025} give one method for all six-joint arms: they split the problem into small geometric subproblems, for example “turn a point about an axis until it reaches a circle”. The first two kinds need no search. When there is no exact answer, their method returns the one with the smallest error in some cases, but not for every arm.
+
+\subsection{Newton steps need a limit}
+Walking towards the target is the \term{Gauss-Newton method}: replace the arm by its straight-line approximation, solve, repeat.
+\begin{equation}
+q\;\leftarrow\;q+J^{+}(q)\,\bigl(x_{\text{target}}-f(q)\bigr)
+\end{equation}
+Here $f$ is the forward kinematics and $J^{+}$ is the \term{pseudo-inverse} of the Jacobian. It gives the smallest joint motion with the wanted effect. The approximation holds only nearby. In our example the full steps jump around and need 13 steps to come closer than 1\,mm. On the way the elbow makes four needless full turns, and the shoulder makes one. The stops and the cables of a real arm do not allow this. If we ask for at most 15\,cm per step, six steps are enough (\tabref{newton}). Near the target the error shrinks very fast: 15\,mm, then 0.4\,mm, then below a micrometre. Good solvers also respect joint limits and start again from other postures. After such a new start the answer can be far away from the present posture.
+
+The limit is on the motion that we \emph{ask for}. The hand itself moves on a curve, and in the first four steps it moves by 183, 140, 146 and 155\,mm. If the real motion must stay below a limit, compute the forward kinematics of the new angles and shorten the step until it fits.
+
+\textbf{A near start is no guarantee.} Our arm is almost straight, with the hand 0.69999\,m from the shoulder, and the target is only 10\,mm closer. The nearest answer has an elbow angle of $19.6^\circ$. But the first full step turns the elbow from $0.6^\circ$ to $310^\circ$ and the shoulder by $133^\circ$, and the hand lands 1.29\,m away from the target. The limit of 15\,cm does not help, because we asked for only 10\,mm. After 14 steps the calculation ends with the other elbow and three extra turns of the shoulder. So compare every joint with the present posture before you use an answer: is the change small enough, and are all angles inside the limits? If not, the arm stays where it is.
+
+\begin{tabbox}{Distance between hand and target in millimetres after each step, with and without a limit.}{newton}{Lrrrrrrrrr}
+\hd{Step} & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\\midrule
+\hd{Full steps} & 705 & 1,101 & 375 & 1,193 & 465 & 1,155 & 541 & 474 & 582\\
+\hd{At most 15\,cm asked} & 705 & 543 & 406 & 264 & 116 & 15 & 0.4 & 0.0 & 0.0\\\midrule
+\hd{Step} & 9 & 10 & 11 & 12 & 13 & 14 & & &\\\midrule
+\hd{Full steps} & 444 & 285 & 79 & 6 & 0.05 & 0.0 & & &\\
+\end{tabbox}
+
+\begin{tabbox}{Four ways to solve inverse kinematics, with examples of December 2026. Sources: \citeref{elias2025}, \citeref{moveit_kinematics}, \citeref{beeson2015}, \citeref{mink}.}{solvers}{P{27mm}LLL}
+\hd{Method} & \hd{Strong} & \hd{Weak} & \hd{Examples}\\\midrule
+Formula for one type of arm & All answers, in microseconds & Only for arms with suitable axes & Robot controllers, IK-Geo\\
+Steps with the Jacobian & Any arm. Easy to program & One answer. May get stuck & KDL and TRAC-IK in MoveIt\\
+Optimisation of several wishes & Joint limits, obstacles, balance, two arms & Weights must be tuned. More computing & Mink, humanoid robots\\
+Learned by a network & Fast. Works directly from images & No guarantee. Check the result & Robot learning, module D3\\
+\end{tabbox}
+
+Whatever you use, put the angles back into the forward kinematics and compare. Then check the joint limits and the whole way to this posture.
+
+\deeptopic{A2.G6}{The free elbow: null space}
+This section shows how to use a spare joint on purpose. The Jacobian of a seven-joint arm has 7 columns and 6 rows. So there is always a joint motion that the hand does not feel, with $J\dot q=0$. All such motions form the \term{null space} of $J$. Its size is $n-\operatorname{rank}J$, with $n$ the number of joints: one for a seven-joint arm, and more in a singularity. The formula
+\begin{equation}
+\dot q=J^{+}v+\ct{(I-J^{+}J)\,z}
+\end{equation}
+has two parts. The first moves the hand with the wanted speed $v$. The second takes any wish $z$, a list of joint speeds such as “elbow up”, and removes everything that would move the hand, because $J(I-J^{+}J)=0$.
+
+What does the formula not promise? The first part reaches the speed $v$ only if the arm can produce it, so away from singularities. The second part knows nothing about joint limits and obstacles. And the formula is exact only for an instant. After every step the hand is a tiny bit off, so a program must correct the hand in every cycle. With the damped inverse of \deeper{A2.G10} in the place of $J^{+}$, the second part moves the hand a little.
+
+A useful wish is $z=-k\,(q-q_{\text{middle}})$, which pulls every joint towards the middle of its range. Another one leads away from an obstacle or towards a rounder ellipse. In \figref{null} the first joint swings through $131^\circ$ in this way. With a correction after every small step the hand stays within 0.0014\,mm. Humanoid robots stack many such wishes, the most important one first: hold the cup still, keep the balance, look at the door. See \citeref{lynch2017}, chapter 6.
+
+\deeptopic{A2.G7}{Euler angles in detail}
+This section helps you to read Euler angles that another program sends, and shows what goes wrong near gimbal lock. Which axes? Three turns, and no axis twice in a row: $3\cdot2\cdot2=12$ sequences, such as $x,y,z$ or $z,y,z$. Do the axes stand still, or do they turn along? That makes 24 conventions. A bridge connects them: $x,y,z$ about fixed axes is the same as $z,y,x$ about moving axes. The product of the matrices is identical, and only the reading order changes.
+\begin{equation}
+R=\cz{R_z(\text{yaw})}\,\ck{R_y(\text{pitch})}\,\cx{R_x(\text{roll})}
+\end{equation}
+This is the reading of ROS, about fixed axes: the first turn, roll, stands on the right, next to the vector. About moving axes the first turn stands on the left. SciPy shows the difference with small and capital letters: \code{'xyz'} means fixed axes, \code{'XYZ'} means axes that turn along.
+
+\begin{tabbox}{How far the two readings of \figref{euler} are apart when all three angles are equal. Small angles hide the mistake, so test with large ones.}{euler}{Lrrrr}
+\hd{All three angles} & $5^\circ$ & $10^\circ$ & $20^\circ$ & $40^\circ$\\\midrule
+\hd{Difference} & $0.8^\circ$ & $3.0^\circ$ & $11.9^\circ$ & $44.9^\circ$\\
+\end{tabbox}
+
+\textbf{Near gimbal lock the angles must race.} Let $\omega$ be the turning speed of the body, written in the fixed frame. A matrix connects it with the rates of roll $\varphi$, pitch $\theta$ and yaw $\psi$:
+\begin{equation}
+\omega=\begin{bmatrix}\cos\theta\cos\psi&-\sin\psi&0\\\cos\theta\sin\psi&\cos\psi&0\\-\sin\theta&0&1\end{bmatrix}\begin{bmatrix}\cx{\dot\varphi}\\\ck{\dot\theta}\\\cz{\dot\psi}\end{bmatrix},\qquad \det=\ca{\cos\theta}.
+\end{equation}
+At $\pm90^\circ$ pitch the determinant is zero, and the matrix has no inverse. It is a singularity, the same kind as in a stretched arm. Suppose the body turns gently at $10^\circ$ per second about the missing axis, the horizontal axis across the pitch axis. Then roll must change at $10^\circ/\cos\theta$ and yaw at $10^\circ\tan\theta$ per second (\tabref{rates}). So add up the measurements of a gyroscope with quaternions or matrices, and convert to angles only for the display. Careful: a gyroscope on the body reports $\omega$ in its own axes. Turn the three numbers into the fixed frame before you use the matrix above.
+
+\begin{tabbox}{Rates that a gentle turn of $10^\circ$ per second needs, in degrees per second.}{rates}{Lrrrrrr}
+\hd{Pitch} & $0^\circ$ & $45^\circ$ & $60^\circ$ & $80^\circ$ & $85^\circ$ & $89^\circ$\\\midrule
+\hd{Roll rate} & 10.0 & 14.1 & 20.0 & 57.6 & 114.7 & 573.0\\
+\hd{Yaw rate} & 0.0 & 10.0 & 17.3 & 56.7 & 114.3 & 572.9\\
+\end{tabbox}
+
+\deeptopic{A2.G8}{Quaternions, and rotations for neural networks}
+This section gives the few formulas you need to use quaternions, and shows what a neural network should output instead. A quaternion has a number $w$ and a vector $v$. The product of two of them chains two rotations, like a matrix product:
+\begin{equation}
+(w,v)\,(w',v')=\bigl(ww'-v\cdot v',\;\;w\,v'+w'v+v\times v'\bigr),\qquad (0,p')=q\,(0,p)\,q^{*},\quad q^{*}=(w,-v).
+\end{equation}
+To turn a point $p$, write it as $(0,p)$ and multiply from both sides. One product alone usually has a number part, so it is no point of space yet; the second factor brings it back. The part of $p$ along the axis $n$ stays as it is. For a $p$ across the axis the half angles combine to the whole angle:
+\begin{equation}
+p'=\bigl(\cos^2\tfrac{\theta}{2}-\sin^2\tfrac{\theta}{2}\bigr)\,p+2\sin\tfrac{\theta}{2}\cos\tfrac{\theta}{2}\,(n\times p)=\cos\theta\;p+\sin\theta\,(n\times p).
+\end{equation}
+That is why half the angle is stored, and the result is Rodrigues' formula of \deeper{A2.G2}. If you replace $q$ by $-q$, both minus signs cancel: $q$ and $-q$ are the same rotation, and every rotation has two quaternions. The interactive lessons of \citeref{sanderson_eater} show this better than any page.
+
+\textbf{Slerp.} Unit quaternions lie on a sphere. Slerp walks along the great circle from $q_0$ to $q_1$ at constant speed:
+\begin{equation}
+q(s)=\frac{\sin\bigl((1-s)\Omega\bigr)}{\sin\Omega}\,q_0+\frac{\sin(s\,\Omega)}{\sin\Omega}\,q_1,\qquad \cos\Omega=q_0\cdot q_1 .
+\end{equation}
+The number $s$ runs from 0 to 1, and $\Omega$ is the angle between the two on the sphere, half of the turning angle. If $q_0\cdot q_1$ is negative, change the sign of one of them first. In the example of \figref{slerp} the short way is $106^\circ$. With the wrong sign the body turns $254^\circ$ the other way round. For $\Omega$ close to zero, $\sin\Omega$ is almost zero, too. Then take $(1-s)\,q_0+s\,q_1$ and divide the result by its length.
+
+\subsection{What should a network output?}
+Turn a thing once about $z$, evenly. The yaw jumps from $180^\circ$ to $-180^\circ$. The quaternion jumps, too, when we keep $w$ positive to make it unique. (At a half turn $w$ is zero, and we need a second rule, for example: the first number that is not zero is positive.) Two nearly equal orientations get very different numbers. The output of a network changes continuously, so near the jump it must be wrong. It can come close with a very steep piece, but it is never right on both sides at once. \citeref{zhou2019} showed that this is a law: with four or fewer numbers, every description of 3D rotations has a jump somewhere. With five or six it can be avoided.
+
+So let the network output two arrows $a$ and $b$, six free numbers. Nothing forces them to have length 1 or to stand at right angles. The program repairs them with the \term{Gram-Schmidt method} (\figref{six}):
+\begin{equation}
+\cx{r_1}=\frac{a}{\lVert a\rVert},\qquad \ck{r_2}=\frac{b-(r_1\cdot b)\,r_1}{\lVert b-(r_1\cdot b)\,r_1\rVert},\qquad \cz{r_3}=r_1\times r_2 .
+\end{equation}
+
+\fig[.82]{G8_six_numbers.png}{Six numbers become a rotation: make $a$ one unit long, take away from $b$ everything that points along $a$, and find the third arrow with the cross product.}{six}
+
+The method has no jump, as long as $a$ and $b$ do not lie on one line. An alternative is to output all nine numbers and take the closest rotation, formula \eqref{e:A2_1:repair} [\citeref{levinson2020}]. Put the repair into the network, before the loss, so that the gradient flows through it. Many robot policies use the six numbers. The published code of Diffusion Policy [\citeref{chi2023}] does so (December 2026) when the actions are absolute poses; for relative actions it keeps axis and angle [\citeref{diffusion_policy_code}]. More about them is in \see{D2.4}.
+
+\deeptopic{A2.G9}{The Jacobian of any arm, twists and wrenches}
+This section takes the Jacobian from two joints to any arm, and explains how speeds and forces change between frames. For two joints, differentiate the forward kinematics \eqref{e:A2_1:fk} with respect to each angle:
+\begin{equation}
+J=\begin{bmatrix}\ct{-l_1\sin q_1-l_2\sin(q_1{+}q_2)} & \ca{-l_2\sin(q_1{+}q_2)}\\ \ct{l_1\cos q_1+l_2\cos(q_1{+}q_2)} & \ca{l_2\cos(q_1{+}q_2)}\end{bmatrix}
+=\begin{bmatrix}\ct{-0.490}&\ca{-0.290}\\\ct{0.424}&\ca{0.078}\end{bmatrix}.
+\end{equation}
+The determinant is $\det J=l_1l_2\sin q_2=0.085$. The shoulder angle does not appear: turning the whole picture cannot change how well the arm moves. It is zero for $q_2=0^\circ$ (straight) and $180^\circ$ (folded). The inverse answers our question from \see{A2.8}: $\dot q=J^{-1}(0,-0.10)\Tr=(-0.34,\,0.58)$\,rad/s. \citeref{whitney1969} proposed to steer a hand in this way.
+
+\textbf{Any arm: axis times lever.} For six joints there is an easier way than derivatives. Joint $i$ turns about the axis $a_i$ through the point $o_i$. The hand is at $p$, and the lever is $r=p-o_i$ (\figref{lever}). The hand turns with $a_i$, and it moves with $a_i\times r$: at right angles to the axis and to the lever, faster with a longer lever:
+\begin{equation}
+J_i=\begin{bmatrix}\ct{a_i}\\\ca{a_i\times(p-o_i)}\end{bmatrix}.
+\end{equation}
+Axes and points come from the forward kinematics, so $J$ costs almost nothing extra. A sliding joint has the column $(0,a_i)$. A good test: move one joint by a millionth of a radian, compute the hand again, and divide the difference by this angle.
+
+\fig[.43]{G9_axis_and_lever.png}{One column of the Jacobian: the axis $a$ of the joint, the lever $r$ to the hand, and the motion $a\times r$ of the hand.}{lever}
+
+\subsection{Twists and wrenches}
+A \term{twist} is turning speed $\omega$ and speed $v$ together, six numbers. A \term{wrench} is moment $m$ and force $f$. But which point has the speed $v$? The last section used the hand: its Jacobian gives $(\omega,\dot p)$, the speed of the hand point $p$ in the axes of the base. Two other choices are common. The \term{space twist} $\mathcal V_s$ uses the point of the body that is at the origin of the base. The \term{body twist} $\mathcal V_b$ uses the hand, in the axes of the hand. With the pose $T=(R,p)$ of the hand, seen from the base:
+\begin{equation}
+\mathcal V_s=\begin{bmatrix}\omega\\\dot p-\omega\times p\end{bmatrix}=\mathrm{Ad}_T\,\mathcal V_b,\qquad
+\mathcal V_b=\begin{bmatrix}R\Tr\omega\\R\Tr\dot p\end{bmatrix}.
+\end{equation}
+So one arm has three Jacobians, and they must not be mixed. The $6\times6$ matrix $\mathrm{Ad}_T$ is the \term{adjoint} matrix. For any two frames, with the pose $T=(R,t)$ of frame $B$, seen from $A$, it changes the frame of a twist. For a wrench use the transpose, in the other direction:
+\begin{equation}
+\mathcal V_A=\mathrm{Ad}_T\,\mathcal V_B,\qquad \mathcal F_B=\mathrm{Ad}_T\Tr\,\mathcal F_A,\qquad
+\mathrm{Ad}_T=\begin{bmatrix}R&0\\ [t]_\times R&R\end{bmatrix},\qquad \tau=J_A\Tr\mathcal F_A=J_B\Tr\mathcal F_B .
+\end{equation}
+The power stays the same, and so do the torques. An example: a force sensor sits 10\,cm behind the tip of a tool, and something pushes the tip sideways with 10\,N. The sensor feels 10\,N and a moment of 1\,Nm. Mind the order, too: \citeref{lynch2017} write $(\omega,v)$, and many programs write $(v,\omega)$.
+
+\begin{ailink}[If you know neural networks, you know this matrix]
+An arm is like a very small network: one parameter per layer, and the output is a place in the room. The Jacobian is the derivative of the output with respect to the parameters. The force of the hand travels back to the motors through transposed matrices, last layer first, as an error travels back in backpropagation. Inverse kinematics with the small steps $\Delta q=\alpha J\Tr e$, where $e$ is the error of the hand, target minus present place, is training by gradient descent: the gradient of $\tfrac12\lVert e\rVert^2$ is $-J\Tr e$, and we walk against it. (The Gauss-Newton steps of \deeper{A2.G5} use $J^{+}e$, usually another direction.) In a singularity some errors have a zero gradient. If the arm lies straight along $x$ and the target is further out or closer on the same line, $J\Tr e=0$ and the method stands still. If the target is to the side, it moves. Write the two-link arm in PyTorch and let an optimiser find the two angles. Fifteen lines are enough.
+\end{ailink}
+
+\deeptopic{A2.G10}{Singular values, ellipses and damping}
+This section puts numbers on “easy”, “hard” and “stuck”, and shows how a controller stays calm near a singularity. The singular value decomposition of $J$ gives the ellipse directly: the columns of $U$ are its axes, and the \textbf{singular values}\idx{singular value} $\sigma$ are their half lengths, if the joints share the budget $\dot q_1^2+\dot q_2^2\le1$. Manipulability is their product:
+\begin{equation}
+J=U\,\Sigma\,V\Tr,\qquad w=\sqrt{\det(JJ\Tr)}=\sigma_1\sigma_2\cdots\sigma_m .
+\end{equation}
+For our arm $w=l_1l_2\,\lvert\sin q_2\rvert$, which is largest at $q_2=90^\circ$. The \emph{roundest} ellipse comes later, near $135^\circ$, and it is smaller. So the best posture depends on whether you want a large or a round ellipse.
+
+The smallest singular value warns of a singularity. For the four postures of \figref{stuck} it is 0.23 in the ordinary one and zero in the three others. Be careful with units: the six values of a real arm mix metres and radians, so compare them only within one robot and with the same hand point. The three speed rows alone can miss a singularity. In the wrist singularity their singular values are 0.76, 0.51 and 0.25, so the hand point can move everywhere. The three turning rows alone have full rank, too. Only all six rows together show the loss: some mixtures of moving and turning are impossible.
+
+\subsection{Why forces use the transpose}
+Imagine a tiny joint motion $\delta q$. The torques do the work $\tau\Tr\delta q$, and the hand does the work $F\Tr\delta x$ on its surroundings. For the part of the torques that belongs to $F$, both are equal for \emph{every} $\delta q$. This is the \term{principle of virtual work}:
+\begin{equation}
+\tau\Tr\delta q=F\Tr\delta x=F\Tr J\,\delta q\quad\Rightarrow\quad \tau=J\Tr F .
+\end{equation}
+Why only a part of the torques? The weight, the acceleration and the friction of the arm need torques of their own. An arm that swings through empty air needs torque, although $F=0$. The full equation is in \seel{A2_2}. And mind the sign: $F$ is the force that the hand exerts on its surroundings. If the force on the hand is given, $\tau_{\text{hold}}=-J\Tr F_{\text{ext}}$.
+
+If the torques share a budget $T$, with $\tau_1^2+\tau_2^2\le T^2$, the half axes of the force ellipse are $T/\sigma$, in the same directions as those of the speed ellipse. With $T=10$\,Nm and the elbow at $28^\circ$ they are $10/0.739=13.5$\,N and $10/0.0762=131$\,N, the numbers of \tabref{fast}. So the long axis of one is the short axis of the other. In a singularity $\sigma=0$: along this direction the structure carries the force, and the motors feel nothing. A robot that has to feel a gentle push should stay away from such a posture.
+
+\subsection{Damping keeps the joints calm}
+Near a singularity the exact answer divides by a tiny $\sigma$. \textbf{Damped least squares}\idx{damped least squares}\idx{damping} follows the command as well as possible \emph{and} keeps the joint speeds small [\citeref{nakamura1986}; \citeref{wampler1986}]. The number $\lambda^2$ says how much small speeds count:
+\begin{equation}
+\dot q=J\Tr\bigl(JJ\Tr+\ca{\lambda^2}I\bigr)^{-1}v,\qquad \frac{1}{\sigma}\;\longrightarrow\;\frac{\sigma}{\sigma^2+\ca{\lambda^2}} .
+\end{equation}
+Far away from the singularity this changes little. Close to it, the factor goes to zero instead of infinity. In \tabref{damp} our two-link arm (0.40 and 0.30\,m) moves its hand outwards at 10\,cm/s until it is almost straight. The exact answer needs $438^\circ$ per second at the elbow, 0.5\,mm before the edge, and a UR5e joint can do $180^\circ$. At the edge itself no exact answer exists. With damping the elbow never exceeds $53^\circ$ per second. What you give up is speed: 8\,mm before the edge the hand reaches only half of the wanted speed. Good programs switch the damping on only near a singularity. Readers who know statistics will recognise ridge regression. \citeref{buss2009} gives a free and readable introduction.
+
+\begin{tabbox}{The hand moves outwards at 10\,cm/s, with $\lambda=0.05$. Every column halves the distance. Speeds of the elbow in degrees per second.}{damp}{Lrrrrrrrrr}
+\hd{Distance to the edge (mm)} & 128 & 64 & 32 & 16 & 8 & 4 & 2 & 1 & 0.5\\\midrule
+\hd{Exact} & 29 & 40 & 55 & 78 & 110 & 155 & 219 & 310 & 438\\
+\hd{With damping} & 27 & 35 & 43 & 50 & 53 & 49 & 41 & 32 & 24\\
+\hd{Speed of the hand, damped} & 93\% & 88\% & 78\% & 65\% & 48\% & 32\% & 19\% & 10\% & 5\%\\
+\end{tabbox}
+
+\begin{sources}
+\source[Free as a PDF from the authors. Chapters 3 to 6 fit this chapter]{lynch2017}
+\source[A textbook with Python examples]{corke2023}
+\source[Interactive]{sanderson_eater}
+\source{rep103}
+\source{rep105}
+\source{unity_ros}
+\source{px4_notation}
+\source{px4_ros2}
+\source{webots_worldinfo}
+\source{mujoco_doc}
+\source{scipy_rotation}
+\source{scipy_1_14}
+\source{eigen_quaternion}
+\source{tf2_buffer}
+\source{turtlebot3}
+\source{ur5e_data}
+\source{iso9283-1998}
+\source{ur_singularity}
+\source{ur_orientation}
+\source{ur_dh}
+\source{ur_description}
+\source{euler1776}
+\source{shoemake1985}
+\source{jones2000}
+\source{yoshikawa1985}
+\source{griffin2018}
+\source{higham1986}
+\source{lawrence2019}
+\source{sola2018}
+\source{tsai1989}
+\source{opencv_handeye}
+\source{denavit1955}
+\source{brockett1984}
+\source{hollerbach1996}
+\source{elias2025}
+\source{beeson2015}
+\source{moveit_kinematics}
+\source{mink}
+\source{zhou2019}
+\source{levinson2020}
+\source{chi2023}
+\source{diffusion_policy_code}
+\source{whitney1969}
+\source{nakamura1986}
+\source{wampler1986}
+\source{buss2009}
+\source[Models of the UR5e, the Panda and the Shadow Hand in the pictures]{menagerie}
+\end{sources}

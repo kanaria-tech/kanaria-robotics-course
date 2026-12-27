@@ -1,0 +1,915 @@
+% Chapter for lecture E2 (single deck)
+\lecture{E2}{}{Who goes first?}{People and robots: distance, traffic, talking, steering together, helping, and asking}{E2}
+A narrow corridor in a library. From one side comes a cart that brings books back to the shelves, from the other side a student. One of them has to step aside. Who, to which side, and how do they agree on it? Two people solve this problem in a second and without a word, but most of us could not write down the rules. A robot has to get them from somewhere.
+
+This chapter follows the library cart through one day. In the morning it meets a single student, after the lectures six people at once. At noon somebody points at a shelf and says “that red one, please”. In the afternoon the cart stands in front of a threshold at a door and needs help from a person two floors away, and later its arm hands a book to a visitor. In the evening somebody asks: “Did you like it?” Everybody says yes. Is it true?
+
+\answersbox{
+\ans{E2.1}{How close is too close, and how does a robot show what it wants?}
+\ans{E2.2}{How does a robot move and work among people?}
+\ans{E2.3}{How do we talk to it, and when should it ask back?}
+\ans{E2.4}{Who steers, the person or the robot?}
+\ans{E2.5}{What changes when the robot touches us?}
+\ans{E2.6}{How do you find out what people really think?}}
+
+One question holds the six topics together: how does a robot behave so that people feel well beside it and understand it? Whether the robot can hurt somebody is another question, and it comes first. It is the subject of \seel{E3}. A cart can be safe and still be a nuisance. \figref{twocarts} shows both cases. In the upper corridor the cart passes five people without touching anybody, but the gap is 20\,cm to the first one and only 12\,cm to some of the others. In the lower corridor the same cart keeps at least half a metre, and it arrives 0.7 seconds later. Would you call the upper cart safe? Would you like to stand there? These are two questions, and this chapter is about the second one. One run without a contact, with invented people, is no answer to the first.
+
+\fig[.72]{opening_two_corridors.png}{The same cart and the same people, 19 seconds after the start, seen from above. Above, the cart avoids collisions and ignores discomfort. Below, it also counts how unpleasant it is for the people. Grey circles: 60\,cm around each person. Orange: the way of the cart. The people are small programs in our own simulation.}{twocarts}
+
+The library, the cart and its visitors are invented. Where we use results about real people, the text says how many took part, where, and when. Most of these studies are small and come from one country, so read them as hints and not as laws. You need no earlier chapter except for the links in violet. It helps to know the idea of a map of cost (\see{C4.4}) and Bayes' rule (\see{C3.2}).
+
+% ------------------------------------------------------------------
+\topic{E2.1}{Distance, readable motion, trust}
+
+\subsection{How close is too close?}
+Stand up and walk slowly towards a classmate. At some point one of you wants to stop. The anthropologist Edward Hall described this feeling in 1966 with four zones around a person (\figref{zones}) [\citeref{hall1966}]. The innermost zone is for people who are very close to us, the next one for friends, then come colleagues and strangers, and last the distance of a speech. The space in which other people disturb us is called \term{personal space}.
+
+\fig[.66]{topic1_four_zones.png}{Four zones around a person after Hall, seen from above. The person looks to the right.}{zones}
+
+It is tempting to take his numbers and write them into a program. But Hall watched and interviewed middle-class adults, mainly in the north-east of the United States. A later study asked 8,943 people in 42 countries, 391 of them in Türkiye, to mark a comfortable distance on a drawing with two figures. On average they chose 135\,cm for a stranger, 92\,cm for a person whom they know and 32\,cm for somebody close, and the countries differed clearly [\citeref{sorokowska2017}]. In Prague 40 people walked up to a small robot that stood on a table, and they stopped at 48\,cm on average, some much earlier and some much later [\citeref{lehmann2020}].
+
+So which number is right for a robot, 135 or 48? The two do not contradict each other. One was measured with a pencil and is about people, the other one with feet and is about a small machine on a table. A distance is only useful together with the question who took part, where, and how it was measured. For our cart we therefore choose 80\,cm as a value to start with, and we make it a \emph{setting} that people can change. This is a distance for comfort. The distance that protects people from an injury comes from a risk assessment (\see{E3.1}), and no visitor and no menu makes it smaller.
+
+\begin{tryit}
+Let a friend walk slowly towards you until you say “stop”. Count the floor tiles. Repeat it from the side and from behind, and then with somebody whom you hardly know. How many different distances do you get? And why do we accept strangers much closer in a full lift?
+\end{tryit}
+
+\subsection{The space is an egg}
+A person who walks needs more room in front than behind. A surprise from the front is a collision, and at a normal walking speed of about 1.4\,m/s [\citeref{bohannon2011}] the next two metres are used up in one and a half seconds. So planners often use a shape like an egg with the thick end in the direction of walking. The faster the person walks, the longer the egg.
+
+For the planner this egg is a map of cost: expensive in the middle, cheap at the edge. The robot does not see the egg. It must calculate it from the position, the direction and the speed of the person, so it needs a good tracker first (\see{C3.8}). If the tracker gets the direction wrong, the egg points backwards, and the robot drives through the part where the person will be in a moment. How such a shape is written as a formula, and how a program can learn it from recordings, is in \deeper{E2.G1}.
+
+\subsection{Can you see where it is going?}
+Distance is one half of good manners. The other half is to show early what you want. In \figref{legible} the cart starts below and drives to shelf B. On the left it takes the shortest way. This is efficient, but for a long time it could also be going to shelf A. On the right it turns a little too far to the right at the beginning. Its way is 3\% longer, and a person who watches it knows the goal earlier. When 30\% of the way is done, our computed observer is 69\% sure on the left and 87\% on the right.
+
+\fig[.60]{topic1_two_ways.png}{Both carts drive to shelf B, and 30\% of the way is done. The bar shows how sure a computed observer is. Our own calculation; no person was asked.}{legible}
+
+Movement that shows its goal early is called \textbf{legible}\idx{legible motion}: easy to read. We use it all the time. A person who wants to pass you on the left goes to the left early, long before it is necessary. The word comes from handwriting. A letter may have a small loop too many if this makes clear which letter it is.
+
+Does it help real people? In a study from 2015, 18 people worked together with a robot arm that moved in three different ways [\citeref{dragan2015}]. With the legible movement they needed 33\% less time until they knew where the arm was going than with the movement that people expect, and 12 of the 18 liked it best. But the whole task did not become clearly faster. Report both halves of such a result. The first half says that the goal was understood earlier. The second half says that the study could not show a gain for the whole task. How the observer calculates, and how a robot finds the most readable way, is in \deeper{E2.G2}.
+
+\subsection{What a robot can say without a word}
+Movement is a message that costs almost nothing, but it only reaches people who look. A robot has more channels (\tabref{channels}), and each of them has people who miss it.
+
+\begin{tabbox}{Four channels of the library cart. The last column is the reason why one channel is not enough.}{channels}{P{24mm}P{40mm}P{34mm}L}
+\hd{Channel} & \hd{Example on the cart} & \hd{Good for} & \hd{Who misses it}\\\midrule
+Movement & goes to its side early, becomes slower & everybody who can see it or feel it & somebody who looks away\\
+Light on the floor & an arrow shows the next 3 metres & round corners, in noisy rooms & blind people; everybody in the sun\\
+Sound & a soft tone before it starts & people who look elsewhere & deaf people; everybody in noise\\
+Words & “I am turning left.” & rare or unusual things & people who speak another language\\
+\end{tabbox}
+
+Two rules follow. First, use at least two channels for every important message. Secondly, take the signal from the plan. If one program draws the arrow on the floor and another one turns the wheels, the arrow will be wrong one day. The planner knows earlier than the wheels that the cart will turn. So the arrow should show what the planner has decided, and a new plan must change both.
+
+\subsection{Trust should fit the robot}
+Is more trust always better? With too little trust people do not use a robot that works. With too much trust they stop watching a robot that sometimes fails. Lee and See describe the aim in the middle, a trust that fits what the machine can do [\citeref{lee2004}]. It is called \term{calibrated trust}, like a scale that shows the right weight. “More trust” is therefore a bad goal for a designer. “The right trust for this task” is a good one: show what the robot can do, show how sure it is, and say it when something went wrong.
+
+It also matters \emph{when} a robot fails. Take a small model in which a counter keeps the trust. Every good ride adds one point, and one failure counts like five good rides:
+\begin{equation}
+\text{trust}=\frac{\ck{\text{good}}+1}{\ck{\text{good}}+5\cdot\ca{\text{bad}}+2}
+\end{equation}
+Two robots fail exactly once in 30 rides (\figref{trust}). The first one fails in ride 2. Its trust falls to $(1+1)/(1+5+2)=25\%$, and it takes until ride 24 to reach 80\% again. The second one fails in ride 20. It falls to 77\% only, because 19 good rides stand against the failure. After 30 rides both have 83\%. But who still rides with the first robot in week two? The rule is invented, and whether people count like this must be asked in a study. The advice that follows from it is cheap in any case: let a new robot begin in an easy place, and show the sure things first.
+
+\fig[.64]{topic1_trust.pdf}{Trust after each ride in our small model. In both stories 29 of 30 rides are good. An early failure costs more rides than a late one.}{trust}
+
+\begin{careful}[Follow me to the exit]
+In a study in the United States a robot guided people to a meeting room. Then smoke filled the corridor, and an alarm sounded. Nobody had told the people that this would happen. The marked exit was the way they had come in. The robot stood in the corridor and pointed to another doorway, and all 26 people went there, 13 of them although they had seen the same robot make a mistake a few minutes before [\citeref{robinette2016}]. As soon as their choice was clear, somebody stopped them and explained that the alarm belonged to the study. Behind the doorway lay a storage room. Almost all were students in one building, so be careful with large conclusions. It is still a warning: people may follow a robot even after they saw it fail. A robot that guides people must say when it does not know the way. (An ethics committee had approved the study, and it was done under the guidance of a fire marshal. Never play a false alarm with a class: somebody can get hurt.)
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{E2.2}{Moving and working among people}
+
+At ten to eleven the lectures are over, and the corridor is full. There are no traffic lights, and still most people arrive without a collision. The cart has to join in.
+
+\subsection{Politeness takes time. How much?}
+A planner compares many possible ways and takes the cheapest one. For a robot among people the cost has two parts, like a scale with two sides:
+\begin{equation}
+\text{cost of a way}=\underbrace{\text{lost time}}_{\ca{\text{of the robot}}}+\;\ct{\text{POLITE}}\cdot\underbrace{\text{discomfort}}_{\cs{\text{of the people}}}
+\end{equation}
+On one side lies the time that the robot loses with a detour. On the other side lies how unpleasant the way is for the people, added up over all people and over the whole way. This second part is called \term{discomfort}. One number decides how heavy it is. In our exercise it is called \code{POLITE}. With 0 the discomfort does not count, and people are boxes that must not be touched. With a huge value the robot does nothing that could disturb somebody, and that includes its work. The number is a decision about values, written into a program. So the library should choose it, not the programmer alone.
+
+This scale is simplified. The planner of the exercise has a few more small costs, for changing the lane, for leaving the middle of the corridor, and for passing on the side that people do not expect. And it throws away every way that comes closer than about 10\,cm. So even with \code{POLITE = 0} the cart has a few habits.
+
+How large is the discomfort at one moment? Our exercise uses a short function with two parts that are multiplied:
+
+\begin{lstlisting}
+PERSONAL_SPACE = 0.8                                 # in metres
+
+def discomfort(gap, ahead, left, speed):
+    room = PERSONAL_SPACE * (1.3 if ahead > 0 else 1.0)  # 30% more in front
+    closeness = max(0, 1 - gap / room)                   # 1: touch, 0: outside
+    return closeness * (0.5 + speed)
+\end{lstlisting}
+
+The first part is closeness: 1 when the cart touches the person, and 0 outside the personal space, here 0.8\,m, or 1.04\,m in front of the person. The second part is the speed: a fast cart is worse than a slow one at the same distance. The speed is in metres per second. \figref{discomfort} shows three cases, with the values 0.80, 0.55 and 0.30. Compare the first two: here half the speed takes away about a third. Now compare the first and the last: double the distance takes away more than half.
+
+\fig[.60]{topic2_discomfort.png}{Three moments with the same person. Orange cloud: closeness alone. The numbers come from the function of our exercise, and we chose this function.}{discomfort}
+
+\begin{example}[Worked example: one moment]
+The cart is in front of a person, the gap is 40\,cm, and it drives at 0.5\,m/s. The space in front is $0.8\cdot1.3=1.04$\,m. The closeness is $1-0.40/1.04=0.62$. The speed part is $0.5+0.5=1$. So the discomfort is 0.62. If distance and speed stayed like this for two seconds, the cart would collect $2\cdot0.615=1.23$.
+\end{example}
+
+\subsection{Four runs with POLITE}
+Now the cart drives through a corridor of 28 metres and meets five people: one comes towards it, one reads at the shelf, two talk with each other, and one walks slowly ahead. Without people it needs about 28 seconds. We run the program four times, with \code{POLITE} = 0, 1 and 10, and with 10 again and one more ability: the cart may ask “Excuse me, may I pass?” when it is blocked. Before you look at \figref{lanes}, write down a guess for each: how does the cart drive, and how long does it need?
+
+\fig[.68]{topic2_four_corridors.png}{The same corridor and the same five people with four settings. The orange line is the way of the cart, the points for comfort go from 0 to 10. We invented the points for the exercise.}{lanes}
+
+With 0 the cart is fast and rude. It leaves only 12 to 20\,cm in three of the four situations. With 1 it needs 0.7 seconds longer, and the points nearly double, from 4.3 to 8.3. With 10 many people expect a cart that is slower still. Instead it stops in front of the two people who talk, because every way past them costs more than waiting, and there it waits for ever. In the last run it has the same high value, but it asks. The two make room, and it arrives after 34.8 seconds.
+
+Two things are worth remembering. A little politeness is cheap, and too much of it stops the work. And the way out was not a better planner. It was the help of the people, and the cart had to ask for it.
+
+\subsection{Drive to where the person will not be}
+In \figref{predict} a person crosses the corridor. The upper cart avoids the place where the person is \emph{now}. The person walks on, the cart follows with its curve, and the two nearly meet: the smallest gap is 17\,cm. The lower cart continues the movement of the person in its head, “same direction, same speed”, and drives behind the place where the person will be. Its smallest gap is 50\,cm. The polite way is also the faster one here, 8.7 instead of 10.2 seconds.
+
+\fig[.62]{topic2_now_and_later.png}{A cart and a person who crosses the corridor. Above, the cart plans with the present place of the person. Below, it plans with the places where the person will probably be (violet circles).}{predict}
+
+This simple guess is called \term{constant velocity}:
+\begin{equation}
+\mathbf p(t+\Delta t)=\mathbf p(t)+\mathbf v\,\Delta t
+\end{equation}
+with the position $\mathbf p$ and the velocity $\mathbf v$ of the person. For the next seconds it is hard to beat. In a comparison from 2020 it was better than several neural networks on two well-known collections of recorded walking people [\citeref{scholler2020}].
+
+How long may the cart believe it? Suppose that the person walks at 1.4\,m/s and that the robot sees the direction with an error of 10 degrees. After 1 second the guess is 24\,cm wrong, after 2 seconds 49\,cm, and after 4 seconds almost 1 metre. And people turn. In the simulation of \see{C3.8} they walk from goal to goal, and after 2 seconds half of the guesses were more than 93\,cm wrong. So a robot plans with a guess that grows wider, and it makes a new plan several times per second. The guess makes the way pleasant. It protects nobody, because a child can turn round within one step. Another way is to look for forbidden speeds instead of forbidden places; \deeper{E2.G3} shows it.
+
+\begin{tryit}
+Two people cross a free room at right angles, slowly. One of them plays the robot and avoids only the place where the other one is at this moment. Then repeat it, and the robot looks two steps ahead. In which round do you have to stop?
+\end{tryit}
+
+\subsection{“After you!” “No, after you!”}
+You know this dance. Both step to the left, both step to the right. It happens when two agents follow the same rule at the same moment. Each one reacts to the other, and neither shows what comes next. In software two programs that react to each other for ever without progress are said to be in a \term{livelock}.
+
+The dance ends when both know the usual side, when one of them moves early and stays there, or when one waits. For a robot the second way is the most useful one, because it works without any agreement. It also explains why a decision that comes too late is a bad decision, even if it is a good one. We will see this in the exercise.
+
+\subsection{The robot that never moves again}
+A careful planner thinks: “In 2 seconds each person can be anywhere inside a circle.” The circles grow with time. In \figref{freeze} (above) it checks 41 straight lanes through a group of people. After 1 second all are free, after 2 seconds two are left, and after 2.1 seconds there is none. So the planner says stop. Standing still does not help either. The circles reach the cart that waits in the middle after 2.9 seconds. After 3.8 seconds they cover all 41 lanes at the place where it stands, so by this logic it would not be safe anywhere. Trautman and Krause described this in 2010 as the \term{freezing robot problem} [\citeref{trautman2010}].
+
+\fig[.62]{topic2_freezing.png}{Above, each person could be anywhere inside a growing circle, and at last no straight lane is free (our own calculation, at one constant speed). Below, people make a little room, and the cart passes (a drawing of the idea).}{freeze}
+
+The calculation is correct. The assumption behind it is not. It treats people as if they did not see the robot. In a full market you do not wait for a free lane. You walk slowly in a clear direction, and the others step half a step aside. A planner can count on this and plan its own way together with the small steps of the people [\citeref{trautman2015}]. In practice there are three simple ways out: show the way by driving slowly in one clear direction, ask, or try later. At 10:50 the corridor is full, at 11:05 it is empty, and books can wait.
+
+But not everybody can step aside: a person with crutches, somebody who does not see the robot, a child. So a robot may \emph{hope} for room, and it must stop in time when nobody makes any. This is the job of a separate, tested safety function (\see{E3.1}). A planner with its guesses about people is no such function, and a low speed alone protects nobody.
+
+\subsection{The way of the robot changes the way of the person}
+In \figref{react} the same computed person meets three carts. All three pass with a gap of 36 to 42\,cm, so a measurement of the gap calls them equal. They are not. The first cart keeps its line, and the person does all the work and goes 93\,cm to the side. The second one moves aside early, and they share the work, 40\,cm for the person. The third one changes its mind. The person turns three times, for a moment comes no step forward, and loses 1.3 seconds.
+
+\fig[.66]{topic2_people_react.png}{One person and three carts, our own model. Violet: the way of the person. Orange: the way of the cart. The gap is nearly the same, the work of the person is not.}{react}
+
+This has a consequence for machine learning. “How people walk” is not a fixed fact that you record once. It depends on the robot beside them. Recordings of people who met one robot need not fit the next robot, and a model that was perfect on old recordings can be wrong on the first day. How a planner can take the answer of the person into its plan, and which limits it then needs, is in \deeper{E2.G4}.
+
+\subsection{Six situations that no map contains}
+Positions are not enough. For each picture in \figref{situations} think for a moment: what should the cart do, how does it \emph{recognise} the situation, and which mistake is worse here, too shy or too bold?
+
+\fig[.68]{topic2_six_situations.png}{Six situations, seen from above. The robot has to understand what the people are doing.}{situations}
+
+\begin{tabbox}{Possible answers. Others are possible too, if you can give a reason.}{answers}{P{30mm}P{58mm}L}
+\hd{Situation} & \hd{What the cart does} & \hd{How it can recognise it}\\\midrule
+1\enspace a queue & goes to the end, or around it & people in a line, all face one way\\
+2\enspace a blind corner & slower, away from the corner, a soft tone & the map shows what it cannot see\\
+3\enspace two people talk & goes around them & they stand and face each other\\
+4\enspace a narrow door & waits at the side & too narrow for both\\
+5\enspace a white cane & stops, says who it is and where it stands & camera; hard, few examples\\
+6\enspace somebody runs & stops early and stands still & speed of the person\\
+\end{tabbox}
+
+The fifth row needs a word. A white cane tells the cart that its light and its arrow may not be seen. The cart must not take the cane for an obstacle that can be pushed away, and it must not drive around the person in silence. It says where it is, and it leaves the choice of the way to the person.
+
+Such understanding is still weak. Large models that connect pictures and words are being tried for it. In a test from 2025 with scenes from real robot drives the best one was behind a simple program with rules [\citeref{munje2025}] (state: December 2026).
+
+\subsection{What is a good social robot?}
+Moving among people so that they feel well is called \term{social navigation}. How do you measure it? \tabref{measures} has three columns, and they can disagree. A cart with \code{POLITE = 10} keeps the largest gaps, and it never arrives. A cart with \code{POLITE = 0} arrives first, and somebody has to step aside for it. A computer can count the first two columns. For the third one you have to ask people. Topic \see{E2.6} shows how, and \deeper{E2.G5} lists the usual measures and what each of them hides.
+
+\begin{tabbox}{Three kinds of measurement for a robot among people.}{measures}{P{40mm}P{46mm}L}
+\hd{The work} & \hd{People, seen from outside} & \hd{People, asked}\\\midrule
+Does it arrive? & How close, how fast near people? & How did it feel?\\
+How long does it take? & Who had to step aside? & Did you understand what it wanted?\\
+How often does it need help? & Who had to stop? & Would you use it again?\\
+\end{tabbox}
+
+\subsection{Two pairs of hands at one table}
+Now the cart stands still, and its arm sorts books on a table. A visitor reaches in from the other side. The arm watches the distance to the hand. When the hand comes close, the arm becomes slower. Very close, it stops and waits. When the hand leaves, it speeds up again, softly. Working beside each other needs the same good manners as walking: keep distance, be readable, let the person go first. Better still, plan the work so that both seldom need the same corner at the same time. These manners do not protect the hand. A camera can miss a hand, and a program can hang. What protects people at a real arm comes from a risk assessment and from standards (\see{E3.1}), and it works separately from the program that sorts the books. So nobody tries this scene with a hand and a real arm.
+
+Then a book goes from hand to hand. This moment is called a \term{handover}. When may the robot open its gripper? After a fixed time, the book falls if the person is late. When a camera sees the hand, it may also fall, because seeing is not holding. Two people solve it with their fingers. The one who gives feels how much weight is left, and lets go step by step while the other one takes over [\citeref{strabala2013}].
+
+\begin{example}[Worked example: let go when you feel that the other one holds it]
+A book of 0.9\,kg pulls down with $0.9\cdot9.81=8.8$ newtons. A sensor in the wrist of the robot shows 8.8\,N while the robot carries the book alone. The person takes hold and lifts: 6\,N are left, then 3\,N, then almost nothing. The grip follows this number. It is always strong enough for the weight that is left, and it opens when almost nothing is left. The number alone is not enough. It also falls when the book lies on a table or slips out of the gripper. So the robot checks with its camera that a hand is there. All this is manners and no protection. Try it with a friend and a light book. A real robot may hand things to people only if arm and gripper were made and assessed for it, after tests without people. Nobody puts fingers between its jaws, and it hands over nothing hot, sharp or heavy.
+\end{example}
+
+% ------------------------------------------------------------------
+\topic{E2.3}{Speech, gestures, language}
+
+“That red one, please” is a sound, then a text, then a wish, then a place in a shelf. Speech needs no training and no hands. But few other ways to use a machine raise such high expectations. This topic asks what a \emph{robot} adds to the problem: distance, its own noise, a finger that points, and a wish that ends in a movement.
+
+\subsection{How many words were wrong?}
+A program turns speech into text. To test one, count three kinds of mistakes: a word is missing, wrong, or extra. Divide by the number of words that were said. The result is the \term{word error rate}. In \tabref{wer} a visitor said eight words, and three mistakes happened:
+\begin{equation}
+\text{word error rate}=\frac{\ca{\text{missing}}+\ca{\text{wrong}}+\ca{\text{extra}}}{\text{words that were said}}=\frac{1+1+1}{8}=37.5\%
+\end{equation}
+
+\begin{tabbox}{One sentence, three kinds of mistakes.}{wer}{lccccccccc}
+\hd{said} & please & bring & the & red & book & to & my & -- & office\\
+\hd{understood} & please & bring & -- & red & cook & to & my & own & office\\
+\hd{mistake} & & & \ca{missing} & & \ca{wrong} & & & \ca{extra} &\\
+\end{tabbox}
+
+Which of the three matters? The missing “the” and the extra “own” are harmless. The “cook” sends the cart to the shelf with the books about kitchens. The rate counts all three the same.
+
+It also depends on the speaker. In a study from the United States (2020) five commercial programs made 35\% errors for Black and 19\% for white speakers [\citeref{koenecke2020}]. The programs had one average rate, and it told neither group what to expect. So ask of every rate: measured with whom, in which language, in which room? How a computer finds the smallest number of mistakes, and why Turkish needs a second number, is in \deeper{E2.G6}.
+
+\subsection{Count right actions as well as right words}
+A wish goes through a chain. Suppose that the cart hears in 98\% of the cases that somebody speaks, turns the speech into the right words in 95\%, finds what is meant in 92\%, finds the book in 96\% and brings it in 95\%. Every step looks good. If the steps fail independently of each other, the whole chain works in
+\begin{equation}
+0.98\cdot0.95\cdot0.92\cdot0.96\cdot0.95=78\%
+\end{equation}
+of the cases, so about one request in five goes wrong. The numbers are examples, and you should measure your own. Report two rates: how many words were right, and how often the robot did the right thing. The second one is what people notice.
+
+\subsection{The robot cannot hear you from the kitchen}
+Your phone is 30 centimetres from your mouth, a robot often three metres. Each time the distance doubles, a voice loses 6 decibels, because the sound spreads over a larger area. The noise in the room stays the same: other people, and the fan of the robot itself. In the example of \figref{hearing} (left) a voice has 60\,dB at 1 metre, and a noisy library café has 55\,dB. Beyond 1.8 metres the noise is louder than the voice.
+
+\fig[.94]{topic3_hearing_and_asking.pdf}{Left: a voice becomes weaker with the distance, the noise does not (own calculation with example values, without echo). Right: the average loss of guessing and of asking. The lines cross at 92\%.}{hearing}
+
+People solve this without thinking. They come closer, or they speak louder. A robot can drive closer, use several microphones, or offer a button. Coming from 4 metres to 1 metre wins 12\,dB, more than eight microphones win in a simple model (\deeper{E2.G7}). And it can stop its fan and its wheels while somebody talks.
+
+\subsection{When is it my turn?}
+A person says: “Please bring the \ldots\ red book to my office.” In the middle is a pause of 0.65 seconds. A robot that answers after 0.4 seconds of silence interrupts. A robot that waits 2 seconds leaves people wondering whether it heard them.
+
+People are much faster than both. In a study with ten languages, answers to yes-or-no questions came 0.2 seconds after the question on average [\citeref{stivers2009}]. The languages differed, from almost no gap to half a second, but in none of them did people wait for a long silence first. We hear the end of the sentence coming and prepare the answer while the other person is still speaking.
+
+Machines are getting closer. A maker of voice services measured about 1.1 seconds until the first sound of the voice model GPT-Live-1 in a phone app in July 2026 [\citeref{agora2026}]. In September 2026 its maker stated 0.8 seconds for the version that programmers can use [\citeref{openai2026gptliveapi}]. The first number comes from a company that sells such services, the second one from the maker itself, so read both as statements with an interest behind them. By the time you read this they will be old.
+
+Whatever the number is, a robot can make the silence short by answering in three steps. \emph{At once} a light goes on, and it turns a little towards the person: “I heard you.” This needs no understanding. \emph{After about a second} it repeats what it understood: “The red book. One moment.” Now a mistake can still be caught: “The blue book?” “No!” \emph{Then} it starts to move, and its arrow points to the shelf.
+
+\subsection{Two weak hints make a strong one}
+An arm that points is not a laser pointer. If its direction is wrong by 8 degrees, it misses by $3\,\text{m}\cdot\tan8^\circ=42$\,cm at a distance of 3 metres, and that is a dozen books. “The red one” does not help enough either, because there are three red ones (\figref{point}). Neither the finger nor the words can decide it alone.
+
+\fig[.62]{topic3_finger_and_words.png}{“That red one, please.” The finger fits several books, the words fit three. Multiplied, they leave one book. Our own example with invented numbers.}{point}
+
+Give every book a number for each hint: how well does it fit the finger, and how well does it fit the words? Then multiply the two numbers of each book, and scale the results so that they add up to 100\%:
+\begin{equation}
+P(\ck{\text{book}}\mid\cs{\text{finger}},\ct{\text{words}})\;\propto\;\cs{P(\text{finger}\mid\text{book})}\cdot\ct{P(\text{words}\mid\text{book})}
+\end{equation}
+The sign $\propto$ means “the same up to a common factor”, and the scaling at the end takes care of this factor. The finger alone gives the best book 47\%, the words alone give it 31\%, and both together 93\%. You know this rule from \see{C3.2}. It is Bayes, with two sensors. For book 3 the product is $0.471\cdot0.31=0.146$, the sum over all seven books is 0.156, and $0.146/0.156=93\%$.
+
+The rule has two conditions. Before the hints every book was equally probable. If one book is wanted much more often than the others, multiply by a third number, the prior. And for a given book the finger and the words make their mistakes independently. A person who is confused about the shelf may point wrong \emph{and} speak wrong, and then 93\% is too much.
+
+\subsection{Ask, or guess?}
+Bringing the wrong book costs 60 seconds: the way, the shelf, the way back. A question costs 5 seconds. Should the robot ask? If it is sure to a probability $p$, a guess goes wrong with the probability $1-p$, so a guess costs $(1-p)\cdot60$ seconds on average. Ask if this is more than the question costs:
+\begin{equation}
+(1-p)\cdot\ca{C_{\text{wrong}}}>\cs{C_{\text{ask}}}\qquad\text{here}\qquad p<1-\frac{5\,\text{s}}{60\,\text{s}}=92\%
+\end{equation}
+With 93\% a guess costs about 4 seconds on average, less than a question. Guess. With 60\% it costs 24 seconds. Ask. The right part of \figref{hearing} shows both. The worse the mistake, the higher the border. If a mistake cost 500 seconds, the robot would ask up to 99\%. The calculation is a simple one: it assumes that the answer to the question is always right. And not every mistake can be counted in seconds. A robot that brings medicine needs a rule that people decide, and not this formula.
+
+Between acting and asking there is a third way, which people use all the time: say it while you do it. “I am bringing the red one on the left.” The other person can stop it with one word. And if a question is necessary, make it a good one. “I did not understand. Please repeat.” makes people say the same words again, louder. “A red book. This one, or this one?” shows what was understood, and a word, a finger or a nod is enough as an answer.
+
+\begin{ailink}
+A language model gives a probability for each of its answers, but this number is often too high or too low. So how sure is “80\% sure”? In a project from 2023 a language model writes possible next steps of a robot as a multiple-choice question. A threshold that was found with solved examples removes the improbable answers. If more than one is left, the robot asks a person [\citeref{ren2023}]. The method is called \term{conformal prediction}, and \deeper{E2.G8} calculates an example with 19 requests.
+\end{ailink}
+
+\subsection{A voice makes promises}
+If a machine says “I am sorry”, people expect that somebody feels sorry. A cart can say instead: “That was the wrong book. I am bringing the other one.” If it has eyes, people expect that it sees where the eyes look, so let the eyes follow the camera or leave them out. If it can talk about everything, people expect that it can also \emph{do} everything. The cart can talk about cooking, and it carries books. A good first sentence says what the machine is and what it can do: “I am the book cart. I can bring books on this floor.” In the European Union people must also be told that they are talking to an AI system, unless it is obvious [\citeref{eu2024-1689}].
+
+\subsection{Three visitors, one cart}
+A visitor uses a wheelchair. Where does the cart wait, and how high is the book that it hands over? A visitor is deaf. How does this visitor notice a cart from behind, or its question? A visitor does not speak. How does this visitor order a book, say no, and stop the cart? Take a sheet of paper and redesign three things: the order, the meeting in the corridor, and the handover. The cart has to change, and not the visitor.
+
+Such questions come up in the street. In Pittsburgh in 2019 a student who uses a wheelchair reported that a delivery robot was waiting on the ramp that leads off the street. The university paused the test of the robots [\citeref{wolfe2019}]. The company first apologised. After it had watched the video of the robot, it described the event differently, and the student did not agree [\citeref{pittnews2019}]. The design question remains. Many people can walk around a robot on a ramp. For others the ramp is the only way off the street.
+
+\begin{tabbox}{More than one way to every function. A visitor chooses the way.}{abilities}{P{24mm}P{38mm}P{36mm}L}
+\hd{Function} & \hd{Uses a wheelchair} & \hd{Is deaf} & \hd{Does not speak}\\\midrule
+Order & low screen, own phone & text on the screen, own phone & pictures, pointing, own phone\\
+Meet in the corridor & ramps and doors stay free & cart waits until it is seen & as for everybody\\
+Say no, or ask it to stop & low button, raised hand & button, raised hand & button, card, raised hand\\
+Take the book & from the gripper, from a tray & light and text say “ready” & take it or leave it\\
+\end{tabbox}
+
+\tabref{abilities} shows a possible answer. A raised hand, a word and a card are wishes, and a program can miss them. So they replace no protection: a separate safety function must stop the cart in time whether somebody asks for it or not (\see{E3.1}). The pattern in it is simple: the same cart offers several ways, and the visitor chooses. Design that starts from what a person \emph{can} do, and lets the machine adapt, is called \term{ability-based design} [\citeref{wobbrock2011}]. Others gain from it too: a tourist who does not speak the language, somebody with a child on one arm, everybody in a noisy hall. A table like ours is only a beginning. We filled it at a desk, and it has gaps. Two visitors who use a wheelchair do not have the same arms, and not every deaf visitor likes to read long texts. A cart from behind stays a problem, because an arrow on the floor only helps a person who looks down. Plan the real one together with people who need it, from the first drawing on; a study from 2024 describes how this works with people with mobility disabilities and robot developers at one table [\citeref{han2024}].
+
+% ------------------------------------------------------------------
+\topic{E2.4}{Steering together}
+
+At 14:20 the cart stands in front of a threshold at a door, and its planner finds no way across. A helper takes over, two floors away. Who is steering now?
+
+\subsection{Who does what?}
+“Autonomous” is not yes or no. Between a hand and a robot there are steps, and a much used list has ten of them [\citeref{parasuraman2000}]. Five are enough for us (\tabref{steps}). The step belongs to a task, and not to a robot. One cart can drive alone (step 5) and still ask before it enters an office (step 3). The step may also change during the work, and this change is a dangerous moment: a person who watched for forty quiet minutes needs time to understand what is going on.
+
+\begin{tabbox}{Our own five steps from hand to robot.}{steps}{P{70mm}L}
+\hd{Step} & \hd{Example}\\\midrule
+1\enspace The person steers, the robot obeys & a toy car with a remote control\\
+2\enspace The robot corrects small mistakes & keeps the tray level, stops before the wall\\
+3\enspace Both steer & the person says where, the robot finds the way through the door\\
+4\enspace The robot works, the person watches and can stop it & one helper for several carts\\
+5\enspace The robot works alone and calls when it is stuck & the library cart at night\\
+\end{tabbox}
+
+\subsection{Mix two wishes}
+Step 3 is the most interesting one. An electric wheelchair drives through a door that is a little wider than the chair. In our simulation we disturb the signal of the stick strongly, as a tremor of the hand or a rough floor can do. The computer has a proposal of its own, “towards the middle of the door”, and it mixes both:
+\begin{equation}
+\ca{u}=(1-\ct{\alpha})\,\cs{u_{\text{person}}}+\ct{\alpha}\,u_{\text{computer}}
+\end{equation}
+Here $u$ is the command that goes to the wheels, and $\alpha$ is the share of the computer, between 0 and 1. A person and a computer that steer the same machine at the same time have \term{shared control}. Without help 8 of the 10 runs in \figref{door} end at the frame. With a share of 60\% it is 2 of 10.
+
+\fig[.66]{topic4_door.png}{Ten runs through a door, own simulation with an invented, strongly disturbed signal. Above, the stick alone. Below, 60\% of the command comes from the computer. The orange crosses mark the hits.}{door}
+
+Is more help always better? With 400 runs per value, 80\% help is enough to miss the frame every time (\figref{share}, left). But now a pillar stands behind the door. The person sees it and steers around it. The computer does not know the pillar. In a second simulation 37\% of the chairs that came through the door without help touched the pillar. With 40\% help it was 78\%, and with 60\% every one, against the will of the person who sits in it. The chart counts the door. It does not count what the person wanted. So the amount of help should depend on how sure the computer is, about the wish of the person and about the world.
+
+\fig[.94]{topic4_help_and_helper.pdf}{Left: runs that hit the door frame, for different shares of the computer (400 runs per bar). Right: how many carts are working on average if one helper looks after them. The dashed line is the limit of 80/20 = 4. Our own simulation and calculation.}{share}
+
+\begin{tryit}
+Hold one pen together with a friend and draw a way around a coin. One of you wants to pass on the left, the other one on the right. The average of two good ways leads straight over the coin. Mixing works when both agree on the goal and only the hand is unsteady.
+\end{tryit}
+
+\subsection{What does the person want?}
+So the robot must first find out the goal. A person moves a gripper with a small stick. Three things lie on the table: a cup, a book, a phone. At first all three are possible, and the robot does not help. Each movement of the stick fits one goal better than the others, and the probabilities change. In our simulation the robot is 90\% sure after 2.8 of 5.3 seconds. The surer it is, the more it helps. To conclude from what a person does which goal the person has is called \term{intent inference}. It is the mathematics of readable motion from \see{E2.1}, seen from the other side. There the person read the robot, here the robot reads the person. \deeper{E2.G9} calculates it.
+
+The robot will sometimes guess wrong. Four rules keep the person in charge. If stick and help disagree for longer than a moment, the help fades out. The list of goals has one more line, “something else”, and if nothing fits, the robot does not help. The person can see or feel when the robot corrects. And a switch turns the help off, and it stays off.
+
+There is also a trap for the programmer, the echo. The robot guesses “phone”, pushes to the phone, sees the gripper go there, and counts its own help as new evidence. So guess from the stick, and never from the movement that the robot made itself.
+
+\subsection{Steering through a slow line}
+If the helper is far away, the camera picture and the command both need time. The simulated helper in \figref{delay} steers a cart at 1.2\,m/s. Without delay the cart stays on the road. With 0.3 seconds it swings a little. With 0.6 seconds the same steering makes it swing more and more, and it is off the road for 55\% of the time. The helper corrects a mistake that is already over, and the new command arrives when it is wrong again. In \see{B2.3} an arm that pressed on steel had the same problem: a loop can stand a strong reaction or a long delay, but not both.
+
+\fig[.60]{topic4_delay.png}{The same simple helper with three delays, own simulation at 1.2\,m/s. Between 0.3 and 0.6 seconds easy becomes impossible.}{delay}
+
+What helps? Move a little, then wait and look at the new picture; operators did this already in an experiment from 1965 [\citeref{ferrell1965}]. Show a drawn cart in the picture where the real one will be in a moment. Best of all, send goals instead of movements. “Drive to the end of this shelf” is still right one second later. “Left, now!” is not. So keep the fast decisions in the robot and the slow ones with the person, the division of work that you know from \see{C6.1}. And decide what the robot does when the line breaks completely. Our cart stops, blinks, and waits. One thing never goes through the line: the protection of the people beside the cart. The helper sees an old picture, and the command to stop may come late or not at all. So the safety function is on the cart and needs neither the helper nor the line.
+
+\subsection{One helper, many robots}
+Remote help is useful when one person can look after many robots. How many? A cart works alone for 80 seconds on average. Then it is stuck, and a person needs 20 seconds to help. The first guess is $80/20+1=5$ carts. This number is called \term{fan-out} [\citeref{olsen2003}].
+
+But the calls do not come in turn. Sometimes two carts call at once, and one of them waits. With 5 carts 3.2 are working on average, and with 10 carts it is 4.0 (\figref{share}, right). More robots hardly help any more, because the person is busy nearly all the time. At one moment all five can work, but the average never gets above $80/20=4$ working carts, whatever you buy. A better robot helps more than another robot: if it works alone for twice as long, the limit doubles. \deeper{E2.G10} adds the waiting line to the formula.
+
+Sometimes a machine can also speak to the hand. A stick with a small motor can push back when the cart comes too close to a wall. What such a wall is good for, and why it starts to kick if the computer is too slow, is in \deeper{E2.G11}.
+
+% ------------------------------------------------------------------
+\topic{E2.5}{Robots that touch us}
+
+Some robots cannot keep a distance, because touching is their work. This topic is short. It collects what everybody needs who builds such a machine. The machines themselves, surgical robots, exoskeletons and prostheses, are the subject of \seel{E7}.
+
+\subsection{Three jobs close to the body}
+The first job is to \emph{do it instead}. An arm on a wheelchair brings a glass to the mouth. It does its job well if the person decides what happens, and when. The second job is to \emph{train}. A device moves a hand after a stroke. It does its job well if the person needs less help every week. The third job is to \emph{support a specialist}. A surgeon works with small instruments that a machine holds. It does its job well if the patient gains, and if it is clear who decides.
+
+The motors can be the same. The goals are different. A training robot that does all the work has failed, and an arm that feeds a person has done exactly what it should.
+
+\subsection{Before a robot touches somebody}
+Think of a good nurse. Four steps come before and during every touch. \emph{Say and show}: “I am going to touch your left arm”, in words, light or text. \emph{Wait for a yes}: a word, a nod, a button; no answer means no. \emph{Slowly, in view}: the person sees the hand coming, and it is soft and gives way. \emph{Stop at any time}: when the person presses a button, says a word, or draws back.
+
+What a touch is for changes how it feels. In a study in the United States a robot wiped the forearm of 56 people. They liked the same movement better when they understood it as cleaning than as comforting [\citeref{chen2011touch}]. So say why, and do not pretend.
+
+\begin{careful}
+These steps are manners. They are no safety design, and nobody tries them with a real arm and a program of their own, not even slowly and softly: a low speed or a small force alone protects nobody. How strong a contact may be depends on the part of the body, on the shape of the tool, on how long it lasts and on the person. It comes from a risk assessment for each use (\see{E3.1}). The standards for robots in industry are not made for patients or for feeding.
+\end{careful}
+
+\subsection{Seven motions, one small stick}
+An arm on a wheelchair can move its hand in 6 ways, along three directions and around three axes. The gripper makes 7. A stick has 2 directions. So the person must switch between modes: first the hand to the left and forward, then up, then turn, then grip. Seven motions divided by two gives 4 modes, because 3 are not enough (\figref{arm}).
+
+\fig[.62]{topic5_arm_on_a_wheelchair.png}{An arm on a wheelchair and the seven motions of its hand. A stick with two directions can only move two of them at a time.}{arm}
+
+In a study with 6 people without disabilities, switching took 17\% of the time [\citeref{herlant2016}]. Then the arm switched its modes by itself. The tasks were not clearly faster. But the 13 participants of this part liked it better, after a surprise at the first switch. Both results are true. Switching costs attention, and a clock does not see attention. “Faster” and “liked” are two measurements, so choose before the study what counts as success, and measure the task \emph{and} the experience. All participants were people without disabilities. For the people who use such an arm every day the question must be asked again.
+
+\subsection{Help that makes itself unnecessary}
+A person trains an arm movement, and a robot helps. If the robot always gives the same help, the movement looks perfect from the first day, and the person learns little. If the robot helps only as much as needed, and a little less every day, the movement is worse at first, and after 40 days the person does it almost alone (\figref{training}). This is called \term{assist as needed}. The picture comes from a small model with one simple rule, who works more learns more, and it was not measured with people. You know the idea from training wheels on a bicycle, and from teachers who give a hint instead of the solution.
+
+\fig[.62]{topic5_training.png}{Forty days of training in our own model with a simple rule of learning. Above, the help stays the same. Below, it becomes smaller every day.}{training}
+
+\subsection{Three questions before you build}
+\emph{Who asked for it?} What does the person want to do, and in which way? Have you asked, or guessed? \emph{And if it fails?} The arm holds a hot cup, and the power goes off. What happens in this second? \emph{Who keeps it going?} Who charges it, repairs it and explains it, and what will it do in three years? “Nothing about us without us” is a sentence from the disability rights movement [\citeref{un2004nothing}]. People who will use the machine belong in the team from the first day.
+
+% ------------------------------------------------------------------
+\topic{E2.6}{Your own small user study}
+
+Many project reports end with the sentence “The users found it very good.” Often the users were friends of the team, and they were asked by the person who had built the robot. How do you ask so that the answer is worth something?
+
+\subsection{From an opinion to a question}
+“Our cart is friendly.” There is no way to find out whether this is wrong, so it says very little. A study begins with a sentence that \emph{could} turn out to be wrong. It answers four questions (\tabref{fourq}). Write all four down before the first person comes. Afterwards everybody finds a story that fits.
+
+\begin{tabbox}{Four questions before a study, answered for our cart.}{fourq}{P{36mm}L}
+\hd{Question} & \hd{Our answer}\\\midrule
+Who? & Twelve visitors of our library\\
+What do we change? & One thing only: the arrow on the floor appears 8 metres before the person, or 2 metres\\
+What do we measure? & The answer to “I knew where the cart was going”, from 1 (no) to 7 (yes)\\
+What do we expect? & Higher answers with the early arrow. If they are not higher, we were wrong\\
+\end{tabbox}
+
+The thing that you change on purpose is called the \term{condition}. Here it has two values, early and late. All the rest stays the same: the corridor, the speed, the time of day, the words of the person who explains the study. If you know machine learning, you know this as an ablation study, in which one part is changed and everything else is kept.
+
+\subsection{Two groups, or everybody tries both?}
+In a study with two groups, group 1 sees the early arrow and group 2 the late one. This plan is called \textbf{between}\idx{between-subjects design}. Each person is fresh, but people are different, so you need many of them. In the other plan each person sees both arrows, and we compare each person with the same person. This is called \textbf{within}\idx{within-subjects design}. It needs far fewer people, but the second time is never like the first.
+
+Take two groups when the first version spoils the second one: surprises, learning, alarms. Nobody is surprised twice by the same fire alarm. Take everybody for both when people can judge the versions one after the other. Our arrow is such a case.
+
+Now think about the order. If the early arrow always comes second, a better answer may only mean “now I know this cart”. So chance decides the order. In our study a coin says for each person which arrow comes first. With four versions A to D a small table helps:
+\begin{center}\sffamily\footnotesize
+\begin{tabular}{lcccc}
+ & \hd{1st} & \hd{2nd} & \hd{3rd} & \hd{4th}\\\midrule
+person 1 & \ca{A} & \cs{B} & \ct{D} & C\\
+person 2 & \cs{B} & C & \ca{A} & \ct{D}\\
+person 3 & C & \ct{D} & \cs{B} & \ca{A}\\
+person 4 & \ct{D} & \ca{A} & C & \cs{B}\\
+\end{tabular}
+\end{center}
+Each version stands once in every place, and each one follows every other one exactly once. Check it: which letters follow A? Person 5 starts again with row 1, and a lot decides who gets which row. The recipe for other numbers is in \deeper{E2.G12}.
+
+\subsection{What do you write down?}
+There are three kinds of data. What people \emph{do}: seconds, centimetres, steps to the side. A camera or a laser can count them, but they do not say why. What people \emph{answer}: a number from 1 to 7. It shows the feeling, but people are polite. What people \emph{say}: one open question at the end, “What surprised you?”, written down word by word. It gives the best ideas and no statistics. Use at least two of the three. They can disagree, and then you learn the most.
+
+Do not push. “Did you like our clear arrow?” asks for a yes. And collect as little as possible. A name or a video that you do not have cannot be lost.
+
+You do not have to invent all questions yourself. For “how easy is it to use?” there is the \term{System Usability Scale}, SUS, with ten sentences from 1996 [\citeref{brooke1996}]. People answer from 1 to 5. Five sentences are positive, five are negative, and they take turns. The points are
+\begin{equation}
+\text{SUS}=2.5\cdot\Bigl(\sum_{\text{positive}}(\text{answer}-1)+\sum_{\text{negative}}(5-\text{answer})\Bigr)
+\end{equation}
+so the result lies between 0 and 100. This is not a percentage. The answers 4 2 5 1 4 2 4 2 5 2 give $2.5\cdot(17+16)=82.5$ for one person, and a study takes the mean of all people. Is this good? Over many tested products the average is about 68 [\citeref{lewissauro2018}]. Why do the sentences take turns? Somebody who ticks “I agree” everywhere without reading gets 50 points, and not 100.
+
+\subsection{How many people do you need?}
+Suppose that the early arrow really helps. Will your study notice it? That depends on the size of the difference and on the number of people. The chance that a study finds a difference that really exists is called its \textbf{power}\idx{statistical power}. \figref{power} shows it for differences that are usually called large, medium and small [\citeref{cohen1992}]. A large difference needs 15 people for a chance of 80\%, a medium one 34, and a small one 199. With 12 people you find a medium difference only in one study out of three. Large, medium and small mean 0.8, 0.5 and 0.2 times the usual spread of the differences. The numbers belong to a paired t test, two-sided, at 5\%.
+
+\fig[.64]{topic6_how_many_people.pdf}{How often does a study find a difference that is really there? Everybody tries both versions, two-sided test at 5\%. Own calculation. The thin line marks 80\%.}{power}
+
+Think about the number before you invite people. And change something that matters, not the colour of a button. The same question decides how many test runs a robot needs (\see{B2.G25}).
+
+\subsection{Twelve people, two arrows}
+Our study is done, with invented answers. In \figref{pairs} each line is one person, with the answer for the late arrow on the left and for the early one on the right. Eight people gave a higher number for the early arrow, three the same, one a lower one. On average the early arrow is 0.92 points better. It looks good. But some lines go up by luck. Somebody was in a good mood, or the sun was shining. Could the whole result be luck?
+
+\fig[.60]{topic6_twelve_people.png}{The answers of twelve people (invented). The number in a circle says how many people gave this answer.}{pairs}
+
+Suppose that the arrow makes no difference. Then for each person it is luck which of the two answers is the higher one. So we play luck. We toss a coin for each person and swap the two answers if it shows heads. Then we calculate the mean difference again, and we do this thousands of times. In the program a swap is a change of sign:
+
+\begin{lstlisting}
+import random
+
+diff = [1, 2, 0, 1, 2, 1, 0, 1, 2, 0, 2, -1]      # early minus late arrow
+real = sum(diff)
+count = 0
+for i in range(10000):
+    luck = sum(d * random.choice([-1, 1]) for d in diff)
+    count += abs(luck) >= abs(real)               # as far from zero as ours
+print(count / 10000)                              # about 0.023
+\end{lstlisting}
+
+Most means lie near 0 (\figref{coins}). With only 12 coins one can even calculate all $2^{12}=4{,}096$ cases: 96 of them are as far from 0 as ours, and this is 2.3\%. Luck can do it, but it rarely does. The method is called a \term{permutation test}, and the share is the famous \term{p-value}.
+
+The coins have a condition. Without an effect a plus and a minus must be equally probable for each person, and people must not influence each other. In our study a coin decided for each person which arrow came first, and this makes the condition true. The calculation follows the plan. Another good plan is to draw lots so that exactly six people start with each arrow. Then only the $\binom{12}{6}=924$ ways with six and six are possible, and only these may be tried. The answer then depends on who started with which arrow. For our differences it lies between 0.6\% and 3.9\%, and 0.023 would be the wrong number to report.
+
+\fig[.62]{topic6_coins.png}{The mean difference when luck decides, own calculation with the invented answers. Orange: as far from 0 as our result of 0.92 points.}{coins}
+
+What do the 2.3\% say? You may say: “If the arrow made no difference, a result as far from 0 as ours would come in 2.3\% of all cases.” You may not say: “The arrow helps with a probability of 97.7\%.” That is a different question, and this test does not answer it. You may also not say that the effect is large, because its size is another number, 0.92 points. And you may not say that it is true for all people. They were twelve visitors of one library. A good sentence for a report contains all of this: “Twelve visitors rated the early arrow 0.92 points higher on average (scale 1 to 7, $p=0.023$). Eight rated it higher, three the same, one lower.” Better still is an interval, and \deeper{E2.G13} calculates it.
+
+\subsection{“Not significant” does not mean “no difference”}
+It is a custom to call a result \textbf{significant}\idx{statistical significance} when $p$ is below 5\%. If your study finds nothing, there may be no difference, or only a small one, or the study missed it by chance. The smaller the study, the more often this happens. With 12 people 65\% of the studies miss a medium difference, with 34 people 19\%, and with 64 people 2\%. So say which differences your study could have found.
+
+Here is an example from 2020. A robot arm helps with eating. Ten people with mobility impairments compared versions in which the robot did more or fewer steps alone. The authors found no statistically significant difference between these versions [\citeref{bhattacharjee2020}], and they did not write that the versions are equal. With ten people a medium difference would show up in fewer than one study out of three (29\% by our calculation).
+
+\begin{careful}[Before you invite anybody]
+\emph{Ethics committee.} Ask your university before the study. A questionnaire can already need approval [\citeref{tubitak_ethics}]. Plan several weeks. \emph{Consent}\idx{consent}. One page in plain words says what happens, how long it takes and what is recorded. Everybody may stop at any time, without a reason. A student whom you will grade cannot say no freely, so ask others. \emph{Data.} Name, face, voice and the way through a building are personal data, protected by law in Türkiye (KVKK) and in the European Union (GDPR) [\citeref{kvkk6698}; \citeref{eu2016-679}]. \emph{Safety.} First comes a risk assessment for this robot, this room and these people (\see{E3.1}), made or checked by somebody who may do this at your university. From it come the distances, the speed, and a separate, tested safety function that stops the robot in time. A person with an emergency stop comes in addition and replaces nothing of this. If you cannot do all that, show people a film or a simulation instead. This is an overview and no legal advice.
+\end{careful}
+
+\subsection{Four ways to fool yourself}
+\emph{Many questions.} Ask 20 questions about two versions that do not differ at all. At a limit of 5\% the chance that at least one of them looks “significant” is $1-0.95^{20}=64\%$, if the questions are independent. Choose one main question before. \emph{Stop when it looks good.} Whoever tests after every person and stops at the first good result turns 5\% false alarms into 23\% in our simulation. Fix the number of people before. \emph{Friends.} They are kind, and they know what you hope for. Let somebody else ask, and compare two versions. \emph{New is exciting.} The first ten minutes with a robot are special. Ask again after a week.
+
+And always ask who was \emph{not} asked. Twelve students who all see, hear and walk do not speak for all visitors of a library. \deeper{E2.G14} has four questions that help you to judge any study with people, also your own.
+
+\begin{keyidea}
+A robot among people should be early and clear, ask when a mistake is expensive, and let the person be stronger. Whether it succeeds is something that only the people can tell you.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{after you}{E2_after_you}
+\textbf{Guess first,} because the first run starts by itself as soon as the world is open. As delivered the cart plans without discomfort (\code{POLITE = 0}). It has four meetings: somebody comes towards it, somebody reads at the shelf, two people talk, and somebody walks slowly ahead of it. Each meeting starts with 10 points for comfort and loses some when the cart comes close or drives past fast, and when somebody has to step aside. Which one gets the fewest points, and why? Write it down.
+
+The library cart brings books through a corridor of 28 metres and meets five people: one comes towards it, one reads at the shelf, two talk, and one walks slowly ahead (\figref{exercise}). Orange dots show the way that it plans (no dots: it wants to stop), and a yellow ring appears around a person when the cart comes closer than 60\,cm. The brake in this program is a rule for the simulation and no protective device, so the program is not for a real cart among people (\see{E3.1}). After about 30 seconds a table shows points for comfort and the time. You decide how polite the cart is. The values stand at the top of a short file: \code{POLITE} (how much discomfort counts), \code{ANNOUNCE} (how many metres ahead the cart plans with a person), \code{SIDE} (pass better on the right or on the left), \code{EXCUSE_ME} (a blocked cart may ask), and at last the function \code{discomfort()}.
+
+When the world runs, a control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, and every finished run becomes a line in a table. Under \textbf{Your own values} you can change all numbers yourself. Cover the right side of \tabref{exp} until you have your own results.
+
+\fig[.80]{exercise.png}{The exercise in Webots, both carts after 24 seconds. Left, the cart without politeness is already past the two people who talk. Right, a cart with the value 10 stood in front of them, has asked for room, and they step aside.}{exercise}
+
+\begin{figure}[!ht]\centering
+\begin{minipage}[t]{.45\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_first.png}\end{minipage}\hspace{6mm}\begin{minipage}[t]{.45\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_run.png}\end{minipage}
+\caption{Two parts of the control panel. Left: the first experiment is open, with one possible guess. Right: the first seconds of a run, with the corridor from above and the distance to the nearest person. Below the line at 0.6\,m the cart loses points for closeness. A second limit has no line: more than 0.5\,m/s within 1\,m of a person also costs points.}\label{f:E2:panel}\end{figure}
+
+\begin{tabbox}{Predict first, then run. The people follow fixed rules, so you should get the same values. Comfort goes from 0 to 10.}{exp}{P{47mm}P{38mm}L}
+\hd{Set this} & \hd{Question} & \hd{What we measured}\\\midrule
+1\enspace nothing\newline(\codet{POLITE = 0}) & Which of the four meetings gets the fewest points? & comfort 4.3, 29.4\,s. The first one, 3.0 points: the person has to step aside\\
+2\enspace \codet{POLITE = 1}, then 3, then 10 & What does politeness cost? & 8.3, 30.1\,s; 8.3, 31.3\,s; 6.5, never arrives\\
+3\enspace \codet{POLITE = 10}, \codet{EXCUSE\_ME = True} & Who solves the problem now? & 8.2, 34.8\,s. People make room\\
+4\enspace \codet{POLITE = 1}, \codet{ANNOUNCE = 8}, then 5, then 2 & What does a late decision cost the first person? & first person: 8.0, then 7.0, then 4.9 points\\
+5\enspace \codet{POLITE = 1}, \codet{ANNOUNCE = 4}, \codet{SIDE} right, then left. Then left with \codet{ANNOUNCE = 8} & What will the first person do? & 8.1, 30.5\,s; 6.4, 31.6\,s; 7.1, 30.3\,s. First person: 7.0, then 0.3, then 5.3\\
+6\enspace your own \codet{discomfort()} & Do the points agree with what you see? & our own function, \codet{POLITE = 2}: 8.8, 30.9\,s (the given function: 8.3, 30.6\,s)\\
+\end{tabbox}
+
+We measured these values in Webots R2027a. (The number \codet{ANNOUNCE} says from which distance on a person counts. The cart makes about five plans per second, so its first plan with the person comes a little later: at 3.8 metres for the value 4.) The points have a limit that makes jumps. In the third run of row 5 the cart passes the last person at full speed with a gap of 99\,cm, 1\,cm less than the limit, and this alone lowers the comfort from 7.6 to 7.1. In the control panel each button sets all values. If you change the program instead, set \codet{EXCUSE\_ME} back to \codet{False} after row 3, and \codet{ANNOUNCE} and \codet{SIDE} back to 8 and “right” after row 5. The fifth row teaches the most. The first person keeps right by habit. If the cart plans with this person only from 4 metres on and goes to the left, both choose the same side of the corridor. For almost 1.5 seconds the person comes no step forward and only moves sideways, and gives 0.3 points instead of 7.0. If we change the habit in the program, right and left change places. So the habit is the reason here. In the third run the cart plans with the person from 8 metres on, and stays on the left. The first person gives 5.3 points now, much more than 0.3 and still less than on the usual side. This time the habit is not the reason: the reader at the shelf stands on the left, too, and the cart keeps away from both. Without the reader the first person gives 8.0. An early decision helps, and one result can have more than one reason.
+
+In the fourth row the time hardly changes, from 30.1 to 29.6 seconds. The late decision is even a little faster. What it costs is only visible if somebody counts the comfort of the others. Politeness is cheap when it comes early and is easy to read. It becomes expensive when it is exaggerated.
+
+The points for comfort are our invention, and the people are programs. If you do not agree with the points, change them. If you want to know whether real visitors agree with them, plan a study as in \see{E2.6}. Nothing is collected and nothing is graded.
+
+\begin{takehome}
+\home{E2.1}{Keep a distance at which people feel well, and show early where you are going. Trust should fit what the robot can do.}
+\home{E2.2}{People react to the robot. Plan with their reaction. A separate safety function must stop it even if nobody reacts.}
+\home{E2.3}{Ask when a guess costs more on average than a question. Give every function more than one way.}
+\home{E2.4}{When two steer, the person must be able to win.}
+\home{E2.5}{Protection first (\seel{E3}). Then manners: say it, wait for a yes, go slowly, stop at any time.}
+\home{E2.6}{One question, one change, enough people. Approval, consent and risk assessment before you start.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The person looks at the cart. Gap 40\,cm, personal space 80\,cm (30\% more in front), speed 0.5\,m/s. How large is the discomfort?}{The space in front is $0.8\cdot1.3=1.04$\,m, and $(1-0.40/1.04)\cdot(0.5+0.5)=0.62$.}
+\question{A person walks at 1.4\,m/s. The robot thinks that the direction is 10 degrees different. How far off is its guess after 2 seconds?}{The person walks $1.4\cdot2=2.8$\,m. The two end points are $2\cdot2.8\cdot\sin5^\circ=0.49$\,m apart, about half a metre.}
+\question{A cart with \codet{POLITE = 10} stands still in front of two people. What went wrong, and what can the cart do?}{Every way past them costs more than waiting. It can ask, take another way, or come later. Somebody should also look at the value of \codet{POLITE}.}
+\question{Why is it a problem to train a new robot only with recordings of people who met another robot?}{People react to the robot beside them. A new robot moves differently, so people do too, and the recordings do not show it.}
+\question{Said: “bring the green book to me”. Understood: “bring green cook to me”. How large is the word error rate?}{One word is missing (the), one is wrong (cook): 2 of 6, 33\%.}
+\question{A mistake costs 40 seconds, a question 4 seconds. Up to which probability does the robot ask?}{At the border $(1-p)\cdot40=4$, so $p=90\%$. Below 90\% it asks.}
+\question{A cart works alone for 120 seconds, then a person needs 30 seconds. What is the first guess for the number of carts per person, and why is it too good?}{$120/30+1=5$. The calls come at random times, so some carts wait. On average fewer than $120/30=4$ are working.}
+\question{A visitor does not speak. Name two ways to say “stop” to the cart.}{For example a raised hand, a large button, a card, or the visitor's own phone. Two different ones, because each can fail. And since all of them can fail, a separate safety function must stop the cart without them.}
+\question{You compare two fire alarms. Does everybody hear both, or do you take two groups?}{Two groups. The first alarm would spoil the second one, because the surprise is gone.}
+\question{Your study with 12 people finds no significant difference. What may you write?}{“We found no significant difference.” Add how much the study could see: with 12 people the chance to find a medium difference is only 35\%, and a large one is missed in 29\% of such studies. Give the interval. “There is no difference” is not allowed.}
+\question{You test 14 independent questions at 5\%, without any effect. How probable is a false alarm?}{$1-0.95^{14}=51\%$. If the questions ask nearly the same, it is less.}
+\question{Name two things that must be done before the first person comes.}{For example the risk assessment, the approval of the ethics committee, a page for the consent, a written question with the expected result.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E2.G1}{Comfort as a cost on the map}
+This section turns the egg of \see{E2.1} into a term of a planner, and shows how its numbers can be learned.
+
+Many planners put a bell (an \emph{asymmetric Gaussian}) around each person. Let $x$ be the distance ahead of the person and $y$ the distance to the side, both in metres:
+\begin{equation}
+\ct{c}(\cs{x},\cs{y})=\exp\!\left(-\frac12\left[\left(\frac{\cs{x}}{\sigma_x}\right)^{2}+\left(\frac{\cs{y}}{\sigma_{\text{side}}}\right)^{2}\right]\right),\qquad
+\sigma_x=\begin{cases}\sigma_{\text{front}}(v)&x\ge0\\ \sigma_{\text{back}}&x<0\end{cases}
+\end{equation}
+The widths $\sigma$ say how far the cost reaches. Shapes of this family were used for a robot in corridors by Kirby [\citeref{kirby2010}]. For our drawing we chose $\sigma_{\text{front}}=(0.9+v)/\sqrt{3.2}$ metres with the walking speed $v$ in m/s, which gives 0.50\,m for a standing person, 0.89\,m at 0.7\,m/s and 1.29\,m at 1.4\,m/s, with $\sigma_{\text{side}}=0.36$\,m and $\sigma_{\text{back}}=0.28$\,m (\figref{bell}, left).
+
+\fig[.94]{G1_G2_bell_and_observer.pdf}{Left: the cost on a line through the person, behind and in front. Right: how sure the observer of \deeper{E2.G2} is about shelf B, for the two ways of \figref{legible}. Own calculation.}{bell}
+
+The planner adds up the cost along its way. This sum is an integral over \emph{time}. So a cart that rushes past people collects less closeness than a slow one, and without a factor for the speed the planner learns to rush. That is why the function of our exercise contains the speed. Does the factor $0.5+v$ help enough? On one way past a standing person the sum is $(0.5+v)/v$ times the closeness along the way: 2 at 0.5\,m/s and 1.5 at 1\,m/s. So the quick pass is still 25\% cheaper. With $v^2$ instead, an idea for experiment 6, it is the more expensive one. Our function also uses a straight line instead of a bell, $1-\text{gap}/\text{space}$. The line really ends, so a person who is far away costs nothing. A bell never becomes zero.
+
+\subsection{Learning the cost from ways that people take}
+Planning means: the cost is known, find the way. \textbf{Inverse reinforcement learning}\idx{inverse reinforcement learning} turns the question round: many ways are known, find the cost for which these ways are good. Let $f(\xi)$ be a list of features of a way $\xi$, for example its length, the closeness to others and the closeness to walls, and let the cost be $\theta^{\mathsf T}f(\xi)$ with unknown weights $\theta$. The usual assumption is that people take cheap ways often and expensive ones rarely:
+\begin{equation}
+P(\xi\mid\theta)=\frac{e^{-\theta^{\mathsf T}f(\xi)}}{\sum_{\xi'}e^{-\theta^{\mathsf T}f(\xi')}}
+\end{equation}
+Among all distributions with the same average features this is the one with the largest entropy, so it adds no other assumption. The gradient of the log-likelihood is the average of the features that the model expects minus the average of the recorded ones, and the learning stops when both agree. Ziebart and colleagues used it to predict where people in a room will walk [\citeref{ziebart2009}]. A second family of models describes people by forces, an attraction to the goal and a repulsion from others [\citeref{helbing1995}].
+
+Such data have limits. They show people beside people, and beside your robot they may walk differently (\see{E2.G4}). The weights describe an average, and one weight for all means too close for some and too shy for others. And they contain only those who were there. A corridor with a step at the entrance has no recordings of people in wheelchairs, and the learned cost knows nothing about them. So keep a lower limit for the distance that is not learned, and above it a setting for comfort that people can change.
+
+\deeptopic{E2.G2}{Legible movement, calculated}
+This section calculates how early a movement tells its goal, and what the most readable movement would be.
+
+The observer assumes that the cart does not waste much effort. So each goal is judged by the detour that it would mean:
+\begin{equation}\label{e:E2:observer}
+P(\ct{g}\mid\cs{\text{path so far}})\;\propto\;e^{-\Delta_g/s}\,P(\ct{g}),\qquad
+\Delta_g=\underbrace{L_{\text{so far}}}_{\text{way so far}}+\underbrace{d(x,g)}_{\text{still to go}}-\underbrace{d(x_0,g)}_{\text{direct way}}
+\end{equation}
+Here $x_0$ is the start, $x$ the present place, and $s$ says how strictly the observer judges; we take 22\,cm. Dragan and colleagues derive this form from the same assumption as in the last section, cheap ways are probable [\citeref{dragan2013}].
+
+\begin{example}[Worked example: 30\% of the way]
+On the readable way the detour is 53.0\,cm if the goal is shelf A and 11.8\,cm if it is B. With equal chances at the start, $P(A)/P(B)=e^{-(53.0-11.8)/22}=0.154$, so $P(B)=1/(1+0.154)=87\%$. On the shortest way the detours are 17.5\,cm and 0, so $P(A)/P(B)=e^{-17.5/22}=0.451$ and $P(B)=69\%$. The observer passes 90\% after 36\% of the readable way and after 57\% of the shortest one (\figref{bell}, right).
+\end{example}
+
+The most readable way makes this probability large early, and pays for length (Dragan and Srinivasa, “Generating legible motion” [\citeref{dragan2013legible}]):
+\begin{equation}
+\xi^{*}=\arg\max_{\xi}\;\frac{\int P(\ct{g}\mid\cs{\xi_{0\to t}})\,f(t)\,dt}{\int f(t)\,dt}-\lambda\,L(\xi)
+\end{equation}
+The weight $f(t)$ is large at the beginning, because early information is worth more, and $\lambda$ is what a metre of detour costs. Without the last term a larger bend is always a little better for our observer, even when the way is three times as long, and real people would be confused long before. Our own way has one free number for the bend, and the program tried 65 values. The weight $f$ falls in a straight line from 1.6 to 0.4, and a way that is 1\% longer costs 0.009. The best way is 3.2\% longer than the direct one. Other weights give another way.
+
+The method has limits. With many goals close together a bend away from A points to C. Seen from the side a bend can disappear, so calculate with the eyes of the person. And several observers see several different movements. In these cases a sign that all can see, for example an arrow on the floor, does more than any bend.
+
+\deeptopic{E2.G3}{Velocity obstacles}
+This section plans directly in the space of speeds, and shows how two robots can share the work of avoiding each other.
+
+Let $\mathbf p$ be the position of the person seen from the robot, $\mathbf v$ and $\mathbf v_{\text{person}}$ the two velocities, and $r$ the sum of both radii with a margin. All velocities of the robot that bring the two closer than $r$ within the time $\tau$ form the \term{velocity obstacle} [\citeref{fiorini1998}]:
+\begin{equation}
+\ca{VO}=\{\,\cs{\mathbf v}\;:\;\lVert\mathbf p-(\cs{\mathbf v}-\mathbf v_{\text{person}})\,t\rVert\le r\ \text{ for some } t\in[0,\tau]\,\}
+\end{equation}
+Without the limit $\tau$ this is a cone with its tip at $\mathbf v=\mathbf v_{\text{person}}$. The same set can be drawn with the \emph{relative} velocity $\mathbf w=\mathbf v-\mathbf v_{\text{person}}$. Then it is only moved, and its tip lies at 0. The robot takes the free velocity that is closest to its wish, and repeats this many times per second. In \figref{vo} it looks 4 seconds ahead. The two bodies need 53\,cm, and the margin is 32\,cm, so $r$ is 85\,cm, and the two pass with a gap of 32\,cm. The simulated cart can change its speed at once. A real planner only tries speeds that the motors can reach in the next moment. The method uses the movement of the person, needs no grid, and is fast.
+
+\fig[.60]{G3_forbidden_speeds.png}{Above, the cart and a person who comes towards it. Below, the same moment as a map of speeds: forward and sideways. A cart that keeps a red speed comes closer than 32\,cm to the person within 4 seconds. White circle: the wish, forward and back to the middle line. Orange point: the free speed closest to it. Own simulation.}{vo}
+
+Its weakness is the assumption that the person keeps the speed. If both use it, both leave the red area at the same time, both see that the wish is free again, and both return: the dance of \see{E2.2}. In a \emph{reciprocal} velocity obstacle each robot assumes that the other one does half of the work [\citeref{vandenberg2008}]. ORCA makes this exact [\citeref{vandenberg2011}]. It works with the forbidden relative velocities, $VO_{\text{rel}}=\{\mathbf w:\lVert\mathbf p-\mathbf w\,t\rVert<r\text{ for some }t\in(0,\tau]\}$. Let $\mathbf u$ lead from the present relative velocity $\mathbf v_{\text{robot}}-\mathbf v_{\text{other}}$ to the nearest point on the border of $VO_{\text{rel}}$, and let $\mathbf n$ be the unit vector that stands at right angles to the border in this point and points outwards. On a collision course $\mathbf u$ is the smallest change that avoids the collision, and each robot takes half of it:
+\begin{equation}
+\Bigl(\cs{\mathbf v}-\bigl(\mathbf v_{\text{robot}}+\tfrac12\,\mathbf u\bigr)\Bigr)\cdot\mathbf n\;\ge\;0
+\end{equation}
+Check it on one line. The other robot is 2\,m ahead, $r=1$\,m, $\tau=2$\,s, so a relative speed above $(2-1)/2=0.5$\,m/s is forbidden. We drive at 1.8\,m/s, the other one at 1\,m/s in the same direction. The relative speed is 0.8\,m/s and $u=-0.3$\,m/s: we become 0.15\,m/s slower, and the other one 0.15\,m/s faster. (Whoever compares our own 1.8 with the limit of 0.5 gets $-1.3$, and that is wrong.) The equation is a half-plane of allowed velocities, one for each neighbour. The best velocity in the common part is a small linear program, so thousands of simulated agents run on one computer.
+
+What is guaranteed? No collision within $\tau$, if \emph{everybody} uses the rule, knows all positions, sizes and velocities exactly, can take the new velocity at once and keeps it, and if the half-planes have a common part that the robot can drive. In a dense crowd the common part can be empty. Then ORCA takes the velocity that breaks the rules least, and for this velocity there is no guarantee any more. And people do not run ORCA. Some take all of the correction, some none. The $\tfrac12$ is a guess about them, and the next section asks what happens when the guess is wrong.
+
+\deeptopic{E2.G4}{The robot changes the person}
+This section puts the answer of the person into the plan of the robot, first with one number, then as a game, and it ends with the limits that such a robot needs.
+
+\subsection{How much room will the person make?}
+Two bodies want a distance $d$ between their middles when they pass, in our simulation 95\,cm: 53\,cm for the bodies and 42\,cm of air. The robot believes that the person does the share $c$ of the work, so it moves aside by $(1-c)\,d$. In reality the person does the share $r$. The result is
+\begin{equation}
+\text{distance}=(1-\ct{c})\,d+\cs{r}\,d=(1-\ct{c}+\cs{r})\,d
+\end{equation}
+
+\begin{tabbox}{The air gap between the two, distance minus 53\,cm. “Touch” means: if nobody brakes.}{shares}{P{40mm}ccc}
+\hd{The robot expects} & \hd{person does nothing} & \hd{person does half} & \hd{person does all}\\
+ & $r=0$ & $r=0.5$ & $r=1$\\\midrule
+nothing, $c=0$ & 42\,cm & 90\,cm & 137\,cm\\
+half, $c=0.5$ & \ca{touch} & 42\,cm & 90\,cm\\
+everything, $c=1$ & \ca{touch} & \ca{touch} & 42\,cm\\
+\end{tabbox}
+
+The first row of \tabref{shares} never leads to a touch. But the robot needs 95\,cm of free room at its side, and in a narrow corridor it does not have it. This is the freezing robot. The first column is the person who does not see the robot, and there expecting help is dangerous. So estimate $r$ while driving: has the person begun to move aside? And stop in time in the case $r=0$. A belief may change the plan for comfort. It must never change the safety function that stops the robot.
+
+\subsection{Two at a narrow door}
+In a \emph{game} the result depends on what both do. Let the numbers be lost seconds, chosen by us. Both go: each loses 5. Both wait: each loses 2. One goes, and the one who waits loses 1.
+\begin{center}\sffamily\footnotesize
+\begin{tabular}{lcc}
+ & \hd{person goes} & \hd{person waits}\\\midrule
+cart goes & $-5,\ -5$ & \textbf{0,\ $-1$}\\
+cart waits & \textbf{$-1$,\ 0} & $-2,\ -2$\\
+\end{tabular}
+\end{center}
+The first number belongs to the cart, the second one to the person. The two bold results are stable: neither side gains by changing alone. Such a pair is called a \term{Nash equilibrium}. Both are fine, and the problem is to agree on one of them.
+
+There is a third equilibrium, with chance. Each side goes with the probability $p$ for which the other side does not care:
+\begin{equation}
+-5\,p+0\,(1-p)=-1\,p-2\,(1-p)\quad\Rightarrow\quad p=\tfrac13
+\end{equation}
+Then both go in $1/9=11\%$ of the cases, both wait in $4/9=44\%$, and exactly one goes in $4/9=44\%$. Each loses 1.67 seconds on average, which is more than the side that waits politely in a stable result. After three rounds 17\% have still not solved it. That is the dance as a number.
+
+What ends it? Whoever shows a decision first, and visibly, changes the game. If the cart stops at the side with a light, the best answer of the person is “go”, with certainty. Game theory calls the first one the leader (a \emph{Stackelberg} game). So a polite robot can lead by waiting. A rule such as “people first at doors” does the same without any signal.
+
+\subsection{Planning with the answer inside}
+In general the best action of the human stands inside the plan of the robot:
+\begin{equation}
+\ca{u_R^{*}}=\arg\max_{\ca{u_R}}R_R\bigl(x,\ca{u_R},\cs{u_H^{*}}(x,\ca{u_R})\bigr),\qquad
+\cs{u_H^{*}}(x,\ca{u_R})=\arg\max_{\cs{u_H}}R_H(x,\ca{u_R},\cs{u_H})
+\end{equation}
+$x$ is the situation, $u_R$ and $u_H$ are the actions of robot and human, and $R_R$ and $R_H$ say how good the result is for each. Sadigh and colleagues planned like this for a car, with an $R_H$ that was learned from recorded drives. In a driving simulator with 10 people the car could make the people slow down, or let them drive first, as intended [\citeref{sadigh2016}]. Fisac and colleagues split the problem into a coarse game over a long time and a fine plan for the next moments [\citeref{fisac2019}]. Two things stay hard. The calculation grows quickly with the number of people, and people are not perfect optimisers: they differ, they learn, and $R_H$ is only a guess.
+
+\subsection{Limits for a robot that can influence people}
+As soon as the reaction of people is a part of the plan, “drive at people until they jump” becomes a possible plan, and often a fast one. The optimiser knows only what stands in its cost. We suggest four rules. (1)~A separate, tested safety function stops the robot in time even if the person does nothing, and it stands outside the game. (2)~The loss of the people, their steps to the side, their waiting and their detours, belongs into the cost of the robot. (3)~Offers are fine, tricks are not. A test: would the robot still do it if the person knew the reason? (4)~Measure again. People learn. If they learn that the cart always gives way, they stop looking. In the language of statistics, the distribution of the data depends on the policy of the robot, so tests with old recordings cannot show how people answer to a new planner.
+
+\deeptopic{E2.G5}{Measuring social navigation}
+This section lists what research groups measure, and what each number hides.
+
+\begin{tabbox}{Numbers for “it moves well among people”, from easy to hard.}{metrics}{P{42mm}P{40mm}L}
+\hd{Measure} & \hd{What it says} & \hd{What it hides}\\\midrule
+arrived, time, length & the work was done & how people felt\\
+smallest gap & the worst moment & one bad second or a bad minute?\\
+time to collision & gap and speed together & that the person had long seen the robot\\
+time inside the personal space & how long it was close & the radius that somebody chose\\
+extra way of the people & who did the work & needs the way without the robot\\
+questionnaire & how it felt & what people did not dare to say\\
+\end{tabbox}
+
+\emph{Time to collision} is easy when the two move towards each other on one line: the gap divided by the closing speed. A gap of 1 metre at 0.5\,m/s means 2 seconds, and at 2\,m/s half a second. In the plane this is wrong, because two who pass each other never collide. There the time is the smallest $t\ge0$ with $\lVert\mathbf p-(\mathbf v-\mathbf v_{\text{person}})\,t\rVert=R$, with the letters of \deeper{E2.G3} and the sum $R$ of the two radii. If no such $t$ exists, it is infinite. Guidelines by a group of more than 30 authors name eight principles behind such measures: safety, comfort, legibility, politeness, social competency, understanding others, proactivity, and fitting the context [\citeref{francis2025}]. Some principles have a row in the table: safety the gap and the time to collision, comfort the time inside the personal space and the questionnaire, politeness the extra way of the people. For the social ones there is no simple number. Compare methods fairly: the same scenes, the same model of people, several starts, and intervals (\see{B2.G25}). And report success and time together with comfort: a robot that never leaves its room keeps every distance and does no work. (In the points of our exercise a situation that the cart never reaches counts 0, so there standing still does not pay.)
+
+\subsection{Large models in the corridor}
+Vision-language models are interesting here, because “a queue” or “a person with a white cane” are situations, and pictures with text contain many of them. The benchmark SocialNav-SUB shows scenes from real robot drives and asks questions about space, time and social meaning. In 2025 the best model that was tested stood below a simple program with rules, and below the agreement among people [\citeref{munje2025}]. A survey from June 2026 argues for a mix of a large model that understands the scene and a classical planner that drives [\citeref{cai2026}]. In our version the large model looks at the scene once per second or slower and sets rules: which side, how much distance, wait or go. The planner uses these rules as costs, several times per second. The third part, as in \see{C6.7}, is no part of this program: a separate, tested protective device that is always on and knows no social rules. Its distance comes from the risk assessment (\see{E3.1}). A line “too close, stop” in the planner does not replace it. If the large model is late, its rule is old. So give every rule a time at which it ends. Newer models may be better. Check the date of every such sentence, also of this one (December 2026).
+
+\deeptopic{E2.G6}{Counting the errors of speech recognition}
+This section shows how a program finds the smallest number of mistakes, and what the word error rate hides.
+
+Let $D_{i,j}$ be the smallest number of mistakes between the first $i$ words that were said and the first $j$ words that were understood. Each value needs only three neighbours:
+\begin{equation}
+D_{i,j}=\min\begin{cases}D_{i-1,j}+1&\text{missing}\\D_{i,j-1}+1&\text{extra}\\D_{i-1,j-1}+[\,\text{words differ}\,]&\text{same or wrong}\end{cases}
+\end{equation}
+The bracket is 1 if the two words differ and 0 if they are the same. The first row and the first column are $0,1,2,\ldots$, all extra or all missing. The last corner holds the answer, 3 in \figref{wertable}, and the way back shows which mistakes they are. This number is the \emph{edit distance} (Levenshtein distance), a standard example of dynamic programming. The same algorithm compares genes and shows the difference between two versions of a program. Several best ways can exist. Then the total is the same, but the division into wrong, missing and extra is not, so compare systems by the total.
+
+\fig[.60]{G6_table_of_mistakes.png}{The table for the sentence of \see{E2.3}. Green: the same word. Orange: a mistake.}{wertable}
+
+\subsection{What the rate hides}
+\emph{Which language?} In Turkish one word can carry what English says in three. “kitaplarımızdan” (from our books) and “kitaplarımızda” (in our books) differ in one letter. Counted by words, the word is completely wrong. Counted by letters, it is 1 mistake in 15, 6.7\%. So for Turkish also report the \emph{character error rate}, and do not compare word error rates between languages. \emph{Which words?} A missing “the” changes nothing, “cook” for “book” changes everything. \emph{Which speakers?} Report the rate for each group of your users, and also the worst one. People whose speech is affected by an illness are often missing in the training data. \emph{How many speakers?} Mistakes of one person belong together, so the number of speakers matters more than the number of words. An interval comes from drawing whole speakers again and again with replacement (a \emph{bootstrap}). \emph{Which room?} Test at the distance and in the noise of the real place.
+
+\deeptopic{E2.G7}{Hearing at a distance}
+This section calculates the 1.8 metres of \see{E2.3} and shows what several microphones can win.
+
+Without echo the level of a voice falls with the distance $r$ as
+\begin{equation}
+\text{level}(r)=60\,\text{dB}-20\log_{10}\frac{\cs{r}}{1\,\text{m}}
+\end{equation}
+where 60\,dB at 1 metre is our assumption for a normal voice. Twice the distance means $20\log_{10}2=6$\,dB less. The voice is as loud as a noise of 55\,dB when $20\log_{10}r=5$, so $r=10^{5/20}=1.8$\,m.
+
+With several microphones a program can shift the signals in time so that the voice from one direction adds up in step (\term{beamforming}). Noise that is different in each microphone does not add up in step. If the noise in all microphones is equally strong and independent, $M$ microphones win $10\log_{10}M$, which is 9\,dB for eight. Then $r=10^{(5+9)/20}=5.0$\,m. In reality the gain is usually smaller. The noise in microphones that are close together is similar, above all for low tones, and the fans of the robot sit beside them. In a room there is also an echo that does not get weaker with the distance in the same way. From some distance on it is louder than the direct voice. Coming closer makes the direct voice stronger against both, the noise and the echo: from 4 metres to 1 metre it wins $20\log_{10}4=12$\,dB, more than the 9\,dB of the eight microphones. (Sixteen microphones would win as much in this simple model.) And recognition usually needs a voice that is clearly \emph{louder} than the noise, so both 1.8 and 5.0 metres are hopeful numbers.
+
+\deeptopic{E2.G8}{Asking with a guarantee}
+This section turns “I am 80\% sure” into a rule that keeps a promise. The method is conformal prediction [\citeref{angelopoulos2023}].
+
+It does not trust the probabilities of a program. It only uses them to \emph{sort}, and it measures on known examples how far down the list one has to go.
+\begin{enumerate}
+\item Collect $n$ requests from the real use for which the right answer is known. For each one write down the score, $1-p(\text{right answer})$. A large score is a bad surprise.
+\item Choose the share of failures that you accept, for example $\varepsilon=0.1$. Take
+\begin{equation}
+\ct{\hat q}=\text{the }\lceil (n+1)(1-\varepsilon)\rceil\text{-th smallest of the }n\text{ scores}
+\end{equation}
+\item For a new request keep every answer with $1-p\le\hat q$.
+\item One answer is left: act. Several are left: ask, and offer exactly these. None is left: no answer is probable enough, so ask an open question.
+\end{enumerate}
+
+\fig[.62]{G8_scores.pdf}{The scores of 19 solved examples (invented and rounded), sorted.}{scores}
+
+With $n=19$ and $\varepsilon=0.1$ we need the 18th smallest score, because $20\cdot0.9=18$. In \figref{scores} it is 0.67. So the robot keeps answers with a probability of at least 33\%. If the program says A 80\%, B 15\%, C 5\%, only A is left, and the robot acts. If it says A 55\%, B 35\%, C 10\%, it asks “A or B?”. If it says 30, 28, 22 and 20\%, nothing is left, and it asks “What is it for?”. The project KnowNo uses this rule for a robot with a language model as planner [\citeref{ren2023}].
+
+\subsection{What the guarantee says}
+If examples and new requests come from the same source in random order, and if no two scores are equal, then
+\begin{equation}
+1-\varepsilon\;\le\;P(\text{right answer}\in\ct{\text{set}})\;\le\;1-\varepsilon+\frac1{n+1}
+\end{equation}
+Here this is between 90\% and 95\%. Read it with care. First, it is an average over many possible collections of examples. \emph{One} collection of 19 has its own fixed rate, and we do not know it. How far such rates lie apart can be calculated if the examples and the new request are \emph{independent} draws from the same source, no two scores are equal, and the program was fixed before. Then the rates follow a beta distribution, here Beta(18,\,2), and nine of ten lie between 77\% and 98\%. With 200 examples it is 86\% to 93\%. Nineteen requests of one person on one morning are not independent, and then the rates can lie much further apart. Secondly, it holds for all requests together, also those in which the robot asks. How often it is right when it acts alone must be counted separately. The rate can be 99\% for books and 60\% for a rare wish, or for people with an accent that is missing in the examples. Thirdly, it breaks when the use changes. A new library needs new examples.
+
+\deeptopic{E2.G9}{Reading a wish}
+This section calculates how a robot reads a goal from a stick, how it can help before the goal is known, and which mistakes programs make.
+
+\subsection{Which door?}
+Three doors lie $35^\circ$ to the left (A), $5^\circ$ to the right (B) and $60^\circ$ to the right (C). The stick points $20^\circ$ to the left. Assume that people point roughly to their goal:
+\begin{equation}
+P(\ct{g}\mid\cs{u})\;\propto\;e^{\,k\cos(\text{angle between }\cs{u}\text{ and }\ct{g})}\;P(\ct{g})
+\end{equation}
+The number $k$ says how exact the person is, here 6. The weights are $e^{6\cos15^\circ}=329$ for A, $e^{6\cos25^\circ}=230$ for B and $e^{6\cos80^\circ}=2.8$ for C. Divided by their sum this gives 59\%, 41\% and 0.5\%. A second look with the same angle multiplies again: 67\% for A. After five looks it is 86\%.
+
+But five looks in one second are not five independent looks, because the hand has not moved in between. The program becomes sure too fast. Use fewer looks or a smaller $k$. The value of $k$ can be measured for each person: how does the stick point when the goal is known? A $k$ that is too large makes the robot sure of the wrong door. The general form uses the extra cost of an action instead of an angle, and then it is the observer of equation~\eqref{e:E2:observer}.
+
+\subsection{Help before the goal is known}
+The first idea is to guess, then help: wait until one goal is probable enough, then let the share $\alpha$ of the computer grow with its confidence (Dragan and Srinivasa, “A policy-blending formalism” [\citeref{dragan2013blend}]). With two cups close together this robot stays at 50\% for a long time and does nothing.
+
+The second idea is to help for all goals at once. Choose the action whose expected remaining cost is smallest:
+\begin{equation}
+\ca{a^{*}}=\arg\min_{\ca{a}}\sum_{\ct{g}}P(\ct{g})\,Q_g(x,\ca{a})
+\end{equation}
+$Q_g(x,a)$ is the cost that still lies ahead for goal $g$ after the action $a$. Two equally probable cups lie $12^\circ$ to the left and $12^\circ$ to the right of straight ahead. The movement $\mathbf u_g$ towards either of them contains $\cos12^\circ=0.98$ forward and $\pm\sin12^\circ=0.21$ to the side. Take the squared distance as the cost, $Q_g=\lVert\mathbf a-\mathbf u_g\rVert^2$. Then the best action is the mean of both movements: the sideways parts cancel, and 0.98 forward is left. (With another cost it need not be the mean. If a pillar stands exactly between the cups, the mean is the worst choice.) So the robot can help forward at once, and the decision between left and right stays with the person until it is clear. Javdani and colleagues call this \emph{hindsight optimisation} [\citeref{javdani2018}]. It calculates as if the goal became known right after this step. The exact problem has a hidden state (a POMDP), and its solution would sometimes also move in order to \emph{learn} the goal.
+
+\subsection{Five mistakes in programs that share control}
+\begin{tabbox}{What goes wrong, how you notice it, and what helps.}{mistakes}{P{50mm}P{38mm}L}
+\hd{Mistake} & \hd{What you see} & \hd{Repair}\\\midrule
+The robot listens to its own movement & it becomes sure without any reason & use only the stick as evidence\\
+The list has no “something else” & it can get 99\% sure of a wrong goal & one more goal, with a weight that fits the scale\\
+One long look counted fifty times & sure after a tenth of a second & fewer looks, or a smaller $k$\\
+The goal changes suddenly & the arm jerks to the other side & let the help itself change slowly, with its direction\\
+The person gets used to the help & the model fits no longer & measure again with the help switched on\\
+\end{tabbox}
+The probabilities of the listed goals always add up to 100\%. If the true goal is missing, the others share the 100\%, and the one that fits a little better can climb close to 100\% although it fits badly. The weight of “something else” must fit the scale of the others. In the example of the doors a weight goes from $e^{-6}=0.002$ to $e^{6}=403$, and a constant weight of 100 is what a door gets at an angle of $40^\circ$. So if no door lies within $40^\circ$ of the stick, “something else” wins. For a sudden change of the goal a limit on the share $\alpha$ is not enough: with a constant share of 0.7 the help can still jump from full left to full right. Test with recorded signals first, then with people in a simulation. A real arm comes last, with nobody within its reach and with a separate, tested protective stop (\see{E3.1}). An emergency stop comes in addition, and a low speed alone protects nobody.
+
+\deeptopic{E2.G10}{The queue of the helper}
+This section adds chance to the formula of \see{E2.4}.
+
+$N$ carts work alone for a time with the mean $Z=80$\,s, then each one needs help with the mean $S=20$\,s. One person helps, and carts that call meanwhile wait. If both times are exponentially distributed, the probability that $n$ carts need help is
+\begin{equation}
+P_n=P_0\,\frac{N!}{(N-n)!}\,\rho^{\,n},\qquad \rho=\frac SZ=0.25,\qquad \sum_{n=0}^{N}P_n=1
+\end{equation}
+For $N=5$ the terms are 1, 1.25, 1.25, 0.94, 0.47 and 0.12, with the sum 5.02. So the person is free with the probability $P_0=1/5.02=20\%$ and busy 80\% of the time. In the long run each working cart calls once per $Z$, and the person answers at the rate (busy share)$/S$. So the average number of working carts is
+\begin{equation}
+\cs{W}=(1-P_0)\,\frac ZS=0.80\cdot4=3.2
+\end{equation}
+With 8 carts the person is busy 97\% of the time, and 3.9 carts are working. For many carts $W$ goes to $Z/S=4$. If the time alone becomes 800\,s, the limit becomes 40. Little's law gives the waiting time from the length of the queue [\citeref{little1961}], as in \see{C6.G10}.
+
+The model is still too friendly. Calls often come together: when the lift stops, all carts call. The helper needs time to understand a new scene. And a person who is busy 97\% of the time has no break and no reserve for the unusual case. Olsen and Goodrich call $Z$ the \emph{neglect time} [\citeref{olsen2003}].
+
+\deeptopic{E2.G11}{A wall that does not exist}
+This section shows why forces from a computer can start to swing, and what such forces are good for. The technique of making things felt is called \term{haptics}.
+
+A motor pushes against the hand as soon as the stick enters a forbidden area. The force grows with the depth, like a spring, $F=\ca{K}\,x$. The computer calculates it every $T$ seconds, and in between it stays the same. When the hand goes in, the force is a little too small, because it belongs to a position a moment ago. When the hand comes out, it is a little too large. So in each swing the wall gives back more energy than it got (\figref{wall}).
+
+\fig[.62]{G11_wall.png}{The same virtual wall of 800\,N/m, calculated 1,000 and 100 times per second. Own simulation.}{wall}
+
+Colgate and Schenkel found a condition under which this never happens [\citeref{colgate1997}]:
+\begin{equation}
+b\;>\;\frac{\ca{K}\,T}{2}+|B|
+\end{equation}
+Here $b$ is the damping that the device has physically, and $B$ a damping that is programmed. If the condition holds, the device is \emph{passive}: it never gives out more energy than it got, whatever hand holds it (\see{B2.G15}). Passive is not the same as safe. A strong spring is passive too, and it can hurt. So nobody tries with the own hand whether a wall kicks. If it does not hold, the wall may still be calm in some hands, but there is no guarantee. With $b=1$\,N\,s/m and $B=0$ a loop with $T=1$\,ms allows a wall below $K=2b/T=2{,}000$\,N/m, and one with 10\,ms only below 200\,N/m. The wall of the figure has 800\,N/m, allowed in the first case and too stiff in the second. We simulated 0.9 seconds of each. At the end the swing is 3\,mm in the first run and 102\,mm in the second. More physical damping $b$ makes harder walls possible, and free movement heavier. Programmed damping does not help here, because $|B|$ stands on the other side: with $b=1$, $|B|=0.6$\,N\,s/m and $T=1$\,ms the limit falls from 2{,}000 to 800\,N/m. The range between the two is called the \emph{Z-width} of a device [\citeref{colgate1994}].
+
+\subsection{A ruler made of forces}
+Such walls are useful as a border that a tool must not cross, as a guide that pulls softly to a line, and as a message, “the robot is correcting you”. Rosenberg called them \term{virtual fixtures}, like a ruler for a pen, but made of forces [\citeref{rosenberg1993}]. The person always feels that the machine is helping.
+
+Through a slow line it becomes much harder. A force that comes back late is another system than a slow calculation, and it needs another formula. Take a handle with the mass $m=0.12$\,kg and the damping $b=1$\,N\,s/m. It stays connected to a spring that pushes \emph{and} pulls, and the force of the spring is $D$ seconds late. The border between calming down and swinging up is
+\begin{equation}
+K=\frac{b\,\omega}{\sin\omega D}\qquad\text{with}\qquad\tan\omega D=\frac{b}{m\,\omega}
+\end{equation}
+with the smallest solution $\omega$, for which $0<\omega D<\pi/2$. For $D=0.05$\,s this is 21\,N/m, and for $D=0.3$\,s only 4.2\,N/m. A stiffer spring swings up, and at 4.2\,N/m a push of 1\,N moves it by 24\,cm. A wall only pushes. The same border holds for small movements at a wall as long as something presses the handle into it all the time. A handle that nobody presses bounces off, above the border and below it. And a real hand adds its own mass, spring and damping, so it has another border. Anderson and Spong showed how to send mixtures of force and speed that cannot create energy, for any constant delay [\citeref{anderson1989}]. The wall then feels softer (\see{B2.G20}). In practice the robot on the other side often gives way by itself, and the person gets a light or a sound instead of the full force.
+
+\deeptopic{E2.G12}{The plan of a study}
+This section helps to plan the order of the versions and the number of people.
+
+\subsection{Orders without favourites}
+Williams gave a recipe for an even number $n$ of versions [\citeref{williams1949}]. The first row is $1,2,n,3,n-1,4,\ldots$, for $n=4$: 1, 2, 4, 3. Every next row adds 1 to each number, and after $n$ comes 1 again. Then each version stands once in every place, and each one follows every other one exactly once. Such a table is a balanced \term{Latin square}. For an odd $n$ one needs two of them.
+
+The table cannot repair everything. If late-after-early feels worse than early-after-late feels better, the two orders do not cancel. So look at the first ride of each person alone. It is a small study with two groups inside your study. And more rides per person make each answer more exact, but they add nobody. Five people with 20 rides each are still five people.
+
+\subsection{How many people, in numbers}
+\begin{tabbox}{People for a chance of 80\% to find the difference. Two-sided t test at 5\%, own calculation. Names of the sizes: Cohen (1992).}{people}{P{44mm}cc}
+\hd{Difference} & \hd{everybody tries both} & \hd{two groups, each}\\\midrule
+large, 0.8 spreads & 15 & 26\\
+medium, 0.5 spreads & 34 & 64\\
+small, 0.2 spreads & 199 & 394\\
+\end{tabbox}
+
+The “spread” is a standard deviation, but not the same one in both columns of \tabref{people}. For two groups $d$ is the difference divided by the spread between people. If everybody tries both, $d_z$ is the difference divided by the spread of the \emph{differences}. If both versions have the same spread between people, and $r$ is the correlation between the two answers of one person,
+\begin{equation}
+d_z=\frac{d}{\sqrt{2\,(1-r)}}
+\end{equation}
+For $d=0.5$ this gives $d_z=0.35$ at $r=0$, 0.50 at $r=0.5$ and 0.79 at $r=0.8$. The more the two answers of a person go together, the more you gain by letting everybody try both.
+
+Where does $d$ come from before the study? Ask which difference would matter to a visitor. Do not take it from a test with five people, because that value is far too inexact. For small studies another question is often more useful: how exact will my result be? The interval has a half width of about $2s/\sqrt n$. With 12 people and a spread of 1 point this is about 0.6 points. Half the interval needs four times as many people.
+
+\deeptopic{E2.G13}{Statistics for a small study}
+This section adds what a p-value leaves out, helps to choose a test, and shows how to stop.
+
+\subsection{How large, and how sure?}
+For the twelve differences $d_i$ with the mean $\bar d$ and the standard deviation $s_d$, the 95\% \term{confidence interval} is
+\begin{equation}
+\bar d\pm t_{n-1}\,\frac{s_d}{\sqrt n}=0.92\pm2.20\cdot\frac{1.00}{\sqrt{12}}=0.92\pm0.63
+\end{equation}
+The number $t=2.20$ comes from a table for $n-1=11$. If we repeated the study many times, about 95\% of such intervals would contain the true mean. Our interval reaches from 0.28 to 1.55 points (\figref{interval}). The arrow may be worth 0.3 points or 1.5 points, and both fit the data. The interval says this, and the p-value does not. Report both the size in points, because a reader can imagine points, and $d_z=0.92/1.00=0.92$, because it can be compared with other studies.
+
+\fig[.60]{G13_interval.pdf}{The mean of our twelve invented differences with its 95\% interval.}{interval}
+
+Be careful with large effects in small published studies. If only the “significant” ones are published, their effects are too large on average, because only an exaggerated value passes the limit when the study is small.
+
+\subsection{Which test?}
+\begin{tabbox}{Some studies and tests that fit.}{tests}{P{42mm}P{52mm}L}
+\hd{Your study} & \hd{A test that fits} & \hd{Remark}\\\midrule
+two versions, everybody tries both & permutation test with signs; paired t test & draw the differences first\\
+one sentence from 1 to 7 & sign test; Wilcoxon signed-rank test & Wilcoxon: symmetric around 0 without an effect\\
+two groups & permutation test with mixed names; Welch's t test & Welch, if the spreads are different\\
+three or more versions & one test for all, then pairs with a correction & else false alarms pile up\\
+several rides per person & mean of each person first, or a mixed model & 60 rides are not 60 people\\
+\end{tabbox}
+
+Every test has a condition. The permutation test with signs needs differences for which plus and minus are equally probable without an effect. A coin that decides the order for each person makes this true. Mixing the names of two groups needs groups that would answer alike without an effect, also in their spread. The t test needs a mean that behaves like a bell curve. The sign test only counts how many went up and how many went down. Wilcoxon's test also sorts the sizes of the differences, so a step from 1 to 2 must be comparable with a step from 5 to 6, and without an effect the differences must lie symmetrically around 0. For our data the sign test gives $p=0.039$, the permutation test 0.023 and the t test 0.009. All three are correct calculations with different conditions. They also ask different questions. The sign test asks whether more people go up than down, the t test whether the mean is different from 0. If eleven people give $+1$ and one gives $-6$, the sign test says $p=0.006$ and the t test $p=0.49$. So choose the test by your question, and not because one is said to find more. With twelve coarse answers the permutation test also has large steps: below 2.3\% its next possible value is 0.4\%. That is one more reason to choose the test \emph{before} the study. Whoever tries four tests and shows the nicest result has made four tests [\citeref{simmons2011}].
+
+For many pairs the correction after Holm is a good standard. Sort the $m$ p-values, compare the smallest with $5\%/m$, the next one with $5\%/(m-1)$, and so on, and stop at the first one that fails. For 0.004, 0.020 and 0.040 the limits are 0.017, 0.025 and 0.05, so all three pass.
+
+\subsection{When to stop, and how to show “no important difference”}
+If you test after every person from the 5th to the 30th and stop when it looks good, 5\% false alarms become 23\% (own simulation, 20,000 studies without any effect). Fix the number of people before. If you have to look earlier, plan it, and use a stricter limit for each look.
+
+A large p-value is no proof of “no difference”. But “no \emph{important} difference” can be shown, with an \term{equivalence test} [\citeref{lakens2017}]. Before the study choose the smallest difference that would matter, for example 0.5 points. If the 90\% interval lies completely between $-0.5$ and $+0.5$, you may write that any difference is smaller than half a point. (Why 90\%? The test consists of two one-sided tests at 5\% each.) Our 90\% interval reaches from 0.40 to 1.43 and does not lie there, so we have not shown that the difference is unimportant. We have not shown that it is larger than 0.5 either, because 0.40 is still possible. If only one direction matters, one border is enough. “Is the cheaper sensor not much worse for visitors?” is such a question, and the test for it is called a \emph{non-inferiority test}.
+
+\deeptopic{E2.G14}{How valid is a study with people?}
+This section gives four questions for reading a study, and for planning your own, and rules for the data.
+
+\emph{Was it really the arrow?} If the early arrow was always shown in the morning, it may have been the morning. One change, and the order by lot, protect this \term{internal validity}. \emph{Does the number measure what it says?} “I knew where it was going” is not trust. This is called \term{construct validity}. A questionnaire, the choice to go where a robot points, and the time until somebody takes over have all been called “trust”, and they can disagree. \emph{Is it true for others?} This is \term{external validity}. Most people in psychological studies come from a few rich countries, and they are unusual in many tests [\citeref{henrich2010}]. A review of studies with robots found a similar picture, and often little information about who took part [\citeref{seaborn2023}]. So say who took part, and ask who is missing. \emph{Could it be chance?} That is statistical validity: enough people, one main question, all results reported.
+
+In many studies a hidden person steers the robot. This method is called \term{Wizard of Oz}. It is good for trying an idea before it is built, if the report says so clearly [\citeref{riek2012}]. But people judged the wizard, so such a study says nothing about your program. And the hidden person protects nobody: the safety function on the robot must work without this person.
+
+\subsection{Data about people}
+\emph{Before} the study ask: do I need it? Prefer a laser to a camera, and an age group to a date of birth. \emph{During} the study use numbers instead of names (“P7”), and keep the list with the names locked in another place. \emph{After} it delete recordings and names on the promised day, and publish nothing that leads back to a person. “P7” is still personal data as long as the list exists. Among twelve people of one course, age and height can be enough to find somebody. Health and disability are specially protected by law. “Uses a wheelchair” belongs to them, so write it down only if the study needs it and the ethics committee knows it. Visitors who walk through the picture did not agree, and a sign alone does not change this: it informs people, but it does not give you the right to record them. Measure in a room without them. Before you record anybody who can be recognised, ask the data protection office of your university on which legal ground this is possible, what people must be told, who may see the data and when it is deleted. The yes of the ethics committee, the consent to take part and the permission to process data are three separate things.
+
+\subsection{Questionnaires that others have tested}
+Besides SUS, two are used often with robots. \emph{Godspeed} asks how human, alive, likeable, clever and safe a robot seems [\citeref{bartneck2009}], and \emph{NASA-TLX} asks how demanding a task was [\citeref{hart1988}]. They save work and make studies comparable. A translation is a new instrument, so look for a tested Turkish version. A clear introduction to the whole craft is the primer by Hoffman and Zhao [\citeref{hoffman2020}].
+
+\begin{sources}
+\source{hall1966}
+\source{sorokowska2017}
+\source{lehmann2020}
+\source{bohannon2011}
+\source{dragan2015}
+\source{dragan2013}
+\source{dragan2013legible}
+\source{lee2004}
+\source{robinette2016}
+\source{scholler2020}
+\source{trautman2010}
+\source{trautman2015}
+\source{munje2025}
+\source{strabala2013}
+\source{koenecke2020}
+\source{stivers2009}
+\source{agora2026}
+\source{openai2026gptliveapi}
+\source{ren2023}
+\source{eu2024-1689}
+\source{wolfe2019}
+\source{pittnews2019}
+\source{wobbrock2011}
+\source{han2024}
+\source{parasuraman2000}
+\source{ferrell1965}
+\source{olsen2003}
+\source{chen2011touch}
+\source{herlant2016}
+\source{un2004nothing}
+\source{brooke1996}
+\source{lewissauro2018}
+\source{cohen1992}
+\source{bhattacharjee2020}
+\source{tubitak_ethics}
+\source{kvkk6698}
+\source{eu2016-679}
+\source{kirby2010}
+\source{ziebart2009}
+\source{helbing1995}
+\source{fiorini1998}
+\source{vandenberg2008}
+\source{vandenberg2011}
+\source{sadigh2016}
+\source{fisac2019}
+\source{francis2025}
+\source{cai2026}
+\source{angelopoulos2023}
+\source{dragan2013blend}
+\source{javdani2018}
+\source{little1961}
+\source{colgate1997}
+\source{colgate1994}
+\source{rosenberg1993}
+\source{anderson1989}
+\source{williams1949}
+\source{simmons2011}
+\source{lakens2017}
+\source{henrich2010}
+\source{seaborn2023}
+\source{riek2012}
+\source{bartneck2009}
+\source{hart1988}
+\source[How to plan and evaluate a study with people and robots, step by step]{hoffman2020}
+\item The library, its cart and its visitors are invented. All models and simulations are our own, and the twelve answers are invented. The exercise was measured in Webots R2027a (Cyberbotics) on 27 December 2026.
+\end{sources}

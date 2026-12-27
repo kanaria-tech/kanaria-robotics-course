@@ -1,0 +1,33 @@
+Results of the exercise C3_2_how_sure (deck C3_2, chapter C3_2)
+
+In Webots R2027a, one run of 60 seconds with each setting, December 2026: python3 tools/test_panels.py C3_2_how_sure --all
+The noise of the beacons is the same sequence in every run (SEED = 4), so the numbers can be repeated. Another SEED gives another sequence.
+
+experiment  setting in estimate.py                              average   worst   truth in the 95% ellipse
+1           as delivered (only the wheels)                        75 cm  172 cm    97%
+2           USE_BEACONS = True                                     5 cm   13 cm    99%
+3a          USE_BEACONS = True, RANGE_NOISE = 0.01                10 cm   27 cm     3%
+3b          USE_BEACONS = True, RANGE_NOISE = 1.0                 14 cm   22 cm   100%
+4           USE_BEACONS = True, WHEEL_NOISE = 0.001               42 cm   76 cm     2%
+5           USE_BEACONS = True, LISTEN_TO = [0]                   32 cm  103 cm    89%
+5           USE_BEACONS = True, LISTEN_TO = [0], SEED = 3         24 cm   92 cm    95%
+5           USE_BEACONS = True, LISTEN_TO = [0], SEED = 6         17 cm   72 cm   100%
+6           USE_BEACONS = True, REFLECTIONS = True                19 cm   80 cm    31%
+7           USE_BEACONS = True, REFLECTIONS = True, GATE = 3       5 cm   15 cm    98%
+-           as 2 (clean signals), but GATE = 0.5                                  52 cm  165 cm    33%
+
+In Webots with other values of SEED (1 to 13): experiment 2: 4 to 5 cm (11 runs). 5: 17 to 33 cm, 26 cm on average (13 runs).
+6: 19 to 25 cm (11 runs). 7: 4 to 5 cm (11 runs).
+
+The same program without Webots (C3_part2_exercise_without_webots.py), 200 different noise sequences
+(C3_part2_numbers.py many_laps). Mean over the runs, and the range that contains 90% of the runs:
+
+experiment  average error             truth in the 95% ellipse
+1            71.5 cm (71.5 to 71.5)   100.0%
+2             4.3 cm (3.8 to 4.9)      98.7%
+3a            9.4 cm (8.8 to 9.9)       4.6%
+3b           13.0 cm (12.1 to 13.9)   100.0%
+4            38.8 cm (38.1 to 39.4)     4.4%
+5            23.0 cm (14.6 to 32.7)    97.9%
+6            21.0 cm (17.3 to 25.0)    24.4%
+7             4.5 cm (4.0 to 5.2)      98.5%

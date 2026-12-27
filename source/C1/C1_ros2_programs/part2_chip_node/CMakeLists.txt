@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(chip_node C)
+find_package(rclc REQUIRED)
+find_package(geometry_msgs REQUIRED)
+add_executable(chip_node chip_node.c)
+target_link_libraries(chip_node rclc::rclc ${geometry_msgs_TARGETS})

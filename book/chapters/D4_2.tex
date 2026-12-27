@@ -1,0 +1,633 @@
+% Chapter for lecture D4, part 2
+\lecture{D4}{part 2}{One model, a~thousand robots}{Where to think, what is slow, how~to~notice~faults}{D4_2}
+In the picture on this page stand 1,014 small robots. 1,013 of them are fine and one is not. You see it at once, because its light is orange. In reality no light is orange, and the robot itself believes that everything is in order. How would you find it?
+
+In \seel{D4_1} a network with 336 weights kept a waiter robot upright. Now the robot gets a camera and a second network, a \term{detector}. It draws a box around each thing that it knows, and beside the box it writes a name and a \emph{score}, a number from 0 to 100 that says how strongly it answers (\see{C3.5}). So the robot knows where in its picture tables and chairs stand, also if somebody has moved them. Some things get no box, and some boxes are wrong. On the desk of the developer this works well. Then a company buys a thousand such robots for its cafés. The network stays the same, and everything around it changes: the computer, the connection, the light, the furniture. This chapter asks where the robot should think, which part of its program is slow, and how you notice that one of a thousand robots has become worse. At the end we look at chips that calculate in another way.
+
+\answersbox{
+\ans{D4.3}{Robot, edge or cloud: where should it think?}
+\ans{D4.5}{Which part of the program is slow?}
+\ans{D4.6}{What changes with a thousand robots?}
+\ans{D4.7}{Can a chip calculate in another way?}}
+
+One rule comes with us from part 1: measure first. All measurements of this chapter were made on a laptop (Apple M5 Pro) while other programs were running, or on a shared server, and the text says which one. If nothing else is said, one processor core worked. Neither is a robot computer. The pictures come from the computer-made room of \seel{C3_1}. Your own robot will give other numbers; the method is the same.
+
+% ------------------------------------------------------------------
+\topic{D4.3}{Robot, edge or cloud?}
+
+Some things you decide alone. For some you ask a neighbour, and for some you call an expert in another country. A robot has the same three choices. It can calculate on board. It can ask a stronger computer in the same building, called the \term{edge}. Or it can ask a data centre far away, the \term{cloud}. (Some people say “edge” when they mean the device itself, so ask.)
+
+\begin{tabbox}{Three places to think.}{places}{P{31mm}LLL}
+ & \hd{On the robot} & \hd{In the building (edge)} & \hd{Far away (cloud)}\\\midrule
+Computer & small, on the battery & one with a good graphics card & as many as you pay for\\
+Way there and back & none & some milliseconds, by radio & tens to hundreds of milliseconds\\
+Who gets the pictures? & only the robot & the café & the café and the company\\
+You pay & for each robot & for each café & for each use\\
+Without a connection & \ck{it goes on working} & no answer & no answer\\
+\end{tabbox}
+
+The last line of \tabref{places} decides more than all the others. What the robot needs in order not to hurt anybody must work without a connection. Everything else can be discussed, and the discussion needs three numbers: how long the way is, how much must be sent, and how much must be calculated.
+
+\begin{careful}[Careful: “on the robot” is not yet safe]
+A camera with a network can miss a person and does not notice it. This is true for a large network far away and for a small one on board. So neither of them protects people. For this the robot needs devices that are made and checked for safety, for example a safety laser scanner that switches the drive off by itself (\see{E3.5}). They must also work when the computer with the networks has crashed.
+\end{careful}
+
+\subsection{How far away is the cloud?}
+
+A question goes to the data centre and the answer comes back. This time is called the \term{round trip}. Even light needs time for it. In a glass fibre it travels 200,000\,km per second, and Frankfurt is about 2,600\,km away from Adana:
+\begin{equation}
+\frac{2\cdot2{,}600\,\text{km}}{200{,}000\,\text{km/s}}=26\,\text{ms}.
+\end{equation}
+A rule to remember: 100 kilometres cost one millisecond, there and back. Reality needs more, because cables make detours and many devices pass the message on.
+
+\fig[.66]{topic3_round_trips.pdf}{Milliseconds for one round trip from a laptop in Türkiye. 300 connections to each place, one per second, on one night in December 2026. Another place and another evening give other numbers.}{trips}
+
+We measured it (\figref{trips}). The median to Frankfurt was 67\,ms, more than twice the time of light. (Sort all measurements; the \emph{median} is the value in the middle.) One trip in a hundred needed more than 96\,ms. The most interesting bar stands on the left. The Wi-Fi router in the same building usually answered after 11\,ms, but one answer in a hundred took more than 46\,ms, and the slowest 235\,ms, longer than any answer from Frankfurt. (A part of this can come from the router itself. We asked it with ping, and a busy router may answer such messages late.) So ask two questions about every way: how long is it usually, and how long sometimes? (What rare slow answers do in a chain of stages is calculated in \deeper{D4.G12}.) A robot at 1\,m/s drives one millimetre in every millisecond.
+
+\subsection{Sending takes time, too}
+
+A camera with $1{,}920\times1{,}080$ pixels, three bytes for each and 30 pictures per second produces 187 million bytes per second. In an evening of eight hours these are 5.4 terabytes. As a video with 5\,Mbit/s 18 gigabytes remain. The list of what stands where, with ten things of 24 bytes ten times per second, has 69 \emph{mega}bytes. So a detector on the robot is also a filter: between the camera and the list the data become almost 80,000 times smaller. A letter with an answer is quickly written. A letter with all pictures takes long, and all robots share one letter box, the radio.
+
+\begin{example}[Worked example: two jobs]
+Assume a radio with 20\,Mbit/s and a round trip of 40\,ms.
+
+\emph{First job: find the chairs in one picture.} The picture has 44,000 bytes. Sending takes $44{,}000\cdot8/20{,}000{,}000=18$\,ms, the way 40\,ms, the calculation on a large computer 1\,ms. Together 59\,ms. On one core of our laptop a small detector needs 14\,ms, and nothing is sent. The robot wins, although the large computer calculates 14 times faster. Large data and little work: stay on board.
+
+\emph{Second job: answer a guest who asks how coffee came to Europe}, with 100 tokens (a token is a piece of a word). The question has 60 bytes. A large computer writes 100 tokens per second, so the answer is there after 1.04\,s. On board, with 20 tokens per second, it takes 5\,s. Small data and much work: ask the large computer. But the robot must also manage without this answer.
+\end{example}
+
+\begin{careful}[Careful: not every question is a job for a language model]
+“Which cake has no nuts?” sounds similar and is quite different. A wrong answer can make a guest very ill, and a language model can be wrong in perfect sentences. Here the robot may only read out the list that the kitchen has checked today, or call a person.
+\end{careful}
+
+When exactly sending pays, and whether a network can be cut into a part on board and a part far away, is the subject of \deeper{D4.G13}.
+
+\subsection{When the answer does not come}
+
+In \figref{radio} the robot sends its pictures to a large network in the building. On this drive 74\% of the answers came in time (in 1,000 simulated drives 70\% on average). For the rest the robot was not blind, because it has a small network of its own. This simpler behaviour is called a \term{fallback}. Three rules make it work.
+
+\fig[.62]{topic3_wifi.png}{A drive through a building with two radio stations. Behind the thick wall the answers of the large network come late or never (orange). After 150\,ms the robot uses its own small network. Simulation with a simple model of the radio.}{radio}
+
+\emph{Look at the clock.} The robot does not ask “Is there a connection?” It asks “Did the answer come in time?” A radio often shows a connection through which nothing arrives. \emph{Practise plan B.} The small network runs all the time. So it is ready, and somebody notices when it is broken. An emergency lamp that is tested only during a power cut is no plan. \emph{Stop without asking.} If the small network is silent, too, or the camera sends no picture, the robot brakes and does not go on with its last command. And the stop in front of a person needs no radio and no network at all. It is the job of a safety device on the robot (\see{E3.5}).
+
+\subsection{One byte instead of a picture}
+
+The camera of a waiter robot also sees guests, telephones and letters. The café asks only how many chairs stand at a table. \figref{send} shows four ways to answer. A blurred picture hides faces, but clothes, bodies and movements stay visible. The one byte of the answer contains nothing that was not asked. A picture that never left the robot cannot be lost on the way. The data protection law of the European Union calls this principle data minimisation [\citeref{eu2016-679}, Article 5]. The Turkish law asks for data that are relevant, limited and proportionate to the purpose [\citeref{kvkk6698}, Article 4]. Who else could read such data, and how to protect the way, is the subject of lecture E6.
+
+\fig[.86]{topic3_send.jpg}{What could be sent: the whole picture (44,000 bytes), a blurred one (22,000 bytes), or only the boxes (72 bytes). The answer “2 chairs” needs one byte.}{send}
+
+\begin{tryit}[Try it: where would you put it?]
+Robot, building or cloud? (1)~Stop when a child steps into the way. (2)~Find the chairs in the camera picture. (3)~Decide which robot goes to which table. (4)~Answer “How did coffee come to Europe?” (5)~Keep the map of the café. (6)~Train a better detector. For each job ask three questions: how much must be sent, how much must be calculated, and may the answer be missing?
+
+One sensible answer: 1, 2 and 5 on the robot, 3 in the building, 4 and 6 in the cloud. (Number 1 is no job for a camera program. It needs a device that is made and checked for safety.) Quick reactions on the robot, coordination in the building, learning far away. Which answers change if no picture may leave the café? (Then the training moves to the computer in the building, with the pictures of this café only.)
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{D4.5}{Which part of the program is slow?}
+
+Every developer has an opinion about which part of a program is slow. There is a cheap way to find out who is right: a stop watch.
+
+\subsection{The way of one picture}
+
+The network is only one part of the program (\figref{stages}; the pictures were made with the small network YOLOX-tiny and $416\times416$ pixels). The camera delivers a compressed picture that must be \emph{opened}. It is \emph{prepared}: made smaller, and the rest is filled with grey, because the network wants a square of fixed size. Then the \emph{network} suggests a box, a name and a score for each of thousands of places. Several places report the same chair, so the program must \emph{clean up} and keep only the best box for each thing (non-maximum suppression, \see{C3.5}). At last the result is \emph{used}: draw the boxes, send them, steer, write a log.
+
+\fig[.98]{topic5_stages.jpg}{Four of the five stages: open the picture, prepare it, run the network (here the best 48 of 3,549 suggestions), clean up. The fifth stage uses the result.}{stages}
+
+Before you read on, make a guess. You have 100 points. Divide them among the five stages: the slower the stage, the more points. The setting is our first version, written quickly in Python, with a camera picture of $1{,}920\times1{,}080$ pixels and the larger detector YOLOX-s (9 million weights, $640\times640$ pixels, 8,400 suggestions).
+
+Ten lines are enough to find out:
+
+\needspace{9\baselineskip}
+\begin{lstlisting}
+import time
+spent, t = {}, time.perf_counter()
+
+def clock(stage):                 # call it after each stage
+    global t
+    now = time.perf_counter()
+    spent[stage] = spent.get(stage, 0) + now - t
+    t = now
+\end{lstlisting}
+
+Call \code{clock("open")} after the first stage, \code{clock("prepare")} after the second, and so on. The table that comes out is called a \term{profile}. Leave out the first runs, in which the program still loads and reserves memory. With a graphics chip there is a trap. The call “run the network” often returns at once while the chip is still working, and then the time appears in the wrong stage. Wait until the chip has finished before you read the clock.
+
+There are two clocks. \code{perf_counter()} is the clock on the wall; it also counts the time in which other programs use the processor. \code{process_time()} counts only the time in which your own program calculates. For the question “Which stage is slow?” we use the second, for “Is the answer in time?” the first.
+
+\subsection{The rest does not get faster}
+
+Our first version needed 109\,ms of processor time for one picture. (On the clock on the wall it was 128\,ms, because other programs were running. At 1\,m/s a robot drives 13\,cm in this time, and in one run of a hundred more than 15\,cm.) The network took 65\,ms, or 60\%. The second largest part was our own: the loop in Python that cleans up the boxes needed 37\,ms. Opening and preparing took 6\,ms together, the use 1\,ms. How near were your 100 points?
+
+Now suppose that somebody sells you a chip with which the network takes no time at all. The other stages remain, and they need 44\,ms. So the whole program cannot become more than 2.5 times faster. It is like a journey: if the flight takes 2 of 6 hours, even a plane without any flying time leaves you with 4 hours of bus, waiting and luggage. This is \term{Amdahl's law} [\citeref{amdahl1967}]. If a part with the share $\ct{p}$ of the time becomes $\ca{k}$ times faster, then
+\begin{equation}\label{e:D4_2:amdahl}
+\text{speed-up}=\frac{1}{(1-\ct{p})+\dfrac{\ct{p}}{\ca{k}}} .
+\end{equation}
+With $\ct{p}=0.60$ a network that is twice as fast makes the program 1.4 times faster, and one that is ten times faster 2.2 times. You can also do it without the formula: write down the new times and add them up. If 60 of 100\,ms become ten times faster, $40+6=46$\,ms remain. Start with the largest part, and after every improvement look at \emph{all} stages again.
+
+\subsection{Four versions of the same program}
+
+\fig[.78]{topic5_versions.pdf}{Four versions of the program. Milliseconds of processor time for one picture, medians of 200 runs for each version, one core of a laptop (Apple M5 Pro).}{versions}
+
+\figref{versions} shows what we did. A smaller network (YOLOX-tiny) brought the time from 109 to 52\,ms. Now our own code needed more time than the network. So we changed the cleaning. The first version asked for each suggestion, one after the other, whether its score is high enough. The new one compares the whole list in one step and looks only at the few that remain: 37\,ms. Then we found a quicker way to make the picture small: 24\,ms. Together the program is 4.6 times faster on the same computer, and two of the three improvements were in our own code.
+
+Each step has its cost, and it belongs into the report. The smaller network finds less: 95 instead of 107 of 150 things in the test of \see{C3.5}. The new cleaning costs nothing; the same boxes come out. The new way of making the picture small looks at fewer pixels. In our 300 random views the network then finds 705 instead of 725 of 1,139 things, and it gives 58 wrong boxes instead of 80. (Here and below only chairs, tables and plants are counted.)
+
+\begin{careful}[Careful: change one thing at a time]
+The quicker way changed two things at once. The old program turned two million pixels into decimal numbers and then took the mean of all pixels that fall on one new pixel. The new one first makes the picture small, with only four neighbours for each new pixel, and converts afterwards. Which change was it? We had to measure again. Only the other order: from 16.2 to 13.7\,ms. Only the four neighbours: 3.0\,ms. Both together: 0.5\,ms.
+\end{careful}
+
+\begin{careful}[Careful: 8 bits are not always faster]
+Why did we not use the version with 8 bits? Because we measured it. With the small network in 8 bits the whole program needed 31\,ms on this laptop, with 32 bits 24\,ms. On our server it was the other way round (\see{D4.2}). First measure, then choose the bits.
+\end{careful}
+
+\subsection{Many answers, or fresh answers?}
+
+Suppose camera, network and steering need 10, 25 and 10\,ms. One after the other, a new picture can start every 45\,ms (\figref{pipe}). If the three work at the same time, each on another picture, an answer comes every 25\,ms. The number of answers per second is the \term{throughput}; it grows from 22 to 40. The age of an answer is the \term{latency}; it stays 45\,ms. A laundry with two machines washes more, but your shirt is not ready earlier. For counting guests in a recorded film you need throughput. For braking you need latency. An advertisement with “200 pictures per second” may mean that 16 pictures are collected first and calculated together. At 30 pictures per second the first of them waits half a second for the last. Whether “at the same time” pays for our program is measured in \deeper{D4.G16}.
+
+\fig[.62]{topic5_pipe.png}{Above, one stage after the other. Below, the three stages work at the same time, each on another picture. More answers come out, and each of them is as old as before. Calculated for 10, 25 and 10\,ms.}{pipe}
+
+\subsection{A little too slow, every second}
+
+The largest delay often hides between the stages. The camera of \figref{queue} makes 30 pictures per second and the network manages 25. The other five wait in a queue, every second. After one minute 300 pictures are waiting, and the robot sees a picture that is ten seconds old. On the screen everything looks smooth, and in a test of ten seconds the delay is under two seconds and easy to miss. If a queue may grow, “a little too slow” becomes “very late”.
+
+\fig[.62]{topic5_queue.png}{After one minute. Above: every picture is kept, and the robot reacts to a person who stood there ten seconds ago. Below: only the newest picture is kept. Calculated for a camera with 30 and a network with 25 pictures per second.}{queue}
+
+What helps a robot that moves is a queue with one place, in which a new picture replaces the old one. In our example the picture is then between 0.04 and 0.07\,s old when its answer is ready. In Python this is \code{deque(maxlen=1)}, in ROS~2 a queue depth of 1 (\see{C1.3}). The five lost pictures per second do no harm, because the next one comes 33\,ms later and shows almost the same. And let every program print the age of its picture: now minus the time at which it was taken. If this number grows, there is a queue somewhere. For counting guests in a recorded film the opposite is right: there you want all pictures, and nobody waits for the answer.
+
+And if no picture comes at all? A program that only waits for the next one lets the robot drive on with its last command. So the loop has to look at the clock, too:
+
+\needspace{19\baselineskip}
+\begin{lstlisting}
+from collections import deque
+from time import monotonic as now, sleep
+newest = deque(maxlen=1)      # a queue with one place
+taken_at = float("-inf")      # no picture yet
+
+def camera_has_a_picture(picture, time_stamp):
+    newest.append((picture, time_stamp))
+
+while driving():
+    if newest:
+        picture, taken_at = newest.pop()
+        command = network(picture)
+        print("age:", now() - taken_at)
+    if now() - taken_at < 0.15:
+        steer(command)
+    else:
+        brake()               # no fresh picture
+    sleep(0.005)
+\end{lstlisting}
+
+The functions \code{driving}, \code{network}, \code{steer} and \code{brake} belong to your robot, and the camera calls \code{camera_has_a_picture} for each picture, with the time at which it was taken. After 0.15\,s without a fresh picture the robot brakes. If \code{network} hangs, this loop hangs, too. Therefore the chip at the motors needs a time limit of its own, a watchdog: no new command, no driving (\see{C1.6}). All this protects the robot and the chairs. It is ordinary software, and it does not protect people.
+
+\subsection{One number is not enough}
+
+“Our detector needs 14 milliseconds.” Always? \figref{spread} shows 2,000 runs with the same picture. Half of them were faster than 14\,ms. 99 of 100 stayed below 24\,ms, and the slowest needed 30\,ms. Other programs use the processor and the memory, the chip changes its clock. So give at least two values: the median, and the value that 99 of 100 runs do not exceed. The second one is called the 99th percentile\idx{percentile}, or \term{p99}. For yourself: sort 1,000 measured times. Number 500 is the median and number 990 the p99.
+
+\fig[.64]{topic5_spread.png}{The same network on the same picture, 2,000 times. Laptop, one core, clock on the wall, while other programs were running.}{spread}
+
+A measured time needs five pieces of information. Which computer, with how many cores and in which power mode? Which part, only the network or the whole way from the camera to the wheel? How often was it measured, without the first runs? How even is it, median and p99? And how warm was the chip? A robot computer sits in a closed housing, and a hot chip slows itself down; a Raspberry Pi~5 begins at $80^\circ$C [\citeref{rpi_thermal}]. Test for 20 minutes with the lid closed. A published table is read with these questions in \deeper{D4.G14}. Say also what else was running. With many more programs on the same laptop our first version needed 146 instead of 109\,ms of processor time.
+
+\subsection{How many pixels are enough?}
+
+A picture with half the width has a quarter of the pixels, so the network needs about a quarter of the time. We gave the same network pictures of six sizes (\figref{size}). Up to 320 pixels it finds more and more. After that the number hardly grows; it is highest at 416 pixels. With 640 pixels the network takes four times longer than with 320 and finds less. We do not know for sure why. Perhaps near things then become larger than most things in its training pictures. All this holds for this network and this room. In a large hall more pixels help longer. Make the table with your own pictures and take the smallest size that is good enough. \deeper{D4.G15} splits the result by kind and distance.
+
+\fig[.80]{topic5_size.pdf}{The same network (YOLOX-tiny) with pictures of six sizes. Left the time on one core of a laptop, right the share of 1,139 things found in 300 random views of our room.}{size}
+
+% ------------------------------------------------------------------
+\topic{D4.6}{A thousand robots}
+
+One robot you can watch. A thousand robots must tell you how they are. Suppose a robot fails once in 1,000 hours of work and works 10 hours per day. One robot then fails once in 100 days. A thousand robots with the same quality have ten failures per day. They take about one billion pictures per day, so what happens once in a million pictures happens a thousand times. What is rare for one robot is daily work in the fleet.
+
+\subsection{Every update needs a way back}
+
+The battery is empty in the middle of the installation. Version~8 does not start. The new network sees nothing. With a thousand robots all of this will happen. Therefore a robot keeps two places for its software (\figref{ab}, \see{E4.6}). The old version stays in place~A while the new one is loaded into place~B. After the restart version~8 checks itself: does the camera deliver pictures, does the network find the chair in a stored test picture? If it does not report within two minutes that all is well, the start program returns to place~A.
+
+\fig[.60]{topic6_ab.png}{Two places for the software. Version~8 did not report in time, and the robot has returned to version~7 by itself.}{ab}
+
+The important point is that silence means “go back”. A broken program cannot report that it is broken, so the way back must not need its help. Everything that belongs together is changed together: program, settings, network, and the scales of the network if it has 8 bits. Open programs that work with two places are RAUC, SWUpdate and Mender [\citeref{rauc}, \citeref{swupdate}, \citeref{mender}]. The self-test finds a missing file or a network that has become blind. It does not find a network that is a little worse. For that we need patience and good eyes.
+
+\subsection{In waves, not all at once}
+
+A new version has a hidden fault that hits 3 robots in 100, for example those with an older camera. If all robots get it at once, about 30 stand still the next morning. In waves of 10, 100 and 890 the next wave starts only if no robot of the last one stands still, and then it is 3.4 on average (\figref{waves}). This is a \term{staged rollout}. Choose different robots for the first wave: old and new cameras, bright and dark cafés. The waves do not replace the tests of the maker, they find what is left. And because a fault may also make a robot drive wrongly, the protection of people must not depend on this software.
+
+\fig[.62]{topic6_waves.png}{The same faulty version. Left: all robots get it at once. Right: in waves of 10, 100 and 890, with a stop after the first wave in which a robot stands still. One simulated release that shows the usual case.}{waves}
+
+How many robots must try a version first? If a fault hits the share $p$ of the robots, a group of about $3/p$ robots shows it in 95 of 100 releases. For 3 in 100 that means 100 robots, and the second wave finds the fault. For 1 in 1,000 it means 3,000, more than the whole fleet. The first 110 robots show such a fault in only 10 of 100 releases. When all 1,000 have the new version, it has appeared in 63 of 100, and in the other 37 no robot of this fleet has it. This is why the way back is needed, and somebody who reads the reports. The calculation stands in \deeper{D4.G17}.
+
+\subsection{What does a robot send home?}
+
+Measuring from far away is called \term{telemetry}. \tabref{home} shows an example.
+
+\begin{tabbox}{What 1,000 robots send in a day of 10 hours. Example: 200 bytes per minute, 100 reports of 1,000 bytes for each robot, ten events of 75\,MB, video with 10\,Mbit/s.}{home}{P{23mm}P{34mm}LP{25mm}}
+\hd{Message} & \hd{When} & \hd{What is in it} & \hd{Whole fleet, per day}\\\midrule
+Sign of life & every minute & battery, temperature, version, slowest answer & 0.12\,GB\\
+Report & after every job & from, to, how long, how often stopped & 0.1\,GB\\
+Event & collision, stop button, call for help & the last minute with pictures & 0.75\,GB\\
+All pictures, for comparison & always & everything & \ca{45,000\,GB}\\
+\end{tabbox}
+
+Send little, but send it always. A missing sign of life is also a message, and often the most important one. And for every value ask which decision needs it, because the places and times of a robot are also the places and times of guests and staff.
+
+\fig[.60]{topic6_ring.png}{The ring memory. New pictures replace the oldest ones. Twenty seconds after an event the writing stops, and the minute is sent home. Example values.}{ring}
+
+When a robot hits a chair you want to see what happened \emph{before}. Storing every evening would be far too much. So the robot keeps only the last 60 seconds, and new pictures replace the oldest ones, as in a ring (\figref{ring}, \see{E4.4}). If something happens, it goes on for 20 seconds and then stops writing. Forty seconds before and twenty after are saved and sent.
+
+\subsection{The network stays the same, its pictures change}
+
+Six months later the software is still the same. But a robot can see less than on its first day, for two reasons. The camera changes: it gets out of focus, or somebody touches the lens. The world changes: other lamps, new chairs, a Christmas tree. Experts say \term{distribution shift} (\see{C3.5}). After an update there is a third possible reason: the new version is a little worse, and the self-test did not see it. \figref{views} shows that our eyes are no good judge of which picture is bad for a network.
+
+\fig[.72]{topic6_views.jpg}{The same view four times, with the answers of the network (YOLOX-tiny, computer-made room). The slightly soft picture costs three of four things. Dirt and evening light cost less than one would expect. A vase is not counted, because it is part of the plant.}{views}
+
+How could the robot notice it by itself? Make a guess first. A camera slowly gets out of focus. Three numbers can be drawn against the blur: how many things are really found (we know this only because we made the room), the mean score of the boxes, and the sharpness of the picture. Draw your guess before you look at \figref{blur}. Which number falls first, and which falls last?
+
+\fig[.62]{topic6_blur.pdf}{A camera gets out of focus: averages over 300 random views with 1,139 things. All three numbers are scaled to 100 for the sharp picture.}{blur}
+
+With a blur of 6 pixels the detector finds 45\% of the things instead of 65\%, which is 30\% fewer. Of its boxes for chairs, tables and plants one in four is wrong, before it was one in 13. (The loss is uneven: tables fall from 77 to 29\%, chairs from 82 to 72\%.) The mean score of all its boxes is still 64, against 67 before. (The robot does not know which boxes are right, so its average contains every kind of thing. With the three kinds alone it falls from 69 to 65.) The average contains only the boxes that are there. What is missing does not lower it, and wrong boxes have a score, too. A detector does not report what it has missed. The sharpness, on the other hand, has fallen by 95\% at a blur of one pixel, when the detector still works well.
+
+\subsection{An alarm says “look”, not “worse”}
+
+We then tested four numbers that a robot can calculate without knowing the truth (\figref{signals}). The mean score noticed the camera that was mounted upside down reliably, and the loss of focus only in 23 of 100 evenings. The number of boxes noticed both. Sharpness and brightness see changes of the picture, but not the camera that is upside down. And with a dirty lens and in evening light there were alarms although the robot found as much as before. (In evening light it also gave more wrong boxes: of 100 boxes for chairs, tables and plants 12 instead of 8. Whether that is worse depends on the job.) So no single number notices everything. Watch the pictures and the answers. (The test has limits: all pictures come from one computer-made room, and real evenings differ more from each other than ours. How the limits were found, and how many pictures an alarm needs: \deeper{D4.G18}.)
+
+\fig[.70]{topic6_signals.png}{Which number notices which change? The circles show in how many of 2,000 random evenings with 50 pictures the number was outside its healthy range. The limits are set so that a healthy robot gives a false alarm in 1 of 100 evenings.}{signals}
+
+\begin{careful}[Careful: ten false alarms every evening]
+One false alarm in 100 evenings sounds good. With 1,000 robots it means about ten false alarms every evening for each number that we watch, and after a week nobody reads them. Ring the bell only if the number is unusual on two evenings in a row, or if this robot differs from the others in the same café.
+\end{careful}
+
+Such an alarm helps to plan repairs. It is calculated by a program from a camera, so it is no protective device. After an alarm a person looks at ten pictures. Is it the camera? Clean it, focus it, replace it. (Before anybody touches the robot: moving parts down on a support, power disconnected, checked. An emergency stop is not enough.) Is it the world? Then the network needs new pictures and new training, which is the subject of lecture D5. Was there an update? Then it can be the version, and all robots with this version go back to the old one.
+
+A new network is a new version. How do we know that it is better? The self-test cannot tell, because both networks may find the one chair in the test picture. So the new network is first tested with pictures that were not used for the training. Then it runs beside the old one on some robots. Both get the same pictures, only the old one steers, and the differences are sent home. This is called \term{shadow mode}. After that come the self-test and the waves again.
+
+% ------------------------------------------------------------------
+\topic{D4.7}{Can a chip calculate in another way?}
+
+Must a weight be a number with 8 bits? Must every neuron calculate all the time? Two ideas say no. They are often mixed up, but they are different. In a network with one bit every neuron calculates in every step, with the shortest numbers that exist. In a spiking network the neurons may have ordinary weights, but they speak only when something has happened.
+
+\subsection{Only plus or minus}
+
+\fig[.60]{topic7_xnor.png}{The same sum twice. Above with multiplications and additions, below by counting the places where the bits differ.}{xnor}
+
+A weight with one bit can say two things: 1 means $+1$, and 0 means $-1$. If the inputs are plus or minus, too, no multiplication is left. Where input and weight are equal, the product is $+1$; where they are different, it is $-1$. If $d$ of $n$ places are different, the sum is $(n-d)-d$, so
+\begin{equation}
+\text{sum}=n-2d .
+\end{equation}
+In \figref{xnor} three of eight places are different, and $8-2\cdot3=2$. A processor does this for 64 places at once, in two steps. \term{XOR} marks the places where two rows of bits differ, and \term{popcount} counts the ones. In Python the neuron of the exercise needs four lines:
+
+\begin{lstlisting}
+def neuron(inputs, weights, n, threshold):
+    different = bin(inputs ^ weights).count("1") # XOR, then count
+    agree = n - different
+    return agree >= threshold                    # plus or minus again
+\end{lstlisting}
+
+A network whose weights and values are only $+1$ or $-1$ is called a \term{binary network} [\citeref{courbariaux2016}, \citeref{rastegari2016}]. Our sign reader was trained with one bit from the beginning. We also tried to round a finished network: only the signs of its weights and of the values between its layers were left. It then gave the right answer in 89\% of the cases instead of 99.6\%. Other networks begin with decimal weights and go over to one bit in a second step of the training (\deeper{D4.G22}). In both cases the training itself works with single bits. How such a neuron comes out of the training without a single decimal number is shown in \deeper{D4.G19}, and how one trains a switch in \deeper{D4.G21}. For the curious: another machine made of bits in \deeper{D4.G24}.
+
+\subsection{What do we gain?}
+
+\begin{tabbox}{One network in three versions: the sign reader of the exercise (90,496 weights). Time: own program in C, one core of a laptop, ten runs with 40 measurements each, median of the medians. Energy: calculated for fetching all weights once from the main memory, with values for chips of 2014 [\citeref{horowitz2014}]. Answers: 60,000 pictures, drawn for the test with other random numbers: arrows to the left, arrows to the right, and a third with neither of them.}{three}{LP{23mm}P{23mm}P{23mm}}
+ & \hd{32 bits} & \hd{8 bits} & \hd{1 bit}\\\midrule
+Memory & 363\,kB & 92\,kB & \ck{12\,kB}\\
+Time for one picture & 5.3\,µs & 1.1\,µs & \ck{0.7\,µs}\\
+Energy to fetch the weights (estimate) & 59\,µJ & 15\,µJ & \ck{2\,µJ}\\
+Correct answers & 99.8\% & 99.8\% & 99.5\%\\
+\end{tabbox}
+
+\tabref{three} compares memory, time, energy and accuracy for one small network. From 32 to 8 bits it becomes five times faster and loses nothing. From 8 bits to one bit it becomes only 1.6 times faster and makes twice as many mistakes (0.47 instead of 0.22\%). (You may read much larger factors. \deeper{D4.G20} asks “faster than what?”.) The large gain is memory, and with it the energy for fetching. (The pictures of the last third show arrows up or down, spots, stripes, circles or nothing, and the right answer is “no sign”. By chance 111 of the 60,000 are equal to a training picture. None of these shows an arrow to the left or right, and 86 are empty.) But this is an easy job, and all three networks have the same number of neurons. For the same \emph{quality} the network with one bit needs more neurons, and then the gain shrinks or disappears (\deeper{D4.G22}).
+
+\subsection{A neuron that is silent most of the time}
+
+A nerve cell collects input. When it has enough, it sends a short pulse, a \term{spike}, and starts again. Think of a bucket with a small hole. Rain fills it, the hole empties it, and when it is full it tips over: one spike. Weak input gives silence (\figref{lif}). A silent neuron sends nothing, so all the neurons after it have nothing to add. Special chips use this. (Silence is not quite free: collecting the input and the leak must be calculated, too.) It pays if there is nothing to say most of the time, for example behind an \emph{event camera}, whose pixels also speak only when something changes (\see{A3.7}).
+
+\fig[.60]{topic7_lif.png}{A model neuron. Weak input lets the voltage rise, but it never reaches the threshold, and no spike is sent. Strong input gives many spikes.}{lif}
+
+In 2024 a group in Delft let a small drone fly with a \emph{spiking network}\idx{spiking network} [\citeref{paredesvalles2024}]. The part with 28,800 neurons estimates the movement from the pictures of an event camera. The network added about 0.01\,W to the consumption of its board. But the board needed 0.94\,W even when it did nothing. If you read “a thousand times less energy”, ask for both numbers. The model, the drone and the chips are described in \deeper{D4.G25}.
+
+\subsection{Which one do I take?}
+
+Go down this ladder, one step at a time, and only if the step before is not good enough. First measure the unchanged network on the computer of the robot. If it is good enough, stop. Take \emph{8 bits} if memory or time is short, and measure again, because they are not faster on every computer. \emph{4 bits} are for language models that do not fit otherwise; what “1-bit language model” means is sorted out in \deeper{D4.G23}. \emph{One bit} is for an easy job on a chip without a good multiplier, if you train the network yourself. Compare it first with a smaller network with 8 bits. \emph{Spikes} make sense if the sensor sends events, silence is normal, and you have a special chip.
+
+\begin{keyidea}
+Measure where the time goes, and measure what the robot really sees. The network itself will tell you neither.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{read the sign in time}{D4_2_sign_reader}
+A cart drives along a road. Ten walls of foam block one half of it. An arrow above each wall shows the free side. A camera and the small network of \tabref{three} read the arrow. The network can read the arrows (\tabref{three}), and still the cart hits nine of ten walls. Find out why. Nothing is collected and nothing is graded.
+
+\fig[.98]{exercise.jpg}{Two moments of a run with good settings. The board shows what the camera and the network see, how old the picture is and where the time goes.}{ex}
+
+You change six settings (\tabref{settings}) in the control panel, which opens in your browser with the world (\figref{panel}). The first run starts by itself as soon as the world is open, so read the next two paragraphs and write down your guesses before you open it. For every other run open an experiment, choose what you expect, and press \textbf{Run}. The settings also stand at the top of the program \code{controllers/sign_reader/sign_reader.py}. The computer of the cart is a model of a small chip without a unit for decimal numbers; a laptop is much too fast for this experiment. You need Webots R2027a and Python 3.8 or newer. Allow about 45 minutes.
+
+\begin{tabbox}{The six settings of the exercise.}{settings}{P{20mm}LP{39mm}P{19mm}}
+\hd{Name} & \hd{Meaning} & \hd{Choices} & \hd{At the start}\\\midrule
+\code{SPEED} & speed of the cart in m/s & 0.5 to 2.25 & 1.0\\
+\code{QUEUE} & work on every picture, or only on the newest one & \code{"all"}, \code{"newest"} & \code{"all"}\\
+\code{NETWORK} & 32 bits, 8 bits or one bit for each weight & \code{"float"}, \code{"int8"}, \code{"binary"} & \code{"float"}\\
+\code{LOG} & what is written to the memory card for every picture & \code{"picture"}, \code{"text"}, \code{"nothing"} & \code{"picture"}\\
+\code{PICTURE} & width of the picture in pixels & 160, 80 & 160\\
+\code{START} & the cart starts further back, in cm, and takes its pictures at other places & 0 to 40 & 0\\
+\end{tabbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.52\linewidth]{exercise_panel_first.png}\hfill\includegraphics[width=.40\linewidth]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment 1. Right: run E. The curve shows how old the picture was when its answer came.}\label{f:D4_2:panel}\end{figure}
+
+Your guesses for the first run, in which nothing is changed: one picture needs 38.4\,ms for the camera, 67.2 for finding the sign, 181.0 for the network, 115.2 for writing the log and 1.0 for steering. That is 402.8\,ms, and the camera delivers a picture every 100\,ms. The road takes 25 seconds. How old is the picture when the last answer comes? Which stage would you improve first, and how much can that bring?
+
+Then write down for each line of \tabref{results} how many of the ten walls the cart will pass, and cover the three columns on the right while you do it. Each line keeps the changes above it, except the last.
+
+\begin{tabbox}{Results at 1.0\,m/s. Own runs in Webots R2027a, five starting places for each setting: as delivered, and 8, 16, 24 and 32\,cm further back. Age: from the picture to its answer, mean of the run and oldest one.}{results}{P{7mm}LP{22mm}P{33mm}P{25mm}}
+ & \hd{Change} & \hd{One picture} & \hd{Age of the answer (oldest)} & \hd{Walls passed}\\\midrule
+ & as delivered & 403\,ms & 9.7\,s (19\,s) & \ca{1}\\
+A & \code{QUEUE = "newest"} & 403\,ms & 0.45\,s (0.50\,s) & 7 to 10\\
+B & and \code{NETWORK = "binary"} & 223\,ms & 0.27\,s (0.32\,s) & 8 to 10\\
+C & and \code{LOG = "text"} & 109\,ms & 0.16\,s (0.20\,s) & 10\\
+D & and \code{PICTURE = 80} & 30\,ms & 0.03\,s (0.03\,s) & 10\\\midrule
+E & like C, but \code{QUEUE = "all"} & 109\,ms & 1.3\,s (2.5\,s) & \ca{6}\\
+\end{tabbox}
+
+Why does the cart fail as delivered? In 25 seconds the camera took 251 pictures, and the computer answered 61 of them, those of the first six seconds. The program compares the times and uses an answer only for the wall that comes next. So for almost every wall there is no answer in time, and the cart stays in the middle and hits it. Change A does not make the calculation faster, and it helps most: now the answer mostly comes before the wall. The starting place decides at which places the camera takes its pictures, and so A passes a different number of walls from each start (experiment 8 of the panel). One run is one sample. In B the network becomes 160 times faster and the whole program 1.8 times: Amdahl's law with $p=0.45$. After B the longest stage is the log, after C it is finding the sign. After D this is still the longest one, but four times shorter. Would you have looked there without a profile? Line E shows how little is needed for a long delay: the computer needs 109\,ms for a picture and gets a new one every 100\,ms, only 9\% too slow, and at the end the answers come 2.5 seconds late.
+
+\fig[.6]{exercise_speed.pdf}{How fast may the cart drive? Walls passed, mean of five starting places for each point, two at 0.5\,m/s.}{speed}
+
+A faster program allows faster driving (\figref{speed}). At 0.5\,m/s all four settings pass every wall. At 1.5\,m/s the slowest program passes 6 of 10 and the fastest nearly all of them. At 2\,m/s even the fastest one misses a wall, probably because in a small picture the arrow can be read only when it is near.
+
+\begin{ailink}
+A detector on a robot is one stage of a longer program. If you use a ready-made network, four numbers belong to it: its time and its quality on the computer of the robot and with the pictures of the robot, the time of the whole way from the camera to the wheel, and the healthy range of the signals that you will watch later. Write them down on the day of the release, so that you can compare later.
+\end{ailink}
+
+\begin{takehome}
+\home{D4.3}{What must work without a radio connection stays on the robot. Everything else may think where it is cheapest.}
+\home{D4.5}{Take the time of every stage before you improve anything. Then improve the largest one and measure again.}
+\home{D4.5}{A robot that moves needs the newest picture. A queue that may grow makes it slowly blind.}
+\home{D4.6}{Every update needs a way back and starts with a few robots. They seldom show a very rare fault.}
+\home{D4.6}{What a detector misses leaves no trace in its answers. Watch the pictures as well.}
+\home{D4.7}{One bit or spikes can save memory or energy. Ask: compared with what, and with the same quality?}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A data centre is 400\,km away. How long does light in a glass fibre need there and back?}{$800/200=4$\,ms. The real way takes longer, because cables make detours and devices on the way need time.}
+\question{A picture has 100\,kB, the radio sends 10\,Mbit/s, the round trip takes 40\,ms and the large computer needs 2\,ms. On board it takes 15\,ms. Which one is faster?}{Far away: $80+40+2=122$\,ms. On board, with 15\,ms, it is faster.}
+\question{The network takes 60 of 100\,ms. It becomes ten times faster. And the whole program?}{$40+6=46$\,ms, and $100/46=2.2$ times.}
+\question{The camera delivers 20 pictures per second, and the network needs 62.5\,ms for each. All pictures wait in a queue. How old is the picture after 30 seconds?}{600 pictures were taken and 480 used. Number 480 was taken after 24\,s, so it is 6\,s old.}
+\question{Three stages take 20\,ms each. What changes if they work at the same time?}{The throughput grows from 17 to 50 answers per second. The latency stays 60\,ms.}
+\question{A fault hits 2 robots in 100. How many robots must try the update so that the fault appears in 95 of 100 releases?}{About $3/0.02=150$, exactly 149.}
+\question{Why must the way back after an update not depend on the new version?}{Because the new version may be the thing that is broken. Silence must mean “go back”.}
+\question{The mean score of a detector is as high as yesterday. Why can it still have become half blind?}{Things without a box do not enter the average, and wrong boxes have a score, too. The average counts neither.}
+\question{Inputs 1011\,0010, weights 1001\,0110. What is the sum of the products?}{Two places are different: $8-2\cdot2=4$.}
+\question{A colleague says: “A network with one bit needs 32 times less memory for the same job.” What is right, and what is missing?}{It is right for one weight. For the same quality the network needs more neurons, and the gain can shrink or disappear.}
+\end{checkyourself}
+
+\godeeper
+
+\deeptopic{D4.G12}{Waiting lines and rare slow answers}
+Why does a computer that is busy for 95\% of the time answer late, and what do rare slow answers do in a chain?
+
+\subsection{Load and waiting time}
+Let pictures arrive at random moments that know nothing of each other (a Poisson process), $\ct{\lambda}$ per second, and let each need the same time $\cs{S}$. The \term{load} $\ca{\rho}=\ct{\lambda}\cs{S}$ is the share of time in which the computer is busy. For one computer that works in order of arrival, with $\ca{\rho}<1$, the mean waiting time $W$ is given by the formula of Pollaczek and Khinchine:
+\begin{equation}
+\frac{W}{\cs{S}}=\frac{\ca{\rho}}{2\,(1-\ca{\rho})} .
+\end{equation}
+If the calculation times vary with the mean $\cs{S}$ and the standard deviation $\sigma$, multiply by $1+(\sigma/\cs{S})^2$.
+
+\begin{tabbox}{Waiting time in units of one calculation. Mean: formula. Last line: own simulation with 400,000 pictures.}{wait}{LP{16mm}P{16mm}P{16mm}P{16mm}}
+\hd{Load} & \hd{50\%} & \hd{80\%} & \hd{90\%} & \hd{95\%}\\\midrule
+Mean waiting time & 0.5 & 2 & 4.5 & \ca{9.5}\\
+1 picture in 100 waits longer than & 3.4 & 11 & 23 & \ca{53}\\
+\end{tabbox}
+
+The model fits a computer in the building that serves many robots, because their pictures arrive almost independently. Example: 20 robots send 10 pictures per second each, and a calculation takes 4\,ms. The load is 80\% and the mean wait 8\,ms. With 24 robots the load is 96\% and the wait 48\,ms. The moments matter as much as the load: if the 20 cameras are spread evenly in time, nothing waits; if all of them take their picture at the same moment, the mean wait is 38\,ms. For one camera and one network on board the arrivals are regular, and then the waiting comes only from the variation of $\cs{S}$. A queue with one place has no growing delay at all; its cost is lost pictures.
+
+\subsection{A chain of stages}
+If each of $n$ stages is slow in 1 of 100 calls, independently of the others, a picture meets at least one slow stage with the probability $1-0.99^n$. That is 3\% for three stages, 4.9\% for five and 9.6\% for ten. In practice the stages are not independent: when another program takes the processor, all stages of a picture become slow together. Then fewer pictures are slow, and those are slower. So give each distant answer a time limit and a fallback.
+
+\subsection{Sixteen pictures together}
+A graphics chip works best on a \emph{batch}\idx{batch} of pictures. With one camera at 30 pictures per second the first of 16 waits $15/30=0.5$\,s for the last. With 50 cameras in a building the same 16 pictures come together in about 10\,ms. So a batch belongs into the building, and next to each throughput in an advertisement you should ask for the batch size.
+
+\deeptopic{D4.G13}{Cutting a network in two}
+\subsection{When does sending pay?}
+Let $\cs{D}$ be the data to send, $\cs{B}$ the speed of the radio, $\ca{R}$ the round trip, $\ct{W}$ the work and $\ct{F}$ the speed of a computer. Sending is faster if
+\begin{equation}
+\frac{\cs{D}}{\cs{B}}+\ca{R}+\frac{\ct{W}}{\ct{F_{\text{far}}}}<\frac{\ct{W}}{\ct{F_{\text{robot}}}} .
+\end{equation}
+First calculate the time that is left for sending:
+\begin{equation}
+T=\frac{\ct{W}}{\ct{F_{\text{robot}}}}-\frac{\ct{W}}{\ct{F_{\text{far}}}}-\ca{R} .
+\end{equation}
+If $T$ is zero or negative, sending can never win, whatever the radio. Only if $T$ is positive, the radio must give more than $\cs{D}/T$.
+
+Take YOLOX-s with 65\,ms on one core of our laptop, assume 2\,ms on a large computer, and a picture of 44\,kB. For the computer in the building ($\ca{R}=11$\,ms) the radio must give more than 7\,Mbit/s. For Frankfurt ($\ca{R}=67$\,ms) no radio is fast enough, because the way alone takes longer than the calculation on board. With the small network (19\,ms) even the building needs a radio with about 60\,Mbit/s. These are medians. For a control loop take the value that 99 of 100 answers do not exceed: 46\,ms instead of 11\,ms for our router. Then the large network needs 21\,Mbit/s, and for the small one the building does not pay at all.
+
+\subsection{Is there a narrow place?}
+One could calculate the first layers on the robot, send the values in between and finish far away. If a cut must send more than the picture has, it always loses against sending the picture, as long as the far computer is the faster one: the robot calculates longer and sends longer. So we look for a place where the values are few. For each step of YOLOX-tiny we added up all values that later steps still need. With one byte for each value the input has 519\,kB. The narrowest cut comes after 14\% of the multiplications and has 260\,kB. The raw result before cleaning has 302\,kB. The camera picture as JPEG has 44\,kB, and the list of things found about 72 bytes. So this network has no good place for a cut: send the picture, or send the answer. Detectors keep several resolutions until the end, because small things need fine maps. Networks that only name the content of a picture become narrow before the end, and there a cut can pay. Some researchers train an extra narrow layer into the network for this purpose (split computing). A cut is no protection of privacy, because a picture can often be reconstructed from the values of early layers.
+
+\deeptopic{D4.G14}{Published times on a Jetson}
+\tabref{jetson} shows a table of the makers of a detector [\citeref{ultralytics_jetson}]. All rows belong to the same network and the same board, and the format and the engine make a factor of seven.
+
+\begin{tabbox}{YOLO26n, $640\times640$ pixels, on a Jetson Orin Nano Super (JetPack 7.2, highest power mode). Published by the makers of the network, read in December 2026. Only the network was timed.}{jetson}{LP{27mm}P{34mm}}
+\hd{Engine and format} & \hd{Time} & \hd{Accuracy (mAP)}\\\midrule
+PyTorch, 32 bits & 23.1\,ms & 0.403\\
+ONNX Runtime, 32 bits & 12.6\,ms & 0.404\\
+TensorRT, 32 bits & 6.8\,ms & 0.404\\
+TensorRT, 16 bits & \ck{3.8\,ms} & 0.404\\
+TensorRT, 8 bits & 3.2\,ms & \ca{0.385}\\
+\end{tabbox}
+
+Ask the five questions. Which computer? Given, with the power mode. Which part? Given: only the network, without preparing and cleaning, which were a large part of our own first program. How often, how even, how warm? Not given. With 16 bits nothing is lost. With 8 bits the accuracy falls by about two points; the scales were found with 128 pictures, and more or better chosen pictures may help (\see{D4.2}).
+
+\begin{careful}[Careful: read the licence first]
+In December 2026 YOLO26 and its program had the licence AGPL-3.0; the company also sold another licence. The AGPL has conditions for the source code when a program that contains the work is passed on, or when users work with a changed version over a network. What this means for a product depends on how its parts are put together, so ask somebody who knows, before the first line of code. This course measures with YOLOX. Its licence (Apache 2.0) allows closed products, with conditions, too: pass on the licence text and the notices, and mark changed files [\citeref{yolox_github}].
+\end{careful}
+
+\deeptopic{D4.G15}{Picture size, kind and distance}
+\fig[.60]{G15_kinds.pdf}{The result of \figref{size}, split by kind: 581 chairs, 300 tables and 258 plants; YOLOX-tiny, 300 random views.}{kinds}
+
+“320 pixels are enough” was an average over all things. \figref{kinds} splits it by kind. Chairs need 224 to 320 pixels, tables 320 to 416. The plant is found best with 224 pixels and almost never with 640. We do not know why. With 320 pixels the detector finds 98\% of the chairs that are nearer than 2\,m and 59\% of those farther than 3\,m; 640 pixels do not help the far ones (60\%), and only 82\% of the near ones are left. Perhaps they are then larger than most chairs in the training pictures. We have not tested this.
+
+Our first split went by distance alone and seemed to say that distant things are lost. But 239 of the 460 distant things are the plant, which this network rarely knows. So the distance was blamed for the kind. Compare the same kind at different distances. Things that are partly hidden by others are found less often, too: 47\% of them with 320 pixels, against 75\% of the free ones, and more pixels do not help much against that.
+
+\deeptopic{D4.G16}{Does a pipeline pay?}
+Let three stages need $a$, $b$ and $c$. One after the other they give $1/(a+b+c)$ answers per second, at the same time $1/\max(a,b,c)$. We tested it with version~4 of our program in three threads (five times 300 pictures). The throughput grew from 36 to 47 pictures per second (lowest and highest values: 33 to 39, and 41 to 58). The latency grew, too, from 28 to 68\,ms, because each finished picture waits until the next stage is free. In our program the network takes most of the time, so there is little to gain; a factor of three needs three equal stages. For steering this pipeline does not pay. For counting in recorded pictures it does. If the latency matters, give the network more cores instead, and take a picture from the camera only when the network is free.
+
+\deeptopic{D4.G17}{Statistics of a release}
+\subsection{How large must the first group be?}
+If a fault hits the share $\ca{p}$ of the robots independently, $\cs{n}$ robots stay healthy with the probability $(1-\ca{p})^{\cs{n}}$. This should be at most 5\%:
+\begin{equation}
+(1-\ca{p})^{\cs{n}}\le0.05\quad\Rightarrow\quad\cs{n}\ge\frac{\ln0.05}{\ln(1-\ca{p})}\approx\frac{3}{\ca{p}} .
+\end{equation}
+It is the rule of three from \see{E3.2}, used forwards. The exact values for $\ca{p}=0.03$, 0.01 and 0.001 are 99, 299 and 2,995 robots. The word “independently” is important. Ten robots of one kind count almost like one, so every kind of hardware must be among the first.
+
+\subsection{How many robots are hit?}
+With waves of 10, 100 and 890 and a stop after the first wave with a failure the expected number is
+\begin{equation}
+E=10\,\ca{p}+(1-\ca{p})^{10}\cdot100\,\ca{p}+(1-\ca{p})^{110}\cdot890\,\ca{p} .
+\end{equation}
+
+\begin{tabbox}{Expected number of robots that stand still, and how often the third wave starts. Calculated, and checked with 20,000 simulated releases for each row.}{release}{LP{26mm}P{36mm}P{36mm}}
+\hd{The fault hits} & \hd{All at once} & \hd{Waves of 10, 100, 890} & \hd{Third wave starts in}\\\midrule
+3 in 100 & 30 & \ck{3.4} & 3.5\% of the releases\\
+1 in 100 & 10 & \ck{4.0} & 33\%\\
+1 in 1,000 & 1 & 0.9 & 90\%\\
+\end{tabbox}
+
+Waves help most against frequent faults. For 1 in 100 four waves of 10, 50, 250 and 690 would bring the number from 4.0 to 2.2, and they cost more time. Against very rare faults waves help little, 0.9 robots instead of 1; there the way back and good reports help. All this assumes that a failure is seen before the next wave starts. A program that slowly fills the memory stops after days, so the waiting time between two waves must be longer than the time in which the fault shows itself.
+
+\deeptopic{D4.G18}{Statistics of watching}
+\subsection{The limits}
+For each of the four numbers of \figref{signals} we drew 5,000 healthy evenings: $n$ pictures at random from the 300 healthy views. The limits are the values that 0.5\% and 99.5\% of these evenings do not exceed. Then we drew 2,000 evenings with changed pictures and counted how many lie outside.
+
+The mean of $n$ pictures varies with about $1/\sqrt{n}$, so more pictures make weak signals useful. For a blur of 6 pixels the mean score gives an alarm in 10\% of the evenings with 10 pictures, in 23\% with 50 and in 77\% with 200. The number of boxes gives 26, 87 and 100\%. The sharpness gives 100\% already with ten. Real pictures of one evening are related to each other, so 200 pictures of the same table are worth much less than 200 of the whole evening. Set the limits with real evenings.
+
+\subsection{More signals, more false alarms}
+With $k$ independent signals and a false-alarm rate $q$ for each, a healthy evening gives an alarm with the probability $1-(1-q)^k$. For $q=0.01$ and four signals that is 3.9\%, on average 39 false alarms per evening in a fleet of 1,000. This is a mean and no upper limit: most evenings lie between 28 and 51. (Our four numbers are related to each other. On our healthy views the four together gave 3.5\%.) With $q=0.0025$ it is ten again, and weak faults are noticed later. The other way is to wait for two unusual evenings in a row. For one signal, again with $q=0.01$, this happens by chance with $q^2=0.0001$, on average 0.1 times per evening in the whole fleet, if the evenings are independent.
+
+Group the alarms before a person looks. One robot: probably its lens. All robots with version~8: the version. All robots in one building: new lamps or furniture. All robots at once: your own limits.
+
+\subsection{Different is not worse}
+We made 40 different dirty lenses with 12 spots and let all of them look at the same 300 views. On average the detector found 66\% of the things, with a clean lens 65\%. Single lenses gave between 62\% and 69\%, and 11 of the 40 were worse than the clean one. So a test with one dirty lens shows only what chance gave you. Less light even helped in our pictures: with a quarter of the light the detector found 75\%, and the number of wrong boxes grew, too, from 63 to 114. Most of the gain comes from one kind of thing. Chairs went from 82 to 85\%, tables from 77 to 83\%, and the plant from 12 to 43\%. We do not know why. A real camera in the dark has more noise and motion blur, so do not conclude that darkness is harmless. Signals about the pictures say “different”. To know “worse”, a robot needs a test with a known answer, for example a chair at a known place beside the charger, every night.
+
+\deeptopic{D4.G19}{A neuron with one bit, exactly}
+Almost every binary network is trained with batch normalisation: subtract a mean $\mu$, divide by a number $s$, multiply by $\gamma$ and add $\beta$. Then comes the sign. Here $s=\sqrt{\sigma^2+\varepsilon}$ is nearly the standard deviation; the very small number $\varepsilon$ (in our program 0.00001) stands below the root, so that nobody divides by zero. These are four decimal numbers for each neuron. But the sign asks only on which side of zero a value lies. For $\gamma>0$ the result is $+1$ exactly if the sum $z$ reaches the threshold $\ca{\theta}=\mu-\beta s/\gamma$. (For $\gamma<0$ flip all weights of the neuron and the sign of $\ca{\theta}$; for $\gamma=0$ the answer never changes. We count the sign of 0 as $+1$. Use the same $s$ as in the training.) With $z=n-2d$ and the number of equal places $n-d$ this becomes
+\begin{equation}
+z\ge\ca{\theta}\quad\Longleftrightarrow\quad n-\operatorname{popcount}(\ct{w}\oplus\cs{x})\;\ge\;\frac{n+\ca{\theta}}{2} .
+\end{equation}
+The left side is a whole number, so the right side can be rounded up, and no decimal number is left. For all 6,000 test pictures the version with whole numbers gave the same answers as the one with decimals. A neuron with 576 inputs needs 72 bytes for its weights and 2 bytes for its threshold; with 32 bits the weights alone need 2,304 bytes. The last layer is different, because there we look for the largest answer. It keeps the counts $c$, and each of the three answers has its own factor and offset, $a\,c+b$. These six decimal numbers stay; who compares the bare counts gets other answers in some cases.
+
+\begin{lstlisting}[language=C]
+// unused bits of the last word are 0 in x and in w
+int neuron(const uint64_t *x, const uint64_t *w, int n, int threshold)
+{
+    int different = 0;
+    for (int i = 0; i < (n + 63) / 64; i++)
+        different += __builtin_popcountll(x[i] ^ w[i]);
+    return n - different >= threshold;
+}
+\end{lstlisting}
+
+For $n=576$ nine rounds of the loop replace 576 multiplications and additions. If $n$ is not a multiple of 64, the last word is not full. The expression \code{(n + 63) / 64} rounds up, so this word is read, too: 65 connections need two words. Its unused places are 0 in both rows, so they never count as different. The input of our sign reader is black and white. For photos the first layer usually keeps 8 bits.
+
+\deeptopic{D4.G20}{Faster than what?}
+We timed one long sum with 4,096 connections on one core of the laptop, in several ways (\tabref{than}).
+
+\begin{tabbox}{Billion connections per second for one long sum. Own programs in C. Laptop: ten runs with 40 measurements each, median of the ten medians; server: an Intel Xeon with instructions for 512 bits, best of 60 runs.}{than}{LP{28mm}P{28mm}}
+ & \hd{Laptop} & \hd{Server}\\\midrule
+32 bits, one by one & 1.2 & 1.0\\
+32 bits, vector code & 18 & 47\\
+8 bits, vector code & 73 & 172\\
+1 bit, simple loop over words of 64 bits & not measured & \ca{128}\\
+1 bit, vector code & \ck{493} & \ck{815}\\
+\end{tabbox}
+
+On the laptop one bit is 427 times faster than the simple loop, 27 times faster than good code with 32 bits, and 7 times faster than 8 bits. All three are true. And on the server one bit \emph{lost} against good code with 8 bits as long as its program was a simple loop. So the instructions decide, not only the bits. A well-known paper reports 58 times [\citeref{rastegari2016}]; this is a calculation for one kind of layer, not a measurement of a whole network. So ask “faster than what?”. For the whole sign reader only a factor of 1.6 over 8 bits is left, because unpacking, thresholds and the last layer take time, too: Amdahl again. On a graphics chip or a network chip thousands of ready-made calculators for 8 bits stand still while bits are counted, and there one bit often brings nothing. In a chip of your own (FPGA) a counter is much smaller than a multiplier, so more of them fit, and one bit can win.
+
+\deeptopic{D4.G21}{Learning with a switch}
+Learning changes each weight a little (\see{D2.1}), but a switch cannot be changed a little. The slope of the sign function is zero almost everywhere. So each weight keeps a \emph{hidden decimal number} $\ct{w}$ during the training. The calculation uses its sign, the corrections are added to the hidden number, and in the backward direction one pretends that the sign was a straight line [\citeref{bengio2013}]:
+\begin{equation}
+\text{forward: }\;b=\operatorname{sign}(\ct{w}),\qquad\text{backward: }\;\frac{\partial b}{\partial\ct{w}}\approx\begin{cases}1&|\ct{w}|\le1\\0&\text{otherwise.}\end{cases}
+\end{equation}
+This is the \emph{straight-through estimator} of \see{D4.G4} in its extreme form.
+
+\fig[.60]{G21_ste.png}{A real training with 8,832 weights and the digits of scikit-learn. The lines are the hidden numbers of 26 weights. Each black point is a weight that changes its sign.}{ste}
+
+At the beginning of \figref{ste} about 200 weights flip per step, at the end about 30. Training needs the full memory for decimal numbers; only the finished network is small.
+
+Is it worth the effort? \tabref{after} compares it with simple rounding. In this test 8 bits could be made after the training, and one bit had to be part of it. (Our training calculates with 64-bit numbers. We stored the ten finished networks with 32 bits and calculated again with 32 bits: not one of the 60,000 answers changed.) And count the errors, not the correct answers: 0.62\% wrong signs are 1.7 times as many as 0.36\%.
+
+\begin{tabbox}{The sign reader, ten trainings of each kind, all tested with the same 6,000 pictures, drawn with other random numbers than the training pictures. Correct answers. Rounding to 8 bits changes only the weights, rounding to one bit also the values between the layers.}{after}{LP{20mm}P{20mm}P{20mm}}
+ & \hd{Mean} & \hd{Worst} & \hd{Best}\\\midrule
+32 bits & 99.64\% & 99.57\% & 99.77\%\\
+8 bits, rounded after the training & 99.65\% & 99.58\% & 99.77\%\\
+1 bit, trained with one bit & 99.38\% & 99.32\% & 99.50\%\\
+1 bit, rounded after the training & \ca{88.88\%} & 79.02\% & 94.03\%\\
+\end{tabbox}
+
+\deeptopic{D4.G22}{Width against bits}
+\fig[.58]{G22_width.pdf}{Correct digits ($8\times8$ points, scikit-learn) for networks with two hidden layers of equal width. Mean of 20 repetitions; the axis begins at 80\%.}{width}
+
+A neuron with one bit says less, so a network needs more of them (\figref{width}). With 16 neurons in each hidden layer the network with one bit reads 83.4\% of the digits and the one with 32 bits 96.9\%. With 512 neurons the difference is 0.4 points. 
+
+To compare memory, first choose a goal and then look for the smallest network that reaches it (\tabref{goal}). The network with one bit needed eight times more neurons. So it needed two to four times \emph{more} memory than the one with 8 bits. “32 times smaller” is true for a weight, not for a job.
+
+\begin{tabbox}{The smallest of our networks that reaches a goal, and the memory of its weights. We tested only widths that double, so the numbers are rough.}{goal}{LP{34mm}P{34mm}P{34mm}}
+\hd{Goal} & \hd{32 bits} & \hd{8 bits} & \hd{1 bit}\\\midrule
+96.9\% correct & 16 neurons, 5.8\,kB & \ck{16 neurons, 1.4\,kB} & 128 neurons, 3.2\,kB\\
+98.3\% correct & 64 neurons, 35\,kB & \ck{64 neurons, 8.8\,kB} & \ca{512 neurons, 38\,kB}\\
+\end{tabbox}
+
+For photos the cost is larger. In the test ImageNet a network must name one of 1,000 kinds of things. The first answer was right for 51.2\% of the photos with XNOR-Net (2016), 56.4\% with Bi-Real Net (2018), 65.4\% with Real-to-Binary (2020) and 69.4\% with ReActNet-A (2020), and the paper gives 72.4\% for “the corresponding real-valued network”, its twin with ordinary numbers [all values from \citeref{liu2020}, tables 1 and 2]. ReActNet was trained in two steps: first only the values between the layers have one bit, then the weights, too. Four ideas brought the progress: more bits in the first and the last layer, shortcuts that carry exact values past each binary layer, learned thresholds, and a teacher network. Always compare with the twin: the same network with 32 bits.
+
+\deeptopic{D4.G23}{What “1 bit” means in language models}
+A well-known “1-bit” language model, BitNet b1.58, is \emph{ternary}\idx{ternary network}: its weights are $-1$, 0 or $+1$, and the values between its layers keep 8 bits [\citeref{ma2025}]. A weight with three possible values carries at most $\log_2 3=1.58$ bits of information, which explains the name. XOR and counting are not enough for such a network, but inside the long sum there is still nothing to multiply (\tabref{names}).
+
+\begin{tabbox}{Which numbers have few bits?}{names}{P{42mm}P{24mm}P{25mm}L}
+\hd{Name} & \hd{Weights} & \hd{Values} & \hd{Inside the sum}\\\midrule
+Ordinary & 32 or 16 bits & 32 or 16 bits & multiply, add\\
+8 bits & 8 bits & 8 bits & multiply small numbers, add\\
+Binary weights & $-1$, $+1$ & 8 bits or more & add or subtract\\
+Ternary (BitNet b1.58) & $-1$, 0, $+1$ & 8 bits & add, subtract or skip\\
+Binary (XNOR-Net) & $-1$, $+1$ & $-1$, $+1$ & XOR and count\\
+\end{tabbox}
+
+With 2 billion weights this model needs 0.4\,GB, if five weights are packed into one byte ($3^5=243$). Its table of words, its scales and the working memory come on top. In the tests of its authors it reaches a mean score of 54.2, against 55.2 for an ordinary model with 1.5 billion weights and 2.6\,GB. The rule of \see{D4.2} says why this is interesting for robots: tokens per second are limited by the speed of the memory divided by the size of the model.
+
+\deeptopic{D4.G24}{Cellular automata}
+\fig[.60]{G24_ca.png}{Two rules, each started with a single cell. Every line is one step.}{ca}
+
+A \emph{cellular automaton}\idx{cellular automaton}, here the simplest kind, is a row of cells, each 0 or 1. In every step a cell looks at itself and its two neighbours, and one rule gives its new value. Three cells have eight patterns. The rule gives one bit for each pattern, and the eight bits, read as a number, are its name, from 0 to 255 (\figref{ca}). Rule 110 can in principle calculate everything that a computer can [\citeref{cook2004}]. One word of a processor holds 64 cells, and all of them change at the same time: for rule 30 the new word is \code{l ^ (c | r)}, with the words shifted by one place to the left and right.
+
+Can one neuron with a threshold do such a rule? We tried all whole-number weights from $-3$ to 3. It is possible for 104 of the 256 rules, for example for the majority of the three cells (rule 232: weights 1, 1, 1 and the threshold 2). It is impossible for rule 90, which is the XOR of the two neighbours, and for rules 30 and 110. If the weights may only be $+1$ or $-1$, as in \see{D4.G19}, 26 rules are left. With two layers every rule is possible. A single binary neuron is poor; the power comes from many of them in several layers.
+
+\deeptopic{D4.G25}{Spikes and their chips}
+\subsection{The model}
+The model of \figref{lif} is called \emph{leaky integrate-and-fire}. The voltage $v$ follows the input $\cs{I}$ with the time constant $\tau$:
+\begin{equation}
+\tau\,\frac{dv}{dt}=-v+\cs{I}(t),\qquad\text{if }v\ge1:\ \ca{\text{spike}},\ v\leftarrow0 .
+\end{equation}
+For a constant input the solution is $v(t)=\cs{I}\,(1-e^{-t/\tau})$. Below $\cs{I}=1$ the threshold is never reached, and there is no spike, ever. Above it the time between two spikes is
+\begin{equation}
+T=\tau\,\ln\frac{\cs{I}}{\cs{I}-1} .
+\end{equation}
+With $\tau=20$\,ms an input of 1.35 gives a spike every 27\,ms and an input of 2.6 every 9.7\,ms. On a chip a spike causes one addition at each neuron that receives it, without a multiplication. The leak must be calculated, too, also for a silent neuron: in every step, or when the next spike arrives. So spikes pay only if they are rare. If every neuron fires in every step, an ordinary network is the better choice.
+
+\subsection{A drone, and two ways to count its energy}
+\tabref{drone} shows the bench test of the drone from Delft [\citeref{paredesvalles2024}]. Above idle one answer of the network costs about 3,000 times less energy than on a small graphics chip. If the whole board is counted, the factor is about 46. The motors of the drone need far more than both.
+
+\begin{tabbox}{The same spiking network on two chips, on a test bench, with data of a fast movement. The spiking board had 32 chips; the one on the drone has two. The graphics chip is a Jetson Nano in its 5\,W mode. Last row: calculated by us from the rows above.}{drone}{LP{38mm}P{36mm}}
+ & \hd{Spiking chip (Loihi)} & \hd{Small graphics chip}\\\midrule
+Doing nothing & 0.94\,W & 1.03\,W\\
+Working & 0.95\,W & 2.24\,W\\
+Answers per second & 274 & 14\\
+Energy of one answer, above idle & 27\,µJ & 86,000\,µJ\\
+Energy of one answer, whole board & 3.5\,mJ & 160\,mJ\\
+\end{tabbox}
+
+\subsection{Who builds such chips?}
+As of December 2026: Loihi~2 of Intel is a digital chip for research; the system Hala Point combines 1,152 of them with 1.15 billion neurons [\citeref{singer2024}]. SpiNNaker~2 from Dresden has 153 small processors on a chip that can be programmed freely. Speck of SynSense combines an event camera with up to 328,000 neurons on one chip, and Akida of BrainChip is a digital chip for products [\citeref{openneuromorphic}]. They are good for long silence and then a fast answer. For 30 ordinary pictures per second an ordinary network chip is simpler and usually better today.
+
+\begin{sources}
+\source{amdahl1967}
+\source{eu2016-679}
+\source{kvkk6698}
+\source{rpi_thermal}
+\source{ultralytics_jetson}
+\source[Apache 2.0 licence]{yolox_github}
+\source{ge2021}
+\source{onnxruntime}
+\source{rauc}
+\source{swupdate}
+\source{mender}
+\source[Why the score of a network is no probability]{guo2017}
+\source{horowitz2014}
+\source{courbariaux2016}
+\source{rastegari2016}
+\source{liu2020}
+\source{bengio2013}
+\source{ma2025}
+\source{cook2004}
+\source{paredesvalles2024}
+\source{openneuromorphic}
+\source{singer2024}
+\source{sklearn_digits}
+\item Own measurements, December 2026. Laptop: Apple M5 Pro, one core, medians, while other programs were running. Server: one core of a shared Intel Xeon with 2.3\,GHz. Neither of them is a robot computer. Round trips: 300 connections to each place, from Türkiye, at night. The exercise was measured in Webots R2027a (Cyberbotics).
+\item All rates of the fleet in this chapter (failures, faults, sizes of messages) and the speeds of radio and cloud in the worked example are examples, not measurements.
+\end{sources}

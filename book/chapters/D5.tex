@@ -1,0 +1,716 @@
+% Chapter for lecture D5 (single deck)
+\lecture{D5}{}{How does a robot keep learning at work?}{Changes, alarms, new examples, new versions, and a way back}{D5}
+On its first day the robot hand in the picture above grasped 99 of 100 cups. In week 13 the canteen bought blue ones. Now the hand goes to a place 11\,cm beside the cup and closes on air. Nothing is broken, and not one number in its network has changed. Why did it become worse? And how can it become better again without becoming dangerous?
+
+You know the hand from \seel{D0}. It hangs over a counter of 320\,mm. Its camera delivers one row of 16 pixels, each with a value for red, green and blue. A network turns these 48 values into the place of the cup. It has 401 numbers: $8\cdot49$ in its eight neurons and 9 in its last layer. The hand has 10\,mm of room on each side, so it grasps a cup if its answer is at most 10\,mm beside the middle and the cup is not wet. A wet cup slips out. It learned from 400 pictures of red cups. Now it works in a canteen, 100 cups in a week, 40 weeks in a year (\figref{job}). Nine other canteens use the same robot with the same 401 numbers. If the hand misses, the guest takes the cup without help.
+
+\fig[.66]{opening_job.png}{The job of this chapter. One robot works in our canteen, nine others with the same numbers work elsewhere.}{job}
+
+This little world is invented, and we can calculate every number in it. When a number in this chapter comes from it, 30 robots were trained with other random starts and other cups. We give the middle one (the median), and often in brackets the lowest and the highest. A share like “99 of 100 cups” is always for dry cups. The missed cups of a week or a year contain the wet ones, too. The numbers belong to this world. The questions are the same for a robot that brings medicine.
+
+\answersbox{
+\ans{D5.1}{What changes after the first day?}
+\ans{D5.2}{How does the robot notice that it has become worse?}
+\ans{D5.3}{Which examples from work are worth keeping?}
+\ans{D5.4}{How does it learn the new without forgetting the old?}
+\ans{D5.5}{May the new version go to work?}
+\ans{D5.6}{One learns, ten change: what can go wrong?}}
+
+\figref{year} shows one year of one robot. For twelve weeks it misses 1 to 3 cups a week, and once 15, because the cups were wet and shiny. In week 13 all cups are blue, and it misses 91 of 100. An alarm rings, a person measures 40 cups with a ruler, and the network learns again. This happens in weeks 13, 14, 15 and once more in week 19. Then the hand grasps most blue cups and still knows the red ones, which come back in week 27. In these weeks somebody had to notice, to measure, to teach, and to allow the new version to work. Each of these steps can go wrong, and each has a section in this chapter.
+
+\fig[.66]{opening_year.png}{One year of robot 1. The bars are the missed cups of each week. A triangle means that the network has learned again, here four times.}{year}
+
+% ------------------------------------------------------------------
+\topic{D5.1}{What changes after the first day?}
+
+A robot is tested before it goes to work. The test shows how good it is in the world of the test. Then the world goes on.
+
+\subsection{Four changes, one network}
+
+Before you read on, look at \figref{four} and make four guesses. In each case only one thing changes, and the network stays as it is. How many of 100 cups does the hand still grasp? In A there is 20\% less light. In B somebody has pushed the camera 15\,mm to the side. In C the cups are blue. In D there is a new tray, and all cups stand on the left half.
+
+\fig[.82]{topic1_four.png}{Four changes at the counter, and below each of them the row of pixels that the network gets.}{four}
+
+\figref{result} has the answers. With less light the hand still grasps 91 of 100. The cup is darker, but it is still the reddest thing in the row. With cups only on the left it grasps 99, because these places were among its examples. The pushed camera leaves 9 of 100, and the blue cups 6. So a change that everybody sees can be harmless, and 15\,mm that nobody sees can stop the work.
+
+\fig[.60]{topic1_result.png}{Grasped cups after each change, middle of 30 robots. The thin line goes from the lowest to the highest robot.}{result}
+
+Look at the thin lines, too. With less light the 30 robots lie between 64 and 96. They were built in the same way, and the same change hurts some of them far more than others. And the way from “fine” to “useless” can be short. A push of 5\,mm leaves 94 of 100, a push of 10\,mm leaves 52, a push of 15\,mm leaves 9, because the hand has only 10\,mm of room.
+
+\subsection{Two causes behind the same number}
+
+9 of 100 and 6 of 100 look like the same trouble. They are not. A person has measured 100 cups after each change, and \figref{errors} shows how far the hand stood beside each of them. After the push of the camera nearly all errors lie together, about 14\,mm to the left. One shift explains nearly everything. With blue cups the errors lie anywhere on the counter and beyond. No shift can repair this. The network needs examples of blue cups.
+
+\fig[.66]{topic1_errors.png}{How far the hand of robot 1 stood to the right of the cup, for 100 cups each. The green band is the room of the hand.}{errors}
+
+So “it misses more cups” is where the search begins. Look at twenty errors before you teach the robot anything. Are they all on the same side? Do they belong to one kind of cup, one time of the day, one corner of the counter? This costs five minutes with a ruler.
+
+\subsection{The world, the robot, the job}
+
+It helps to sort changes by their place. The \textbf{world} changes: blue cups, a weaker lamp, a new floor, people who walk another way. The \textbf{robot} changes: a wheel or a rubber finger wears down, dust lies on the lens, an old battery gives less voltage. The \textbf{job} changes: “it can do cups, so let it take the glasses, too”. For the first you talk to the canteen, for the second you call the technician, and for the third you ask who ordered it. Changes of the job are easily overlooked, because the people who order them do not think of them as a change.
+
+A worn wheel shows that not every change needs new examples. A robot counts the turns of its wheels and multiplies by their size. New wheels have a diameter of 100\,mm, and the worn ones have 98\,mm. After 50\,m by its own count, the robot has rolled only 49\,m, and the door is still one metre away (\figref{wheel}). One number in the program is old. Such numbers of the body, sizes, angles and offsets, are its \term{calibration}, and somebody has to measure them again from time to time. \see{C2.G18} shows how a robot can estimate such a number while it drives.
+
+\fig[.60]{topic1_wheel.png}{The same number of turns with new and with worn wheels.}{wheel}
+
+\subsection{Sudden, slow, or coming back}
+
+Changes also differ in their shape over time (\figref{time}). A \textbf{sudden} change comes from one day to the next. It is easy to notice, and somebody usually knows the reason. A \textbf{slow} change makes each week look like the week before. And some changes \textbf{come back}: winter, holidays, the evening shift. What the robot learned in the last winter would help it again. A robot that keeps only its newest examples has to learn the winter again every year. In books all of this is called \term{drift} or concept drift [\citeref{gama2014}]. We say “change”, because in this course drift already means a value that wanders away slowly, as in \see{C2.G21}.
+
+\fig[.60]{topic1_time.png}{Three shapes of a change. These curves are drawings and not measurements.}{time}
+
+The slow change is the hardest one to notice. Let the lamp lose 2.5\% of its first light every week from week 13 on. The missed cups of the next eight weeks are 1.5, 2, 3, 4, 5.5, 7.5, 10 and 12 (\figref{fading}). No single step is worth a phone call. After 20 weeks half of the light is gone, and the hand misses more than 70 of 100. A single wet week also has about 11 missed cups, so one number from one week cannot say what is going on.
+
+\fig[.60]{topic1_fading.png}{The lamp gets weaker from week 13 on, by 2.5\% of its first light every week. Missed cups, middle of 30 robots, without wet weeks.}{fading}
+
+There are two different questions here: has something changed, and does it hurt? Light that is 30\% stronger changes every picture, and the hand still grasps 95 of 100. The pushed camera leaves the pictures as they were, only shifted by less than one pixel, and the hand fails. Keep both questions in mind for the next section. How the kinds of change look as a formula, and which old examples stay true, is in \deeper{D5.G1}.
+
+% ------------------------------------------------------------------
+\topic{D5.2}{How does the robot notice that it has become worse?}
+
+The network does not notice it. It gives a number for a blue cup as readily as for a red one. Something beside the network has to watch.
+
+\subsection{Three signals}
+
+Our hand has three signals. First, it feels after each grasp whether a cup is between its fingers. Counting the misses costs nothing, and it says nothing about the reason. Second, the program can compare the average colour of all pictures of a week with that of the first day. This is free, too, and it cannot know whether a difference hurts. Third, a person can measure ten cups every week, chosen by chance. In the whole chapter we assume 15 seconds for one cup, so this takes 2.5 minutes a week. It is the only signal that says how far the hand stood beside the cup, and to which side.
+
+Each signal gets a limit. If the value of a week lies above it, the robot calls a person. This is an \term{alarm}. To compare the three fairly, we set each limit so that it rings in 1 of 100 weeks in which nothing has changed (\deeper{D5.G2} has the details).
+
+Which of the three notices the pushed camera in its first week? Decide first, then look at \figref{table}.
+
+\fig[.80]{topic2_table.png}{Chance that each signal rings in the first week after a change. “Grasps” is the share of grasped cups after it.}{table}
+
+The average colour does not see the pushed camera at all: 1\% is the rate of its false alarms. On the other hand it rings for stronger light, which hurts little. The missed cups ring when it hurts a lot. All three have trouble with the second line. If 5 of 100 cups are blue, the hand loses five cups in every week, always those of the same guests, and the average of all cups looks nearly normal. A good watch uses at least two signals, one that feels the damage and one that helps to explain it.
+
+\subsection{Every limit makes two kinds of mistakes}
+
+A normal week has about 2 missed cups. One week in six is wet, and then there are about 11. If 5 of 100 cups are blue, every week gets about five more. \figref{limits} shows how probable each number is, for a healthy robot and for one with the few blue cups. The two hills overlap. A \term{false alarm} rings although nothing has changed. A \term{missed change} stays silent although something has. With a limit of 5 the alarm rings in 17\% of the healthy weeks and in 72\% of the changed ones. With a limit of 15 it is 1\% and 9\%. Moving the line exchanges one mistake for the other and removes neither.
+
+\fig[.66]{topic2_limits.png}{Missed cups in one week. Above: nothing has changed. Below: 5 of 100 cups are blue.}{limits}
+
+A single week is not the question that matters. What does a rule cost in a year? With the limit 5 a person is called seven times in a year in which nothing happens. With the limit 15 this happens once in two years, but the few blue cups are noticed only after almost 12 weeks. In this time the hand misses 55 cups that it need not have missed. \figref{tradeoff} shows all limits between them. Which point is right depends on what a visit costs and what a miss costs. A person who was called seven times for nothing will not hurry the eighth time (\see{E3.G9}).
+
+\fig[.60]{topic2_tradeoff.png}{Each point is one limit: false alarms in a quiet year of 40 weeks, and weeks until 5 blue cups in 100 are noticed. Calculated exactly, for independent weeks.}{tradeoff}
+
+\subsection{Add up the weeks}
+
+One week with 7 missed cups is not enough for an alarm. Three such weeks in a row are. So let the robot keep a sum. Each week adds its missed cups $\cs m$ and takes away 4:
+\begin{equation}\label{e:D5:sum}
+\ct{S_{\text{new}}}=\max\bigl(0,\ \ct S+\min(\cs m,6)-4\bigr) .
+\end{equation}
+A normal week with 2 missed cups pulls the sum down, and $\max$ keeps it from going below zero. A wet week would fill the sum at once, so $\min(\cs m,6)$ counts at most 6 cups of a week. The alarm rings when the sum is above 4.
+
+\begin{example}
+The sum is 0. A week with 6 missed cups brings $0+6-4=2$. A week with 9 counts as 6, so the sum is $2+6-4=4$. That is not yet above 4. The next week has 9 again, and the sum is 6. Now it rings (\figref{sum}). No single one of these weeks reached the limit 15.
+\end{example}
+
+\fig[.66]{topic2_sum.png}{Above, the missed cups with the limit 15, which stays silent. Below, the sum of the same weeks. It rings in the third week with blue cups.}{sum}
+
+This rule gives 0.4 false alarms in a year and needs 3.8 weeks for the few blue cups. The simple limit 15 gives 0.5 false alarms and needs 11.7 weeks. The idea is from E. S. Page, who published it in 1954 for the inspection of production in factories [\citeref{page1954}]. The cap of 6 is our addition for the wet weeks. The sum has a weakness: a large change must also pass through it. When all cups are blue, the simple limit rings after one week and the sum after three. So one uses both. How these numbers are calculated, and which sum is the best possible one, is in \deeper{D5.G2}.
+
+\subsection{Compare with the first weeks}
+
+“Worse” means worse than something. Let the lamp lose only 1\% of its first light each week, and ring when a week has more than 10 missed cups above its \term{reference}. If the reference is the average of the first eight weeks, the alarm rings in all 30 canteens, in the middle one in week 31. If the reference is the average of the last four weeks, it rings in only 13 of 30 before the year ends. This rule gets used to the loss. A reference that moves with the robot hides the slow changes. So store the first weeks and leave them as they are. If the job was changed on purpose, a person decides about a new reference and writes down the date.
+
+\fig[.60]{topic2_reference.png}{The lamp loses 1\% of its light each week. Middle of 30 robots.}{reference}
+
+\subsection{An alarm says: come and look}
+
+An alarm does not say what to do. A robot that starts a training after every alarm also learns from wet cups and from a pushed camera. A person who looks for five minutes can tell the cases apart (\tabref{diagnosis}). The order matters: look, then clean and measure, then teach. And “nothing, but write it down” is a good answer. If “wet cups” stands in the list ten times, the canteen needs a towel.
+
+\begin{careful}[Before you touch the robot]
+Looking and reading the list of errors need no hand at the robot. Before anybody cleans the lens, turns the camera back or measures something under the arm: arm down on a support, power disconnected, checked. An emergency stop is not enough, because the energy is still connected [\citeref{osha1910_147}]. The topic \see{A5.7} has the three steps. At a large robot only trained people do this work. After the repair somebody checks the calibration with a few cups before the robot works again.
+\end{careful}
+
+\begin{tabbox}{From the errors to the repair.}{diagnosis}{P{44mm}P{40mm}L}
+\hd{What the person sees} & \hd{Probable cause} & \hd{What helps}\\\midrule
+All errors to the same side, about 14\,mm & the camera or the hand has moved & turn it back, or measure one number again\\
+Good for red cups, bad for blue ones & something new has come & new examples of the new thing\\
+Errors that grow from week to week & light, dust, wear & clean, repair, change the lamp, then examples\\
+Many errors in one week, then none & wet cups, a party & nothing, but write it down\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{D5.3}{Which examples from work are worth keeping?}
+
+In a year the robot sees 4,000 cups. To measure all of them with a ruler would take a person almost 17 hours. Which ones are worth it?
+
+\subsection{Only a success brings its answer with it}
+
+A training example needs a picture and the right answer, the label (\see{D0.1}). If the hand has grasped the cup, it knows where the cup was: its fingers close until they touch, and sensors in the finger joints tell where this happened. In \figref{free} the hand came down at 171\,mm, and its fingers feel the cup at 170\,mm. The label is 170, the place of the cup, and not the answer of the network. This label is free. In our small world we take it as exact. A real cup can slip a little while the fingers close, so such labels must be checked with a ruler from time to time. If the hand has closed on air, it knows only “not here”. It does not know where the cup stood. So the examples that the robot needs most are the ones that need a person. This holds for all robots. A failure says that something was wrong. A correction says what would have been right.
+
+\fig[.66]{topic3_free.png}{After a success the hand knows the place of the cup. After a miss it does not.}{free}
+
+Which failures should a robot record, then? All of them, with the picture. They ring the alarm, and they are the questions of the next exam (\see{D5.5}). In the training a failure helps only when somebody adds the right answer, or when the recording shows how the robot came back from it (\see{D2.3}). Learning from “wrong” alone is possible. This is learning by trying (\see{D2.1}), and it needs far more tries.
+
+\subsection{Which forty?}
+
+Five of 100 cups are blue. In four weeks the robot has seen 400 cups, 20 of them blue. A person has ten minutes, which is time for 40 cups. Which 40 would you give her?
+
+\begin{enumerate}[label=\Alph*]
+\item Any forty, by chance.
+\item The missed ones first.
+\item None: the robot takes 40 cups that it has grasped, and the hand knows the answers itself.
+\end{enumerate}
+
+After each choice the network learns in the same way, from these 40 cups and from 400 old pictures. \figref{forty} shows the result. Forty cups by chance contain 2 blue ones, and afterwards the hand grasps 20 of 100 blue cups. With the missed ones first there are 19 blue cups among the forty, and the hand grasps 57. (About 23 of the 400 cups were missed, so the other places were filled by chance.) The work of the person is the same, because she measures all forty, also the ones that the hand has held. (The exercise counts in this way, too, and it adds the cups of the exams.) Among forty grasped cups there is hardly ever a blue one, so nothing changes for blue. What the hand never grasps, it cannot learn from its successes. The red cups suffer a little in the second case, from 99 down to 92 of 100. The next section explains why.
+
+\fig[.66]{topic3_forty.png}{Three ways to choose forty cups, and how many of 100 blue cups the hand grasps afterwards. Middle of 30 robots, the thin line goes from the lowest to the highest.}{forty}
+
+To choose the examples that teach most is called \term{active learning}. Our choice is easy, because the hand feels its misses. A robot that cannot feel them can still ask where several networks disagree, or which picture is most unlike the old ones. Both find all 20 blue cups here (\deeper{D5.G3}).
+
+\subsection{Its own answers cannot teach it}
+
+Why not let the network label the pictures itself? \figref{loop} shows 20 weeks with a lamp that gets weaker. Each week the robot learns from 40 cups. When its own guess is the label, the result is the same as without any learning: 32 and 31 of 100. The reason: the error is the guess minus the label, and for a guess of the network itself it is zero. What still moves the numbers are the old pictures in the mix, and with them alone the result is 32, too. If the hand supplies the labels of the cups that it has grasped, 66 of 100 are left. That is much better, and it needs no person. But the dark cups that it misses are never in its notebook, and week after week it loses a few more. With a person who measures any 40 cups it is 84.
+
+\fig[.64]{topic3_loop.png}{Who gives the answers? The lamp gets weaker for 20 weeks. Middle of 30 robots.}{loop}
+
+The right answer must come from outside the network: from a person, from a hand that feels, from a second sensor, or from the next second, when the cup is nearer. \deeper{D5.G8} shows this with one line of mathematics, and a robot that keeps itself from learning.
+
+\subsection{Two piles}
+
+In the pile “missed first”, 19 of 40 cups are blue. Would you say that half of all guests bring a blue cup? The pile was chosen, so it does not show the world. A robot that keeps only its failures cannot say any more how good it is. It needs a second pile: a few cups, for example ten each week, drawn by chance before anybody looks at them. The first pile is for learning, the second one for counting. Never count with the first one.
+
+\subsection{When a person takes over}
+
+Large arms and cars often work with a person who watches during the first months. If something goes wrong, the person takes over, drives through the difficult part, and gives back. \see{D2.3} explains why such corrections teach more than perfect demonstrations. Here we ask what to do with the recording. It contains three kinds of moments (\figref{takeover}). The normal work of the robot is plentiful; keep some of it. The steps of the person start where the robot was in trouble; count them more often. The seconds just before the take-over led into the trouble; do not copy them.
+
+\fig[.70]{topic3_takeover.png}{A recording with a take-over. Three kinds of moments have different value for the training.}{takeover}
+
+Sirius, a system from the University of Texas at Austin, works in this way [\citeref{liu2023sirius}]. A robot arm works, a person watches and helps, and the network learns again in rounds. Half of the training weight goes to the steps of the person, and none to the steps in the two seconds before a take-over. In four tasks, two of them in simulation, the authors report results that are 8\% better in simulation and 27\% better on real robots than those of the best other method. In another test, in the two simulated tasks, the memory held only 500 recordings, instead of more than 1,600 in one task and more than 3,000 in another. The results were as good, because the recordings with take-overs were kept. How you choose can count more than how much you store. The study comes from one laboratory, with 32 trials for each real result, so take the direction seriously and not the last digit. How the weights are calculated is in \deeper{D5.G5}.
+
+\subsection{The notebook}
+
+An example needs more than a picture and a number. In half a year somebody will ask where it comes from (\figref{entry}). Who said that the answer is right, a ruler or a network? Why was it kept, by chance or because it was missed? When and in which canteen was it taken? If the camera of canteen 4 was pushed in week 20, all older examples of canteen 4 are wrong, and without the date you cannot find them. The data sheet for a whole collection is in \see{D2.5}. This is the label for a single example.
+
+\fig[.60]{topic3_entry.png}{One example with its story.}{entry}
+
+\subsection{There are people in the pictures}
+
+A robot that learns at work collects pictures of a real place. There are guests, children, screens and letters in them. A face, a voice or a number plate belongs to a person. For such data there are laws about \term{data protection}, in the EU and in Türkiye [\citeref{eu2016-679}, \citeref{kvkk6698}]. The principles are similar: you need a reason that the law accepts, you say what the data are for, you collect no more than you need, and you delete them when you do not need them any more. The details are in \see{E3.4}, and this book gives no legal advice.
+
+The best protection is not to collect. Our hand needs 48 numbers and one place. The robot can cut the row out itself and forget the rest at once (\figref{people}). What was never stored cannot be stolen or shown by mistake.
+
+\fig[.62]{topic3_people.png}{Left: what a camera at a counter could send away. Right: what this job needs.}{people}
+
+This is not a theoretical worry. In 2020 test versions of a vacuum robot recorded homes, so that a network could learn furniture. The users of these test robots had signed an agreement, says the company. It did not show the agreements to the magazine, and whether everybody in the pictures had agreed is not known. The pictures went to workers of another company, who drew boxes around the things in them. In 2022 the magazine MIT Technology Review found 15 of these pictures in closed groups on the internet. One showed a woman in her bathroom. The maker confirmed where the pictures came from [\citeref{guo2022roomba}]. Nobody had attacked anything. Every person who labels your pictures looks at your pictures. So ask before the first one: Can the robot learn it without people in the picture? Can it cut them out before it sends anything? Who will see the pictures, by name? Do the people know this, and can they say no later? When are the pictures deleted, and who checks it?
+
+% ------------------------------------------------------------------
+\topic{D5.4}{How does it learn the new without forgetting the old?}
+
+Forty blue cups are measured. The network starts from the numbers of the first day and trains again, as in \seel{D0}: guess, compare, change each number a little.
+
+\subsection{It forgets within ten steps}
+
+First we give it the 40 blue cups and nothing else. One step is one picture. After 8,000 steps the hand grasps 91 of 100 blue cups, and 7 of 100 red ones. \figref{forget} shows how it happens in one robot. The red cups are lost at the very beginning. After ten steps the middle one of 30 robots grasps 15 of 100 red cups (3 to 47), long before the network can do much with blue ones. The first few steps jump up and down, because the errors are very large, and each of them moves all numbers. This is called \term{catastrophic forgetting}, and it was described in 1989 [\citeref{mccloskey1989}]. \see{D3.3} shows it with a simulated robot arm.
+
+\fig[.66]{topic4_forget.png}{Robot 1 learns from 40 blue cups only. The axis of the steps is stretched at the beginning.}{forget}
+
+The training did what it was told. It made the loss small for the examples that it got, and red cups were not among them. Why does this destroy the old skill? \figref{shared} shows the weights of three neurons before and after. No weight is “the one for red”. Each neuron takes part in both jobs, and the training moved all 401 numbers. A computer that stores files can add one more file. A network has no drawer for red cups, and new examples write into the old numbers.
+
+\fig[.66]{topic4_shared.png}{Three neurons of robot 1. Orange weights are positive, violet ones negative. Above, after the first day. Below, after 40 blue cups.}{shared}
+
+\subsection{Practise the old while you learn the new}
+
+The strongest remedy here is called \term{rehearsal} or \emph{replay}: mix old pictures into the new training [\citeref{robins1995}]. In every step a coin decides whether the next picture is an old or a new one. Five old pictures already save half of the red cups (\figref{mix}). With 40 of them the hand keeps 84 of 100, with 400 it keeps 91. The blue cups lose a part, from 91 to about 70, because one small network now has two jobs. More blue cups help: with 400 instead of 40, and a longer training, it grasps 92 blue and 93 red.
+
+\fig[.66]{topic4_mix.png}{How many old pictures does it need? 40 new blue cups, 8,000 steps, middle of 30 robots.}{mix}
+
+\Needspace{14\baselineskip}
+The function of the exercise does this. Here it is written out in full steps:
+\begin{lstlisting}
+def learn_again(network, new, old, dice):
+    version = network.copy()
+    for step in range(8000):
+        if old and dice.random() < 0.5:
+            cup = dice.choice(old)
+        else:
+            cup = dice.choice(new)
+        version.learn(cup)
+    return version
+\end{lstlisting}
+The line with \code{copy} matters most for safety. The training works beside the job, on a copy. The hand at the counter does not change while a guest stands there, and if the new version is bad, the old one still exists. And the 400 pictures of the first day must still exist, with their labels, and it must still be allowed to use them. Ask on the first day who keeps them. Other remedies are compared in \deeper{D5.G4}.
+
+\subsection{Old pictures can teach something wrong}
+
+Now the camera was pushed by 15\,mm. A person has measured 40 cups. If old pictures are mixed in, the hand grasps only 60 of 100, and between 25 and 92 (\figref{wrong}). The old pictures show the old place of the camera, so each of their labels is now wrong by 15\,mm. The network gets two answers for the same picture, and the best that it can do is the middle between them. With new pictures only, it grasps 97. Here forgetting is right.
+
+\fig[.60]{topic4_wrong.png}{After the push of the camera, 40 measured cups. The last bar changes only one number of the network.}{wrong}
+
+So “always mix” is as wrong as “never mix”. When something new comes, old examples stay true. When the camera moves, they become false. Ask of every old example: would a person give the same answer today? \tabref{repairs} puts the changes and the repairs together.
+
+\begin{tabbox}{First find the cause, then choose the repair.}{repairs}{P{34mm}P{44mm}L}
+\hd{What has changed} & \hd{Are the old examples still true?} & \hd{Repair}\\\midrule
+Blue cups arrive & yes & new examples, mixed with old ones\\
+The light gets weaker & yes & a new lamp; or new examples, mixed\\
+The camera is pushed & no, all are 15\,mm wrong & turn it back; or change one number\\
+A wheel wears down & no, the size is wrong & measure the wheel again\\
+Winter comes back & yes, those of the last winter & have you kept them?\\
+\end{tabbox}
+
+\subsection{One number from five cups}
+
+If you know the cause, the repair can be small. After the push all errors have nearly the same size. The last number of the network, its bias, is added to every answer. So change only this number.
+
+\begin{example}
+A person measures five cups. The hand stands 13, 15, 12, 11 and 16\,mm too far to the left. The sum is 67, the average is $67/5=13.4$\,mm. Move the bias by 13.4\,mm. In the program this is $+0.134$, because the network counts in units of 100\,mm. The other 400 numbers stay as they are.
+\end{example}
+
+The push was 15\,mm. Five cups say 13.4, because every single error also scatters by about 5\,mm. In the middle of 30 robots the hand now grasps 95 of 100 cups. Compare the work: five cups and one addition, or forty cups and 8,000 steps. But five cups can be unlucky. One of the 30 robots had a cup with a very large error among its five, and it reached only 46 of 100. \deeper{D5.G10} shows a protection against this. And note that this number belongs to one camera. The other canteens must not get it.
+
+\subsection{When should it learn again?}
+
+Each training costs ten minutes for 40 measured cups. The robot can learn every week, every four weeks, or after an alarm. With which rule does it miss the fewest cups in a year? Guess for three changes: blue cups arrive (from week 13 all of them, from week 27 about half), the light gets weaker, 5 of 100 cups become blue.
+
+\fig[.92]{topic4_when.png}{Missed cups of a whole year (of 4,000) for five rules and three changes. Green: the fewest missed cups in our canteen. Each panel has its own scale.}{when}
+
+\figref{when} shows that no rule wins everywhere. When all cups change at once, an alarm misses about as many cups here as learning every week, and it needs 260 (limit 15) or 880 (limit 5) measured cups instead of 1,600. But “best” depends on what you count: the figure shows only our canteen. In the nine others the alarm above 15 costs 1,322 missed cups in the year, learning every week 488. Every four weeks is bad, because the change does not wait for the calendar. When the lamp gets weaker slowly, learning every week is best. It beat the alarm above 15 in all 30 robots. With the few blue cups the alarm above 15 is a little worse than never learning at all: 292 against 269 missed cups, and it was worse in 21 of 30 robots. It rings about three times in the year, learns a little about blue, and loses some red cups for it. In practice one combines an alarm for large changes with a fixed date for slow ones. And always compare with “never”. If your method is not better than doing nothing, stop it.
+
+% ------------------------------------------------------------------
+\topic{D5.5}{May the new version go to work?}
+
+The training has ended without an error message. This says nothing about the cups of tomorrow. We call a network with a number and a date, which is not changed any more, a \term{version}. Version 1 grasps 99 of 100 red and 6 of 100 blue cups. Version 2 has learned and grasps 92 red and 63 blue ones. Which one do you send to work tomorrow? You cannot know it without knowing the cups of tomorrow. If half of them are blue, take version 2. If all of them are red, version 1 is better.
+
+\subsection{What does it gain, and what does it lose?}
+
+Show the same cups to both versions, and look at each single one (\figref{flips}). Of 100 blue cups version 2 gains 58 and loses 1. Of 100 red cups it gains 1 and loses 8 that version 1 could grasp. The average of all cups grows from 53 to 78 and hides this. A guest with a red cup sees that it worked yesterday. New mistakes can be worse than old ones, because people have learned to live with the old ones and do not expect the new ones. In research such cases are called negative flips [\citeref{yan2021}]. So ask for two numbers, gained and lost, and look at the pictures of the lost ones.
+
+\fig[.66]{topic5_flips.png}{The same 100 red and 100 blue cups for both versions. This is robot 25, which lies nearest to the middle of the 30.}{flips}
+
+\subsection{Two exams}
+
+In the exercise a new version has to pass two exams (\figref{exams}). The first one has 50 cups of this week, from our counter. The new version must grasp more of them than the version that works now. Otherwise nobody gets it. The second exam has 200 cups of the first day. Here the version may be at most 2 of 100 below the result of the \emph{first day}. It is not compared with the version before it, because then ten versions could each lose a little (\deeper{D5.G6}). If a version passes only the first exam, it works in our canteen and nowhere else.
+
+\fig[.92]{topic5_exams.png}{Two exams and three possible decisions. No cup of an exam was used for learning.}{exams}
+
+The limits must be written down before the exam. Afterwards everybody finds a reason why 3 of 100 are not so bad.
+
+The second exam grows with time. In software such an exam is called a \term{regression test}: every mistake that was repaired once becomes a question that every later version has to answer. So keep some of the measured blue cups back for the exam. Add the rare and dangerous situations, for example a cup beside the hand of a child. There may be only five such pictures. They give no percentage, but all five must be right. And add the pile that was drawn by chance, because it shows the normal day. An example is either for learning or for the exam, never for both (\see{D0.6}).
+
+\subsection{How many cups does an exam need?}
+
+In truth the old version grasps 95 of 100 cups and the new one 90. Each gets an exam with 50 cups of its own, and the one with more grasped cups wins. How often does the worse one win? The answer is 12 of 100 exams, and in 10 more there is a draw (\figref{size}). With 200 cups the worse one wins in 2 of 100 exams, with 500 cups in 1 of 1,000. A difference of 5 points needs hundreds of cups, and a difference of 1 point needs thousands. A small exam can stop a disaster. It cannot find a small loss. The same cups for both versions make an exam sharper, as in our two exams and in the next section. In any case write the number of cups beside every percentage. How to calculate the uncertainty of a percentage is in \see{D2.9}.
+
+\fig[.58]{topic5_size.png}{How often an exam prefers the worse version, if the versions truly grasp 95 and 90 of 100. Calculated exactly.}{size}
+
+\subsection{Shadow mode}
+
+A robot at work sees many cups, and we can use them without any danger. In \term{shadow mode} the new version gets the same pictures at the same time as the old one. It calculates its answer, and nothing moves (\figref{shadow}). Guests notice nothing. Both versions see the same cups, so a difference between them comes from the versions and not from luck with the cups. The right answers are known for the cups that the old version has grasped. For the missed ones a person has to measure.
+
+\fig[.66]{topic5_shadow.png}{Twenty cups in shadow mode. The solid hand is the old version and works. The dashed hand is the new one and only calculates.}{shadow}
+
+After 2,000 cups, 100 were grasped only by the new version and 40 only by the old one. On all others both were right or both were wrong, so these say nothing about which one is better. Only the 140 cups count on which they differ. If both versions were equally good, this would be like 140 throws of a coin: 70 and 70, usually between 58 and 82. A result of 100 and 40 is far outside. The new version is better, and it still loses 40 cups. The test behind this and the question when you may stop counting are in \deeper{D5.G6}.
+
+Shadow mode has a limit. It cannot show what happens \emph{after} the hand has moved in another way. For one grasp this hardly matters. For a robot that drives, the new version would have turned left two seconds ago and would now see something else.
+
+\subsection{Yesterday's successes are an unfair exam}
+
+It sounds cheap to take all grasped cups of the last month as the exam, because their right places are known. But the old version chose these cups. It grasped every one of them, so it gets 100 of 100, whatever its quality is. The new version gets 92, and no point for the cups that only it can grasp. If a person also measures the missed cups, the result turns round: 71 for the old version and 83 for the new one (\figref{recorded}). Free labels favour the version that has made them. \deeper{D5.G9} explains when old recordings can be used all the same.
+
+\fig[.58]{topic5_recorded.png}{Two exams for the same two versions. 30 of 100 cups are blue.}{recorded}
+
+\subsection{A real comparison}
+
+How much work can a small improvement be? In a sorting centre of Amazon, robot arms pick parcels from a pile. A new, learned way chooses where to grip. The authors drew about 180,000 picks by chance from the work of both ways and compared them. Of 89,162 picks with the old way 50 in 1,000 failed, of 90,127 picks with the new way 38 in 1,000 [\citeref{li2023amazon}]. This is a gain of 1.2 points in 100, or almost every fourth failure less. With 100 picks for each way nobody would have seen it. If chance decides at the real work which version gets the next job, the comparison is called an \term{A/B test}. It comes last, because here the new version really moves the arm.
+
+\subsection{Small steps out, one step back}
+
+\figref{stairs} puts the tests in order. Each step risks more and shows more. The exam costs an hour. Shadow mode costs a week or two. In one canteen, with a person near it, the new version really moves. Then it goes to all. Before each step it is written down what must be reached, what stops it, and who decides. For the third step this could be: it goes on if after two weeks it has missed fewer cups than the old version in the same weeks; it goes back if more than 15 cups are missed in one week or one guest is touched.
+
+\fig[.86]{topic5_stairs.png}{Four steps, and the way back.}{stairs}
+
+“In the same weeks” matters. A wet week can make a good version look bad, so comparing this month with the last one is no test. Let chance decide for each cup which version moves, or let two canteens change places every week. And test changes together. We trained a version with blue cups in good light and with red cups in weak light (60\%). It grasps 92 of 100 red cups, 69 blue ones, and 80 red ones in weak light. Of the blue cups in weak light it grasps 24 (8 to 40). Two exams with one change each would not have shown this, because both changes must come together.
+
+The way back is easily forgotten. It must be ready before the first step: the old version is still on the robot, and somebody has tried the switch back. \see{E4.6} shows this for a whole robot and \see{D4.6} for a thousand of them. The return to an old version is called a \term{rollback}.
+
+% ------------------------------------------------------------------
+\topic{D5.6}{One learns, ten change: what can go wrong?}
+
+What one robot has learned, all others can have a minute later. No school for people can do this. An update copies the mistakes, too.
+
+\subsection{Two cars, one mistake}
+
+On 11 December 2023 a tow truck in Phoenix, USA, pulled a pickup truck that stood at an angle on the road. A car without a driver touched the pickup. The tow truck drove on, and a few minutes later a second car of the same company touched the same pickup. Nobody was hurt. Both cars had the same program, and it calculated a wrong path for a towed truck in this unusual position. The company, Waymo, tested a repair and brought it to all its cars between 20 December and 12 January [\citeref{waymo2024towed}]. Two people would perhaps have made two different mistakes. A group of robots with the same program, a \term{fleet}, makes the same mistake in many places at once. The same story also shows the strength of a fleet: the repair reached every car, too.
+
+\subsection{Better here, worse in nine places}
+
+Back to the canteens. Only our camera was pushed. After each alarm our robot learns again, and each new version goes to all ten canteens at once. What happens to the nine others, whose cameras are fine? Guess a number.
+
+\fig[.66]{topic6_fleet.png}{Dry cups that the last version grasps, of 100: here, and on average in the nine other canteens. Beside it the missed cups of these nine in the year. Middle of 30 robots.}{fleet}
+
+Our canteen is repaired and grasps 95 of 100 dry cups at the end. The nine others grasp only 40 on average (\figref{fleet}). In the year they miss 11,661 cups, against 340 without any update. With the two exams, hardly any version goes to all: 7 of 336 in 30 years. The nine others stay at 99 of 100 and miss 440 cups. The exams are not free. They need 990 measured cups instead of 400, which is two and a half more hours of a person in a year. For our own canteen the answer is not clear: it misses 555 cups with exams and 576 without them, fewer in 20 of 30 robots and more in 10. Chance can make such a difference. The exams protect the others. The best answer to the pushed camera is a smaller one: one number, only here. With it our canteen misses 328 cups, with 80 measured ones, and the others are not touched at all. An exam stops a bad repair. It does not find the good one. For this somebody has to know the cause.
+
+So every finding needs a decision, for this place or for all (\tabref{local}). Keep local things small, one number or one table. If ten robots have ten different networks, every one of them needs its own exam.
+
+\begin{tabbox}{A repair for one place, or a version for all?}{local}{P{42mm}P{24mm}P{34mm}L}
+\hd{What was found} & \hd{Only here} & \hd{For all} & \hd{Because}\\\midrule
+The camera is pushed & one number & & it belongs to one camera\\
+Blue cups & & new version & the others will meet them, too\\
+A counter made of glass & perhaps & store the examples & the next customer may have one\\
+A child reaches into the hand & & at once, after the exam & it can happen everywhere\\
+\end{tabbox}
+
+\subsection{First a few, then all}
+
+Now think of 1,000 robots. A new version goes first to a small group of 10, drawn by chance. After one week nobody complains. Is it safe to send it to all? Suppose that 20 of the 1,000 robots stand at a counter made of glass, and that the new version stops there. Only 18 of 100 such groups contain at least one of these 20 (\figref{ten}). To meet a glass counter with a certainty of 95\%, the group needs 138 robots. Ten silent robots prove little. Even a fault in every tenth robot escapes 35 of 100 such groups. It is better to put one robot of each known kind into the group on purpose.
+
+\fig[.62]{topic6_ten.png}{1,000 robots, 20 at a glass counter, and a first group of 10. Here they do not meet, as in 82 of 100 such groups.}{ten}
+
+Steps limit the damage. If the version goes to all at once, 20 robots stand still. If it goes to 10, then to 50, then to 200 and then to all, with a look after each week, usually only one robot stands still before somebody notices it; the average is 2.2. This is called a \term{staged rollout}. The steps help only if somebody looks between them.
+
+What happens without steps could be seen on 19 July 2024. A faulty update for a protection program was sent out for 78 minutes, without steps. Affected were Windows computers with a newer version of this program that were online in this time and received the file [\citeref{crowdstrike2024pir}]. Microsoft estimated that 8.5 million computers were affected [\citeref{weston2024}]. The report of the maker, CrowdStrike, says that each such file “should be deployed in a staged rollout” [\citeref{crowdstrike2024}]. Nothing had learned there, but one file was everywhere in the same hour. A new version of a network is such a file.
+
+\subsection{Learn together, and keep the pictures at home}
+
+Ten canteens have cups of four colours, and nobody wants to send pictures away. There is a way to learn together all the same (\figref{scheme}). Each robot learns a little with its own cups. Then only the 401 numbers travel. A computer takes their average and sends it back, and the next round begins. This is \term{federated learning} [\citeref{mcmahan2017}]. After 200 rounds the common network grasps 82 of 100 cups, averaged over the ten canteens. A training with all pictures in one place reaches the same average. The average must be taken often. If every robot learns alone for the whole time and the numbers are averaged once at the end, the result is 12 of 100.
+
+\fig[.66]{G7_scheme.png}{The numbers travel, the pictures stay in the house.}{scheme}
+
+“The pictures stay at home” is not the same as “nothing can be found out”. The changed numbers still carry traces of the pictures (\deeper{D5.G7}).
+
+\subsection{What must never learn at work}
+
+Where the cup is, which way is the quickest, which grip holds a wet cup: these may change, after an exam. The emergency stop, the largest force and speed near people, and the check that has the last word (\see{E3.6}) are built and tested, and then they stay. The training follows the loss and nothing else. If a limit slows the robot down, a robot that may change this limit will move it. For the same reason the alarm, the exam and the old version must be out of its reach. A robot that may change its own exam always passes.
+
+\subsection{It has been done}
+
+In 2023 a group at Google described mobile robots that sorted waste [\citeref{herzog2023}]. The project took 24 months and collected 9,527 hours of experience. For 14 of these months 23 robots worked at 30 waste stations in three office buildings. Twenty robots practised in “robot classrooms”, and every week they got the newest version. The exams there had 4,800 trials with 240 arrangements of waste. In the difficult scenes the final version put 84\% of the misplaced things into the right bin. The numbers are worth a second look: two years, a team of many people, a fixed exam, and 84, not 99 of 100. A robot that learns at work is not a robot that is left alone.
+
+\figref{circle} shows the whole circle. The robot can do some steps itself: count, ring, store, train. People do the others: look for the cause, measure, set the limits of the exams, and decide. Seen as software, this care is far larger than the learning part itself [\citeref{sculley2015}]. If one step is missing, the robot still changes, but perhaps for the worse.
+
+\fig[.66]{topic6_circle.png}{The circle of learning at work.}{circle}
+
+% ------------------------------------------------------------------
+\subsection{Exercise: the first year at work}
+
+The exercise is the canteen of this chapter. It needs Python and a browser, no simulator and no other package.
+
+\textbf{Guess first,} because the first run starts by itself. In this run the robot works for 40 weeks, with 100 cups in each week, and it never learns again. In the first twelve weeks all cups are red. From week 13 on all cups are blue, and from week 27 on about half of them are red again. How many of the 4,000 cups does the robot miss in this year? Write it down.
+
+Then open a terminal in the folder \code{webots_exercises/D5_first_year_at_work} and type \code{python3 start.py}, on Windows \code{py start.py}. A control panel opens (\figref{panel}). You choose what changes, when the robot learns again, from which cups, with how many old pictures, and whether new versions have to pass the two exams. A year takes between one second and about one minute.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.46\linewidth}\includegraphics[width=\linewidth]{exercise_panel_predict.png}\end{minipage}\hfill
+\begin{minipage}[c]{.50\linewidth}\includegraphics[width=\linewidth]{exercise_panel_counter.png}\end{minipage}
+\caption{Parts of the control panel. Left: an experiment asks for your prediction. Right: the counter, the year, the newest version and the ten canteens.}\label{f:D5:panel}\end{figure}
+
+In the ninth experiment you write the alarm yourself. The program calls your function at the end of every week. It gets a list with the missed cups of each week, and gives back \code{True} if somebody should come. The list begins again after every alarm and after every training. As delivered it is the limit 15.
+\begin{lstlisting}
+def my_alarm(missed):
+    """Should somebody come and look?
+
+    missed: for example [2, 1, 12, 3]
+    The newest week is missed[-1]."""
+
+    return missed[-1] > 15
+\end{lstlisting}
+Your rule is tested in 200 quiet years, and 200 times in ten weeks with a few blue cups. These invented years are the same for every rule. The limit 15 gives 0.5 false alarms in a quiet year and notices the blue cups within these ten weeks in 60 of 100 cases. Can you beat both numbers at the same time?
+
+\begin{tabbox}{The experiments. Cover the last two columns until you have written down your guesses. Missed cups of a year, median of 30 robots, in brackets the lowest and the highest. Wet cups that slipped are counted here; in the nine others no cup is wet. Experiment 7 compares two whole strategies, which also choose their cups in different ways.}{exp}{P{52mm}P{32mm}L}
+\hd{Experiment} & \hd{Missed here, of 4,000} & \hd{Missed in the nine others, of 36,000}\\\midrule
+1\enspace A quiet year & 139 (65 to 254) & 340 (40 to 1,640). False alarms: 0 (0 to 2) with the limit 15, 7.5 (2 to 20) with the limit 5\\
+2\enspace Blue cups, it never learns & 2,061 (2,014 to 2,136) & 340\\
+3\enspace After an alarm, no pictures of the first day & 477 (403 to 604) & 10,391 (4,688 to 13,295)\\
+4\enspace With 40 pictures of the first day & 473 (360 to 642) & 3,062 (1,710 to 5,402)\\
+\hphantom{4}\enspace With 400 of them & 446 (319 to 577) & 1,322 (689 to 2,680)\\
+5\enspace A few blue cups, it never learns & 269 (207 to 391) & 340\\
+\hphantom{5}\enspace Alarm above 15 & 292 (216 to 408) & 1,025 (160 to 2,118)\\
+\hphantom{5}\enspace Alarm above 5, missed cups first & 199 (137 to 299) & 491 (225 to 1,467)\\
+\hphantom{5}\enspace Every four weeks, whatever the alarm says & 237 (172 to 351) & 812 (292 to 1,864)\\
+6\enspace Alarm above 5, any forty cups & 214 (172 to 329) & 391 (212 to 1,295)\\
+\hphantom{6}\enspace Alarm above 5, only grasped cups & 252 (200 to 336) & 195 (67 to 1,154)\\
+7\enspace Pushed camera, it never learns & 2,562 (2,043 to 2,730) & 340\\
+\hphantom{7}\enspace All 401 numbers, no exams & 576 (308 to 1,032) & 11,661 (5,798 to 18,993)\\
+\hphantom{7}\enspace One number, only here & 328 (265 to 427) & 340\\
+8\enspace 401 numbers, two exams & 555 (343 to 720) & 440 (40 to 1,640)\\
+\end{tabbox}
+
+\textbf{What this small world leaves out.} One change comes at a time, and it has a date. At a real place several things change together, and the date is often unknown. The person with the ruler never makes a mistake and can still say where a cup of last week stood. No picture shows a guest. The nine other canteens never change (in the program each of them sees the same 100 dry cups in every week), so the second exam is easy to write. In reality every place changes in its own way, and the exam needs cups from all of them. And a missed cup costs nothing here.
+
+\begin{takehome}
+\home{D5.1}{The network stays the same, the world does not. Look at twenty errors before you teach.}
+\home{D5.2}{Every alarm makes two mistakes: false alarms and missed changes. For small changes that stay, adding up weeks makes both rarer.}
+\home{D5.3}{Missed cups teach most, and they need a person for the answer. Ask before you record people.}
+\home{D5.4}{New examples write over old skills. Mix old pictures in, if they are still true.}
+\home{D5.5}{Ask what a new version gains and what it loses. Keep the old version ready.}
+\home{D5.6}{What one robot learns, all repeat. Exam first, then a few, then all.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The sum of \see{D5.2} starts at 0. The weeks bring 2, 9, 7, 3 and 8 missed cups. In which week does the alarm ring?}{Week 1: $0+2-4$ is below zero, so 0. Week 2: 9 counts as 6, $0+6-4=2$. Week 3: 7 counts as 6, the sum is 4. Week 4: $4+3-4=3$. Week 5: 8 counts as 6, the sum is 5. It is above 4, so the alarm rings in the fifth week.}
+\question{After a push of the camera a person measures five cups. The hand stands 8, 11, 9, 12 and 10\,mm too far to the right. By how many mm do you move the bias of the network?}{The average is $50/5=10$\,mm. The hand stands too far to the right, so the answers must become smaller: move it by $-10$\,mm ($-0.10$ in the program).}
+\question{In shadow mode with 1,000 cups, both versions are right on 900, only the new one on 45, only the old one on 25, and neither on 30. How many of 100 cups does each version grasp?}{New: $(900+45)/1{,}000=94.5$ of 100. Old: $(900+25)/1{,}000=92.5$ of 100. There are 70 differences. Equal versions would give about 35 and 35, usually between 27 and 43. So the new one is probably better, and more cups would make it surer.}
+\question{A person needs 15\,s to measure one cup. How long do 40 cups in every week take in a year of 40 weeks?}{$40\cdot15$\,s are 600\,s or 10 minutes in a week. In 40 weeks this is 400 minutes, 6 hours and 40 minutes.}
+\question{After an alarm you find that all cups are missed by 12\,mm to the same side. What do you do first, and why no training?}{Look at the camera and at the hand from outside. Then make the robot safe (arm down on a support, power disconnected, checked; an emergency stop is not enough), tighten the screw and turn the camera back. Or measure a few cups and change one number. The cups are the same as before. A training with all 401 numbers needs many more measured cups, and its version would be wrong for the other robots.}
+\question{A colleague tests a new version with all cups that the old one has grasped. The old one wins. What is wrong with this exam?}{The old version chose these cups itself, so it has 100 of 100 in any case. The new version gets no point for cups that only it can grasp. Use all cups of some weeks, and let a person measure the missed ones, too.}
+\question{A robot learns every night from its successes of the day. Which things will it never learn?}{Everything that it nearly always misses, for example blue cups, because they hardly ever appear among its successes. Things that it sometimes gets right can improve for a while.}
+\question{A new version is better in your canteen. Name two reasons why it should not go to all canteens tonight.}{It may have forgotten what the others need, which the exam with the old cups would show. It may have a fault that shows only at some places, and then all of them stop in the same hour. Other good answers: nobody has tried the way back, or the exam was small.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{D5.G1}{Kinds of change}
+You see with one formula which old examples are still true after a change. Let $\cs x$ be a picture and $\ck y$ its right answer. Their common probability can be split in two ways:
+\begin{equation}
+P(\cs x,\ck y)=P(\cs x)\,P(\ck y\mid\cs x)=P(\ck y)\,P(\cs x\mid\ck y) .
+\end{equation}
+\see{D0.G8} introduces the three kinds of change that follow [\citeref{morenotorres2012}]. In an \textbf{input shift} (also called covariate shift) $P(\cs x)$ changes and $P(\ck y\mid\cs x)$ stays: many more dark pictures than before, or blue cups. In a \textbf{label shift} $P(\ck y)$ changes and $P(\cs x\mid\ck y)$ stays: a sorting robot gets more glass than before. In a \textbf{concept shift} $P(\ck y\mid\cs x)$ changes: the camera was pushed, and the same picture now means another place (\figref{worlds}). For stored examples only one question counts. As long as $P(\ck y\mid\cs x)$ stays, old labels stay true, and rehearsal is allowed. After a concept shift they can be false, here all of them. In our case the change is known, so the old labels can be repaired: shift all of them by 15\,mm. These names are models, and one case can fit two of them. With cups only on the left the answers have changed, too, which makes this a label shift. $P(\ck y\mid\cs x)$ stays nearly the same all the same, because the picture shows the place almost exactly.
+
+\fig[.68]{G1_worlds.png}{Left: other pictures, the same rule. Right: the same pictures, another rule.}{worlds}
+
+Blue cups are an input shift with a catch. A person would give the same answers as before, so the rule stays. But $P(\cs x)$ moves to a region where the first day had practically no chance to give an example. That the rule stays does not mean that the network knows it there.
+
+\textbf{Counting old examples more or less.} If only $P(\cs x)$ changes, no new labels are needed in principle. The average loss in the world of today is an average over the old examples with weights:
+\begin{equation}
+\mathbb E_{\text{now}}\,\ell=\sum_{\cs x}P_{\text{now}}(\cs x)\,\ell(\cs x)=\mathbb E_{\text{first day}}\Bigl[\frac{P_{\text{now}}(\cs x)}{P_{\text{first day}}(\cs x)}\,\ell\Bigr] .
+\end{equation}
+A picture that is now twice as common counts twice. The condition is $P_{\text{first day}}(\cs x)>0$ wherever $P_{\text{now}}(\cs x)>0$. For blue cups the old probability is practically zero, and no weight helps. The ratio can be estimated without the two probabilities: train a classifier that separates old from new pictures, with equal numbers of both. If it gives the probability $p$ for “new”, the ratio is $p/(1-p)$. Large weights are dangerous, because a few examples then carry everything. The effective number of examples is $(\sum w)^2/\sum w^2$. If 390 of 400 examples get the weight 0.1 and 10 get 20, it is only 14.
+
+\deeptopic{D5.G2}{Tests for a change}
+You calculate exactly how often an alarm is false, and how long it waits. First the three signals of \figref{table}. The first is the number of missed cups in a week. The second takes the average red, green and blue of all pictures of the week, subtracts the averages of the first day, divides each difference by its normal size, and keeps the largest of the three. The third is the average of ten measured errors, without its sign. We calculated 200 quiet weeks for each of 30 robots and put each limit where 1 of 100 of these weeks lies above it: 16 missed cups, 3.2 times the normal difference, and 4.5\,mm. Now the limits themselves. Two numbers judge every rule: the average number of weeks to a false alarm, and the average number of weeks from a change to the alarm. Books call them \term{average run length}, ARL$_0$ and ARL$_1$.
+
+\textbf{The chain.} The sum of equation \eqref{e:D5:sum} has few states: 0, 1, 2, 3, 4 and “alarm”. From week to week it jumps with known probabilities, which depend only on the present state. This is a \term{Markov chain} (\figref{chain}). Our healthy weeks are mixed: with the probability 5/6 the number of misses is binomial with 2 of 100, with 1/6 it is binomial with 11 of 100. With the few blue cups the two shares are 6.7 and 15.7 of 100. Let $Q$ hold the probabilities between the five states without alarm, and let $n_s$ be the average number of weeks to the alarm from state $s$. After one week the chain is in one of the five states, or it has rung. So $n_s=1+\sum_tQ_{st}\,n_t$, or
+\begin{equation}
+(I-Q)\,n=\mathbf 1 .
+\end{equation}
+Five equations with five unknowns give $n_0=100.2$ weeks for the healthy robot and 3.78 weeks after the change. A simple limit is the same calculation with one state: 75 and 11.7 weeks for the limit 15. The time to a false alarm is spread widely. Its standard deviation is about as large as its average, so “100 weeks on average” promises no 50 quiet ones.
+
+\fig[.60]{G2_chain.png}{The sum as a chain with five states and the alarm. Wide arrows are probable jumps. Weeks in which the state stays the same are not drawn: from 0 the healthy robot stays at 0 with the probability 0.79.}{chain}
+
+\textbf{The whole curve.} Each setting of a rule gives one point, and \figref{curves} shows the best points of three rules. A limit is a whole number, so the rules cannot be set to exactly the same rate. With 0.53 false alarms in a year one limit needs 11.7 weeks, with 0.44 the plain sum needs 6.3, and with 0.40 the sum with a cap needs 3.8. On the right side the curves meet: whoever accepts seven false alarms in a year needs no sum. For large changes the simple limit is faster (\tabref{rules}).
+
+\fig[.60]{G2_curves.png}{Delay after the change to 5 blue cups in 100, against false alarms.}{curves}
+
+\begin{tabbox}{Average number of weeks to the alarm after four changes. Calculated exactly.}{rules}{Lrr}
+\hd{Change} & \hd{Limit 15} & \hd{Sum with cap}\\\midrule
+2 of 100 more missed & 26.8 & 10.8\\
+5 blue cups in 100 & 11.7 & 3.8\\
+10 of 100 more missed & 3.7 & 3.0\\
+90 of 100 more missed & 1.0 & 3.0\\
+\end{tabbox}
+
+\textbf{The best weights.} Which sum is the best? Let $p_0(\cs m)$ be the probability of $\cs m$ misses in a healthy week, and $p_1(\cs m)$ after the change. Add the logarithm of their ratio:
+\begin{equation}
+\ct{S_t}=\max\Bigl(0,\ \ct{S_{t-1}}+\ln\frac{p_1(\cs{m_t})}{p_0(\cs{m_t})}\Bigr),\qquad \text{alarm if }\ct{S_t}>h .
+\end{equation}
+Among all rules with the same time to a false alarm, this one has the smallest worst delay. Lorden defined the question in this way and showed that the rule is best for very rare false alarms [\citeref{lorden1971}]. Moustakides proved it exactly [\citeref{moustakides1986}]. The proof needs independent weeks and known $p_0$ and $p_1$. \figref{weights} shows the weights for our weeks. Seven misses are 10 times as probable with the blue cups as without ($\ln 10=2.3$). Thirteen are only 1.4 times as probable, because this is what a wet week looks like. That is why the cap at 6 works: it is a rough copy of this curve. With $h=3.41$ the best sum rings once in 100.2 healthy weeks and needs 3.25 weeks (calculated on a fine grid of sums). Our simple one needs 3.78.
+
+\fig[.60]{G2_weights.png}{How much a week with $m$ missed cups speaks for a change to 5 blue cups in 100.}{weights}
+
+\textbf{How fast can it be?} Let $D$ be the average weight of one week after the change, the \term{Kullback–Leibler divergence}. Here it is 1.25. For rare false alarms the delay of the best rule is about
+\begin{equation}
+\text{delay}\approx\frac{\ln(\text{weeks between false alarms})}{D(p_1\,\|\,p_0)}=\frac{\ln100}{1.25}\approx3.7\text{ weeks} .
+\end{equation}
+This is a rule of thumb for very rare false alarms; the calculated value here is 3.25. It shows what the choice costs. Ten times fewer false alarms cost $\ln(10)/1.25=1.8$ weeks more. And it shows what helps: more information in each week, for example measured cups or a second signal. A cleverer rule for the same data cannot go far below it.
+
+\textbf{Pictures.} A picture has 48 numbers. If each of them is tested with 1\% false alarms, and they were independent, $1-0.99^{48}=38\%$ of the healthy weeks would give at least one alarm. So one tests each with $1\%/48$ (Bonferroni). Another way is to train a classifier that separates old from new pictures. If it cannot do this better than chance on pictures that it has not seen, it has found no change. Rabanser and others compared such tests for pictures [\citeref{rabanser2019}]. All of them answer “has something changed?”, and none of them “does it hurt?”. What such a test sees depends on what it averages. Our second signal averages all pixels of a colour together, so it loses the places and does not see the pushed camera. If each of the 48 numbers gets an average of its own, the pushed camera is found in the first week in about half of the cases. With several signals, and even more with a thousand robots, the false alarms add up. \see{D4.G18} calculates this for a fleet.
+
+\deeptopic{D5.G3}{Choosing examples}
+You get two ways to find useful examples when the robot does not feel its misses. The first is a \textbf{committee} [\citeref{seung1992}]: train five networks from the same examples with other random starts, and ask all of them. Their disagreement is
+\begin{equation}
+u(\cs x)=\text{standard deviation of }\ \ca{\hat y_1}(\cs x),\dots,\ca{\hat y_5}(\cs x) .
+\end{equation}
+Where examples hold them, they agree. Elsewhere each goes its own way. The second is the distance from a picture to the most similar one of the first day, measured over its 48 numbers. For robot 1 both separate the colours completely (\figref{scores}). Red cups have a disagreement of at most 3.8\,mm and a distance of at most 0.33. Blue cups have at least 10.2\,mm and 1.15. Real pictures overlap more. The committee has a blind spot: after a push of the camera all five agree, on a wrong place. The distance has another one: a dirty lens makes every picture unusual, and none of them is worth a label.
+
+\fig[.60]{G3_scores.png}{400 cups of robot 1, 20 of them blue. Both scales can find the blue ones without a miss.}{scores}
+
+\begin{tabbox}{Five ways to choose 40 of 400 cups. Then the same training with 400 old pictures. Median of 30 robots.}{choice}{Lrrr}
+\hd{Choice} & \hd{Blue among the 40} & \hd{Blue grasped} & \hd{Red grasped}\\\midrule
+By chance & 2 & 20 (4 to 52) & 98\\
+Missed cups first & 19 & 57 (46 to 71) & 92\\
+Five networks disagree & 20 & 60 (49 to 73) & 91\\
+Most unusual picture & 20 & 60 (46 to 81) & 92\\
+Only grasped cups & 0 & 5 (4 to 6) & 99\\
+\end{tabbox}
+
+New is not the same as useful. The networks also disagree on a blurred picture, and even a person cannot label it. The chosen examples also resemble each other. So practice often mixes: a part chosen, a part by chance, and a rule against near copies. Settles gives an overview [\citeref{settles2009}].
+
+\textbf{A fair sample from a stream.} The second pile needs ten cups by chance from each week, but the robot does not know how many cups will come, and it cannot store them all. \textbf{Reservoir sampling}\idx{reservoir sampling} [\citeref{vitter1985}] solves this:
+\begin{lstlisting}
+store, n = [], 0
+for cup in stream:
+    n += 1
+    if len(store) < 10:
+        store.append(cup)
+    elif random.random() < 10 / n:
+        store[random.randrange(10)] = cup
+\end{lstlisting}
+After $n$ cups each of them is in the store with the probability $10/n$. Proof by induction: the next cup enters with $10/(n+1)$. An old one is thrown out with $\frac{10}{n+1}\cdot\frac1{10}=\frac1{n+1}$, so it stays with $\frac n{n+1}$, and $\frac{10}n\cdot\frac n{n+1}=\frac{10}{n+1}$. If a pile was chosen with other, known probabilities, count each cup with the weight 1/probability. For “missed first” this hardly works: a grasped cup had a small probability or none, so a few cups would carry very large weights.
+
+\deeptopic{D5.G4}{Remedies against forgetting}
+You compare four remedies with the same 40 blue cups. \see{D3.G9} lists them for a simulated arm. \figref{map} shows them for the hand.
+
+\fig[.62]{G4_map.png}{Old skill to the right, new skill upwards. The best corner is at the top right. Middle of 30 robots.}{map}
+
+\textbf{Rehearsal} moves far to the right with only five old pictures. \textbf{Holding the numbers} is the method EWC (elastic weight consolidation) [\citeref{kirkpatrick2017}]. It adds a spring to every number:
+\begin{equation}
+L=L_{\text{new}}(\ct w)+\frac\lambda2\sum_i\ct{F_i}\,(\ct{w_i}-\ct{w_i^{\text{old}}})^2,\qquad \ct{F_i}=\mathbb E\Bigl(\frac{\partial\ca{\hat y}}{\partial\ct{w_i}}\Bigr)^{2} .
+\end{equation}
+$\ct{F_i}$ is the average squared slope of the answer over the old pictures. For errors with a normal distribution it is the diagonal of the Fisher information, up to a constant. So the spring is strong where a number matters for the old answers. The spring also makes the training stiffer: a step stays stable only if $\eta\lambda\ct{F_i}<2$. In our network the training exploded for $\lambda=60$ with the rate 0.05, so for 30 and more we took 0.005 and ten times as many steps. EWC needs no old pictures after the first day. This is useful where they must be deleted. In our network of 8 neurons it gains little, because a blue cup needs other values in those numbers that matter for red.
+
+\begin{tabbox}{Grasped cups after learning from 40 blue ones, median of 30 robots.}{ewc}{Lrr}
+\hd{Remedy} & \hd{Red} & \hd{Blue}\\\midrule
+Nothing & 7 & 91\\
+EWC, $\lambda=10$ & 19 & 81\\
+EWC, $\lambda=30$ & 28 & 80\\
+EWC, $\lambda=300$ & 37 & 61\\
+Halfway between the old and the new network & 13 & 11\\
+Rehearsal, 40 old pictures & 84 & 69\\
+Rehearsal, 400 old pictures & 91 & 69\\
+Rehearsal, 400 old pictures, 24,000 steps & 94 & 73\\
+Start again from random numbers with all pictures, 24,000 steps & 94 & 81\\
+\end{tabbox}
+
+The \textbf{average} of the old and the new network can do neither job. The two sets of numbers lie in different valleys. It can work when both come from the same large network and moved only a little, and this is why federated learning uses many small rounds (\see{D5.G7}).
+
+\textbf{Go on, or start again?} With 40 blue cups and 24,000 steps, starting again reaches 88 of 100 on average over both colours, and going on reaches 83. With 400 blue cups both reach 93. Ash and Adams measured in larger networks that a “warm start” learned the training pictures equally well and did worse on new ones [\citeref{ash2020}]. After hundreds of tasks in a row, usual networks can even lose the ability to learn new things, and more and more neurons stay silent [\citeref{dohare2024}]. A memory helps even if it is tiny: with one old example of each class, the results became better by 7 to 17\% [\citeref{chaudhry2019}]. So a common habit makes sense: go on for the quick repair, and start again with all examples a few times a year. For this, all examples must be kept.
+
+\deeptopic{D5.G5}{Learning from take-overs}
+You turn the sentence “corrections are the best examples” into weights. Sort all steps in the store into four classes $c$: teacher at the start, robot alone, just before a take-over, person drives. $P(c)$ is the share of the class in the store and $P^*(c)$ the share that it should have in the training. Then each step gets the weight
+\begin{equation}
+w(c)=\frac{P^*(c)}{P(c)} .
+\end{equation}
+Sirius sets $P^*=\frac12$ for the steps of the person and 0 for those just before, which means about 2 seconds [\citeref{liu2023sirius}]. \tabref{classes} has an example. A step of the person counts twenty times as much as a normal one. A mistake of the person then also counts twenty times. HG-DAgger, the earlier method of \see{D2.3}, records only the parts in which the person drives [\citeref{kelly2019}].
+
+\begin{tabbox}{An invented store with 10,000 steps, and the weights.}{classes}{Lrrr}
+\hd{Class} & \hd{Share $P$} & \hd{Wanted $P^*$} & \hd{Weight}\\\midrule
+Teacher at the start & 0.10 & 0.10 & 1\\
+Robot alone & 0.80 & 0.40 & 0.5\\
+Just before a take-over & 0.05 & 0 & 0\\
+Person drives & 0.05 & 0.50 & 10\\
+\end{tabbox}
+
+Are corrections really worth more than new demonstrations? A fair comparison gives both the same number of samples from a person. In a simulated task of threading a small part, corrections reached 87.3\% success and complete demonstrations 76.7\% [\citeref{mandlekar2020}]. Complete demonstrations repeat what the robot can do already. Corrections begin where it fails. Their data have a bias of their own, however. Nervous people take over early, bored ones late, and the same robot looks worse with a nervous person. So compare versions with the same people, or let chance decide who watches which version.
+
+\deeptopic{D5.G6}{From version to version}
+You decide between two versions, and learn when you may stop counting. \see{D2.G23} introduces the comparison in pairs. New here is that cups come for free every week, so that one looks at the result again and again.
+
+\textbf{Only the differences count.} Let $\ck{n_+}$ be the number of gained cups and $\ca{n_-}$ the number of lost ones. If both versions are equally good, $\ck{n_+}$ is the number of heads in $\ck{n_+}+\ca{n_-}$ throws of a coin, with the average $(\ck{n_+}+\ca{n_-})/2$ and the variance $(\ck{n_+}+\ca{n_-})/4$. So
+\begin{equation}
+z=\frac{\ck{n_+}-\ca{n_-}}{\sqrt{\ck{n_+}+\ca{n_-}}}=\frac{100-40}{\sqrt{140}}=5.1
+\end{equation}
+says how many standard deviations the result lies away from “no difference”. Above 1.96 chance alone would do this in fewer than 5 of 100 cases. This is McNemar's test [\citeref{mcnemar1947}]. For fewer than about 25 differences use the exact binomial distribution. For 45 and 25 the result is $z=2.4$, for 12 and 6 it is 1.4, which decides nothing. The size of the gain is another number: $(100-40)/2{,}000=3$ points, with an uncertainty of about 1.2 (95\%). And cups of the same wet week are not independent. If the differences come in groups, treat a whole week as one unit: draw as many weeks as you have by chance, with putting back, add up their gains and losses, and repeat this 1,000 times. The spread of the results is the uncertainty. This is the bootstrap of \see{C3.G9}.
+
+\textbf{Stop as soon as it is clear.} Somebody looks every day (every 20 cups) and stops as soon as the new version looks better and the exact test gives $p<0.05$ (two-sided: a difference of this size, in either direction, would come by chance in fewer than 5 of 100 cases). Then the new one of two equal versions is called better in 11 of 100 comparisons of up to 2,000 cups, instead of in 2. Wald's sequential test is made for looking all the time [\citeref{wald1945}]. Choose the share $q_1$ of gained cups among the differences that you want to find, and add up
+\begin{equation}
+\ct S=\ck{n_+}\ln\frac{q_1}{0.5}+\ca{n_-}\ln\frac{1-q_1}{0.5},\qquad\text{stop if }\ct S\ge\ln\frac{1-\beta}\alpha\text{ or }\ct S\le\ln\frac\beta{1-\alpha} .
+\end{equation}
+With $q_1=5/7$ each gained cup adds 0.36 and each lost one takes away 0.56. With $\alpha=0.05$ and $\beta=0.10$ the lines lie at 2.89 and $-2.25$ (\figref{path}). In 4,000 calculated comparisons a version that gains 5 and loses 2 of 100 cups was called better in 92\%, after 322 cups in the middle. An equal version was called better in 4\%. A worse one (2 gained, 5 lost) was stopped after 104 cups.
+
+\fig[.62]{G6_path.png}{The sum $S$ of three better versions (violet) and three equal ones (grey).}{path}
+
+\textbf{“Not worse” is harder than “better”.} The second exam asks whether a version has lost at most 2 of 100. Such a question is called \term{non-inferiority}. \tabref{notworse} shows how often a version passes. In the exercise both versions see the \emph{same} cups, and this is sharper: with 200 cups a version that loses 5 of 100 and gains none passes in 2.6\% of the exams. “We found no difference” is weak if the exam was small. Say how large a loss the exam would have found, or demand that the whole confidence interval of the difference lies above $-2$ points.
+
+\begin{tabbox}{Rule: at most 2 of 100 fewer than the old version, which truly grasps 95. Calculated exactly, with other cups for each version.}{notworse}{Lrr}
+\hd{Cups in the exam} & \hd{Equal version passes} & \hd{Version with 5 points less passes}\\\midrule
+50 & 76\% & 35\%\\
+200 & 85\% & 15\%\\
+1,000 & 98\% & 0.6\%\\
+\end{tabbox}
+
+\textbf{Ten small losses.} If each version may grasp 2 of 100 cups fewer than the one before it, ten versions can end at $95-10\cdot2=75$. Twenty cups are gone, and every single exam was passed. So compare with a fixed version on the same cups, here with that of the first day. Then the whole path may lose 2 cups, once. The best result so far is a poor reference, because the best of 20 exam results is partly luck. And if the same 200 cups decide about 40 versions, the winner is the version that fits these 200 cups. Draw new ones from time to time.
+
+\deeptopic{D5.G7}{Many robots, one network}
+You see when ten robots can train one network without sharing pictures. In \textbf{federated averaging} [\citeref{mcmahan2017}] each robot $k$ starts from the common numbers, takes some training steps with its own $n_k$ examples, and sends its numbers $\ct{w_k}$ back. The server averages them:
+\begin{equation}
+\ct w\leftarrow\sum_{k=1}^{10}\frac{n_k}n\,\ct{w_k},\qquad n=\sum_kn_k .
+\end{equation}
+In our example four canteens have red cups, three blue, two white and one green ones, with 40 cups each. Before the training the network grasps 43 of 100, averaged over the canteens. If each robot learns alone, it grasps 93 of its own cups and 9 of 100 in the other colours. \figref{rounds} shows the common network. After the first rounds it is worse than before. After 200 rounds of 40 steps it reaches 82 (66 to 85). A training with all pictures in one place and the same total work also reaches 82. With 20 rounds of 400 steps, the same work for each robot, it reaches only 20. In 400 steps the robot with blue cups forgets red, and the average of ten networks that have forgotten different things is of no use. So the robots must talk often when their worlds differ. The original paper reports 10 to 100 times fewer rounds than with single gradient steps, for pictures and texts.
+
+\fig[.60]{G7_curve.png}{The common network after each round of 40 steps, average over the ten canteens, median of 30 repetitions.}{rounds}
+
+The result is an average over canteens, and the average hides the rare ones. The common network grasps 87 of 100 red, 84 white and 81 blue cups, but only 52 green ones, which one canteen alone has. With all pictures in one place green reaches 65. So look at the worst canteen, too.
+
+\textbf{What the numbers give away.} The change of the weights was calculated from the pictures. For one single example and one neuron of the first layer that is not silent, the gradient of the weights is $\delta\cdot\cs x$ and the gradient of the bias is $\delta=2(\ca{\hat y}-\ck y)\,v$, where $v$ is the weight from this neuron to the answer. If $\delta$ is not zero, divide the first by the second, and you have the picture. Zhu and others rebuilt training pictures from the gradients of small batches in larger networks: they changed an invented picture until its gradient was the same [\citeref{zhu2019}]. Averages over many robots and many steps make this harder. So do methods that show the server only the sum, and added noise, which also costs precision. In the other direction, a single robot with false examples can push the common network. Limits for each contribution and an exam with cups that nobody has sent in help against this.
+
+\deeptopic{D5.G8}{When a robot teaches itself}
+You see one loop in a formula and another one in a corridor. If the label is the answer of the network itself,
+\begin{equation}
+\ck y:=\ca{\hat y}(\cs x)\ \Rightarrow\ L=\bigl(\ca{\hat y}(\cs x)-\ck y\bigr)^2=0\ \Rightarrow\ \text{every slope is }0 .
+\end{equation}
+For a label that the present network gives, nothing moves. With “yes or no” answers it is worse: a score of 0.6 becomes the label 1, the loss is not zero, and the network gets surer, whether it was right or wrong. This is called \term{confirmation bias} [\citeref{arazo2020}]. Learning from own answers can work if the network is right in most cases, if only confident answers are used, and if a second source checks them.
+
+The second loop needs no network. A robot can take a short way to the kitchen, 60\,s, or a long one, 75\,s. In one of 50 trips the short way is blocked, and this costs 300\,s more. So the short way takes 66\,s on average and is the better one. The robot writes down its times and always takes the way with the better average so far. We calculated 2,000 robots with 500 trips each. Each list begins with one invented trip of 60\,s and one of 75\,s, and every trip scatters by 5\,s. At the end the lists of 32 of 100 robots said that the long way is faster. After one bad day early on they had never looked again. Their own data say that they are right. If one trip in ten is chosen by chance, only 11 of 100 robots end in this way, and a trip takes 68.0\,s on average instead of 68.8. Some still do, because they try the short way only about 25 times in 500 trips, and one early delay of 300\,s stays in the average for a long time. A robot that always takes the short way needs 66\,s. The choices of a robot decide what it can learn. So leave a small part to chance, and write down which part it was. In \see{D2.1} the same question is called exploring.
+
+\fig[.60]{G8_ways.png}{Two ways, and a robot that trusts its own list.}{ways}
+
+\deeptopic{D5.G9}{Old recordings as an exam}
+You see when the past can judge a new version. A recording holds a picture $\cs{x_i}$, the action $\ca{a_i}$ of the old version, and the result $\ck{r_i}$, 1 for a success. What would the new version have achieved? If the old version sometimes acted by chance, with known probabilities $\pi_{\text{old}}$, every recording can be weighted:
+\begin{equation}
+\hat V_{\text{new}}=\frac1n\sum_{i=1}^n\frac{\ct{\pi_{\text{new}}}(\ca{a_i}\mid\cs{x_i})}{\pi_{\text{old}}(\ca{a_i}\mid\cs{x_i})}\,\ck{r_i} .
+\end{equation}
+This is called \term{inverse propensity scoring}. $\hat V_{\text{new}}$ is the estimated share of successes of the new version. It is right on average under four conditions. The old probabilities are known. The recorded pictures are typical for tomorrow. The old version sometimes does everything that the new one does. And the same action for the same picture still succeeds as often as before. If all recorded cups were dry and tomorrow all are wet, the first three hold, and the estimate is still wrong. If the old version always turned left, no recording shows what a right turn brings, and no weight can invent it. If the two versions differ much, a few recordings carry large weights, and the result is noisy. For a whole drive the ratios of all steps are multiplied, and after some dozen steps the estimate is useless. Then one needs a simulation or a learned model (\see{D3.G22}).
+
+Our hand never acts by chance. \tabref{recordings} shows what can be done with its recordings. A cup whose place was \emph{measured} can judge every version. This is a further reason why measured cups are valuable.
+
+\begin{tabbox}{What is in the recording, and what it can judge.}{recordings}{P{62mm}L}
+\hd{In the recording} & \hd{Can it judge a new version?}\\\midrule
+Picture and measured place & yes, any version\\
+Picture, action, success & only if the new version acts in the same way\\
+The same, and the old version sometimes tried something by chance & yes, with weights and many recordings\\
+Picture, action, failure & only if the new version does the same\\
+\end{tabbox}
+
+\deeptopic{D5.G10}{A small correction}
+You see how few examples are enough when little has to change. After the push of the camera, the errors scatter by $\sigma\approx5$\,mm around one shift. The correction of the bias is their average, with the minus sign, and its uncertainty is $\sigma/\sqrt n$, about 2\,mm for five cups. With 10\,mm of room this is enough, most of the time. But about 1 error in 130 lies more than 30\,mm away from this shift, from cups at the edge of the picture and in bad light. If one of them is among five, the average is wrong by 6\,mm or more. The \textbf{middle value} (median) of the five hardly moves (\tabref{offset}).
+
+\fig[.60]{G10_offset.png}{Grasped cups after correcting one number, 30 robots. With few measured cups the worst robot is far below the middle one.}{offset}
+
+\begin{tabbox}{Grasped cups, of 100. One case in 20 is below this number, from 6,000 draws. Both rules get the same cups.}{offset}{Lrrrrr}
+\hd{Measured cups} & \hd{1} & \hd{3} & \hd{5} & \hd{10} & \hd{20}\\\midrule
+Average of the errors & 49 & 72 & 85 & 91 & 92\\
+Middle value of the errors & 49 & 90 & 92 & 93 & 93\\
+\end{tabbox}
+
+\textbf{How much may change?} Between one number and all 401 there are more choices, for example only the last layer with its 9 numbers (\tabref{parts}). For the pushed camera all three do the job. For blue \emph{and} red cups only the full training worked among these three. (This does not show that each of the 401 numbers is necessary. With the 128 weights of the green values held, the other 273 learned both colours as well: 93 red and 72 blue, against 91 and 69 with all.) The signals of the first layer were made for red cups, and they still carry enough to place blue ones: if only the last layer learns, and only from blue cups, it reaches 72 of 100, but then red falls to 5. With old pictures mixed in, both colours became bad: in our training the 9 numbers did not serve both. Large models use the same idea when a small added part learns and the rest stands still (LoRA, \see{D3.G9}).
+
+\begin{tabbox}{Grasped cups after learning from 40 measured ones, median of 30 robots. Blue cups: with 400 old pictures mixed in, if nothing else is said.}{parts}{Lrrr}
+\hd{What may change} & \hd{Pushed camera} & \hd{Blue cups} & \hd{Red cups after learning blue}\\\midrule
+1 number, the bias & 96 & 5 & 1\\
+9 numbers, the last layer & 95 & 14 & 12\\
+\hphantom{9 numbers,} the same, only blue pictures & & 72 & 5\\
+401 numbers & 97 & 69 & 91\\
+\end{tabbox}
+
+The rule of thumb: change the smallest part that can express the change, and then test whether it was enough. Fewer numbers need fewer examples, and one number is easily taken back.
+
+\begin{sources}
+\source[Overview of changes over time, and of ways to notice them]{gama2014}
+\source[Overview of active learning, free to read]{settles2009}
+\source[Why the learning part is the smallest part of such a system]{sculley2015}
+\source{page1954}
+\source{wald1945}
+\source{mcnemar1947}
+\source{lorden1971}
+\source{moustakides1986}
+\source{morenotorres2012}
+\source{rabanser2019}
+\source{seung1992}
+\source{vitter1985}
+\source{ross2011}
+\source{kelly2019}
+\source{mandlekar2020}
+\source{liu2023sirius}
+\source{arazo2020}
+\source{mccloskey1989}
+\source{robins1995}
+\source{kirkpatrick2017}
+\source{chaudhry2019}
+\source{ash2020}
+\source{dohare2024}
+\source{yan2021}
+\source{mcmahan2017}
+\source{zhu2019}
+\source{herzog2023}
+\source{li2023amazon}
+\source{guo2022roomba}
+\source{waymo2024towed}
+\source{crowdstrike2024}
+\source{crowdstrike2024pir}
+\source{weston2024}
+\source{osha1910_147}
+\source{eu2016-679}
+\source{kvkk6698}
+\item All pictures and measured numbers were made for this course, with the programs in the folder \code{source/D5} and with the exercise. The canteens are simulated. Their numbers do not describe a product.
+\end{sources}

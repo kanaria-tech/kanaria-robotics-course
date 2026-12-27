@@ -1,0 +1,1141 @@
+% Chapter for lecture A5, part 1.
+\lecture{A5}{part 1}{Why does it not~fall~over?}{Balance, ground, materials and wear}{A5_1}
+A small transport robot carries a pot of soup through a corridor. A child runs out of a door, and the robot brakes. The program did its work: it saw the child in time. But the soup stood on a high shelf, and the robot falls over. No line of the program was wrong. The program did not know a number that depends on two lengths of the robot, and this number can be computed with a pencil.
+
+This chapter is about the body of a robot: where its weight goes, how it holds on to the ground, what it is made of, and why its parts break after a thousand hours. These questions belong to mechanics, and you need no course in mechanics to follow. Every new word is explained when it is used for the first time. Multiplication, a square root and the tangent of an angle are enough. The derivations are in the part “Go deeper” at the end of the chapter.
+
+One robot goes with us through the whole chapter (\figref{robot}). Its body weighs 12\,kg and stands on four wheels. The front and the back axle are 30\,cm apart. On its mast it carries a load of 5\,kg at a height of 80\,cm. At the end of the chapter it will brake too hard in a simulation, and you will know before you press play whether it falls. Energy, safety near people and the file that describes a robot follow in \seel{A5_2}.
+
+\answersbox{
+\ans{A5.1}{Where does all the weight go?}
+\ans{A5.5}{How does it hold on to the ground?}
+\ans{A5.2}{What is a robot made of?}
+\ans{A5.7}{What breaks after a thousand hours?}}
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.40\linewidth}\centering\includegraphics[width=.92\linewidth]{robot.png}\end{minipage}\hfill
+\begin{minipage}[c]{.56\linewidth}\centering
+\begin{tikzpicture}[x=1mm,y=1mm]
+\node[anchor=south west,inner sep=0] (I) at (0,0) {\includegraphics[height=66mm]{opening_stretch.png}};
+\begin{scope}[x={(I.south east)},y={(I.north west)}]
+ \draw[act,line width=1.8pt,dash pattern=on 3pt off 2pt] (0.05,0.57)--(0.30,0.64)--(0.62,0.65)--(0.93,0.655)--(0.93,0.20)--(0.80,0.07)--(0.93,0.015);
+ \foreach \x/\y/\n in {0.05/0.57/1,0.30/0.64/2,0.62/0.65/3,0.93/0.655/4,0.80/0.07/5,0.93/0.015/6}{\node[circle,fill=act,text=white,font=\sffamily\bfseries\scriptsize,inner sep=1pt,minimum size=4.4mm] at (\x,\y) {\n};}
+\end{scope}
+\end{tikzpicture}\\[3pt]
+{\sffamily\footnotesize\raggedright\textbf{1} the cup pulls down\enspace \textbf{2} the gripper holds it\enspace \textbf{3} the arm is bent\\\textbf{4} the mast is bent too\enspace \textbf{5} the base must not tip\enspace \textbf{6} the floor presses back\par}\end{minipage}
+\caption{Left: the robot of this chapter. The black and white disc is its centre of mass, which is explained on the next pages. Right: the load path of a robot that holds a cup. Robot model: Stretch 3 [\citeref{menagerie}].}\label{f:A5_1:robot}\end{figure}
+
+% ------------------------------------------------------------------
+\topic{A5.1}{Where does all the weight go?}
+
+A robot holds a cup, and the Earth pulls the cup down. Who holds the cup? The gripper. Who holds the gripper? The arm. The question goes on until the wheels press on the floor, and the floor presses back. This chain of parts is called the \term{load path} (\figref{robot}, right). Every part on it is pulled, pressed, bent or twisted. A part beside it, such as a plastic cover, only has to carry itself.
+
+If one part of the chain gives way, the cup goes down. A stiff arm on a soft mast is still a soft robot. You can feel your own load path. Hold a heavy book with a straight arm: fingers, shoulder, back and legs all work. Now bend the elbow until the book is close to your body. The book has the same weight, but its distance from the shoulder is smaller, and the shoulder has less to do. The section about the lever explains it. Good designs keep the load path \textbf{short}.
+
+A program usually knows only the joints. It takes for granted that everything between them keeps its shape. The shaking picture of a camera on a thin mast shows that this is only approximately true, and the topics A5.2 and A5.7 come back to it.
+
+\subsection{Weight is a force}
+
+Two words are mixed in daily life and must be kept apart here. \term{Mass} says how much material a thing has, in kilograms. A box of 5\,kg has a mass of 5\,kg on Earth, on the Moon and in a space station. \term{Weight} is the force with which the Earth pulls this mass down. Forces are measured in \term{newtons} (N). Near the ground, each kilogram is pulled with 9.81\,N. This number is called $g$:
+\begin{equation}
+\ca{W}=\cs{m}\,g .
+\end{equation}
+A bar of chocolate of 100\,g presses on your hand with about 1\,N. The load of 5\,kg is pulled down with 49\,N, the empty robot with 118\,N, and both together with 167\,N. For a quick estimate, multiply the kilograms by ten.
+
+Why two words, when one number follows from the other? Because materials, screws and motors are loaded by forces, and a force can also come from braking, from a curve or from a person who leans on the robot.
+
+\subsection{Two scales under a robot}
+
+Put one scale under the front wheels and one under the back wheels. Together they always show the whole mass, 17\,kg. With the load in the middle, each scale shows 8.5\,kg. Now move the load forwards, step by step (\figref{scales}). The front scale shows more and the back scale less, and the sum stays 17\,kg. With the load 30\,cm in front of the middle the scales show 13.5 and 3.5\,kg. At 51\,cm the back scale shows \textbf{zero}.
+
+This is a special moment. The back wheels still touch the ground, but they no longer press on it. A sheet of paper under them could be pulled away. One centimetre further, and the robot falls forwards. \textbf{Tipping begins when one side carries nothing.} We will meet this sentence again when the robot brakes, when it drives through a curve and when it stands on a slope. Each time the load moves from one side to the other, and each time the zero on one side is the limit.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic1_scales.png}\hfill\includegraphics[width=.485\linewidth]{topic1_lever.png}
+\caption{Left: the load moves forwards on a beam, and the two scales show how the weight is shared. Right: 1\,kg balances 5\,kg, because it sits five times as far from the turning point.}\label{f:A5_1:scales}\end{figure}
+
+\subsection{Far out, a small weight becomes strong}
+
+Why does a load of 5\,kg tip a robot of 12\,kg? Because it is far out. What turns a plank or a robot is the force \textbf{times its distance} to the turning point. This product is called \term{torque}\idx{lever}, in newton metres (Nm):
+\begin{equation}
+\ct{\tau}=\ca{F}\cdot\cs{d} .
+\end{equation}
+The letter $\tau$ is a Greek t, say “tau”. The distance $d$ is measured at a right angle to the force. For a weight, which points straight down, it is the horizontal distance. On the plank in \figref{scales} the 5\,kg sit 20\,cm from the edge and the 1\,kg sits 100\,cm from it. Both sides give 9.8\,Nm, and the plank is level.
+
+\begin{example}[Worked example: an arm holds a load]
+An arm holds 5\,kg at a distance of 50\,cm from its shoulder. The weight is $5\cdot9.81=49$\,N, so the motor in the shoulder needs $49\cdot0.50=24.5$\,Nm for this load. At 1\,m it would need 49\,Nm. The arm itself has a weight too. If it weighs 4\,kg and is 50\,cm long, its weight acts in its middle, and it needs another $39\cdot0.25=9.8$\,Nm.
+\end{example}
+
+\begin{tryit}
+Hold a full bottle close to your body, then with a straight arm. The bottle has the same weight in both cases. Your shoulder feels the torque.
+\end{tryit}
+
+This explains a line that you find in every data sheet of a robot arm. The mass that the hand can carry is called \term{payload}, and it is often printed as one large number. But the motor in the shoulder has a largest torque, and not a largest mass. Our example arm has a shoulder that can hold 60\,Nm, and the arm itself weighs 4\,kg. With the hand at the distance $r$ it can carry
+\begin{equation}
+m=\frac{\ct{\tau}-m_{\text{arm}}\,g\,\frac{r}{2}}{g\,\cs{r}} .
+\end{equation}
+This gives 18\,kg at 0.3\,m, 10\,kg at 0.5\,m and only 4\,kg at 1.0\,m (\figref{payload}, left). It is the same arm and the same motor. Twice as far out, it holds less than half, because the arm itself must be held too. \textbf{Before you buy an arm,} ask for which distance its payload is valid, and subtract the gripper. An arm for 5\,kg with a gripper of 1\,kg lifts a box of at most 4\,kg, and less if the gripper is long. Data sheets often show a curve for this. They measure the distance from the \emph{flange}, the plate where the gripper is screwed on, and not from the shoulder. Moving needs more than holding: to lift a load with 5\,m/s², the arm must push with $(9.81+5)/9.81=1.5$ times its weight.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_payload.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_limit.pdf}
+\caption{Left: what the example arm can carry (shoulder 60\,Nm, arm 4\,kg). Right: how hard the robot of this chapter may brake, for loads at different heights. The second chart belongs to the end of this topic.}\label{f:A5_1:payload}\end{figure}
+
+\subsection{One point for the whole weight}
+
+The Earth pulls on every screw of a robot. For balance we can replace all these pulls by \emph{one} pull at \emph{one} point. This point is the \term{centre of mass}. Our pictures mark it with a black and white disc.
+
+You can find it with your finger. A ruler stays level only if the finger is below its centre of mass (\figref{com}, left). Put an eraser of the same mass on one end, and the point moves halfway towards the eraser: from 15\,cm to about 22\,cm. The point does not even have to lie on the material. In a ring it is in the hole.
+
+\begin{tryit}[Try it with a broom]
+Lay a broom on your two index fingers, far apart, and move them slowly together. They always meet below the centre of mass, wherever you start. The finger that is closer to the point carries more and holds the broom more strongly, so the other finger slides. Then they change roles.
+\end{tryit}
+
+The centre of mass is an \textbf{average} in which every part counts with its mass. For the height of our robot and its load:
+\begin{equation}
+\ca{h}=\frac{m_1h_1+m_2h_2}{m_1+m_2}=\frac{12\cdot9.3+5\cdot80}{17}\,\text{cm}=\ca{30\,\text{cm}} .
+\end{equation}
+The empty robot has its centre at a height of 9.3\,cm. With the load it is at 30\,cm, far above the body, at a place where there is only the thin mast (\figref{com}, right). We use this number from now on. More parts are added in the same way: three boxes of 5\,kg at 30, 50 and 70\,cm bring the centre to $(12\cdot9.3+5\cdot30+5\cdot50+5\cdot70)/27=32$\,cm.
+
+When the load goes up by one metre, the centre goes up by 29\,cm, because the load is 29\% of the total mass. The battery is often the heaviest single part of a robot. At the bottom it pulls the centre down for free.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic1_balance_point.png}\hfill\includegraphics[width=.485\linewidth]{topic1_com_mast.png}
+\caption{Left: a ruler, a ruler with an eraser and a ring, each with its centre of mass. Right: the centre of mass follows the load, but more slowly.}\label{f:A5_1:com}\end{figure}
+
+\subsection{Stay above your feet}
+
+Connect all points that touch the ground, as if you put a rubber band around them. The area inside is the \term{support area}, in textbooks also called the support polygon. \textbf{A robot that stands still does not fall while its centre of mass is above this area.} This is the sentence about the two scales once more: at the edge of the area, one side carries nothing.
+
+A robot dog that lifts one foot stands on a triangle (\figref{poly}, left). So it first moves its body until the centre of mass is above the other three feet, and then it lifts the foot. You do the same. Stand up and lift your left foot slowly: your hips move to the right before the foot leaves the ground. For slow walking on four legs this rule was written down in 1968 [\citeref{mcghee1968}]. A robot that walks like this can stop at any moment without falling.
+
+Normal human walking is different. At every step your centre of mass leaves the area of your feet, and the next foot catches you. Lecture \see{B1.3} shows how robots learn this.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{topic1_polygon.png}\hfill
+\begin{tikzpicture}[x=1mm,y=1mm,baseline=(b.base)]
+ \node (b) at (0,-13) {};
+ \foreach \n/\s/\t/\q in {3/0/three/0.50,4/23.5/four/0.71,5/47/five/0.81}{
+  \begin{scope}[shift={(\s,4)}]
+   \draw[grey!50,line width=.5pt] (0,0) circle (9.4);
+   \pgfmathsetmacro\r{180/\n}
+   \filldraw[fill=ok!18,draw=ok,line width=.8pt] (90:9.4) \foreach \k in {1,...,\n}{ -- ({90+360*\k/\n}:9.4)};
+   \foreach \k in {1,...,\n}{\fill[ink] ({90+360*\k/\n}:9.4) circle (1.7);}
+   \draw[act,line width=1.4pt] (0,0)--({90+\r}:{9.4*cos(\r)});
+   \fill[white,draw=ink] (0,0) circle (1.7); \fill[ink] (0,0)--(0,1.7) arc (90:180:1.7)--cycle; \fill[ink] (0,0)--(0,-1.7) arc (-90:0:1.7)--cycle;
+   \node[font=\sffamily\footnotesize,align=center] at (0,-17) {\t\ wheels\\\textbf{\textcolor{act}{\q}}};
+  \end{scope}}
+\end{tikzpicture}
+\caption{Left: a robot dog from above, with one foot in the air. The centre of mass is inside the triangle of the other three feet. Right: three, four and five wheels on the same circle. Orange is the distance from the centre of mass to the nearest side, as a part of the radius of the circle.}\label{f:A5_1:poly}\end{figure}
+
+\textbf{How safe is it?} Measure from the centre of mass to the \emph{nearest side} of the area, because the robot falls where the way is shortest. Three wheels in a triangle always touch the floor, also an uneven one, but the sides of the triangle pass close to the middle. On the same circle, four wheels keep 41\% more distance than three, and five wheels 62\% more. Many office chairs have five. On uneven ground, however, a stiff frame with four or five wheels leaves some of them in the air; topic A5.5 shows what helps. Wheels that are further apart help every robot.
+
+\subsection{A slope can tip a robot that stands still}
+
+Lift one end of the floor. The robot leans with the floor, but the weight still points straight down (\figref{slope}, left). When the line down from the centre of mass passes the lower wheels, the robot falls. Let $b$ be the distance from the centre of mass to the lower axle, measured along the ground, here 15\,cm, and $h$ its height, measured at a right angle to the ground, 30\,cm. The steepest angle $\alpha$ follows from
+\begin{equation}
+\tan\alpha_{\max}=\frac{\cs{b}}{\ca{h}} .
+\end{equation}
+The tangent\idx{tangent} of the angle of a ramp is its rise divided by its length on the flat ground: a ramp that climbs 50\,cm on 100\,cm of ground has the tangent 0.5. (The sloping side itself is a little longer, 112\,cm.) For our robot, $0.15/0.301=0.498$, and the angle is 26 degrees. Ramps for wheelchairs are much flatter. In the USA, new ones may climb at most 1:12, about 5 degrees [\citeref{ada2010}]. There our robot stands safely.
+
+But a slope uses up a part of the reserve. A robot that also brakes on the way down falls much earlier. The exercise at the end of the chapter shows it.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic1_slope_curve.png}\hfill\includegraphics[width=.485\linewidth]{topic1_brake_scales.png}
+\caption{Left: two ways to tip without braking, on a slope of 31 degrees and in a curve at 2.5\,m/s. Right: braking with 3\,m/s². The violet pendulum shows which way is “down” for everything on board.}\label{f:A5_1:slope}\end{figure}
+
+\subsection{Braking moves the weight to the front wheels}
+
+When a bus brakes, you are pushed forwards. The same happens to every part of a robot. The strength of braking is called \term{deceleration}\idx{braking}. Braking with 1\,m/s² means that the robot becomes 1\,m/s slower in every second. A gentle robot brakes with about 1\,m/s². A car in an emergency reaches 8 to 9\,m/s² on a dry road.
+
+Hang a small pendulum on the robot (\figref{slope}, right). When the robot drives steadily, the pendulum points straight down. When the robot brakes, it swings forwards, and the harder the robot brakes, the further it swings. For everything on board, “down” now has the direction of the pendulum. The two scales change as if the load had moved forwards. At 3\,m/s² the front wheels carry 13.7\,kg and the back wheels 3.3\,kg. At 4.9\,m/s² the back wheels carry nothing, and they begin to lift.
+
+Where does this number come from? Think of a plank again, with the front wheels as the turning point. Braking tries to turn the robot over its front wheels. It pushes with the force $m\,a$ at the height $h$, so its torque is $m\,a\,h$. The weight holds the robot down with the lever $b$, so its torque is $m\,g\,b$. At the limit both are equal, $m\,a\,h=m\,g\,b$, and
+\begin{equation}\label{e:A5_1:tip}
+a_{\max}=g\,\frac{\cs{b}}{\ca{h}} .
+\end{equation}
+The mass $m$ stands on both sides and cancels. A heavy robot tips as easily as a light one of the same shape. The limit depends only on two lengths.
+
+\begin{example}[Worked example: how hard may our robot brake?]
+The centre of mass is 30\,cm high and 15\,cm behind the front axle, so $a_{\max}=9.81\cdot0.15/0.30=4.9$\,m/s². With the load at a height of only 30\,cm, the centre of mass is at 15.4\,cm, and the limit is 9.5\,m/s². With the load at 120\,cm the limit is 3.5\,m/s².
+\end{example}
+
+\fig[.60]{topic1_tip.png}{Both robots brake with 7\,m/s². The slanted line is the direction of the pendulum, drawn from the centre of mass. On the left it meets the floor between the wheels. On the right it passes the front wheels, and the back wheels lift.}{brake}
+
+The derivation on a slope, the limits in all directions and the speed that a robot needs to fall are in \deeper{A5.G1}.
+
+\subsection{In a curve, half the speed needs a quarter of the push}
+
+In a curve the floor pushes the robot sideways, towards the inside. On board, everything feels pushed outwards, and the wheels on the inside of the curve lose their load. The push for each kilogram is $v^2/r$, with the speed $v$ and the radius $r$ of the curve. It grows with the \textbf{square} of the speed: twice as fast needs four times the push. The robot tips when $v^2/r$ reaches the limit of \eqref{e:A5_1:tip}, so
+\begin{equation}
+v_{\max}=\sqrt{a_{\max}\;\cs{r}} .
+\end{equation}
+The left and the right wheels of our robot are also 30\,cm apart, so the limit sideways is again 4.9\,m/s². In a curve with a radius of 1\,m it tips at 2.2\,m/s, with 0.5\,m at 1.6\,m/s, and with 0.25\,m at 1.1\,m/s.
+
+This is one line of code in a robot: before each curve, compute the largest allowed speed and stay well below it. The allowed push should be much smaller than the tipping limit. With 1\,m/s² the robot drives 1\,m/s in a curve with a radius of 1\,m, and the soup stays in the bowl.
+
+\subsection{Lower, wider, gentler or smarter}
+
+\figref{payload} (right) shows the limit for every height of the load. With 10\,kg on the mast it is lower everywhere. A robot that brakes gently needs more distance. From the speed $v$ its braking distance is
+\begin{equation}
+s=\frac{v^2}{2\,a},
+\end{equation}
+that is 38\,cm if our robot drives 1.5\,m/s and brakes with 3\,m/s², and 67\,cm from 2\,m/s. Before the brakes work, the robot must notice the person and react. If this takes 0.2\,s, it drives another 30\,cm at 1.5\,m/s, together 68\,cm. So the height of the load is one of the things that limit the speed of a robot near people: it must be able to stop in the space that it sees, without falling. For a real robot near people this formula is only a first estimate. The stopping distance is measured, and standards ask for more reserve (\see{E3.1}).
+
+\begin{tabbox}{Four ways to make our robot safer. Load 5\,kg. Before the change, the back wheels lift at 4.9\,m/s².}{four}{P{17mm}Lr}
+\hd{Idea} & \hd{Change} & \hd{Result}\\\midrule
+Lower & Load at 30\,cm in place of 80\,cm & 9.5\,m/s²\\
+Wider & Axles 50\,cm apart in place of 30\,cm & 8.1\,m/s²\\
+Gentler & The program never brakes harder than 3\,m/s² & stays below the limit\\
+Smarter & The robot moves the load back by 12\,cm before it drives & 6.0\,m/s²\\
+\end{tabbox}
+
+The first two rows of \tabref{four} are decided on paper, before the robot exists. The last two are decided in the program. A robot that can weigh its load, for example with the current of its lifting motor, can choose its own speed and braking.
+
+\begin{ailink}
+A policy that was trained with an empty robot has never met this limit. In simulation, the mass and the height of the load are therefore changed at random in every run, so that the policy learns to be careful. This method is called domain randomisation (\see{C2.3}).
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{A5.5}{How does it hold on to the ground?}
+
+Our robot touches the floor with four spots, each about as large as a coin. All driving, braking and steering goes through these spots. In a laboratory the floor is flat, dry and clean. Outside there are slopes, kerbs, wet leaves and sand.
+
+\subsection{Friction is the only grip a wheel has}
+
+The motor turns the wheel, but the motor cannot push the building. The wheel pushes the floor backwards, and the floor pushes the robot forwards. This grip between two surfaces is \term{friction}. On ice the same motor turns the same wheel, and the robot stays where it is.
+
+Friction has a limit, and the limit is a fixed part of the load on the wheel:
+\begin{equation}\label{e:A5_1:mu}
+\ca{F}\le\ck{\mu}\,\cs{N} .
+\end{equation}
+$N$ is the force with which the wheel presses on the ground. The number $\mu$, say “mu”, is the \term{friction coefficient}. It belongs to a \emph{pair} of materials: tyre and road, foot and carpet. A car tyre on dry asphalt has about 0.9, on ice about 0.1 [\citeref{wong2008}].
+
+\begin{example}
+Our robot presses on the floor with 167\,N. On a smooth floor with $\mu=0.3$ the floor can hold it with at most $0.3\cdot167=50$\,N. If all wheels brake, the robot can stop with at most $50/17=2.9$\,m/s². A program that asks for more gets blocked wheels and a sliding robot.
+\end{example}
+
+On a slope the rule becomes very simple. The robot begins to slide when the tangent of the angle is larger than $\mu$. With $\mu=0.9$ this happens at 42 degrees, with $\mu=0.3$ at 17 degrees (\figref{friction}, left). The mass does not matter here either: twice the mass pulls twice as strongly down the slope, but it also presses twice as strongly on it.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic5_ramp.png}\hfill\includegraphics[width=.485\linewidth]{topic5_board.png}
+\caption{Left: the same slope under two pairs of materials. The value for hard plastic on tiles is an example. Right: how to measure friction with a board and a phone.}\label{f:A5_1:friction}\end{figure}
+
+\begin{tryit}[Measure friction with a board and a phone]
+Tables give only a first guess, because dust, water and old rubber change the friction. Take a board with the same surface as your floor. Take the load off the robot. Block its wheels, so that they cannot roll. Put a cushion at the lower end and keep your feet away. Lift one end slowly until the robot starts to slide, and read the angle from a phone on the board. The tangent of this angle is $\mu$. Stop at 45 degrees at the latest. If the robot has not moved until then, write down that $\mu$ is larger than 1. If a board of 1\,m has to be lifted by 40\,cm, the angle is 23.6 degrees and $\mu=0.44$. (With the load at 80\,cm our robot would tip at 26 degrees and could show no friction above 0.5. Without the load it tips only at 58 degrees. So on a very rough board it can still tip and not slide.) Repeat it five times. The spread of your results tells you how far you can trust the number.
+\end{tryit}
+
+Which model of friction a simulator or a controller needs, for tyres and for feet, is the subject of \deeper{A5.G2}.
+
+\subsection{Does it slide or does it tip?}
+
+A braking robot has two limits. It \textbf{slides} when the brakes ask for more than friction allows, at $a=\mu g$ if all wheels brake. Its back wheels \textbf{lift} at $a=g\,b/h$. The smaller limit comes first, so compare $\mu$ with $b/h$. For our robot $b/h$ is 0.5.
+
+In \figref{slidetip} (left) the robot drives with 2\,m/s, and its brakes ask for 8.8\,m/s². A wet floor with $\mu=0.3$ allows only 2.9\,m/s². So the wheels are blocked, and the robot slides and stops after 70\,cm, too late perhaps, but upright. A dry floor with $\mu=0.9$ allows 8.83\,m/s². So the tyres hold. But the back wheels lift from 4.9\,m/s² on, and at this speed the robot falls over. The comparison of $\mu$ with $b/h$ says only which limit comes first. To fall, the robot also needs enough speed, as the exercise will show. So better tyres can make a tall robot fall that never fell before. The answer is a limit for the braking in the program.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic5_slide_or_tip.png}\hfill\includegraphics[width=.485\linewidth]{topic5_step.png}
+\caption{Left: the same robot brakes with 8.8\,m/s² on two floors. Right: the same step in front of a small and a large wheel. Both are pushed at the axle.}\label{f:A5_1:slidetip}\end{figure}
+
+\subsection{A step is hard for a small wheel}
+
+A shopping trolley stops at a small kerb, and a bicycle rolls over it. To get up, a wheel must turn about the \textbf{corner} of the step (\figref{slidetip}, right). The push at the axle has to lift the load, and for a high step it has only a short lever to do so. What counts is the height of the step compared with the \textbf{radius} of the wheel. A step of one third of the radius needs a push of 1.1 times the load on this wheel. A step of three quarters needs almost 4 times the load. \figref{step} shows the whole curve. At a step of 30\% of the radius, the push is as large as the load.
+
+\begin{example}
+The wheels of our robot have a radius of 60\,mm. A step of 10\,mm needs a push of 0.66 times the load. One wheel carries a quarter of the weight, 42\,N, so it needs 28\,N. A step of 20\,mm needs 1.1 times the load, and a step of 30\,mm 1.7 times.
+
+The teaching robot TurtleBot3 Burger has wheels with a radius of 33\,mm [\citeref{turtlebot3}], and its data sheet promises steps of 10\,mm [\citeref{tb3_manual}]. This is 30\% of the radius.
+\end{example}
+
+The curve is for a wheel without a motor that is pushed at its axle. A wheel with a motor also pulls itself up with friction, and speed helps, so the 30\% are a rough guide and no exact limit. Large wheels climb better, with the same push and the same load. But a large \emph{driven} wheel needs a stronger motor: the load sits further from the corner, at a step of 10\,mm by 22\,mm for a radius of 30\,mm, and by 48\,mm for a radius of 120\,mm. For stairs, legs are better: the robot dog Spot is specified for steps of 30\,cm [\citeref{spot_datasheet}]. Before you buy a robot for a building, measure the door sills and the gap in front of the lift. The formulas are in \deeper{A5.G3}.
+
+\fig[.44]{chart_step.pdf}{The push that a wheel needs at a step, compared with the load on the wheel. Own calculation for a wheel that is pushed at its axle.}{step}
+
+\subsection{Only a wheel on the ground can push}
+
+A table with four legs wobbles on an uneven floor. A stool with three legs never does. Three points always lie in one plane, and a fourth one usually does not. A stiff frame has the same problem. \figref{susp} (top) shows it from the side, with three wheels in a row. The straight frame rests on two of them, and the third one hangs in the air. It pushes nothing, brakes nothing and steers nothing, and its sensor counts turns that never became distance.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.56\linewidth]{topic5_suspension.png}\\[2mm]\includegraphics[width=.94\linewidth]{topic5_three_frames.png}
+\caption{Top: three wheels in a row, seen from the side, on a stiff frame and on springs. The green bars show the load on each wheel, calculated for a slow drive. The disc is the centre of mass. Bottom: three ways to keep all wheels on the ground, by three wheels in a triangle, by joints in the frame or by springs.}\label{f:A5_1:susp}\end{figure}
+
+There are three common ways out (\figref{susp}, bottom):
+\begin{itemize}
+\item \textbf{Three wheels in a triangle} always touch the ground, as long as the robot drives slowly. The weak point is the small support area, so this suits small robots indoors.
+\item \textbf{Joints in the frame} let the wheels follow the ground without any spring. The rovers Spirit and Opportunity drove over the stones of Mars on six wheels with such a frame [\citeref{harrington2004}]. This suits slow robots. At high speed the wheels jump.
+\item \textbf{Springs} press every wheel to the ground and keep bumps away from the camera. Now the body can swing, and something must take the energy out of the swinging. This is called damping, and topic A5.7 explains it. Cars and fast outdoor robots use springs.
+\end{itemize}
+All of this together is called the \term{suspension}. On a flat, clean floor a stiff frame is good enough. It is cheap and does not swing.
+
+\subsection{A pulling wheel always slips a little}
+
+A wheel that rolls freely moves by exactly one circumference in each turn. A wheel that pulls hard does not. Its rubber is stretched where it touches the ground, and it turns a little further than the robot moves (\figref{slip}, left). This difference is called \term{slip}:
+\begin{equation}
+\text{slip}=\frac{\cs{v_{\text{wheel}}}-\ca{v_{\text{robot}}}}{\cs{v_{\text{wheel}}}} ,
+\end{equation}
+where $v_{\text{wheel}}$ is the speed of the surface of the wheel. This is the formula for a wheel that pulls. When the robot brakes, the wheel is slower than the robot, and one divides by the larger speed, $v_{\text{robot}}$. A blocked wheel has a slip of $-100\%$; charts for braking often leave out the minus sign. If the surface of a pulling wheel moves at 1.0\,m/s and the robot at 0.8\,m/s, the slip is 20\%. For the position of the robot this is bad news. The sensor on the wheel counts turns. With 20\% slip it reports 1\,m, although the robot moved only 80\,cm. Lecture \see{B1.2} shows how a second sensor corrects this.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.44\linewidth]{topic5_slip.png}\hfill\includegraphics[width=.535\linewidth]{chart_slip.pdf}
+\caption{Left: a wheel that rolls freely, and a wheel that pulls with a slip of 20\%. Both wheels turned by the same amount. Right: how much friction a car tyre delivers at each slip. The shape follows \citeref{pacejka2012}, the highest values \citeref{wong2008}; the curves are examples.}\label{f:A5_1:slip}\end{figure}
+
+A little slip is needed for grip, and too much slip loses it. The right part of \figref{slip} shows how the friction of a tyre depends on the slip. On dry asphalt the best value comes at 18\% slip in this example. After that the curve falls: a wheel that spins or is blocked holds less than a wheel that still rolls. Anti-lock brakes in cars use this. They release a wheel for a moment when it starts to block. A robot that is stuck in sand needs \textbf{less} motor power for the same reason. A spinning wheel has less grip, and it digs itself in.
+
+\subsection{The same weight on more area sinks in less}
+
+On soft ground a second question comes up: does the ground carry the robot at all? What counts is the weight \textbf{divided by the area} on which it rests, the \term{ground pressure}:
+\begin{equation}
+p=\frac{\cs{W}}{\ca{A}} .
+\end{equation}
+Its unit is the pascal\idx{pascal}, 1\,N per square metre. This is a small unit, so one uses the kilopascal (kPa). A pressure of 100\,kPa is about 1\,kg on each square centimetre.
+
+\begin{example}
+A larger robot of 60\,kg weighs 589\,N. It stands on four small, hard wheels, and each touches the ground with 4\,cm², together 0.0016\,m². The pressure is $589/0.0016=368{,}000$\,Pa, about 370\,kPa. The same robot on two tracks with 1,200\,cm² presses with only 5\,kPa.
+\end{example}
+
+\fig[.56]{topic5_contact.png}{What touches the ground, drawn to the same scale, with the pressure below. Heel, two feet of a trotting robot dog and two shoes: a person or robot of 60, 33 and 75\,kg. Wheels and tracks: the robot of 60\,kg.}{contact}
+
+\figref{contact} compares some feet and wheels. A person on two shoes presses with 21\,kPa and sinks into snow where the tracks do not. A small heel presses more than 1,000 times as much as the tracks, and it leaves dents in a wooden floor. In dry sand, a formula with measured values [\citeref{wong2008}] gives these depths for the robot of 60\,kg: 15\,mm for the small wheels, 3.5\,mm for wide wheels that touch the ground with four times $3\times5$\,cm, and 0.1\,mm for the tracks. A wheel that has sunk in must climb out of its own track all the time, as if the ground went uphill. This costs energy. So use wide tyres with little air, or tracks, on soft ground.
+
+The same idea appears far away from wheels. A soft finger that holds an egg makes the area large and the pressure small.
+
+\subsection{Wheels, tracks or legs?}
+
+\begin{tabbox}{Which way to move suits which ground? “Good” means: usual and without special effort. Compare \citeref{siegwart2011}.}{legs}{P{35mm}P{31mm}LL}
+\hd{Where} & \hd{Wheels} & \hd{Tracks} & \hd{Legs}\\\midrule
+Office, hall & best & work, but damage carpets & work, need more energy\\
+Grass, gravel & large wheels with springs & good & good\\
+Mud, sand, snow & only wide ones & best & feet sink in\\
+Stairs, rubble & no & some can & best\\
+Energy per metre & lowest & higher & highest\\
+Position from the motor sensors & good & poor in turns & medium\\
+\end{tabbox}
+
+\tabref{legs} puts the pieces together. Tracks turn by sliding sideways, so their sensors report poor positions in turns. Legs need energy even when the robot only stands. And sometimes the best idea is to change the ground: a small ramp over a door sill is often easier than a robot that climbs door sills.
+
+% ------------------------------------------------------------------
+\topic{A5.2}{What is a robot made of?}
+
+Aluminium, steel, plastic, carbon fibre, even wood. Before we choose, we need two words that daily language mixes up. Then we choose a shape, a material and a way to make the part, in this order.
+
+\subsection{Strong and stiff are two different things}
+
+\textbf{Strong}\index{strong} means that a part carries a large load before it breaks or stays bent. \textbf{Stiff}\index{stiffness} means that it bends very little under a load. The opposite of stiff is soft. All four combinations exist. A fishing rod is strong, but it bends. A steel bar is strong and stiff. Dry spaghetti is weak, and you see it bend. A thin glass rod hardly bends, but it breaks early.
+
+A robot arm needs both. In a collision it must be strong. When it puts a small part into a hole, it must be stiff, because every millimetre of bending is an error at the hand. Other parts of a robot should be soft on purpose: fingers, tyres, feet and covers near people.
+
+\begin{tryit}
+Take a plastic ruler, a rubber band and a strand of dry spaghetti. Ask two questions about each: does it bend easily, and does it break easily? The answers are independent of each other.
+\end{tryit}
+
+\subsection{Stress: a force shared by an area}
+
+A thick rope carries more than a thin one of the same material. To compare materials and not ropes, we divide the force by the area of the cross-section, the area that you see when you cut the part. The result is the \term{stress} $\sigma$, a Greek s, say “sigma”:
+\begin{equation}
+\ca{\sigma}=\frac{\cs{F}}{\ct{A}} .
+\end{equation}
+Its unit is newton per square millimetre. The same unit is also called megapascal, MPa\idx{megapascal}. Hang 1\,kg on a wire of 1\,mm², and the stress is 9.8\,MPa. Simple building steel, called S235, can take 235\,MPa in thin pieces before it stays stretched [\citeref{ovako_s235}]. The wire reaches this limit with 24\,kg. A rod with a diameter of 4\,mm has 12.6 times the area and reaches it with 300\,kg, the weight of four adults. These loads are limits and no safe loads. The next section adds a reserve.
+
+What happens above this limit? A machine pulls a steel rod slowly (\figref{pull}). At first the rod gets a tiny bit longer and \textbf{springs back} when the machine lets go. Engineers call this behaviour \term{elastic}. Above a certain stress it \textbf{stays stretched}. This limit is the \term{yield strength}. The highest stress that the rod reaches is its \term{tensile strength}, at least 360\,MPa for this steel. Then the rod gets thin at one place and breaks there.
+
+\fig[.60]{topic2_pull_test.png}{A steel rod is pulled until it breaks. The two marked values are those of the steel S235; the shape of the curve is a drawing.}{pull}
+
+A robot part must stay in the first region. An arm that has been bent for good is not where the program thinks it is, even if it is far from breaking. Steel has a friendly property here: it stretches a lot before it breaks and so gives a warning. Glass and some hard plastics break without one.
+
+\subsection{A safety factor keeps a reserve}
+
+Real loads are never known exactly. Somebody leans on the robot, or it drives over a door sill at full speed. So we plan with a reserve. The \term{safety factor} says how many times the planned load a part could carry before it stays bent.
+
+\begin{example}
+A load of 100\,kg hangs on the rod of 4\,mm. The stress is $981/12.6=78$\,MPa. The steel can take 235\,MPa, so the safety factor is $235/78=3$.
+\end{example}
+
+Choose a larger factor when people can be hurt, when the load comes again and again, or when you know little about the load. What a safety factor protects from and how to add up several loads is shown in \deeper{A5.G6}.
+
+\subsection{Twice as long bends eight times as much}
+
+For the rest of this chapter our robot gets an arm: an aluminium tube, 30\,mm wide and 30\,mm high, with a wall of 2\,mm. It carries 2\,kg at its end. With a length of 50\,cm the tip goes down by 0.4\,mm, with 100\,cm by 3.3\,mm (\figref{bend}). Twice the length gives $2\cdot2\cdot2=8$ times the bending.
+
+\fig[.60]{topic2_bend.png}{Two arms made of the same tube, with the same load. The arm of double length bends eight times as much. The bending is drawn 30 times larger than it is.}{bend}
+
+The stress in the short arm is only 5\,MPa, 2\% of the 276\,MPa that this aluminium can take [\citeref{protolabs_6061}]. The arm would stay bent only with about 110\,kg in its hand. It is strong enough many times over, and still its tip is 0.4\,mm too low. The program does not notice this, because its sensors measure only the joints. For most robot arms, stiffness and not strength decides about the shape.
+
+Four things decide how far the tip goes down. The Greek d in the formula is a “delta”:
+\begin{equation}\label{e:A5_1:bend}
+\ca{\delta}=\frac{F\,\cs{L}^{3}}{3\,E\,\ct{I}} .
+\end{equation}
+\begin{itemize}
+\item $F$, the load. Twice the load bends twice as much.
+\item $L$, the length. It has the largest effect, because it counts three times.
+\item $E$, the stiffness of the material, also called \term{Young's modulus}. Steel has 210,000\,N/mm² and aluminium 69,000\,N/mm². The same tube made of steel bends three times less, and it is three times heavier.
+\item $I$, the stiffness of the shape. It says how far the material is away from the middle. The next section explains it with a piece of foam.
+\end{itemize}
+
+\begin{example}[Worked example: the short arm]
+For the square tube, $I=(30^4-26^4)/12=29{,}419$\,mm$^4$. The load of 2\,kg weighs about 20\,N, and the length is 500\,mm:
+\[
+\ca{\delta}=\frac{20\cdot \cs{500}^3}{3\cdot 69{,}000\cdot \ct{29{,}419}}\,\text{mm}=\ca{0.41\,\text{mm}} .
+\]
+Question: you halve the length and double the load. The bending changes by the factor $2/8$. It becomes a quarter.
+\end{example}
+
+The formula is valid for an arm that is held at one end and loaded at the other. \deeper{A5.G4} derives it, gives other cases, such as a shelf on two supports, and shows when it is wrong. The repair follows from the formula too: a shorter arm, another shape, a stiffer material, a smaller load. There is also a repair in software. A program that knows the load can compute the bending and aim a little higher.
+
+\subsection{The middle of a bar hardly helps against bending}
+
+Take a thick bar of foam, draw lines along it, and bend it (\figref{layers}, left). The upper layers get longer: they are pulled. The lower layers get shorter: they are pressed. The layer in the middle keeps its length. It is neither pulled nor pressed, so it adds almost nothing to the stiffness, only weight. It has another job: it holds the outer layers apart and stops them from sliding along each other. A thin wall is enough for this.
+
+So move the material from the middle to the outside, where it works. The result is a \textbf{tube}. Bones, bamboo and bicycle frames are built like this. \figref{layers} (right) compares four bars that all have the same area of cross-section, 224\,mm². One metre of each weighs 0.6\,kg in aluminium. The tube is seven times as stiff as the solid bar.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.50\linewidth]{topic2_bent_layers.png}\hfill
+\begin{tikzpicture}[x=1mm,y=1mm,baseline=(b.base)]
+ \node (b) at (0,-9) {};
+ \begin{scope}[every node/.style={font=\sffamily\scriptsize,align=center}]
+  \fill[sense] (-8.96,-1) rectangle (8.96,1); \node at (0,-16) {flat bar,\\lying}; \node at (0,18) {\textbf{\textcolor{act}{× 0.1}}};
+  \fill[sense] (17,-3) rectangle (23,3); \node at (20,-16) {solid\\bar}; \node at (20,18) {\textbf{× 1}};
+  \fill[sense,even odd rule] (31,-6) rectangle (43,6) (31.8,-5.2) rectangle (42.2,5.2); \node at (37,-16) {tube};  \node at (37,18) {\textbf{\textcolor{ok}{× 7}}};
+  \fill[sense] (52,-8.96) rectangle (54,8.96); \node at (53,-16) {flat bar,\\standing}; \node at (53,18) {\textbf{\textcolor{ok}{× 9}}};
+ \end{scope}
+\end{tikzpicture}
+\caption{Left: a bar with seven drawn layers is bent. The outer layers do most of the work. Right: four cross-sections with the same area and their stiffness against a load from above.}\label{f:A5_1:layers}\end{figure}
+
+A flat bar is very stiff when it stands and very soft when it lies. This is why a shelf board bends, and why the floors of old houses rest on standing beams. But the flat bar is stiff in only one direction, and it can fold over sideways. A robot arm is pushed and twisted from all sides. A tube is stiff in all directions, so it is a good first choice.
+
+\begin{tryit}
+Lay a sheet of paper over two books and put a pencil on it. The paper gives way. Fold the same sheet like an accordion, with the folds running from book to book. Now it carries the pencil and your phone as well.
+\end{tryit}
+
+The same idea makes sheet metal useful. A flat sheet of aluminium, 200 by 500\,mm and 2\,mm thick, lies on two supports. With 2\,kg in the middle it bends by 5.7\,mm. Now fold down 2\,cm at the two long edges of the same sheet (\figref{sheet}, left). The same load bends it by only 0.09\,mm. The folded sheet is \textbf{60 times stiffer}, with the same amount of material, because the edges stand far away from the middle of the bending. Car doors, shelves and computer cases are made like this, and for a robot frame it is a cheap and light solution.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{topic2_sheet.png}\hfill\includegraphics[width=.50\linewidth]{topic2_matmap.png}
+\caption{Left: the same sheet, flat and with folded edges. Right: a map of materials. Each grid line is ten times more than the one before. On the green line, the stiffness per kilogram is the same. Values after \citeref{ashby2016}; carbon fibre: \citeref{soden1998}.}\label{f:A5_1:sheet}\end{figure}
+
+\subsection{Three metals lie on one line}
+
+The right part of \figref{sheet} is a map of materials\idx{Ashby chart}. To the right a material is heavier, upwards it is stiffer. The unit of stiffness is the gigapascal: 1\,GPa is 1,000\,N/mm². Steel is three times as stiff as aluminium, and it is also three times as heavy. If you divide stiffness by density, steel, titanium and aluminium give almost the same number. On the map they lie on one line.
+
+Why is there so much aluminium in robots, when a kilogram of steel is equally stiff? Because for the same mass aluminium has three times the volume. This volume can become a wider tube, and the last section showed what a wider tube does. For a rod that is pulled, the metals are equal. For an arm that is bent, the light material wins.
+
+\term{Carbon fibre} has two points on the map: along the fibres it is almost twice as stiff as aluminium at little more than half the weight, and across them it is eleven times softer than along them. It is the right material for a drone arm, where the load comes from a known direction. How to compare materials for rods, arms and plates, and what a few degrees between load and fibre cost, is in \deeper{A5.G5}.
+
+\begin{tabbox}{Common materials in robots. General properties after \citeref{ashby2016}, heat limit of PLA: \citeref{farah2016}.}{mat}{P{25mm}LLP{37mm}}
+\hd{Material} & \hd{Strong point} & \hd{Weak point} & \hd{In a robot}\\\midrule
+Aluminium & Light, easy to cut and drill & Gets tired under many loads (A5.7) & Frames, arms, housings\\
+Steel & Strong, stiff, cheap & Heavy, most types rust & Shafts, gears, screws\\
+Printing plastic & Any shape, ready the next day & Weak between the layers. PLA gets soft at 60\,°C & Brackets, covers\\
+Carbon fibre & Stiff and very light & Only along the fibres, expensive & Drone arms, masts\\
+Plywood & Light, cheap, laser-cut in minutes & Does not like water & First versions of a frame\\
+Rubber, TPU & Soft, good grip & Wears down & Tyres, feet, gripper fingers\\
+\end{tabbox}
+
+\subsection{Four ways to make a part}
+
+\textbf{3D printing}\idx{3D printing} adds plastic layer by layer. You draw a part in the evening and hold it in your hand the next morning. \term{Milling} starts with a solid block, and a turning tool, guided by a computer, cuts away what is too much. The part is exact and strong. The tool is round, so it cannot make a sharp inner corner. \textbf{Laser cutting and bending}\idx{laser cutting} starts with a flat sheet; the bent edges make it stiff. \term{Injection moulding} presses hot plastic into a steel form. The form is expensive, and each part is cheap (\figref{methods}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{topic2_methods.png}\hfill\includegraphics[width=.51\linewidth]{chart_cost.pdf}
+\caption{Left: printing adds material, milling removes it, bending and moulding change its shape. Right: the cost of one piece in an example. Assumed: printing 6 euros each; milling 60 euros at the start and 22 each; moulding 5,000 euros at the start and 0.60 each. Both axes count in tens.}\label{f:A5_1:methods}\end{figure}
+
+\begin{tabbox}{Four ways to make a part. Tolerances of one large service [\citeref{protolabs_tolerances}]; times and costs are typical and depend on the service.}{proc}{P{36mm}P{34mm}P{25mm}L}
+\hd{Method} & \hd{Good to about} & \hd{Until you have it} & \hd{Watch out for}\\\midrule
+3D printing & ± 0.5\,mm, or ± 0.5\% if this is more & hours & Layers come apart, heat\\
+Milling, metal & ± 0.1\,mm for 6 to 30\,mm & days & Every minute of the machine costs money\\
+Bent sheet metal & ± 0.25\,mm from bend to edge, ± 1° & days & Only shapes that can be folded\\
+Injection moulding & ± 0.25\,mm & weeks & The steel form costs thousands of euros\\
+\end{tabbox}
+
+A tenth of a millimetre is about the thickness of a sheet of paper. A hole for a ball bearing must be more exact than that and needs an extra step after printing or milling.
+
+\textbf{How many pieces do you need?} This question often decides more than the material. Printing costs the same for each piece. Milling and moulding have a cost at the start, which is shared by all pieces, so their curves fall (\figref{methods}, right). In our example, milling and moulding cost the same at $(5{,}000-60)/(22-0.6)\approx230$ pieces. From $5{,}000/(6-0.6)\approx930$ pieces on, moulding is cheaper even than printing. For one piece, print it. For hundreds, compare milling, folding and printing. For many thousands, pay for the steel form. Software has the same curve: a neural network costs a lot to train and very little for each use.
+
+\subsection{A printed part is weak between its layers}
+
+A printer lays one line of plastic next to the other. Along a line, the plastic is one piece. Between two layers it is only glued by its own heat. In \figref{print} the same arm, made of the same plastic, holds its load when it was printed lying down, and it breaks between two layers when it was printed standing up. Tests on printed bars confirm the weakness between the layers, and its size depends on the plastic and the printer [\citeref{ramos2025}]. Wood is similar: it splits easily along the grain. So decide how the part will lie on the printing plate \emph{before} you draw it. The lines of plastic should run in the direction of the pull.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.54\linewidth]{topic2_layers.png}\\[2mm]\includegraphics[width=.94\linewidth]{topic2_print_rescue.png}
+\caption{Top: the same arm, printed in two directions. The picture shows the principle. Bottom: turn it, bolt it or split it.}\label{f:A5_1:print}\end{figure}
+
+If the part is weak in the wrong direction, you have three choices. \textbf{Turn it} on the plate, so that the lines follow the pull. This costs nothing. \textbf{Bolt it}: a long steel screw through all layers carries the pull, and the plastic is only pressed. \textbf{Split it}: a flat L-shaped bracket can lie on its side, so that the lines run along both arms. But if a part is pulled in three directions, one of the pulls goes across the layers, however it lies. Then print two straight parts, each in its best direction, and screw them together. All this is about printers that lay down a melted plastic wire, called FDM. And keep PLA away from heat. It becomes soft at about 60\,°C, a temperature that a motor or a parked car in summer can reach.
+
+\subsection{A program can look for the best shape}
+
+Where should the material be? You can guess, or you can let a program search. It divides a plate into 5,400 small squares and starts with the same grey everywhere. For each square it computes how much less the arm would bend with a little more material there. Then it moves material from squares that help little to squares that help much. This is one round, and the total amount stays the same. After 56 rounds a framework is left that looks like a bridge (\figref{topo}). It is 6.8 times as stiff as a solid straight bar of the same length and the same weight. This is \term{topology optimisation} [\citeref{sigmund2001}; \citeref{bendsoe2003}].
+
+\fig[.94]{topic2_topology.png}{Topology optimisation of an arm that is fixed on the left and pulled down on the right. The amount of material is the same in all four pictures. Own calculation.}{topo}
+
+\begin{ailink}
+It works like the training of a neural network: a goal, a gradient, small steps. Even the main danger is the same. The framework is made for the one load that the program knew. We pulled it along its length in place of down, and it was 3 times softer than the solid bar of the same weight. Give the program all loads that will happen. \deeper{A5.G7} compares the two methods line by line.
+\end{ailink}
+
+\subsection{Half a degree of play is a large error at the hand}
+
+Gears, screws and bearings need a small gap to move. So a joint can turn a little while its motor does not turn. This free movement is called \term{play} (\figref{play}). If the shoulder has a play of 0.5 degrees, the hand of an arm of 1\,m can move by 8.7\,mm, and it misses the hole for a screw. With a play of 0.1 degrees it is 1.7\,mm. For a quick estimate: one degree at one metre is 17\,mm.
+
+The longer the arm behind a joint, the larger the error. So the best gearbox belongs in the shoulder and not in the wrist. The sensor on the motor does not see the play, because it sits on the other side of the gears (\see{A4.3}). To test a robot, first make it safe, as the topic A5.7 describes: arm down on a support, power disconnected. Then hold the motor shaft and move the hand sideways with two fingers.
+
+\fig[.54]{topic2_play.png}{The shoulder has a play of half a degree. The further from the shoulder, the larger the free movement.}{play}
+
+\begin{tryit}[Your turn: what would you take?]
+Choose a material and a way to make each part, and give a reason. (1) A bracket for a camera: one piece, needed tomorrow, close to a warm motor. (2) The frame of a small robot: 20 pieces, stiff, cheap, some changes are likely. (3) The shaft in a gearbox: turns millions of times and must be exact. (4) The arm of a drone: 40\,cm long, every gram counts. (5) The cover of a vacuum robot: 100,000 pieces. (6) The fingers for picking tomatoes: every tomato has another shape. One good answer for each part is in \tabref{answers}, but cover it first.
+\end{tryit}
+
+\begin{tabbox}{One good answer for each part. Other answers can be right, too, if the reason is good.}{answers}{P{30mm}P{47mm}L}
+\hd{Part} & \hd{Our choice} & \hd{Reason}\\\midrule
+1\enspace Camera bracket & PETG plastic, printed & One piece, tomorrow. PLA would get soft near the motor\\
+2\enspace Frame & Aluminium sheet, cut and bent & Stiff and light, a changed drawing costs little\\
+3\enspace Gearbox shaft & Hard steel, turned and ground & Survives millions of turns, very exact\\
+4\enspace Drone arm & Carbon fibre tube & Stiff and light, the load comes from one direction\\
+5\enspace Cover & Plastic, moulded & The cost of the form is shared by 100,000 pieces\\
+6\enspace Tomato fingers & Soft plastic or rubber & The finger takes the shape of the tomato\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{A5.7}{What breaks after a thousand hours?}
+
+On the first day everything works. Then come vibration, repetition and dust. A load that is harmless once can break a part when it comes a million times. This topic is about slow damage, and about the signs that show it early.
+
+\subsection{Every part has its own rhythm}
+
+Three cameras stand on three masts, and the floor shakes with 2 pushes per second (\figref{masts}, left). The middle mast swings ten times as far as the floor. The other two hardly notice the shaking. The mast that swings most is neither the longest nor the shortest one.
+
+A mast that is pushed once and left alone swings with its own rhythm. This is its \term{natural frequency}, measured in \textbf{hertz}\idx{hertz} (Hz), swings per second. The middle mast has 2.0\,Hz, the same as the floor. Each push comes at the right moment and adds to the swing, as on a playground swing. This is called \term{resonance}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.52\linewidth]{topic7_resonance.png}\hfill\includegraphics[width=.44\linewidth]{chart_frequency.pdf}
+\caption{Left: the floor shakes twice per second. The mast with a natural frequency of 2.0\,Hz swings ten times as far as the floor. Right: the more a part bends under its own load, the slower it swings.}\label{f:A5_1:masts}\end{figure}
+
+In a robot the pushes come from wheels, motors, propellers and gears. For a camera, resonance means blurred pictures. A typical case: a robot drives over tiles, and at one certain speed the gaps between the tiles hit the rhythm of the camera mast. A little faster or slower, and the picture is sharp again. A team that does not think of the mast may look for the error in the neural network.
+
+\begin{tryit}
+Hang a key on a string of about 25\,cm and hold the end of the string. Move your hand very slowly: the key follows. Move it to and fro very quickly: the key stands almost still. Now find the rhythm of about one swing per second. A tiny movement of the hand is enough for a large swing.
+\end{tryit}
+
+\subsection{The more it bends, the slower it swings}
+
+Stiff parts swing fast, and heavy parts swing slowly. One number contains both: how far the part bends under its own load. So a ruler is enough for an estimate. Measure the bending $\delta$ in millimetres, and
+\begin{equation}\label{e:A5_1:freq}
+\ca{f}\approx\frac{15.8}{\sqrt{\cs{\delta}}}\;\text{Hz} .
+\end{equation}
+A part that gives way by 1\,mm swings with about 16\,Hz, and one that gives way by 4\,mm with 8\,Hz. The formula is an estimate for one mass at the end of a light arm or on a spring [\citeref{rao2016}].
+
+\begin{example}
+Our arm of 50\,cm bends by 0.41\,mm under its load of 2\,kg. It swings with $15.8/\sqrt{0.41}=25$\,Hz. The arm of 1\,m bends by 3.3\,mm and swings with 9\,Hz.
+\end{example}
+
+This number matters for software. A controller that corrects too fast can start such a swing by itself, and the arm trembles although nothing pushes it. So a soft arm needs a slow controller. \deeper{A5.G8} gives a rule for how fast it may be; controllers are the subject of \see{A2.5}.
+
+\subsection{Damping makes the peak smaller}
+
+A swing gets smaller when something takes energy out of it: rubber, foam, friction. This is called \term{damping}. \figref{damping} shows how far a camera moves, compared with the floor. At the natural frequency, the value 1.0 on the horizontal axis, a metal mast moves 10 times as far as the floor. With more damping it moves 2.2 times as far.
+
+\fig[.46]{chart_damping.pdf}{Movement of a camera on a shaking floor. Little damping is typical for metal, more damping for rubber. To the right of 1.4 the camera moves less than the floor.}{damping}
+
+Look at the right side of the chart. When the floor shakes much faster than the natural frequency, the camera moves \emph{less} than the floor. It has no time to follow. So a very \textbf{soft} mounting can protect a camera, too. This leaves four ways out of a resonance: another speed, a stiffer or shorter mast, a very soft mounting, or damping.
+
+\subsection{A crack grows a little with every swing}
+
+Bend a paper clip once, and it holds. Bend it back and forth ten or twenty times, and it breaks. This is called \term{fatigue}. It starts with a tiny crack, often at a scratch or a corner. Each load opens the crack and makes it a little longer.
+
+\fig[.62]{topic7_crack.png}{A plate is pulled again and again. Example with a crack of 0.5\,mm at the start, after the formula of \citeref{paris1963}. Almost the whole growth happens at the end.}{crack}
+
+In \figref{crack} the crack is 0.5\,mm long at the start. After half of all loads it is only 1\,mm long. In the last quarter of its life it grows from 2 to 20\,mm. So a part can look perfect the day before it breaks. This is the reason why aeroplanes, lifts and cranes are inspected regularly, and why “it worked yesterday” is no proof.
+
+\subsection{How many loads does a part survive?}
+
+The smaller the stress, the more often a part can carry it (\figref{sn}). The common aluminium alloy 6061-T6 yields at 276\,MPa in one slow pull. A stress that swings to and fro 500 million times may only have about 97\,MPa [\citeref{protolabs_6061}], and the curve keeps falling. The material does not get weaker as a whole. A crack grows in it. For simple steel the curve becomes almost flat after some million loads. Older books say that steel then lasts for ever. Tests with a billion loads and more have shown that this is not strictly true [\citeref{bathias1999}], but for most robots the flat part is a good guide.
+
+\fig[.66]{chart_fatigue.pdf}{How large a swinging stress may be for a given number of loads. 97\,MPa means: from 97\,MPa of pull to 97\,MPa of pressure and back. The left end of the aluminium line is an estimate. The steel line is flat at the left, because it is never drawn above the yield strength of 235\,MPa. All lines are simplified. Do not design a part from this picture.}{sn}
+
+\begin{example}[Worked example: count your loads]
+A robot leg makes one step per second, 16 hours a day, every day. In a year this is $3{,}600\cdot16\cdot365=21$ million steps. A joint that “only takes a small load” takes it 21 million times.
+\end{example}
+
+If you write software, you decide how a robot moves, so this concerns you. The trembling of a badly tuned controller is a load that comes thousands of times per hour. Smooth trajectories (\see{A2.10}) make parts live longer. With the numbers of this aluminium, 10\% less stress gives almost four times the life. \deeper{A5.G9} shows the calculation, with mixed loads and cracks.
+
+\subsection{Round every inner corner}
+
+Cracks need a place to start. A plate with a round hole is pulled to the left and to the right (\figref{hole}, left). Far away from the hole the stress is normal. But the force must go around the hole, and it crowds together at the upper and the lower edge. There the stress is \textbf{three times} as large [\citeref{pilkey2008}]. Water that flows around a stone behaves in a similar way: it runs faster where it has to squeeze past. A smaller hole does not help, as long as the plate is much larger than the hole. The factor depends on the shape and not on the size. This effect is called \term{stress concentration}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{topic7_kirsch.png}\hfill\includegraphics[width=.515\linewidth]{topic7_corners.png}
+\caption{Left: calculated stress in the direction of the pull, around a hole in a plate. Right: the way of the force around a cut of 5\,mm with three different tips.}\label{f:A5_1:hole}\end{figure}
+
+A sharp corner is worse than a hole. At a cut of 5\,mm with a radius of 5\,mm at its tip, the stress is 3 times as large. With a radius of 1\,mm it is 5.5 times, and at the tip of a thin saw cut about 15 times (\figref{hole}, right). In 1954 two passenger jets of the type Comet broke apart in the air. In a test of another cabin, a crack started at the corner of a window [\citeref{faa_comet}].
+
+In a drawing program a round corner costs one click. So round every inner corner, keep holes away from the edge, and never scratch a part that carries a load.
+
+\begin{tryit}
+Pull a strip of paper at both ends. It is hard to tear. Now make a tiny cut with scissors at one edge and pull again. It tears at once, and the tear starts at the cut.
+\end{tryit}
+
+\subsection{A tight screw is a stretched spring}
+
+When you tighten a screw, it gets a little longer, like a very stiff spring, and pulls the two parts together. This pull is called \term{preload}. The parts hold because they are pressed together, and friction between them stops them from sliding (\figref{screw}, left).
+
+If the parts are shaken sideways and begin to slip, the screw turns back a little each time [\citeref{junker1969}]. The preload gets smaller, the parts slip more, and in the end the screw falls out. It did not break. It lost its preload. So the best protection is a joint that does not slip: enough screws, tightened well.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic7_screw.png}\hfill\includegraphics[width=.485\linewidth]{topic7_cable.png}
+\caption{Left: a tightened screw, drawn as a spring, presses two plates together. Right: a tight cable always bends at the same point and breaks there. A loose loop spreads the bending.}\label{f:A5_1:screw}\end{figure}
+
+How tight is tight enough? Too loose, and the joint slips. Too tight, and a small screw breaks, or the thread in plastic is torn out. The head of a steel screw shows its \emph{class}. Class 8.8 stays bent only above 640\,MPa [\citeref{iso898-1-2013}]. \tabref{screws} uses 60\% of that. A \term{torque wrench} clicks when the right torque is reached.
+
+\begin{tabbox}{Tightening of steel screws of class 8.8. Own calculation with a usual friction value [\citeref{barrett1990}]. For aluminium and plastic use less. For a real machine, use the value of its manufacturer.}{screws}{Lrrr}
+\hd{Screw} & \hd{presses with} & \hd{as much as the weight of} & \hd{tighten with}\\\midrule
+M3 & 1.9\,kN & 197\,kg & 1.2\,Nm\\
+M4 & 3.4\,kN & 344\,kg & 2.7\,Nm\\
+M5 & 5.4\,kN & 555\,kg & 5.4\,Nm\\
+M6 & 7.7\,kN & 788\,kg & 9.3\,Nm\\
+M8 & 14.1\,kN & 1,433\,kg & 22.5\,Nm\\
+\end{tabbox}
+
+A small M4 screw, 4\,mm thick, presses with the weight of 344\,kg. Near motors, use thread glue or a lock nut. Then paint a line over the screw and the part. If the line is broken, the screw has turned, and you see it from a distance. Where the numbers of the table come from and why a preloaded screw lives longer is in \deeper{A5.G10}.
+
+\subsection{A cable over a joint needs a loose loop}
+
+A cable over a joint is bent with every movement, and its thin copper wires get tired like every other metal. If the cable is short and tight, it always bends at the same point (\figref{screw}, right). After some time a wire breaks inside, and from outside you see nothing. The wire still makes contact in most positions. So the camera disappears when the arm is on the left and comes back on the right, and people look for the error in the software.
+
+A loose loop spreads the bending over a long piece, and every wire is bent only a little. Fix the cable on both sides of the joint and leave the loop between.
+
+\begin{careful}[Six rules for cables]
+Fix the cable on both sides of a joint and leave a loop between. Bend a moving cable no tighter than 10 times its thickness; the data sheet of the cable has the exact value [\citeref{igus_bend}]. Hold the cable near the plug, so that the plug carries no load. Use highly flexible cable with thin wires for moving joints. Keep motor cables away from sensor cables (\see{E4.2}). Write the same name on both ends; a piece of tape is enough.
+
+When a sensor fails sometimes, test its cable before you read any code. A bad contact can make the robot jump, so make the robot safe first, with the three steps on page~\pageref{safe}. The sensor may stay on, if it has its own supply. Then bend the cable by hand and watch the signal. If motors and sensor share one supply, take the cable out and test it with a multimeter.
+\end{careful}
+
+\subsection{A worn bearing knocks}
+
+A \term{ball bearing} lets a shaft turn easily: steel balls roll between two rings. After many turns, a tiny pit can break out of the outer ring, by fatigue again. Each ball that rolls over it gives a small knock. The geometry says how often. In our example, 7 balls run around a shaft with 25 turns per second, and this gives 64 knocks per second. The number is known before anything breaks.
+
+A vibration sensor on the housing, fixed there while the motor is switched off, records the knocks, but in the plain signal they are hard to see between the other movements. A program can \textbf{sort the signal by frequency}\idx{spectrum}, like a music app that shows deep tones on the left and high tones on the right (\figref{bearing}). Both signals have a peak at 25\,Hz, the turning shaft, and one at 300\,Hz, a gear with 12 teeth on this shaft. Only the worn bearing has peaks at 64\,Hz and its multiples 128, 193 and 257\,Hz.
+
+\fig[.86]{chart_bearing.pdf}{Two simulated vibration signals, sorted by frequency. The method is described in \citeref{randall2011}.}{bearing}
+
+\begin{ailink}
+A program can learn how \emph{your} robot sounds when it is healthy, and report when something new appears. It does not need a recording of a broken bearing, and this is useful, because you have thousands of hours of the healthy machine and almost none of the broken one. In machine learning this is called anomaly detection. The aim is \term{predictive maintenance}: change the bearing before it fails. But the sound also changes with speed, load and temperature. A model that has heard the robot only in summer may raise the alarm in winter.
+\end{ailink}
+
+\subsection{Looking for the cause}
+
+Many faults need no model. \tabref{culprit} lists six that you will meet in a project, with a test that takes a minute. Make the robot safe first. Then look, shake and measure. Read the code last.
+
+\begin{careful}[Before you touch a robot]\label{safe}
+\textbf{1. Arm down.} Move the arm into its rest position or onto a firm support. Do not hold it with your hands: an arm without power can drop.\\
+\textbf{2. Power disconnected.} Main switch off, plug or battery out, as the manual of the robot says. The emergency stop is not enough. It stops the robot, but the energy is still connected. The rules for repair work in the USA say it clearly: a push button does not count as a device that separates a machine from its energy [\citeref{osha1910_147}].\\
+\textbf{3. Check.} Try to start the robot. Nothing may move.
+
+Never hold a hand, a tool or an ear against a running motor. At a large robot only trained people do this work.
+\end{careful}
+
+\begin{tabbox}{Six common faults, a quick test and the repair. Before every test by hand, make the robot safe: arm down, power disconnected, checked. Watch the test at another speed from a distance.}{culprit}{P{38mm}P{31mm}LP{33mm}}
+\hd{What you notice} & \hd{Probable cause} & \hd{Quick test} & \hd{Repair}\\\midrule
+A sensor fails in one arm position & Broken wire in a cable & Bend the cable, watch the signal & New cable, with a loop\\
+A new rattle & Loose screw & Look for broken paint lines & Tighten and secure it\\
+Blurred pictures at one speed & Resonance of the mast & Drive faster and slower & Stiffer mast or damping\\
+The gripper misses to the same side & A bent bracket & Compare with the drawing & New part, round corners\\
+The gripper misses left and right & Play in a joint & Hold the motor shaft, move the hand & Tighten or new gearbox\\
+A motor gets hotter & Dirt, worn bearing & Turn the joint by hand & Clean it, new bearing\\
+\end{tabbox}
+
+\begin{keyidea}
+Follow the force from the load to the ground. On its way it must not bend a part too much, it must not break one after a million repetitions, it must arrive between the wheels, and there the floor must be able to hold the robot.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{the tall load}{A5_1_tall_load}
+Our robot lifts its load of 5\,kg, drives to a green line and brakes. Does it stand, lift its back wheels, or fall over? First compute the limit for a load at 0.3\,m, 0.8\,m and 1.2\,m with pencil and paper. Take \eqref{e:A5_1:tip} and the average for the centre of mass. The program does the same in five lines:
+
+\Needspace{9\baselineskip}
+\begin{lstlisting}
+def limit(load_height):
+    mass = BASE + WHEELS + LOAD
+    height = (BASE * 0.10 + WHEELS * 0.06 + LOAD * load_height) / mass
+    forward = LOAD * SHIFT / mass
+    return G * (FRONT - forward) / height
+\end{lstlisting}
+
+The body of 10\,kg has its centre at 0.10\,m, and the wheels of 2\,kg together at 0.06\,m. This gives the 9.3\,cm of the empty robot. Then open the world and watch the tilt, the angle between the body of the robot and the floor. The program says “lifted” when both back wheels are in the air for more than 0.02 seconds after the green line, and “fell over” when the robot tilts by more than 60 degrees for half a second.
+
+\subsection*{The control panel}
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers for you. It draws the tilt and a map of the limit. The curve is the formula. A run that reaches the green line and then stops or falls puts one mark on the map: a green circle, the robot stands; an orange square, its back wheels lifted; a red cross, it has fallen. The map shows only runs with the same load, shift and slope. The speed is not on the map, so compare runs with different speeds in the table. Under \textbf{Your own values} you can change height, load, shift, speed, braking and slope yourself. The same names stand at the top of \code{controllers/brake/brake.py}. \codet{BRAKE} is an order: the program slows down the wheels with this value. How fast the robot itself slows down depends on the ground. If you prefer the program, change them there, save the file and load the world again.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=74mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=74mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with the tilt over time and the map of the limit. The marks appear when a run is finished.}\label{f:A5_1:panel}\end{figure}
+
+\tabref{exp} has six experiments. Write down your prediction before each run. All values that are not in the table are the start values: \codet{HEIGHT = 0.8}, \codet{LOAD = 5}, \codet{SHIFT = 0}, \codet{SPEED = 1.5} and \codet{SLOPE = 0}. Each button of the panel sets all six numbers, also if you have changed the program. If you work in the program, put the start values back yourself. The panel has one more experiment, number 7: from which speed on does the robot fall when it brakes with 10\,m/s²?
+
+\begin{tabbox}{Six experiments. Predict first, then run. Braking in m/s², speed in m/s, slope in degrees.}{exp}{P{72mm}L}
+\hd{Change} & \hd{Write down before you run it}\\\midrule
+1\enspace\codet{BRAKE = 4.5}, then \codet{5.5} & The formula says 4.9. Is it right?\\
+2\enspace\codet{BRAKE = 4} with \codet{HEIGHT = 0.3}, \codet{0.8}, \codet{1.2} & At which height do the back wheels lift?\\
+3\enspace\codet{BRAKE = 10}, then also \codet{SPEED = 2.5} & Do the wheels only lift, or does the robot fall?\\
+4\enspace\codet{SHIFT = -0.12} with \codet{BRAKE = 5.5} & Does it help to move the load back by 12\,cm?\\
+5\enspace\codet{SLOPE = 10} with \codet{BRAKE = 4.5} & The program still says 4.9. Do you believe it?\\
+6\enspace Keep the slope, repair \codet{limit()}, test 3.0 and 3.4. Then \codet{SLOPE = 20} with 1.4 & What is missing in the formula?\\
+\end{tabbox}
+
+\subsection*{What we measured}
+\tabref{results} has our results. Read it after your own runs.
+
+\begin{tabbox}{What we measured in Webots R2027a. Limits in m/s².}{results}{P{62mm}P{38mm}L}
+\hd{Experiment} & \hd{Limit by formula} & \hd{Result}\\\midrule
+1\enspace Braking 4.5, then 5.5 & 4.9 & stands, then lifts by 2.5°\\
+2\enspace Height 0.3, 0.8, 1.2 with braking 4 & 9.5, 4.9, 3.5 & stands, stands, lifts by 2.7°\\
+3\enspace Braking 10, then also speed 2.5 & 4.9 & lifts by 12°, then falls over\\
+4\enspace Load 12\,cm further back, braking 5.5 & 6.0 & stands\\
+5\enspace Slope of 10 degrees, braking 4.5 & 4.9, made for a flat floor & falls over\\
+6\enspace Repaired formula, braking 3.0, then 3.4 & 3.1 & stands, then lifts by 4.0°\\
+6\enspace Repaired formula, slope 20, braking 1.4 & 1.2 & falls over\\
+\end{tabbox}
+
+The simulator does not know our formula. It computes forces and contacts, step by step, and still the wheels lift almost where the formula says: they keep the contact at 4.7\,m/s² and lose it at 4.8. (The robot in the simulation differs a little from our calculation: it has 50\,g more, so its limit is 4.86 and not 4.89\,m/s², and its left and right wheels are 32\,cm apart.)
+
+\textbf{Lifting is not yet falling.} \figref{sim} shows the end of two runs. With 4.5\,m/s² nothing lifts. With 10\,m/s², twice the limit, the back wheels lift. To fall, the centre of mass must get over the front axle. For this it has to rise by 4.3\,cm, like a ball that rolls over a small hill. From 1.5\,m/s the robot turns by 12 degrees and comes back. In the second run it is faster and gets over the hill. In the pictures it drives 2.1\,m/s. With 2.5\,m/s, as in experiment 3, it falls as well. The border is between 1.90 and 1.95\,m/s (number 7).
+
+\fig[.56]{simulation.png}{The exercise in Webots: the same robot at 2.1\,m/s with the load at 0.8\,m. Left: braking with 4.5\,m/s², a little below the limit of 4.9. Right: braking with 10\,m/s².}{sim}
+
+Experiment 5 teaches the most. The formula is right, but it was made for a flat floor, and we used it on a slope. Downhill, a part of the weight already pulls forwards. With the slope $\theta$ (say “theta”) the limit becomes
+\begin{equation}\label{e:A5_1:slopelimit}
+a_{\max}=g\left(\frac{\cs{b}}{\ca{h}}\cos\theta-\sin\theta\right),
+\end{equation}
+which is 3.1\,m/s² on 10 degrees. Python needs the angle in radians:
+
+\Needspace{8\baselineskip}
+\begin{lstlisting}
+from math import cos, radians, sin      # first line of the file
+
+    # last lines of limit()
+    t = radians(SLOPE)
+    return G * ((FRONT - forward) / height * cos(t) - sin(t))
+\end{lstlisting}
+
+This changes the prediction, that is the curve on the map and the number that the program prints, and not the braking. Many forget the cosine. Then the limit is 3.2, and the test with 3.0 and 3.4 does not show the mistake. So the panel has a harder test: a slope of 20 degrees with a braking of 1.4. The right formula says 1.2, without the cosine it says 1.5, and in Webots the robot falls over. Before you use a formula from a book or a program, ask for which situation it was made.
+
+\begin{takehome}
+\home{A5.1}{A robot tips when its weight, together with braking or a curve, points past the wheels. Low and wide is harder to tip.}
+\home{A5.5}{Only a wheel that presses on the ground can push, and never harder than friction allows.}
+\home{A5.2}{Strong and stiff are different. Twice the length bends eight times as much, and a tube beats a solid bar.}
+\home{A5.7}{Small loads that come a million times break parts: at sharp corners, in loose screws, in bent cables.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A robot of 20\,kg has its centre of mass at 10\,cm. You add 10\,kg at 60\,cm. Where is it now?}{$(20\cdot10+10\cdot60)/30=27$\,cm.}
+\question{The centre of mass is 40\,cm high and 20\,cm behind the front axle. How hard may it brake?}{$9.81\cdot0.20/0.40=4.9$\,m/s². The mass does not matter.}
+\question{Friction is 0.4, and $b/h$ is 0.5. At which slope does the robot slide? Does it tip first?}{At 22 degrees, because the tangent of 22 degrees is 0.4. It slides first, because 0.4 is smaller than 0.5.}
+\question{A wheel without a motor has a radius of 50\,mm. It is pushed with a force as large as its load. Which step does it climb?}{About 30\% of the radius: 15\,mm.}
+\question{An arm becomes three times as long. How much more does it bend under the same load?}{The length counts three times: $3\cdot3\cdot3=27$ times.}
+\question{A bracket gives way by 0.25\,mm under the camera. What is its natural frequency?}{$15.8/\sqrt{0.25}=32$\,Hz.}
+\question{A printed hook broke at its foot after one week. Name two things to look at first.}{The direction of the layers, and whether the inner corner is round.}
+\question{The camera on the gripper fails only when the arm is stretched to the left. What do you test first, and how?}{The cable. First arm down and motor power disconnected. Then bend it by hand and watch the signal.}
+\question{A camera on a mast is blurred at 0.6\,m/s, but sharp at 0.4 and at 0.8\,m/s. Why?}{Resonance: at this speed something shakes with the natural frequency of the mast. Drive faster or slower, stiffen the mast, or add damping.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A5.G1}{Tipping with acceleration and slope}
+This section derives the tipping limit on a slope, extends it to every direction, and computes the speed that is needed to fall. \figref{forces} shows all forces on a robot that brakes with $a$ while it drives down a slope $\theta$.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{G1_forces.png}\hfill\includegraphics[width=.485\linewidth]{G1_edges.png}
+\caption{Left: the forces on a robot that brakes downhill, seen from on board. Right: tipping limits in m/s² for four and for three wheels on the same circle, seen from above. The robots drive to the right.}\label{f:A5_1:forces}\end{figure}
+
+We sit on board, so the braking appears as an extra force $m\,a$ at the centre of mass, pointing forwards. The robot is rigid, has no springs, and moves in one plane. Take the torques about the contact point of the front wheel. The friction forces act along the ground, go through this point and have no lever. So for a given deceleration it does not matter which wheels brake. The weight has two parts. Across the slope, $m\,g\cos\theta$ holds the robot down with the lever $b$. Along the slope, $m\,g\sin\theta$ helps to tip it with the lever $h$. The rest is carried by the back wheels, which are $2b$ away:
+\begin{equation}
+\ck{N_{\text{back}}}\cdot 2b=m\,g\cos\theta\cdot\cs{b}-m\,g\sin\theta\cdot\ca{h}-m\,\ct{a}\cdot\ca{h} .
+\end{equation}
+If the centre of mass is not in the middle between the axles, replace $2b$ by the wheelbase. The back wheels lift when $N_{\text{back}}=0$. The mass cancels, and \eqref{e:A5_1:slopelimit} follows. For $\theta=0$ it becomes \eqref{e:A5_1:tip}. For $a=0$ it becomes $\tan\theta=b/h$, the limit of a robot that stands still.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_G1_slope.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_G1_fall.pdf}
+\caption{Left: the braking limit of our robot on a slope ($b=0.15$\,m, $h=0.301$\,m). Right: the largest tilt when it brakes from different speeds, calculated with a fixed turning point. Where a curve ends, the robot falls.}\label{f:A5_1:slopechart}\end{figure}
+
+On a ramp of 1:12 the limit is 4.05\,m/s², on 10 degrees 3.1, on 20 degrees only 1.2, and at 26.5 degrees nothing is left (\figref{slopechart}, left). Uphill the limit grows, to 6.5\,m/s² on 10 degrees. Going uphill, the same robot must be careful when it speeds up.
+
+\textbf{Load transfer.} Long before anything lifts, braking moves load from the back to the front axle, in proportion to $a$:
+\begin{equation}
+\Delta N=\frac{m\,\ct{a}\,\ca{h}}{2b} .
+\end{equation}
+On the flat floor each axle of our robot carries 83.4\,N. At 3\,m/s², $\Delta N=51.2$\,N, so the front axle carries 134.6\,N and the back axle 32.2\,N. These are the 13.7 and 3.3\,kg of the main text. The grip of each axle is $\mu N$, so the brakes at the back lose their grip first, and a brake control must watch each axle. If \emph{only} the back wheels brake, they take away their own load, and on a flat floor the robot reaches at most $a=\mu g\,b/(2b+\mu h)$. With $\mu=0.9$ this is 2.3\,m/s² for our robot. It can never lift its back wheels in this way.
+
+\subsection{Every direction: the nearest edge decides}
+Braking, curves and pushes come from all sides. For each edge $i$ of the support area let $d_i$ be the distance from the centre of mass, seen from above, and $\mathbf{n}_i$ the direction towards the edge. Let $\mathbf{u}$ be the direction in which everything on board is pushed: forwards when the robot brakes, outwards in a curve. Both arrows have length 1. Then the limit is
+\begin{equation}
+\ct{a_{\max}}(\mathbf{u})=\frac{g}{\ca{h}}\;\min_{i}\;\frac{\cs{d_i}}{\mathbf{n}_i\cdot\mathbf{u}}\qquad\text{for all edges with }\mathbf{n}_i\cdot\mathbf{u}>0 .
+\end{equation}
+Four wheels at the corners of a square of 30\,cm give 4.9\,m/s² forwards and sideways, and 6.9 along the diagonal. Three wheels on the same circle, with the single wheel in front, give 6.9 forwards, 4.0 sideways and 3.5 in the weakest direction, towards the middle of a side (\figref{forces}, right). A robot with three wheels should brake in the direction of its single wheel.
+
+The same test has other names. The point on the floor where the tilted “down” of the pendulum arrives is the \term{zero moment point}. It is shifted from the centre of mass by $h\,a/g$, here 9.2\,cm at 3\,m/s², and it must stay inside the polygon. This simple form is valid while the centre of mass stays at the same height and the body does not turn. The idea comes from walking machines [\citeref{vukobratovic2004}], and lecture \see{B1.3} uses it. If an arm pushes against a wall, or if the contact points do not lie in one plane, the force-angle margin is a better measure [\citeref{papadopoulos1996}]. It tests each edge by itself, because a robot tips about an edge. It adds up all forces on the body, without those from the ground, and keeps only the part at a right angle to this edge. A torque about the edge is replaced by a force at the centre of mass and added. Then it measures the angle between this sum and the shortest line from the centre of mass to the edge, positive inside the support area and negative outside. At zero the tipping begins. The smallest angle of all edges, multiplied by the size of the total force, is the margin. The height of an outside force counts: 10\,N at a height of 1\,m tip with 10\,Nm, and at 0.1\,m only with 1\,Nm.
+
+\subsection{From lifting to falling}
+When the back wheels have lifted, the robot turns about its front contact point. Let $\varphi$ be the tilt, $y$ the height of the centre of mass and $x$ its horizontal distance \emph{behind} this point, negative when it has passed it. With the moment of inertia $I_{\text{o}}$ about it,
+\begin{equation}
+I_{\text{o}}\,\ddot{\varphi}=m\,\ct{a}\,\ca{y}-m\,g\,\cs{x},\qquad I_{\text{o}}=1.98+17\,(0.15^2+0.301^2)=3.9\,\text{kg\,m}^2 .
+\end{equation}
+When the robot has stopped, $a$ becomes zero, but the body keeps turning. From now on its energy decides. It falls if the energy of the rotation can lift the centre of mass over the contact point:
+\begin{equation}
+\tfrac12\,I_{\text{o}}\,\dot{\varphi}^2>m\,g\left(\sqrt{b^2+h^2}-\ca{y}\right) .
+\end{equation}
+
+\begin{example}
+Our robot brakes from 1.8\,m/s with 10\,m/s². After 0.18\,s it has stopped. Its tilt is only 6.6 degrees, far from the 26.5 degrees of the balance point. But it turns with 1.34\,rad/s, and this is 0.13\,J more than the energy that is needed. It falls.
+\end{example}
+
+We solved the equation step by step for many speeds (\figref{slopechart}, right). Braking with 10\,m/s², twice the limit, our robot falls from 1.8\,m/s on, with 7\,m/s² from 2.2\,m/s on. Close to this speed, a very small step in speed gives much more tilt. The tilts agree with Webots: 2.2 against 2.5 degrees for 5.5\,m/s², and 11.9 against 11.7 degrees for 10\,m/s², both from 1.5\,m/s. The critical speed agrees less well. With 10\,m/s² Webots still brings the robot back from 1.9\,m/s and lets it fall from 1.95\,m/s. The reason is the shape of the wheels. Our equation turns the robot about a fixed point, like a box on its edge. But the wheels are round and braked: when the robot tilts, it rolls a little forwards on them, and the point of contact moves with it. The balance point is then at 32 degrees, and the centre of mass has to rise by 4.3\,cm in place of the 3.5\,cm of the box. With this change our calculation gives 1.96\,m/s, close to Webots. So the curves in the figure are on the safe side by about 0.2\,m/s.
+
+The worst case is a kerb. In the simplest model the front wheels stop at once, stick, and the robot turns about the point where they touch the ground. (At a high kerb the turning point is higher.) During the hit, the angular momentum about the contact point stays the same, $m\,v\,h=I_{\text{o}}\,\omega$. The robot falls if the energy of the rotation can raise the centre of mass by $\sqrt{b^2+h^2}-h=3.5$\,cm:
+\begin{equation}
+v_{\text{fall}}=\sqrt{\frac{2\,g\,I_{\text{o}}\left(\sqrt{b^2+h^2}-h\right)}{m\,h^2}}=1.3\,\text{m/s} .
+\end{equation}
+A speed limit for a robot with a high load is therefore useful even when its brakes are gentle. An obstacle does not brake gently.
+
+\deeptopic{A5.G2}{Friction models for tyres and feet}
+This section helps you to choose a friction model for a simulation or a controller. The rule $F\le\mu N$ of the main text is \term{Coulomb friction}. It says that the area of contact does not matter. This looks strange, but there is a reason: two rough surfaces touch only at small spots, and the total area of these spots grows with the load [\citeref{popov2017}]. Rubber follows the rule only roughly, and its $\mu$ gets smaller at high pressure.
+
+\begin{tabbox}{Four friction models. A review for controllers is \citeref{olsson1998}.}{friction}{P{24mm}LL}
+\hd{Model} & \hd{It knows} & \hd{Use it for}\\\midrule
+Coulomb & one number $\mu$ & planning, simulators\\
+Stribeck & $\mu$ falls when sliding begins & slow joints, brakes\\
+LuGre & the tiny bending of the surfaces before they slide & exact controllers\\
+Slip curve & a rolling tyre & driving, brake control\\
+\end{tabbox}
+
+Friction is often larger at rest than while sliding. The \term{Stribeck} model describes the change with the sliding speed $v$:
+\begin{equation}
+\mu(v)=\ck{\mu_k}+(\ca{\mu_s}-\ck{\mu_k})\,e^{-(v/v_s)^2} ,
+\end{equation}
+with $\mu_s$ at rest and $\mu_k$ while sliding. This small difference makes robot joints jerk at low speed. The joint stands, the controller increases the torque, the joint jumps past its goal and stands again. This is called stick-slip\idx{stick-slip}. The LuGre model adds what happens before the sliding: the surfaces bend like the hairs of two brushes, by some micrometres.
+
+Many simulators use Coulomb friction and replace the friction cone by a pyramid with four sides, because flat sides are easier to compute with. The limits are then linear, and with a quadratic goal the controller solves a quadratic program, which a computer does very fast. The pyramid is only an approximation. Drawn around the cone, it allows up to 41\% more force along its diagonals; drawn inside, it is too strict. The friction value of a real floor is never known exactly, so it is changed at random when a walking robot is trained in simulation.
+
+\subsection{Tyres: magic formula and friction ellipse}
+For a rolling tyre, friction depends on the slip $s$. Pacejka's \term{magic formula} fits measured curves with four numbers, $B$ for the slope, $C$ for the shape, $D$ for the peak and $E$ for the curvature [\citeref{pacejka2012}]:
+\begin{equation}
+\mu(s)=\ca{D}\,\sin\Bigl(\ct{C}\arctan\bigl(\cs{B}s-E\,(\cs{B}s-\arctan \cs{B}s)\bigr)\Bigr) .
+\end{equation}
+It is called magic because the shape is not derived from physics. The curves of \figref{slip} use our own example values: for the dry road $B=10$, $C=1.9$, $D=0.9$, $E=0.97$.
+
+A tyre has \emph{one} budget of grip for both directions. What is used lengthwise is missing sideways, and the limit is close to an ellipse:
+\begin{equation}
+\left(\frac{\ca{F_x}}{\mu_x N}\right)^2+\left(\frac{\cs{F_y}}{\mu_y N}\right)^2\le 1 .
+\end{equation}
+Braking with 60\% of the grip leaves $\sqrt{1-0.6^2}=80\%$ for steering. With 90\% only 44\% is left, and a blocked wheel cannot steer at all (\figref{foot}, left). A robot with four fixed wheels or with tracks turns by sliding sideways, so its odometry must be calibrated on each floor. Tables of tyre values are made for cars. Small hard robot wheels need their own measurements.
+
+\subsection{Feet: friction cone and flat soles}
+\begin{figure}[htbp]\centering
+\includegraphics[width=.44\linewidth]{chart_G2_ellipse.pdf}\hfill\includegraphics[width=.53\linewidth]{G2_foot.png}
+\caption{Left: the friction ellipse of a tyre. Right: the limits of a point foot and of a flat foot.}\label{f:A5_1:foot}\end{figure}
+
+A point foot can press, but it cannot pull. Its force must stay inside the \term{friction cone}, $\sqrt{f_x^2+f_y^2}\le\mu f_z$. With $\mu=0.6$ the force may lean by at most $\arctan0.6=31$ degrees. A flat foot can also resist tilting, as long as the \term{centre of pressure} stays under the sole. With half the length $X$ and half the width $Y$ of the sole,
+\begin{equation}
+|\tau_x|\le Y f_z,\qquad |\tau_y|\le X f_z .
+\end{equation}
+A sole of 20 by 10\,cm under a load of 300\,N resists 30\,Nm about the axis from side to side and 15\,Nm about the long axis. Turning on the spot is limited by friction too, and this limit depends on all the others. For a rectangular sole there is a closed form [\citeref{caron2015}]. Together the limits form the \term{contact wrench cone}, and controllers for walking robots check it for each foot in every step. On flat ground it contains the condition of A5.G1, that the zero moment point is inside the support area. That condition is necessary, but alone it is not enough: a foot can still slide, or turn on the spot. A finger that presses against an object follows the same rules. A finger is a small foot.
+
+\deeptopic{A5.G3}{Steps and soft ground, in formulas}
+This section gives the formulas behind the curve for steps and behind the depths in sand. A wheel with the radius $r$ stands in front of a step of the height $h$ (\figref{stepg}, left). At the moment of lifting, only the corner of the step carries. The torques of the push $F$ and of the load $W$ about this corner are equal:
+\begin{equation}
+\frac{\ca{F}}{W}=\frac{\sqrt{r^2-(r-h)^2}}{r-h}=\tan\varphi ,
+\end{equation}
+where $\varphi$ is the angle between the vertical and the line from the corner to the axle. The push becomes as large as the load at $\varphi=45$ degrees, that is at $h/r=1-1/\sqrt2=0.29$. At $h=r$ it becomes infinite: a wheel that is only pushed cannot climb a step as high as its radius.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.51\linewidth]{G3_step.png}\hfill\includegraphics[width=.45\linewidth]{chart_G3_sink.pdf}
+\caption{Left: a wheel turns about the corner of a step. Right: the pressure that dry sand carries, for two plates. Equation and sand values: \citeref{wong2008}.}\label{f:A5_1:stepg}\end{figure}
+
+A wheel that is driven and not pushed is different. The only other force is the load, so the force at the corner must point straight up. It leans by the angle $\varphi$ against the line to the axle, and it must stay inside the friction cone of the corner, $\tan\varphi\le\mu$. This limits the step:
+\begin{equation}
+\frac{h}{r}\le 1-\frac{1}{\sqrt{1+\mu^2}} .
+\end{equation}
+For $\mu=0.5$, 0.7, 0.9 and 1.0 the limit is 11, 18, 26 and 29\% of the radius. A real robot lies between the two cases, because the other wheels push while one wheel climbs, and because it arrives with some speed. TurtleBot3 (10\,mm on a radius of 33\,mm) would need $\mu=1.03$ with one driven wheel from standstill. So the simple formulas give the right size, but they do not explain the data sheet.
+
+\subsection{How deep does a plate sink?}
+Bekker's equation\idx{Bekker's equation} links the pressure $p$ under a plate with the sinkage $z$:
+\begin{equation}
+p=\left(\frac{k_c}{\cs{w}}+k_\varphi\right)\ca{z}^{\,n} .
+\end{equation}
+The width $w$ is the smaller side of the contact area. The three constants $k_c$, $k_\varphi$ and $n$ are measured for each soil by pressing plates into the ground. For the dry sand in \figref{stepg}, $n=0.793$, $k_c=102$\,kN/m$^{n+1}$ and $k_\varphi=5{,}301$\,kN/m$^{n+2}$.
+
+\begin{example}
+Small wheels of the robot of 60\,kg: $p=368$\,kPa and $w=0.02$\,m. The bracket is $102/0.02+5{,}301=10{,}401$, so $z=(368/10{,}401)^{1/0.793}=0.0148$\,m, about 15\,mm. The wide wheels touch the ground with 3 × 5\,cm each, so $p=98$\,kPa and $w=0.03$\,m, and the result is 3.5\,mm. For the tracks (4.9\,kPa, 0.10\,m) it is 0.1\,mm.
+\end{example}
+
+The equation is made for flat plates, slow loads and even soil. For small wheels it often predicts too little, and a slipping wheel digs itself deeper. The rover Spirit got stuck in soft ground on Mars in May 2009 [\citeref{nasa_spirit}] and did not come out again.
+
+\deeptopic{A5.G4}{Beam bending, derived}
+This section derives $F L^3/(3EI)$ in two steps and shows when the formula is wrong. The assumptions of Euler and Bernoulli are: cross-sections stay flat and at a right angle to the middle line, the material is elastic, and the bending is small.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.62\linewidth]{G4_curvature.png}
+\caption{Left: a short piece of a beam is bent to a circle. Right: the bending moment along the arm.}\label{f:A5_1:curv}\end{figure}
+
+\textbf{Step 1: from a bent piece to $I$.} A short piece of the beam is bent to a circle with the radius $R$ (\figref{curv}). The middle layer keeps its length. A layer at the distance $y$ from it lies on a larger circle and gets longer by the part $y/R$. This part is the \term{strain} $\varepsilon$, and the stress is $E$ times the strain. So the stress grows in proportion to the distance from the middle:
+\begin{equation}
+\varepsilon=\frac{y}{R},\qquad \ca{\sigma}=E\,\frac{y}{R},\qquad
+M=\int\ca{\sigma}\,y\;dA=\frac{E}{R}\int y^2\,dA=\frac{E\,\ct{I}}{R} .
+\end{equation}
+Each layer pulls with the force $\sigma\,dA$ and has the lever $y$, and all layers together hold the bending moment $M$. One $y$ comes from the strain and one from the lever. That is why material far outside counts so much. The integral of $y^2$ is $I$, the \term{second moment of area}. For a solid bar with the width $w$ and the height $t$ it is $w\,t^3/12$, for a round rod with the diameter $d$ it is $\pi d^4/64$. A tube is the outer shape minus the hole: $(30^4-26^4)/12=29{,}419$\,mm$^4$. For a part of the shape that lies beside the middle line, add its area times the square of its distance (the \term{parallel axis theorem}). The folded sheet of topic A5.2 is computed in this way, and $I$ grows from 133 to 7,957\,mm$^4$.
+
+\textbf{Step 2: from the moment to the bending line.} Call the bending $w(x)$. For small bending, the curvature $1/R$ is the second derivative $w''$. The load gives the moment $M(x)=F\,(L-x)$, largest at the wall and zero at the load:
+\begin{equation}
+\ca{w''}=\frac{F\,(\cs{L}-x)}{E\,\ct{I}}\quad\Rightarrow\quad
+\ca{w}(\cs{L})=\frac{F}{E\,\ct{I}}\left(\frac{\cs{L}^3}{2}-\frac{\cs{L}^3}{6}\right)=\frac{F\,\cs{L}^3}{3\,E\,\ct{I}} .
+\end{equation}
+We integrated twice; at the wall the bending and the slope are both zero. The slope at the end is $F L^2/(2EI)$, so the hand also points a little downwards. For our arm this is 0.07 degrees, and with a gripper of 20\,cm it adds another 0.25\,mm.
+
+\begin{tabbox}{Largest bending in common cases [\citeref{budynas2020}]. $q$ is a load per length, such as the weight of the beam. Loads add up: compute each alone and add.}{cases}{LLr}
+\hd{How it is held} & \hd{Load} & \hd{Largest bending}\\\midrule
+At one end & $F$ at the free end & $F L^3/(3EI)$\\
+At one end & $q$ along its length & $q L^4/(8EI)$\\
+On two supports & $F$ in the middle & $F L^3/(48EI)$\\
+Clamped at both ends & $F$ in the middle & $F L^3/(192EI)$\\
+\end{tabbox}
+
+\subsection{When the formula is not enough}
+The largest stress is at the wall, in the outermost layer: $\sigma_{\max}=M\,y_{\max}/I=9{,}810\cdot15/29{,}419=5$\,MPa for our arm. The formula knows only the tube, and a real arm has more parts that give way. \tabref{sum} adds them up for our arm. In this example the gearbox more than doubles the error. It holds the load, 20\,N at 0.5\,m, and also the tube, 3\,N at 0.25\,m, together 10.8\,Nm. So before you order a thicker tube, compute the share of each part.
+
+\begin{tabbox}{Error at the hand of our arm of 50\,cm with 2\,kg. The stiffness of the gearbox is an example value.}{sum}{Lr}
+\hd{Part} & \hd{Error}\\\midrule
+Bending of the tube under the load & 0.41\,mm\\
+Bending of the tube under its own weight & 0.02\,mm\\
+Gearbox with 12,000\,Nm per radian: $10.8/12{,}000=0.0009$\,rad at 0.5\,m & 0.45\,mm\\\midrule
+\hd{Sum} & \hd{0.88\,mm}\\
+\end{tabbox}
+
+Three more limits. Thin walls fold before the material yields; this is called \term{buckling}, and thicker walls or ribs help. Short, thick beams also deform by shear; above a length of ten times the height one can neglect it for solid bars. Large bending, as in a fishing rod, needs a nonlinear model, because the lever changes while the rod bends.
+
+\deeptopic{A5.G5}{Stiffness per weight}
+This section shows why the best light material depends on the job. We want an arm of a given length $L$ and a given stiffness $k$, as light as possible. Its cross-section may grow in width and height together, so $I\propto A^2$:
+\begin{equation}
+m=\rho\,L\,A,\qquad k\propto\frac{E\,A^2}{L^3}\quad\Rightarrow\quad m\propto\frac{\rho}{\sqrt{E}} .
+\end{equation}
+So for bent arms the number to compare is $\sqrt{E}/\rho$. For a rod that is pulled, $k=EA/L$ gives $E/\rho$. For a plate with a given width and free thickness, $I\propto t^3$ gives $\sqrt[3]{E}/\rho$. This method was made popular by \citeref{ashby2016}.
+
+\begin{tabbox}{Material indices, larger is better. $E$ in GPa, $\rho$ in kg per litre, rounded values after \citeref{ashby2016}; carbon fibre: \citeref{soden1998}.}{indices}{Lrrr}
+\hd{Material} & \hd{Rod: $E/\rho$} & \hd{Arm: $\sqrt{E}/\rho$} & \hd{Plate: $\sqrt[3]{E}/\rho$}\\\midrule
+Steel & 27 & 1.8 & 0.8\\
+Titanium & 26 & 2.4 & 1.1\\
+Aluminium & 26 & 3.1 & 1.5\\
+PLA & 2.8 & 1.5 & 1.2\\
+Carbon fibre, along & 79 & 7.0 & 3.1\\
+Wood, along & 22 & 6.6 & 4.4\\
+\end{tabbox}
+
+In the first column of \tabref{indices} the three metals are equal, as on the map in topic A5.2. For the bent arm, aluminium beats steel by a factor of 1.7, and wood is close to carbon fibre. For the plate, wood wins. There is a condition behind these numbers: the lighter material needs more room. If the shape is fixed completely, the same tube in another material, only $E$ counts, and steel is the stiffest choice. If the outer size of a thin tube is fixed and only its wall may change, stiffness and mass both grow with the wall. Then $E/\rho$ counts, and the metals are equal.
+
+\subsection{Carbon fibre: a few degrees matter}
+A layer with all fibres in one direction has 126\,GPa along the fibres and 11\,GPa across them [\citeref{soden1998}]. For a pull at the angle $\theta$ to the fibres,
+\begin{equation}
+\frac{1}{E(\theta)}=\frac{\cos^4\theta}{E_1}+\frac{\sin^4\theta}{E_2}+\left(\frac{1}{G_{12}}-\frac{2\nu_{12}}{E_1}\right)\sin^2\theta\cos^2\theta ,
+\end{equation}
+here with $G_{12}=6.6$\,GPa and $\nu_{12}=0.28$. At only 10 degrees, a third of the stiffness is gone (\figref{ply}, left). At 45 degrees 16\,GPa are left, less than a quarter of aluminium. Real parts stack layers in several directions, for example equally many at 0, 45, $-45$ and 90 degrees. Such a plate has about 51\,GPa in every direction of its plane. Divided by its density this is 32, only a little better than aluminium. The large advantage of carbon fibre exists only if you know where the load comes from. Say it before you order a tube.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_G5_fibre.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_G6_notch.pdf}
+\caption{Left: stiffness of a layer of carbon fibre when it is pulled at an angle to its fibres. Right: stress at the tip of a cut at the edge of a plate; this chart belongs to A5.G6.}\label{f:A5_1:ply}\end{figure}
+
+\deeptopic{A5.G6}{Stress, notches and safety factors}
+This section shows how to check a part with several loads and a notch, and what a safety factor protects from. A round shaft is bent with the moment $M$ and twisted with the torque $T$. Both loads are largest at its surface:
+\begin{equation}
+\sigma=\frac{32\,M}{\pi d^3},\qquad \tau=\frac{16\,T}{\pi d^3},\qquad
+\ca{\sigma_v}=\sqrt{\sigma^2+3\,\tau^2} .
+\end{equation}
+The stress $\tau$ from twisting is a shear stress: it tries to slide the layers of the material over each other. The \term{von Mises stress} $\sigma_v$ combines both into one number that can be compared with the yield strength. This works for metals that stretch before they break. For brittle materials use the largest pulling stress.
+
+\begin{example}
+A shaft of 10\,mm is bent with 29.4\,Nm (5\,kg at 60\,cm) and twisted with 12\,Nm. Then $\sigma=300$\,MPa, $\tau=61$\,MPa and $\sigma_v=318$\,MPa. For a steel with a yield strength of 355\,MPa the safety factor is only 1.1. With a diameter of 12\,mm, $\sigma_v=184$\,MPa, and the factor is 1.9. A little more diameter helps a lot, because the stress falls with $d^3$. Method: \citeref{budynas2020}.
+\end{example}
+
+\subsection{How much does a notch cost?}
+For an elliptical hole in a wide plate, with half the length $a$ and the radius $\rho$ at its tip, the largest stress is [\citeref{pilkey2008}]
+\begin{equation}
+\ca{\sigma_{\max}}=\sigma\left(1+2\sqrt{\frac{\cs{a}}{\ct{\rho}}}\right) .
+\end{equation}
+A round hole has $a=\rho$ and gives the factor 3. For a cut at the edge with the depth $a$ the formula is a good estimate. The cuts of \figref{hole} give 15, 5.5 and 3 (\figref{ply}, right). A shaft with a step has one factor for bending and another one for twisting. With 1.8 and 1.4, for example, the shaft above reaches $\sqrt{(1.8\cdot300)^2+3\,(1.4\cdot61)^2}=560$\,MPa at the step. For a sharp crack the radius goes to zero, the formula grows without end, and fracture mechanics must take over (\deeper{A5.G9}). The same happens in a finite element program with a perfectly sharp corner: the finer the mesh, the larger the stress. This number has no meaning. Draw the real radius.
+
+Does the peak matter? For one slow load on a ductile metal, hardly: the material at the tip yields a little, its neighbours take over, and the peak becomes flatter. For many loads, or for a brittle material, the notch counts almost fully.
+
+\subsection{What a safety factor really protects from}
+\fig[.72]{G6_margin.png}{Left: load and strength both scatter. Right: the reserve, strength minus load. The part fails where the reserve is below zero.}{margin}
+
+Load and strength both scatter (\figref{margin}). What counts is the \term{reserve}, strength minus load. The part fails when it is below zero. A factor of 2.3 between the averages says little without the width of the two curves. Take an average stress of 118\,MPa and a yield strength of $276\pm14$\,MPa, where ± means one standard deviation, with normal distributions that do not depend on each other. If the load scatters by $\pm30$\,MPa, about one part in a million stays bent. If it scatters by $\pm60$\,MPa, it is one part in 200, with the same safety factor. Real distributions have more extreme values than the normal distribution, so do not take the small number literally. The conclusion is useful in every project: first make the load known. Measure it, limit the current of the motor, add an end stop. Then check static load, fatigue, buckling and bending separately, each with its own factor. For machines near people, standards define the smallest factors.
+
+\deeptopic{A5.G7}{Topology optimisation is training}
+This section compares topology optimisation, line by line, with the training of a neural network. Every element $e$ of the plate gets a density $x_e$ between 0 (empty) and 1 (full). We look for the densities that make the part as stiff as possible with a fixed amount of material:
+\begin{equation}
+\min_{\cs{x}}\;c=\mathbf{F}\Tr\mathbf{U}=\sum_e \cs{x_e}^{p}\,\mathbf{u}_e\Tr\mathbf{k}_0\mathbf{u}_e\quad\text{with}\quad
+\mathbf{K}(\cs{x})\,\mathbf{U}=\mathbf{F},\quad \overline{\cs{x}}=0.4 .
+\end{equation}
+The compliance $c$ is the load times the displacement: a small $c$ means a stiff part. The displacements $\mathbf{U}$ come from the stiffness matrix $\mathbf{K}$, and 40\% of the area may be filled. The exponent $p=3$ makes grey elements useless: an element with half the material has only an eighth of the stiffness. So the solution moves towards 0 and 1. For the gradient, the solution $\mathbf{U}$ is enough:
+\begin{equation}
+\frac{\partial c}{\partial x_e}=-p\,x_e^{\,p-1}\,\mathbf{u}_e\Tr\mathbf{k}_0\mathbf{u}_e .
+\end{equation}
+Two steps of the real program are missing here. It averages the densities over their neighbours, $\tilde{\mathbf{x}}=\mathbf{H}\mathbf{x}$, and computes stiffness and volume with these filtered densities. By the chain rule the gradient is then multiplied by $\mathbf{H}\Tr$. And an empty element keeps a millionth of the stiffness, so that the equations can be solved. The program in this course has $120\times45=5{,}400$ elements. We stopped it after 56 rounds, because the last ten improved the stiffness by only 0.2\%. The classic teaching program has 99 lines [\citeref{sigmund2001}], a faster one 88 [\citeref{andreassen2011}], and \citeref{bendsoe2003} is the textbook.
+
+\begin{tabbox}{The same idea in two fields.}{training}{P{30mm}LL}
+ & \hd{Topology optimisation} & \hd{Training a neural network}\\\midrule
+Parameters & density of each of 5,400 elements & weights\\
+Loss & how far the part gives way & how wrong the outputs are\\
+Data & the load cases & the training examples\\
+Gradient & adjoint method, one solution of $\mathbf{K}\mathbf{U}=\mathbf{F}$ & backpropagation, one backward pass\\
+Regularisation & filter over neighbours, smallest thickness & weight decay, dropout\\
+Overfitting & weak against loads that were not in the program & bad on data that were not in the training\\
+\end{tabbox}
+
+The last line of \tabref{training} is the most useful one. Our framework is made for one load at one point. The same load from below gives the same stiffness, because the model is linear. But pulled along its length, the framework has only 0.32 times the stiffness of the solid bar of the same weight. Give the program every load that will happen, also the push from the side and the fall from the table. The comparison has limits, too: the amount of material is a hard condition, the number of parameters is small, and every round solves a large system of equations.
+
+How good is the result? Compared with a solid straight bar of the same weight, our framework is 6.8 times as stiff. Compared with a very thin plate of full height and the same weight, it is only 1.2 times as stiff, but such a plate would fold sideways. When you read that an optimised part is “ten times better”, ask what it was compared with. Without a filter the result has a checkerboard pattern, which is an error of the method. Without a smallest thickness and a rule for overhangs, it may be impossible to make.
+
+\deeptopic{A5.G8}{Vibration, isolation and control}
+This section gives the formula of the resonance chart and a rule for the speed of controllers. A mass on a spring with the stiffness $k$ has the natural frequency
+\begin{equation}
+\ca{f_0}=\frac{1}{2\pi}\sqrt{\frac{k}{m}}=\frac{1}{2\pi}\sqrt{\frac{g}{\cs{\delta}}} .
+\end{equation}
+The second form follows because the weight of the mass bends the spring by $\delta=m\,g/k$. With $g=9{,}810$\,mm/s² it becomes \eqref{e:A5_1:freq}. When the floor shakes with the frequency $f$, the movement of the mass divided by the movement of the floor is the \term{transmissibility} [\citeref{rao2016}]
+\begin{equation}
+\ca{T}=\sqrt{\frac{1+(2\zeta q)^2}{(1-q^2)^2+(2\zeta q)^2}},\qquad q=\frac{f}{f_0} ,
+\end{equation}
+with the damping ratio $\zeta$ (say “zeta”). \figref{damping} was drawn with $\zeta=0.05$ and $\zeta=0.25$. The highest values are 10 and 2.3. The second one lies a little below the natural frequency, at $q=0.95$; at $q=1$ the curve has 2.2. All curves go through 1 at $q=\sqrt2$, whatever the damping is. Below it, damping helps. Beyond it, more damping lets \emph{more} shaking through: at $q=3$ the values are 0.13 and 0.22. Many tables show another formula, for a force that acts on the mass itself, for example an unbalanced motor. Its curves look similar, but they do not cross at one point.
+
+\begin{example}
+Rubber feet under a camera give way by 4\,mm, so $f_0=7.9$\,Hz. A motor turns 25 times per second: $q=3.2$. With $\zeta=0.05$ about 12\% of its shaking arrives, with $\zeta=0.25$ it is 20\%. The camera then needs room to move, 4\,mm at rest and more when the robot brakes.
+\end{example}
+
+\subsection{How fast may the controller of a soft arm be?}
+A controller measures the angle at the motor and pushes against the error. If it reacts as fast as the arm swings, it feeds the swing. The fastest swing that a controller can still follow is its \term{bandwidth}. A classic result for simple joint control says that the bandwidth is at most about \textbf{one third} of the natural frequency of the arm with a clamped joint [\citeref{book1992}]. Our arm of 50\,cm swings with 25\,Hz, so the bandwidth may be up to about 8\,Hz. The arm of 1\,m swings with 8.7\,Hz, and about 3\,Hz are left. With twice the length the bandwidth must be 2.8 times smaller.
+
+What helps? Smooth commands contain little energy at the natural frequency (\see{A2.10}). A notch filter removes this frequency from the output of the controller, but the frequency changes with the posture and with the load. A sensor at the hand sees the bending, but there is a delay between pushing and seeing, and high gains make this loop unstable. For a learned policy, do not mix two numbers. How often it sends new targets, for example 50 times per second, is its update rate. What shakes the arm is the part of the command near its natural frequency, and what counts is the command that the motor carries out. Targets that jump contain such a part. But a slow, smooth target can contain it, too, if the motor holds each value until the next one comes and so follows a staircase. For example, a slow swing with 1\,Hz, sent 26 times per second and held, contains a part with 25\,Hz, the natural frequency of our arm, with 4\% of its size. Little damping makes this part up to ten times larger. So let the joint controller draw a line from target to target at its own high rate, which leaves only 0.2\% in this example, and choose an update rate that is not close to the natural frequency.
+
+A clamped beam also has higher natural frequencies. Without a load at its end, the second and the third lie at 6.3 and 17.5 times the first.
+
+\deeptopic{A5.G9}{Fatigue: curves, mixed loads, cracks}
+This section shows how to estimate a life in loads, from the data sheet to the crack. The curve in \figref{sn} is called an \term{S-N curve}: stress over the number of loads. On paper with two logarithmic axes the curve of aluminium is close to a straight line, and this is Basquin's formula:
+\begin{equation}
+N=N_0\left(\frac{\sigma_0}{\ca{\sigma_a}}\right)^{12.36},\qquad \sigma_0=96.5\,\text{MPa},\quad N_0=5\cdot10^8 .
+\end{equation}
+The amplitude $\sigma_a$ is half the distance between the largest and the smallest stress. The exponent comes from a line between the value of the data sheet and 90\% of the tensile strength at 1,000 loads. The second point is a usual estimate [\citeref{budynas2020}] and no measured value. Because the exponent is so large, small changes of the stress have large effects (\tabref{life}). With 10\% less stress the life grows by $0.9^{-12.36}=3.7$ times.
+
+\begin{tabbox}{Computed life of a polished bar of aluminium 6061-T6 without a notch. Data: \citeref{protolabs_6061}.}{life}{Lrr}
+\hd{Amplitude} & \hd{Loads until it breaks} & \hd{At 1 load per second}\\\midrule
+100\,MPa & 320 million & 10 years\\
+120\,MPa & 34 million & 1.1 years\\
+150\,MPa & 2.1 million & 25 days\\
+200\,MPa & 61,000 & 17 hours\\
+\end{tabbox}
+
+Real parts are worse than polished test bars. Correct the value for the surface, the size and the wanted reliability, and divide by the factor of the notch. Together this often halves it. At the same stress, the lives of equal parts differ by a factor of 2 to 10.
+
+\textbf{A constant pull makes it worse.} The \term{Goodman} line adds the swinging part $\sigma_a$, divided by the fatigue strength $S_e$, and the constant part $\sigma_m$, divided by the tensile strength $S_u$:
+\begin{equation}
+\frac{\ca{\sigma_a}}{S_e}+\frac{\cs{\sigma_m}}{S_u}=\frac{1}{n} .
+\end{equation}
+For $80\pm60$\,MPa with $S_e=96.5$ and $S_u=310$\,MPa the sum is 0.88, and the safety factor is $n=1.14$.
+
+\subsection{Mixed loads: every load uses up a part of the life}
+Real robots see small and large loads. \term{Miner's rule} adds up the parts of the life that each group uses, $D=\sum n_i/N_i$, with $n_i$ loads that happen and $N_i$ loads that would be possible at this stress. The rule expects the end of the life at about $D=1$ [\citeref{miner1945}].
+
+\begin{tabbox}{One year of a robot arm, an example.}{miner}{Lrrr}
+\hd{Load} & \hd{happens} & \hd{possible} & \hd{used up}\\\midrule
+120\,MPa, normal work & 1,000,000 & 33.8 million & 0.030\\
+150\,MPa, heavy parts & 200,000 & 2.14 million & 0.093\\
+180\,MPa, emergency stops & 10,000 & 225,000 & 0.044\\\midrule
+\hd{Sum} & & & \hd{0.167}\\
+\end{tabbox}
+
+One year uses 17\% of the life, so the part lasts about $1/0.167=6$ years. The 10,000 emergency stops are less than 1\% of all loads, and they cause a quarter of the damage. A robot can keep this account itself. It records the strain or the current of its motors and turns it into the stress at the critical place. This step needs a calibration with known weights. Then it splits the signal into closed cycles (the \emph{rainflow} method, for which there are libraries), and adds up the damage. The rule has limits. It ignores the order of the loads, although the order matters, and the result is a rough estimate, often wrong by a factor of 2 or more.
+
+\subsection{How a crack grows, and when to inspect}
+At the tip of an ideal crack the stress has no limit, so it cannot be compared with a strength. How hard the tip is loaded is measured by the \term{stress intensity}, $\Delta K\propto\Delta\sigma\sqrt{a}$. It grows with the swing of the stress and with the square root of the length $a$. Paris' law says how much longer the crack gets with each load [\citeref{paris1963}]. With the exponent 4,
+\begin{equation}
+\frac{da}{dN}=C\,(\Delta K)^4\quad\Rightarrow\quad\frac{1}{a}=\frac{1}{a_0}-c\,N .
+\end{equation}
+The reciprocal of the length falls in a straight line, so the crack is short for most of its life. In the example of \figref{crack}, $1/a$ falls from 2.0 to 0.05 per millimetre while the crack grows from 0.5 to 20\,mm. At $a=2$\,mm it has reached 0.5, and $(2-0.5)/1.95=77\%$ of the life is used.
+
+This gives a plan for inspections. If an inspector can see a crack of 2\,mm, 23\% of the life is left at this moment in our example. Plan at least two inspections in this time. A real plan also needs the length at which the part breaks, the real loads, and the chance that an inspector misses a crack. Small cracks and corrosion can be faster than the law says. For a robot there is one more test: an arm that swings more slowly than last year has become softer somewhere.
+
+\deeptopic{A5.G10}{Bolted joints and bearings}
+This section explains the torque table, the force in a preloaded joint, and the life and the sound of a ball bearing. The simple rule for tightening is
+\begin{equation}
+\ct{T}=K\,d\,\ca{F},\qquad K=0.2,\qquad 0.2\cdot0.004\,\text{m}\cdot3{,}370\,\text{N}=2.7\,\text{Nm for M4} .
+\end{equation}
+The force is 60\% of the yield strength times the stressed area of the thread, for M4 8.78\,mm². The factor $K$ hides the friction. With a friction coefficient of 0.15, about half of the torque is lost under the head (51\%) and a third in the thread (36\%). Only 13\% stretches the screw. So friction decides. With a torque wrench, the preload can be 25\% higher or lower than planned, and with oil on the thread the same torque pulls much harder [\citeref{barrett1990}]. Critical joints are therefore tightened by an angle, or the length of the screw is measured.
+
+Why does a screw not turn back by itself? The thread of an M4 screw climbs with 3.6 degrees. On a flat surface, a friction coefficient of 0.15 would hold up to 8.5 degrees. The sides of the thread slope by 30 degrees and press harder on each other, so in the thread friction holds up to $\arctan(0.15/\cos30^\circ)=9.8$ degrees. But when the plates slip sideways, friction is used up in this direction, and little is left to hold the thread [\citeref{junker1969}]. It is the friction ellipse of A5.G2 again.
+
+\subsection{Why preload saves the screw}
+\fig[.62]{G10_joint.png}{Joint diagram of an M4 screw between aluminium plates, tightened to 3.4\,kN. An outside pull of 2\,kN raises the force in the screw by only 0.6\,kN.}{joint}
+
+Screw and plates are two springs. Tightening stretches the screw and presses the plates. An outside pull is shared between them, and only this part of it goes into the screw:
+\begin{equation}
+\Phi=\frac{k_{\text{screw}}}{k_{\text{screw}}+k_{\text{plates}}}=\frac{92}{92+216}=0.30
+\end{equation}
+in our example, with the stiffness in kN/mm. An outside pull of 2\,kN raises the force in the screw from 3.4 to 4.0\,kN, and it lowers the force between the plates to 2.0\,kN (\figref{joint}). The joint opens at $3.37/0.70=4.8$\,kN. While the plates stay pressed, the load of the screw changes little, and it lives longer. Its fatigue must still be checked, because 0.6\,kN come and go with every load. In a loose joint the screw carries every load in full.
+
+Sideways, one such screw holds $0.2\cdot3370=670$\,N by friction. With the outside pull the plates are pressed less, and only 390\,N are left. The stretch of the screw is tiny, 37\,µm for a length of 20\,mm. If the surfaces flatten by 5\,µm, screw and plates both relax, and about 10\% of the preload is gone. In a joint of twice the length it is 5\%. So use long, thin screws, metal on metal, and few surfaces. Plastic under a screw creeps, and the preload disappears within hours; a metal sleeve in the hole prevents this.
+
+\subsection{How long does a ball bearing live?}
+Bearings fail by fatigue of the surface of their rings, so their lives scatter. ISO 281 gives $L_{10}$, the life that 90\% of a large group reach [\citeref{iso281-2007}]:
+\begin{equation}
+L_{10}=\left(\frac{C}{P}\right)^{3}\cdot10^6\;\text{turns} .
+\end{equation}
+$P$ is the load on the bearing, and $C$, the dynamic load rating, is in the catalogue. We take one bearing of the common size 608 (8 × 22 × 7\,mm) with $C=3.25$\,kN [\citeref{skf_608}]; other makes and types of this size have 3.3 to 3.65\,kN. At 25 turns per second it reaches 381,000 hours with 100\,N, 47,700 hours with 200\,N and 5,960 hours with 400\,N. Twice the load means one eighth of the life. Dirt, missing grease, wrong fits and blows end the life of most small bearings much earlier. Robot joints that move by only a few degrees are a special case: the balls press the grease away and make dents. For them, check the static load rating too.
+
+\subsection{How to hear a damaged bearing}
+The geometry gives the rate of the knocks for each fault. For $n$ balls of the diameter $d$ on a circle with the diameter $D$ and the shaft speed $f_s$, a pit in the outer ring gives
+\begin{equation}
+f_{\text{outer}}=\frac{n}{2}\,f_s\left(1-\frac{d}{D}\right)=\frac{7}{2}\cdot25\cdot\left(1-\frac{4}{15}\right)=64\,\text{Hz} .
+\end{equation}
+For a pit in the inner ring the minus becomes a plus, and the result is 111\,Hz. A pit in a ball hits both rings in each turn of the ball. This gives 87\,Hz, twice the 43.5\,Hz with which the ball turns. Real balls slip a little, so the peaks lie 1 to 2\% beside the formula [\citeref{randall2011}].
+
+A knock is short, so it makes the housing ring at a high frequency, like a bell. \term{Envelope analysis} uses this. A filter keeps only the ringing, the program takes its strength over time, and this strength is sorted by frequency. In \figref{envelope} the 64\,Hz of the knocks are the largest peak, with small multiples. Shaft and gear are gone. For a learning system such physical features are valuable, because they need few examples. A network on raw data needs many, and it often learns the test bench in place of the fault.
+
+\fig[.60]{chart_G10_envelope.pdf}{The spectrum of the envelope for the worn bearing of \figref{bearing}. The housing of our simulated signal rings at 210\,Hz; real housings ring at some kilohertz.}{envelope}
+
+\begin{sources}
+\source[Mechanics in plain words, with stories]{gordon2003}
+\source[Materials and shapes, with the maps]{ashby2016}
+\source[Chapter 2: wheels and legs]{siegwart2011}
+\source{wong2008}
+\source{nasa_spirit}
+\source{pacejka2012}
+\source{mcghee1968}
+\source{ada2010}
+\source{harrington2004}
+\source{tb3_manual}
+\source{turtlebot3}
+\source{spot_datasheet}
+\source{ovako_s235}
+\source{protolabs_6061}
+\source{protolabs_tolerances}
+\source{farah2016}
+\source{soden1998}
+\source{ramos2025}
+\source{sigmund2001}
+\source{bendsoe2003}
+\source{andreassen2011}
+\source{budynas2020}
+\source{pilkey2008}
+\source{rao2016}
+\source{paris1963}
+\source{miner1945}
+\source{bathias1999}
+\source{faa_comet}
+\source{junker1969}
+\source{barrett1990}
+\source{iso898-1-2013}
+\source{iso281-2007}
+\source{skf_608}
+\source{igus_bend}
+\source{osha1910_147}
+\source{randall2011}
+\source{book1992}
+\source{vukobratovic2004}
+\source{papadopoulos1996}
+\source{caron2015}
+\source{olsson1998}
+\source{popov2017}
+\source[Model of the Stretch 3 in the picture]{menagerie}
+\end{sources}

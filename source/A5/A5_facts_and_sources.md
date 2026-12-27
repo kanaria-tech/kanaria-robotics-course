@@ -1,0 +1,26 @@
+# A5 facts (checked 25 Dec 2026)
+
+> Working notes of the authors. The list of sources that counts is in `source/lib/references.json` and `source/lib/references.d/`; the lists on the slides and in the book are made from it.
+
+- TurtleBot3 Burger (`tb3_manual`): LiPo 11.1 V, 1,800 mAh, 19.98 Wh; expected operating time 2 h 30 min; 1 kg.
+- Spot (`spot_datasheet`, read again on 27 Dec 2026): battery 564 Wh, 5.2 kg; about 90 min typical; on the dock at 25 C about 50 min to 80%, about 2 h to 100%; on the separate charger 60 min; IP54.
+- Cell INR-21700-P45B (`molicel_p45b`, read again on 27 Dec 2026): 4.5 Ah, 16.2 Wh, 3.6 V (4.2 to 2.5 V), at most 70 g. Discharge 45 A, stop when the cell has 80 C. Charge 4.5 A standard, 13.5 A at most, stop when the cell has 70 C. Air 0 to 60 C while charging, -40 to 60 C while discharging. Resistance 15 mOhm with direct current at 50% charge (7 mOhm with alternating current at 30%). The lecture uses 15 mOhm for every charge.
+- Lithium cells: energy per kilogram after `bu205` (NMC 150 to 220, LFP 90 to 120 Wh/kg); full charges until 80% is left after `preger2020` (equivalent full cycles: charge that passed / capacity on the label; most LFP values are extrapolated); self-heating of small cells after `golubkov2014`; charging in the cold `waldmann2018`; chain of reactions `feng2018`; gas that burns at once, later or not at all, danger of an explosion when a door is opened, LFP more often without flames: `bugryniec2024`.
+- Balancing near the end of charging, while resting, or both: section 10.1 of `ti_bq76952`.
+- Short circuit of a cable: 160 C is the limit for a conductor with PVC insulation (`prysmian_fault`). Fuses: clearing = melting + arc, the time-current curve shows the melting, the interrupting rating must be at least the largest fault current (`littelfuse_fuseology`). Heating of the wire: `A5_part2_numbers.py`, block `G15`.
+- Robot files (URDF): all six values of the inertia and effort and velocity of a limit must be written; lower and upper are 0 if they are missing (source code of the reader urdfdom, December 2026).
+- Aluminium 6061-T6: E 69 GPa, yield 276 MPa, tensile 310 MPa, fatigue strength 97 MPa at 500 million loads (96.5 in the calculation), 2.7 g/cm3. Data sheet of Proto Labs, reference `protolabs_6061`. (The value 270 MPa of makeitfrom.com is no longer used.)
+- Other materials, rounded values after Ashby (`ashby2016`): steel 210 GPa, 7.85 g/cm3; Ti-6Al-4V 114 GPa, 4.43; PLA 3.5 GPa, 1.24; wood along the grain 11 GPa, 0.5. Steel S235JR: yield 235 MPa, tensile from 360 MPa (`ovako_s235`). Carbon fibre AS4/3501-6: 126 GPa along, 11 across, G12 6.6, nu12 0.28 (`soden1998`); a plate with fibres in all directions, computed: 51 GPa. PLA becomes soft at about 60 C (`farah2016`).
+- Printed PLA/PETG: upright (90 deg) specimens fail by filament detachment between the layers, flat ones by filament rupture. sciencedirect.com S2589152925002091. Reference `ramos2025`.
+- Gap for one finger of an adult: 25 mm (`iso13854-2017`). The standard has values for other parts of the body; they are not copied here.
+- Hot surfaces: two example values for uncoated metal, 51 C for 1 minute and 43 C for 8 hours (`cenelec29-2007`). The guide has the other materials and times.
+- IP code (`iec60529-2013`): described in own words, without the conditions of the tests. A code with 7 says nothing about a jet (5 or 6).
+- Tightening torques class 8.8: own calculation in `A5_part1_numbers.py` (block `bolt`), 60% of 640 MPa on the stressed area, K = 0.2: M3 1.2, M4 2.7, M5 5.4, M6 9.3, M8 22.5 Nm. Class 8.8: `iso898-1-2013`; K and the scatter of 25%: `barrett1990`. No table of a manufacturer is used.
+- Exporters for robot files: list in the ROS 2 documentation (`ros_urdf_exporters`), seen in December 2026. 322 public files tested: `tola2024`.
+- Friction: car tyre on dry asphalt about 0.9 (peak), on ice about 0.1; dry sand (LETE) for Bekker: n 0.793, kc 102, kphi 5301 (kN, m): `wong2008`.
+- Tolerances: 3D printing (FDM, desktop) 0.5 mm or 0.5%; milling of metal, sizes above 6 up to 30 mm, 0.1 mm (plastic 0.2 mm); sheet metal, bend to edge, 0.254 mm, and 1 degree for each bend; moulding 0.25 mm: `protolabs_tolerances`.
+- Safe repair: a push button, so also an emergency stop, does not count as a device that separates a machine from its energy; stored energy must be held or released; check before the work starts: `osha1910_147`.
+- Ramps for wheelchairs at most 1:12: `ada2010`. Moving cables: bend no tighter than about 10 times the thickness: `igus_bend`. Bearing 608: C = 3.25 kN: `skf_608`. Controller at most about one third of the natural frequency with a clamped joint: `book1992`.
+- Details of all references of part 1: `lib/references.d/A5_1.json`. All other numbers of part 1 are computed in `A5_part1_numbers.py`.
+- Safety of batteries at home: `govuk_ebike`; batteries in aircraft: `iata_lithium2026`; limit of 60 V: `ul_62368`; throttling at 80 C: `rpi_thermal`.
+- Details of all references of part 2: `lib/references.d/A5_2.json`. All other numbers of part 2 are computed in `A5_part2_numbers.py`, `A5_part2_animations_2d.py` (heat, contact) and `A5_part2_robot_file_tests.py`, or measured in the Webots exercise.

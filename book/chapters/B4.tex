@@ -1,0 +1,946 @@
+% Chapter for lecture B4 (single deck)
+\lecture{B4}{}{Through the door}{Whole-body motion: base, arm and legs together}{B4}
+Go to a door that is a little heavy and open it slowly. Do not look at your hand. Look at your feet. If the door opens towards you, one foot goes back before the hand begins to pull. Your upper body leans a little. When the door is half open, your other hand or your shoulder takes over, and you walk through before the door is completely open (\figref{child}). Which of these things did you decide? Most people say: none.
+
+A child can do all this. For a robot it is one of the hard everyday jobs, and this chapter asks why. The answer has little to do with the hand. Opening a door is a job for the whole body.
+
+\fig[.86]{opening_child.png}{What people do at a pull door. Four things that overlap: reach, lean back and pull, step out of the way, hold the door and walk on.}{child}
+
+\answersbox{
+\ans{B4.1}{Why can it not do it standing still?}
+\ans{B4.2}{Who moves, the wheels or the arm?}
+\ans{B4.3}{Why does it not push itself over?}
+\ans{B4.4}{When does it need a step?}
+\ans{B4.5}{What if it cannot do everything at once?}
+\ans{B4.6}{Does it need a human shape?}}
+
+One robot goes with us through the chapter. It is simulated, it weighs 40\,kg, and it has four wheels, an upper body that can slide forwards and backwards by 15\,cm, and an arm of 90\,cm. Its door has a \term{door closer}: a spring with a brake that shuts the door again. The robot has to push against this spring all the way. \figref{four} shows four tries. In each one something is different, and in each one the robot fails. At the end of the chapter it gets through all four doors, or it can say why not.
+
+\fig[.80]{opening_four_failures.jpg}{Four ways to fail. Only the arm moves, and the robot gets stuck. Only the wheels move, and the hand slips off. The door is heavy, and the robot falls over. The floor is wet, and the wheels slide.}{four}
+
+You need a few things from earlier chapters, and one line for each is enough here. The \emph{Jacobian} of \see{A2.3} says how fast the hand moves when one motor turns. The \emph{centre of mass} of \see{A5.1} is the point where the whole weight seems to act; in our pictures it is a black and white disc. The \emph{grip}, the friction coefficient of \see{A5.5}, limits how hard wheels or feet can push. The \emph{support area} and the \emph{capture point} come from \see{B1.3}, and the \emph{virtual spring} that leads a hand softly from \see{B2.3}. If one of these is new for you, read on. Each of them is explained again in one sentence where we use it.
+
+% ------------------------------------------------------------------
+\topic{B4.1}{Why can it not do it standing still?}
+
+\subsection{The handle goes round}
+
+A door turns about its hinge. So its handle cannot move in a straight line. It moves along a part of a circle, and the hand that holds it has to go the same way (\figref{circle}). At our door the handle is 80\,cm away from the hinge. The length of an arc is radius times angle, with the angle in radians, and $90^\circ$ are $\pi/2=1.57$\,rad:
+\[
+0.80\,\text{m}\cdot1.57=1.26\,\text{m} .
+\]
+At the end the bar is 86\,cm deeper in the room and 74\,cm further to the side. (It stands 6\,cm in front of the leaf, so the two numbers are not equal.) The first $30^\circ$ go almost straight ahead: 41\,cm forwards and only 8\,cm to the side. The rest goes more and more to the side. Keep this in mind, because the two parts of the motion will be done by two different parts of the robot.
+
+\fig[.62]{topic1_circle.png}{The door from above. The door decides the way of the hand. The robot can only decide how fast it goes.}{circle}
+
+Our robot knows this circle. A real robot in a strange building does not. It can find the hinge by feeling, as you can without looking; \deeper{B4.G9} calculates how far it must open the door for this.
+
+\subsection{First try: only the arm moves}
+
+The wheels stand still, and the arm pushes. The shoulder is 66\,cm in front of the closed door. The arm has two parts of 45\,cm, so it could reach 90\,cm. The program leads the hand no further than 86\,cm, because a completely stretched arm cannot move its hand any further out. (This is a limit for the goal of the hand and no stop inside the arm. The door can stretch the arm a little more.) We will see in the next section why this matters. The robot gets stuck when the door is open by $16^\circ$ on average (\figref{alone}, left). The hand has moved about 22\,cm along its circle. It would need 126.
+
+Could the robot stand closer? Then the arm is folded at the start, and at a pull door the leaf has no space to open. Could the arm be longer? Yes, and there are robots that open doors in this way, standing at the right place beside the door. But a long arm needs strong and heavy motors in the shoulder (\see{A4.1}), and in \see{B4.3} we will see what a push at the end of a long arm does to the balance.
+
+\figtwo{topic1_arm_only.png}{topic1_wheels_only.png}{Left: the arm alone. The light area shows how far the program leads the hand; it ends when the door is open by $15^\circ$. Right: the wheels alone, with a stiff arm. The hand goes straight on, and the handle goes round.}{alone}
+
+\subsection{Second try: only the wheels move}
+
+Now the arm is stiff, and the wheels roll straight ahead. For a moment this works. But the handle turns away to the side. After $15^\circ$ it is only 1.2\,cm beside the straight line. This is a small number, and still it is the end. A stiff arm does not give way, so the hand pulls sideways at the bar, harder with every millimetre. At 100\,N the hand of our exercise slips off. This happened in 10 of 10 tries.
+
+A stronger hand does not solve the problem. Then the same force bends the arm, turns the robot or damages the door. The same is true for every contact with a thing that has its own way. A stiff robot and a stiff world do not forgive a centimetre (\see{B2.3}).
+
+\subsection{Third try: both move at the same time}
+
+The wheels carry the arm forwards, and the arm makes the turn to the side (\figref{together}). The robot is through after 8.5 seconds, and the hand never pushes with more than 42\,N. We repeated it 10 times, each time with a slightly different start, door and floor, and it worked 10 times. (This is a good sign and no guarantee, as \see{B4.6} shows.) This is called \term{whole-body motion}: there is one task, and all motors help.
+
+\fig[.78]{topic1_together.jpg}{Four moments of the third try, simulated in Webots. The black and white disc on the floor is the centre of mass. The orange disc will become important in \see{B4.3}.}{together}
+
+\subsection{More motors than the task needs}
+
+What does the task ask for? The hand must be at a certain place on the circle: how far ahead, and how far to the side. These are two numbers, because the height stays the same. The robot has four drives that can move the hand: wheels, upper body, shoulder and elbow (\figref{count}). The four wheel motors count as one here, because all wheels turn equally when the robot drives straight. So there are many ways to reach the same place. A robot that has more motors than its task needs is called \term{redundant}.
+
+In everyday English “redundant” sounds like “not needed”. In robotics it is a strength. Four drives minus two numbers leaves two directions in which the robot can move \emph{without} moving its hand. It can use them to stay in balance, to keep its elbow away from the wall, or to be ready for the next second. The rest of this chapter is about using this freedom well. The matrix behind it is in \deeper{B4.G2}.
+
+\fig[.66]{topic1_count.png}{Four drives, two numbers for the place of the hand.}{count}
+
+\begin{tryit}[You are redundant too]
+Put one fingertip on the table and keep it there. Now move your elbow up and down, then your shoulder, then your whole body. The fingertip stays. A place in space needs three numbers, and your arm can turn in seven ways, not counting the fingers.
+\end{tryit}
+
+\subsection{“It opens doors” says little}
+
+If somebody tells you that a robot opens doors, ask which ones. A \textbf{push door} opens away from the robot, and the robot can follow it. A \textbf{pull door} opens towards the robot and needs the place where the robot stands. The robot must go back first, and then find a way around the leaf (\figref{pushpull}). With a closer, somebody has to hold the door while the body passes, with a hand, a foot or a shoulder. Without a closer the door stays where you leave it. These are different jobs, and good studies count them separately.
+
+\fig[.60]{topic1_push_pull.png}{The same door from two sides. At a push door the robot follows. At a pull door the leaf sweeps through the place where the robot stands.}{pushpull}
+
+And how hard does the door push back? Force is measured in newtons (N), and 10\,N is about the weight of one litre of water. In the USA, accessible hinged doors inside buildings may need at most 22\,N to swing them open, and a closer must take at least 5 seconds from $90^\circ$ to $12^\circ$. Fire doors and hinged doors to the outside are exceptions from the 22\,N, and the first push that breaks a seal does not count [\citeref{accessboard_doors}]. Researchers have measured 29 doors and 15 drawers in homes and an office. A door without a closer needs its largest force at the beginning; a door with a spring needs a large force all the way [\citeref{jain2010doors}]. In our exercise the closer pushes with 30, 60 or 90\,N at the handle. We call these doors light, heavy and very heavy (\figref{forces}).
+
+\fig[.66]{topic1_forces.png}{Forces at the handle. The robot weighs 392\,N. Even so, it falls over at a push of 84\,N when it stands upright.}{forces}
+
+If you have a luggage scale at home, hang it on the handle of a door and pull slowly. The number that you read is the first one that a robot at this door needs to know.
+
+% ------------------------------------------------------------------
+\topic{B4.2}{Who moves, the wheels or the arm?}
+
+You want a glass of water that stands three metres away. What moves first, your feet or your arm? And for a glass that stands 40\,cm away? You use your feet for the long way and the arm for the end. The robot can do the same, because its two parts have different talents (\tabref{talents}).
+
+\begin{tabbox}{Two talents that fit together. Numbers of our robot; the position error of a base is a typical value from \see{B1.6}.}{talents}{lP{48mm}L}
+\hd{} & \hd{Wheels} & \hd{Arm}\\\midrule
+How far? & As far as the floor is free & 90\,cm\\
+In which directions? & Forwards, backwards, turn & All directions on its plane\\
+How exact? & Centimetres & Millimetres\\
+What has to move? & All 40\,kg & Only the arm, 2\,kg\\
+Good for & The long way & The exact end, and quick corrections\\
+\end{tabbox}
+
+At the door there is no “first the feet, then the arm”. Both have to move all the time. So we need a rule that shares the work between them, and it should be short.
+
+\subsection{An arm has a good range}
+
+Write your name in the air with a stretched arm. Then do it with a bent elbow. The second one is much easier. A completely stretched arm can swing its hand to the side, but it cannot move it further out. A completely folded arm loses one direction, too. In between there is a range in which the hand can move well in every direction.
+
+For an arm we can calculate how good this range is. \figref{comfort} shows the measure that Yoshikawa proposed in 1985: how large a set of hand speeds the arm can produce, when both joints share a fixed budget of speed [\citeref{yoshikawa1985}]. You know it from \see{A2.8}. The measure is one number for all directions together. It does not say how fast the hand is in one given direction. For our arm the best place is 64\,cm in front of the shoulder, where the elbow is bent by $90^\circ$. Between 45 and 80\,cm the value stays above 80\% of the best one. At 90\,cm it is zero. We choose 60\,cm, which is still 99\% of the best value and leaves a little more reserve on the stretched side.
+
+\fig[.64]{topic2_comfort.png}{How well can the arm move its hand? The curve depends only on the distance between shoulder and hand.}{comfort}
+
+\subsection{One short rule for the wheels}
+
+The arm leads the hand along the circle. The wheels get only one job: \textbf{keep the hand 60\,cm in front of the shoulder.} Is the hand too far ahead? Drive forwards. Is it too close? Drive backwards. As a formula:
+\begin{equation}
+\ca{v_{\text{wheels}}}=4\;(\cs{d_{\text{hand}}}-0.60\,\text{m}) .
+\label{b4:rule}
+\end{equation}
+Here $\cs{d_{\text{hand}}}$ is the distance from the shoulder to the hand, measured straight ahead, and $\ca{v_{\text{wheels}}}$ is the speed that the rule asks for. The number 4 says how strongly the wheels correct, and its unit is “per second”. It is a P controller as in \see{A2.5}: speed equals strength times error. If the hand stands still, the error falls to 37\% in 0.25 seconds and to 5\% in 0.75 seconds.
+
+These two numbers belong to the formula alone. Real wheels need time to speed up. Ours speed up with at most 0.6\,m/s² and never drive faster than 0.5\,m/s. With these limits 68\% of an error of 6\,cm are left after 0.25 seconds, and 9\% after 0.75 seconds. So the formula gives a wish, and the wheels follow it as well as they can.
+
+The rule looks only straight ahead. The handle also moves to the side, so the true distance between shoulder and hand is not constant: 67\,cm at the start and about 75\,cm at a door angle of $90^\circ$. Both values lie inside the good range of \figref{comfort}.
+
+\begin{example}[The rule with numbers]
+The hand is 66\,cm ahead of the shoulder. This is 0.06\,m too far, so the rule asks for $4\cdot0.06=0.24$\,m/s. A moment later the hand is only 57\,cm ahead. Now the rule gives $4\cdot(0.57-0.60)=-0.12$\,m/s: the wheels slow down and then roll backwards.
+\end{example}
+
+The idea is old. Yamamoto and Yun described in 1994 a platform that moves so that the arm on it stays in its preferred posture [\citeref{yamamoto1994}]. The arm works, and the platform makes it comfortable.
+
+\subsection{The same rule at a pull door}
+
+Before you read on, make a guess. We change one word in the program: “push” becomes “pull”. Nothing else. There is no line in the program that says “drive backwards”. What will the robot do?
+
+It drives backwards. The door comes towards the robot and brings the hand closer, for example to 55\,cm. The rule then gives $4\cdot(-0.05)=-0.20$\,m/s. In 10 of 10 tries the door was open by $70^\circ$ after 4.1 seconds. A good rule can cover cases that its author did not write down. Test them all the same.
+
+\figref{wheels} shows what the wheels do in both cases. The program leads the hand along its circle with a steady speed of 25\,cm/s. (The hand hangs on a virtual spring, so it needs about 0.7 seconds until it follows steadily.) The wheels do not move steadily. At first the handle moves straight away from the robot, and the wheels become nearly as fast as the hand. Then the handle turns to the side, and the wheels become slower. At a door angle of $60^\circ$ only 56\% of the hand's speed points forwards. The program contains no plan for this curve. It follows from one rule and one circle.
+
+\fig[.62]{topic2_wheels.png}{Speed of the wheels at a push door and at a pull door. After about 5 seconds the push door is open. The robot speeds up to 0.4\,m/s and drives through.}{wheels}
+
+The rule has limits, too. With a comfortable distance of 40 instead of 60\,cm, the robot drives too close. The front corner of its base touches the door, and the leaf leans on this corner and turns the whole robot away (10 of 10 tries). With 80\,cm the arm is too stretched, and the robot gets stuck (10 of 10). With a strength of 0.5 instead of 4 the wheels follow too late. The robot still gets through, but it needs 10.4 instead of 8.5 seconds, and the hand pushes with 61 instead of 39\,N.
+
+\subsection{The base moves, and the hand stays}
+
+Hold a pen upright on the table and walk half a circle around it. Your hand stays, and the rest of you moves. Our robot can do this forwards and backwards. When it rolls back with 10\,cm/s, the shoulder turns with $12^\circ$ per second and the elbow with $17^\circ$ per second in the other direction, and the hand stays at the bar. So a robot can look for a better place to stand \emph{without letting go}. For an arm with seven joints such a motion is called the null space (\see{A2.G6}). Now the wheels are a part of it.
+
+There is one trap. The arm can only correct a motion of the base that it knows about. If a wheel slips by one centimetre and no sensor measures it, the hand moves by one centimetre as well (\see{B1.6}).
+
+\subsection{Many mixtures, and a price for each motor}
+
+Look at \figref{directions}. Each motor moves the hand in its own direction: the wheels straight ahead, the shoulder forwards and to the left, the elbow mostly to the left. To move the hand straight ahead, the robot adds these three arrows. It can take more of one and less of another, or even a backward piece. \tabref{answers} shows four mixtures that move the hand in exactly the same way.
+
+\fig[.58]{topic2_directions.png}{The robot from above at the start. The arrows show how the hand moves when only one motor turns.}{directions}
+
+\begin{tabbox}{Four answers to the same wish: move the hand with 25\,cm/s straight ahead.}{answers}{LP{24mm}P{26mm}P{26mm}}
+\hd{Mixture} & \hd{Wheels} & \hd{Shoulder} & \hd{Elbow}\\\midrule
+Only the wheels & 25\,cm/s & 0 & 0\\
+Only the arm & 0 & $31^\circ$ per s & $-43^\circ$ per s\\
+Half and half & 12.5\,cm/s & $15^\circ$ per s & $-21^\circ$ per s\\
+Cheapest mixture, if wheels are expensive & 8.7\,cm/s & $20^\circ$ per s & $-28^\circ$ per s\\
+\end{tabbox}
+
+Which one is right? For the hand they are equal, so the engineer may choose. A common way is to give each motor a \textbf{price} for moving. Then the computer finds the cheapest mixture that still moves the hand correctly. The price can stand for energy, for the distance from a limit, or for the comfort of the arm. For the last line of the table a unit of wheel speed costs 25 times as much as a unit of joint speed. With equal prices the wheels would do nearly everything. So the price is a decision of a person, and it changes what the robot does. In the next section we will find the most important price of today: balance.
+
+\begin{keyidea}
+The arm does the task, and the rest of the body keeps the arm in its good range.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{B4.3}{Why does it not push itself over?}
+
+We exchange the door for a very heavy one: 90\,N instead of 30. The robot takes the bar, pushes, and after 0.7 seconds it tips over backwards. Who pushed it? The robot itself.
+
+\subsection{Whoever pushes is pushed back}
+
+Sit on an office chair with wheels and push the wall. You roll away. The wall pushes you with the same force with which you push the wall, in the opposite direction. This is Newton's third law, and it holds for every touch at every moment. A robot that pushes a door with 60\,N gets 60\,N from the door.
+
+Our robot does not roll away, because its wheels grip the floor. But this makes things worse. The push of the door arrives high up at the hand, 1.0\,m above the floor. The grip acts down at the floor. Two opposite forces at different heights turn a body.
+
+\subsection{Two turning forces}
+
+A turning force, or \term{torque}, is force times distance (\see{A4.1}). If you push a milk carton near the table, it slides. If you push it at the top, it tips. The force is the same, the distance is not.
+
+At our robot two torques act against each other (\figref{turns}). Both try to turn the robot about the line where the back wheels touch the floor.
+\begin{itemize}
+\item The \ca{door} pushes at the hand, $z=1.0$\,m above this line. It tries to turn the robot over backwards.
+\item The \ct{weight} acts at the centre of mass, $b=21$\,cm in front of this line. It holds the robot down.
+\end{itemize}
+
+\fig[.64]{topic3_two_turns.png}{Two products decide: push times height against weight times distance.}{turns}
+
+The robot tips when the first product is larger than the second. Exactly at the limit both are equal. The two distances are measured from the line of the back wheels at a right angle to the force. For a slow, horizontal push on flat ground, without any other support, this gives the largest push:
+\begin{equation}
+\ca{F_{\max}}=\frac{\ct{m\,g}\;\ct{b}}{\ca{z}} .
+\label{b4:tip}
+\end{equation}
+
+\begin{example}[How hard may our robot push?]
+The weight is $40\,\text{kg}\cdot9.81\,\text{m/s}^2=392$\,N. The distance is $b=0.213$\,m. It is a little more than the 20\,cm from the middle of the robot to the axle, because the arm is stretched forwards. The hand pushes at a height of $z=1.0$\,m. So $F_{\max}=392\cdot0.213/1.0=84$\,N. This is only a fifth of the weight.
+\end{example}
+
+Read the formula as advice. Three things help: more weight, a larger distance between the wheels, and a \emph{lower hand}. With the handle at 60\,cm the same robot could push with 139\,N, at 1.4\,m only with 60\,N. This is one reason why a long vertical bar is a good handle for a robot: it can choose the height.
+
+For a pull door everything is mirrored. The robot tips forwards over its front wheels. The stretched arm now makes the distance smaller, 18.7\,cm, and the limit is 73\,N.
+
+\subsection{Can we trust the simulated robot?}
+
+The next pages use hundreds of simulated tries. They are worth something only if the simulator gets this simple case right. So we let the force grow slowly, by 5\,N per second, and wrote down when the front wheels lost the floor (\tabref{check}).
+
+\begin{tabbox}{The push at which the wheels lift. Simulation in Webots against equation~\eqref{b4:tip}.}{check}{LP{26mm}P{26mm}}
+\hd{Test} & \hd{Simulator} & \hd{Formula}\\\midrule
+Push in the middle of the robot, upright & 83.0\,N & 82.8\,N\\
+Push in the middle, body leans by 15\,cm & 112.4\,N & 112.2\,N\\
+Hand pushes a blocked door, upright & 82.3\,N & 83.6\,N\\
+Hand pushes a blocked door, body leans by 15\,cm & 110.2\,N & 111.0\,N\\
+Hand pulls, upright & 74.4\,N & 73.4\,N\\
+\end{tabbox}
+
+The two never differ by more than 2\%. So for this question we may trust the simulator. It was not like this from the beginning. Our first version of the robot could not fall at all, and the second one fell in slow motion. Both were faults of the simulation, and both looked quite convincing. \deeper{B4.G10} tells how we found them.
+
+\subsection{The centre of pressure warns early}
+
+How does a robot notice that it is close to the limit? A tilt sensor says something only when the wheels are already in the air. There is an earlier sign. The floor pushes up at all wheels. Together these forces act like one single force at one point, the \term{centre of pressure}. (On flat ground it is the same as the zero moment point of \deeper{B1.G11}.) Without a push it lies exactly under the centre of mass. When the hand pushes, it moves back: every 4\,N by about 1\,cm. When it reaches the back wheels, the front wheels lift (\figref{pressure}). The way that is left is the \term{reserve}.
+
+\fig[.76]{topic3_pressure.png}{The centre of pressure moves back while the hand pushes harder. At 77\,N the robot still stands with all wheels, but nearly nothing is left.}{pressure}
+
+A force sensor at each wheel or under each foot is enough to measure this point. The robot can then see the danger before anything has moved. The orange disc of our exercise is not measured. It is an estimate for slow motion: the program calculates it from the centre of mass and from the push that it commands. It leaves out the acceleration of the robot, and it does not know when the door touches the base. So the reserve can be wrong in both directions. In a quick moment it can be wrong by several centimetres (\deeper{B4.G10}).
+
+\subsection{The first half second is the dangerous one}
+
+\figref{reserve} shows the reserve during four runs. With the light door more than 11\,cm are left all the time. With 60\,N only 2\,cm are left after 0.35 seconds, and then the reserve recovers. With 90\,N it is gone after 0.25 seconds.
+
+Why is the beginning so critical? The hand must overcome the closer \emph{and} set the door in motion. The leaf weighs 30\,kg. At the handle it feels like 12.7\,kg, because the parts near the hinge hardly move. In our tries the largest push was 9 to 19\,N above the force of the closer. So the robot can help itself with a calm start. The other way round it also works: with a hand speed of 0.8 instead of 0.25\,m/s even the light door needs 105\,N, and 7 of 10 robots fell. (One of the others got through although its reserve was $-3$\,cm for a moment. The estimate is no exact border.) An arm that is held by a weak motor has a border of the same kind, its point of no return (\see{A6.5}).
+
+\fig[.64]{topic3_reserve.png}{The estimated reserve before the robot tips. The dashed curve belongs to a robot that gets ready for 0.8 seconds: it leans and rolls back a little while the hand only touches the bar. Then it pushes.}{reserve}
+
+\subsection{Lean into it}
+
+If you push a car, you lean forwards. Our robot can do the same. Its upper body slides forwards by 15\,cm. The hand stays at the bar, so only a part of the arm moves with the body, together 18.8 of the 40\,kg. The centre of mass moves by $0.15\cdot18.8/40=0.07$\,m. The distance $b$ grows from 21 to 28\,cm, and equation~\eqref{b4:tip} gives 111 instead of 84\,N (\figref{lean}). The motors have not become stronger. Only the weight stands in a better place. When the robot pulls, it leans backwards, and its limit grows from 73 to 101\,N.
+
+\fig[.66]{topic3_lean.png}{The same robot, upright and leaning. Leaning moves the weight against the push.}{lean}
+
+With this lean the robot goes through the very heavy door in 9 of 10 tries. Once it falls. Is this good enough? For a film it is, for a hospital it is not. One fall in ten doors is far too many. We will repair this in \see{B4.5}.
+
+\figref{maplean} shows 340 tries. Each field stands for five of them. The dashed line is the limit of the formula. The robot already fails 10 to 20\,N before the line, because the formula is made for a calm push, and a door in motion needs more. Every 5\,cm of leaning help with about 10\,N. Between the field where everything works and the field where nothing works there is a zone where the result depends on chance. A robot in this zone works “sometimes”, and a single good film from it proves very little.
+
+\fig[.66]{topic3_map_lean.png}{How far does the body lean, and how heavy may the door be? The number says how many of five tries went through. Red: the robot fell over. Striped: it turned away.}{maplean}
+
+\begin{example}[Prepare for a door of 70\,N]
+\textbf{How hard will the hand push?} The closer has 70\,N. For the moving door we add 17\,N, a value between the ones that we measured for 60\,N (16) and for 90\,N (19). Together 87\,N.\\
+\textbf{Is it enough to stand upright?} No. The limit is 84\,N.\\
+\textbf{How far must the robot lean?} We want to keep 10\% in reserve, so the limit should be $87/0.9=96.7$\,N. From equation~\eqref{b4:tip}, $b=96.7\cdot1.0/392.4=0.2464$\,m. Upright it is 0.2129\,m, so 3.35\,cm are missing. When the body slides by 1\,cm, the centre of mass moves by 0.465\,cm. So the body must slide by $3.35/0.465=7.2$\,cm.\\
+\textbf{Check} with \figref{maplean}: at 70\,N the upright robot got through in 1 of 5 tries, and with 5\,cm in 5 of 5. Our 7.2\,cm lie above that. But five tries are few, so test it with more.
+\end{example}
+
+\subsection{On a wet floor it slides before it tips}
+
+The wheels can only push as hard as they grip. The limit is at most grip times weight (\see{A5.5}). On a dry floor with a grip of 0.8 this is $0.8\cdot392=314$\,N, much more than the 84\,N for tipping. But somebody has just washed the floor, and the grip is only 0.15. Then the limit is 59\,N. At a door with 60\,N the robot does not fall. Its wheels slide, and it turns away from the door, in 10 of 10 tries. After 1.3 seconds the wheels had slid by about 32\,cm and the robot had turned by $60^\circ$; there we stopped the run. Why does it turn? The hand pushes 29\,cm beside the middle of the robot, so the floor has to stop the sliding \emph{and} the turning, and less grip is left against the push. In a test with a slowly growing push the wheels began to slide at 48\,N, not at 59. So grip times weight is an upper bound. Leaning does not help here, and we measured it: 10 of 10 leaning robots turned away, too. It moves the weight, but the weight stays the same, and so does the grip.
+
+So there are two limits, and the smaller one decides. When does the change come? Set both equal: $\mu\,m\,g=m\,g\,b/z$. The weight cancels out, and what is left is $\mu=b/z=0.21$. This is the simple model: a slow push through the middle of the robot. Below this grip it slides first, above it tips first. \figref{mapgrip} shows 400 tries. There the change comes later, between a grip of 0.3 and 0.4, because the hand pushes beside the middle and the floor must also stop the turning. So a little more grip than 0.21 still helps: at a closer of 60\,N none of five robots went through with a grip of 0.20, one with 0.25, and all five with 0.30. From 0.4 on the robots with the heavy doors fall, and more grip cannot change this. The border is not sharp. You see the same rule in kitchens and trucks: tall and narrow things tip, low and wide things slide.
+
+\fig[.66]{topic3_map_grip.png}{Slide or tip? Red fields: the robot fell over. Striped fields: the wheels slid first, and then the robot turned away or got stuck. The dashed line is the limit for tipping.}{mapgrip}
+
+Which failure would you prefer? Sliding is usually less dangerous. Some engineers choose the tyres so that a robot slides before it tips. The price is that it cannot open heavy doors.
+
+\subsection{A load in the hand counts too}
+
+A robot that holds a box in front of itself does not push, and still it can tip. Robot and box have one common centre of mass, and it moves forwards with every kilogram (\figref{load}). The stretched arm alone moves it 2.2\,cm in front of the middle. With 10\,kg at a distance of 80\,cm it is at $(40\cdot0.022+10\cdot0.80)/50=0.178$\,m, and only 2.2\,cm are left to the front wheels. Without the box the robot may brake with up to 4\,m/s² before its back wheels lift, with the box only with 0.4\,m/s². One short stop is enough to tip it. So the sentence “the robot carries 10\,kg” is incomplete. Ask: at which distance from its body? Hold a heavy bag close to you and then with a stretched arm, and you know why.
+
+\fig[.60]{topic3_load.png}{What a robot can carry depends on where it holds it.}{load}
+
+% ------------------------------------------------------------------
+\topic{B4.4}{When does it need a step?}
+
+Now the robot has legs. Everything from the last section stays true, because Newton does not ask what a robot stands on. Only the ground under it has changed.
+
+\subsection{Two feet are a small piece of ground}
+
+Between the axles of our robot there are 40\,cm. A humanoid with its feet side by side has only the length of one foot (\figref{feet}). As an example we take the G1, a robot 1.32\,m tall of the company Unitree. Its simulation model is public [\citeref{menagerie}]. In this model the contact points of a foot are 17\,cm apart, the robot weighs 33.3\,kg, and in its standing posture the centre of mass is 5.3\,cm in front of the back edge of the feet. Equation~\eqref{b4:tip} gives $33.3\cdot9.81\cdot0.053/1.0=17$\,N. Upright and with stiff legs, a push of 17\,N at a height of 1\,m tips it over backwards. This is less than the 22\,N that an accessible door may need.
+
+\fig[.66]{topic4_feet.png}{The ground between the wheels or feet, drawn to scale. A person has about 25\,cm.}{feet}
+
+This is a calculation for one posture and not a test of the real robot. The real one leans, bends its knees and steps, and so it can push much harder. You can calculate how much a step helps. With one foot 40\,cm further back the support area is a long slanted shape, and straight behind the centre of mass it reaches 30\,cm back. The same formula then gives 97\,N. (If the robot also moves its weight sideways over the line of the back foot, it is 148\,N.) This is why you step before you push.
+
+\subsection{People lean before they pull}
+
+A person of 60\,kg pulls a door with 60\,N, one metre above the floor. Again two products must be equal: $60\,\text{N}\cdot1.0\,\text{m}=589\,\text{N}\cdot x$, so $x=10$\,cm. The person puts the weight 10\,cm behind the middle of the foot (\figref{leanback}, left). Now the door holds the person, and the person pulls the door. The heel is only 12.5\,cm behind the middle, so not much is left. The order matters. The body has to get ready \emph{before} the hand pulls, because moving the body takes longer than pulling. In our exercise the program waits 0.8 seconds for the lean before the hand begins.
+
+\figtwo{topic4_lean_back.png}{topic4_free.png}{Left: a person pulls with 60\,N and leans back by 10\,cm. Right: the door suddenly comes free, and only the weight is left.}{leanback}
+
+\subsection{Then the door comes free}
+
+Some doors stick. You pull harder and harder, and suddenly the door opens easily. The pull of the door is gone, but your weight is still 10\,cm behind the middle of your foot. You begin to fall backwards. The same happens when a hand slips off the handle, or when somebody opens the door from the other side. The lean that helped a moment ago is now the danger.
+
+How much time is there? The \emph{capture point} of \see{B1.3} says where a falling body should put its foot to stop the fall. It is $x+v\sqrt{h/g}$, with the position $x$ and the speed $v$ of the centre of mass and its height $h$. \figref{late} shows where it runs after the door has come free. It starts at 10\,cm. If the feet go on pressing as before, it passes the heel after 0.06 seconds. From then on, pressing with the feet alone cannot save the person. A step can, or a hand. The 0.06 seconds belong to this example. Somebody who pressed the heels down at once would have longer, and somebody who pulled harder would have less.
+
+\fig[.62]{topic4_late.png}{The capture point after the door has come free, for a centre of mass 90\,cm above the floor and a centre of pressure that stays in the middle of the foot. Own calculation.}{late}
+
+In experiments with standing people whose floor was moved suddenly, the first muscles answered after 0.07 to 0.11 seconds [\citeref{horak1986}]. A door is another situation, so take this only as a rough size. In our example the reaction comes too late to keep the feet where they are. What saves you was done before: one foot stood behind, the knees were bent, and a hand was near the frame. A robot measures faster, but its leg also needs some tenths of a second to move. So it has to prepare, like you.
+
+\subsection{Three ways to save the balance}
+
+\begin{enumerate}
+\item \textbf{Ankles.} For a small push. The feet press harder on the toes or on the heels. The centre of pressure moves inside the foot.
+\item \textbf{Hips and arms.} For a larger push. The body bends quickly, and the arms swing. This uses the turning of the body (\deeper{B4.G3}).
+\item \textbf{A step.} For a strong push. The foot goes to the capture point and makes a new piece of ground.
+\end{enumerate}
+The first two were described for people in the same experiments [\citeref{horak1986}], and all three later for humanoid robots [\citeref{stephens2007}]. People mix them. Stand on one leg beside a wall and look at your foot, and you see the small work of the ankle (\figref{threeways}).
+
+\fig[.62]{topic4_three_ways.png}{The stronger the push, the more the body must help.}{threeways}
+
+\subsection{A hand on the frame is a third foot}
+
+You climb stairs with a hand on the rail. Every touch with something solid gives support, and it gives more when it is high above the floor. A hand that presses against the door frame with only 20\,N at a height of 1.2\,m gives a torque of 24\,N\,m. This holds a person of 60\,kg who leans 4\,cm too far, because $589\,\text{N}\cdot0.04\,\text{m}$ is also about 24\,N\,m (\figref{thirdfoot}).
+
+\fig[.62]{topic4_third_foot.png}{A light touch high above the floor replaces several centimetres of foot.}{thirdfoot}
+
+Robots seldom do this. In June 2015 a large robot competition, the DARPA Robotics Challenge, had its finals. One of the tasks was to open a door and go through. Several teams reported later what had happened. Most humanoids fell, no robot on two legs that fell got up again, and no robot used a wall, a railing or a door frame as support [\citeref{atkeson2015}]. A person would have used all of them. For the robot this is hard work: it must plan a touch that the task does not ask for, know that the wall is strong enough, and calculate the forces of three or four contacts together. \deeper{B4.G4} does it for one hand.
+
+\subsection{A plan for feet and hands}
+
+Five steps are enough for a push door (\figref{footsteps}). But each of them has conditions. The foot must not stand where the door or the frame is. While one foot is in the air, the hand must not push hard, because one foot is even less ground than two. And the hand can let go only when something else holds the door, for example the shoulder. So two questions belong together: who holds the door, and where is the next foot? The robot plans steps and touches together, a few seconds ahead, and changes the plan when the door is heavier than expected. How a program finds such a plan is in \deeper{B4.G7}. How a robot looks ahead with a model of itself is the topic of lecture C7.
+
+\fig[.64]{topic4_footsteps.png}{Five steps through a push door, seen from above. The hand opens the door during steps 1 to 3. Then the body holds it.}{footsteps}
+
+% ------------------------------------------------------------------
+\topic{B4.5}{What if it cannot do everything at once?}
+
+The door needs 90\,N, and the balance of the upright robot allows 84. Both cannot be fulfilled. A person in this situation decides in a moment, without words. For a robot somebody has to write the decision down.
+
+\subsection{Limits and wishes}
+
+\tabref{seven} lists what we want from the robot in one and the same moment. There are two kinds of lines. A \term{limit} comes from physics or from safety. It must never be broken. A \term{wish} is fulfilled as well as possible, and sometimes a little less.
+
+\begin{tabbox}{Seven things that matter in the same moment.}{seven}{P{66mm}P{16mm}L}
+\hd{What we want} & \hd{Kind} & \hd{If it is broken}\\\midrule
+The robot must not tip over & \ca{limit} & It falls\\
+Wheels or feet must not slide & \ca{limit} & It turns away or falls\\
+No motor gives more than it can & \ca{limit} & Impossible, or the motor gets too hot\\
+The hand stays at the bar and follows the circle & \ct{wish} & The door stops, or the hand slips off\\
+The arm stays comfortable & \ct{wish} & Less freedom for the next second\\
+Little energy & \ct{wish} & The battery is empty earlier\\
+Be quick & \ct{wish} & The person behind has to wait\\
+\end{tabbox}
+
+\subsection{The compromise in the middle falls over}
+
+Suppose the door wants a push of 110\,N, and the balance would prefer 60. A friendly idea is to meet in the middle, at 85\,N. This is the worst choice of all (\figref{compromise}). The door stays shut, because it needs more. And the robot tips over, because its limit is 84\,N.
+
+\fig[.62]{topic5_compromise.png}{Two wishes and their average. The average lies on the wrong side of the limit.}{compromise}
+
+In real programs such an average often hides behind numbers called \emph{weights}: “balance counts 1, door counts 1”. The computer then makes the sum of both squared errors as small as possible, and the result is exactly the middle. With weights of 3 to 1 for the balance it is 72.5\,N. This is safe here, but only by luck. At another door the same weights make the robot fall again. Averages work for wishes. They do not work for limits.
+
+\begin{ailink}
+A weighted sum of errors is a loss function with several terms, as in training a network. A limit is a constraint. In training one often puts a constraint into the loss as a penalty term. The network then breaks it whenever this pays. For the balance of a robot this is the compromise that falls over. \deeper{B4.G8} comes back to this.
+\end{ailink}
+
+\subsection{Limits first, then the wishes in their order}
+
+There is a better way, and it works like a row of sieves.
+\begin{enumerate}
+\item The \ca{limits} cut away everything that is impossible or dangerous. Of all pushes from 0 to 150\,N the balance leaves 0 to 75\,N, if we keep 10\% in reserve.
+\item The \ct{first wish} takes the best of what is left. The door wants 90\,N, so it takes 75.
+\item The \cs{second wish} uses only the freedom that the first one does not need. The arm wants to stay comfortable. The push is fixed now, but the robot can still choose between wheels and arm.
+\item The last wish, for example little energy, decides between answers that are otherwise equally good.
+\end{enumerate}
+A later step may never spoil the result of an earlier one. If the first wish needs all motors, nothing is left for the second. This is intended. So the order is a decision about what matters most. One can also come close to it with very different weights; \deeper{B4.G6} compares both ways.
+
+\tabref{orders} shows two orders at the same very heavy door. “Balance first” means that the hand never pushes harder than 90\% of the tipping limit, here with the correct limit for each posture.
+
+\begin{tabbox}{A closer with 90\,N, 10 tries for each line. “Leans” means that the upper body slides forwards by 15\,cm before the hand pushes.}{orders}{P{48mm}LP{24mm}}
+\hd{Order} & \hd{Result} & \hd{Largest push, average}\\\midrule
+Door first, upright & 10 fell over after 0.7\,s & 99\,N\\
+Balance first, upright & 10 stay upright in front of a closed door & 75\,N\\
+Door first, leans & 9 went through, 1 fell over & 109\,N\\
+Balance first, leans & 10 went through & 102\,N\\
+\end{tabbox}
+
+In the second line the robot stays upright and is not successful. For most jobs this is the better failure, because the robot can still ask for help. In the third line the push is not limited: when chance makes the door a little heavier, the robot follows it and falls. In the last line the body moves the limit, and the hand respects it. This is the best answer in the table, and you need both halves of it. Ten of ten is still no guarantee, and a real robot has more limits than its balance: people, the floor, and a door that suddenly comes free.
+
+\subsection{One round of the calculation}
+
+How does a computer do this? Let it choose two numbers, the push $\ca F$ and the lean $\ct s$. The push may be at most 90\% of the tipping limit, and leaning raises this limit. Leaning has a small price, so that the robot does not lean without a reason. Then the computer looks for the best pair (\tabref{round}).
+
+\begin{tabbox}{Three doors, and what the computer chooses. The formula is in \see{B4.G5}.}{round}{P{24mm}P{42mm}L}
+\hd{The door needs} & \hd{Choice} & \hd{In words}\\\midrule
+60\,N & push 60\,N, lean 0\,cm & Easy. It stays upright\\
+100\,N & push 96.5\,N, lean 13\,cm & It leans, and almost reaches 100\,N\\
+120\,N & push 99.8\,N, lean 15\,cm & All limits are reached. 20\,N are missing\\
+\end{tabbox}
+
+The last line is useful, too. The computer has found out that this door is too heavy for this robot. It should say so, instead of pushing on.
+
+A humanoid does the same with more numbers. For a robot with 29 motors and two feet on the ground there are 59 unknowns: 35 accelerations and 24 numbers for the forces at the feet. A calculation of this kind, in which squares of errors become as small as possible inside limits, is called a \term{quadratic program} (QP). For the humanoid Atlas of a university team, solving it took about 0.2 milliseconds in 2016, and the controller made about 800 rounds per second [\citeref{kuindersma2016}]. In every round the robot measures, writes down which limits hold at this moment, solves, and sends one number to every motor. \deeper{B4.G5} shows the full problem.
+
+\subsection{A limit with the wrong number}
+
+In the exercise there is a function that calculates the largest allowed push. It receives the distance $b$ from the centre of mass to the back wheels. For the leaning robot this is 0.28\,m.
+
+\Needspace{9\baselineskip}
+\begin{lstlisting}[language=Python]
+WEIGHT = 40 * 9.81      # N
+HEIGHT = 1.0            # m
+
+def allowed_push(centre):
+    centre = 0.20       # m, from the middle to the wheels
+    return WEIGHT * centre / HEIGHT
+
+most = 0.9 * allowed_push(robot.centre)
+\end{lstlisting}
+
+The robot leans, and still it stops at 71\,N and stands in front of the closed door. Calculate on paper which push should be allowed, and then find the line that spoils it. You will repair it in experiment 7. The line works as if the centre of mass were always exactly in the middle of the robot. The program does not crash, and it gives no message. The robot stays upright; it only does not do its job. Such mistakes are found when somebody compares a result with a calculation on paper.
+
+The opposite mistake is worse. If the robot carries a box at its front and the program does not know it, the true limit for pulling is smaller than the calculated one, and the robot falls. A limit is only as good as the numbers in it. It must be calculated for the body \emph{as it stands now}, with everything that it carries.
+
+\subsection{When a limit is reached, the robot has to say so}
+
+A robot that silently does less than it was asked to do is hard to work with. People think that it is broken, and they come close to look. So a robot at its limit needs a list of answers:
+\begin{itemize}
+\item \textbf{Move the limit.} Lean, take a step, slow down.
+\item \textbf{Try another way.} Hold the bar lower, use the second hand, push with the body.
+\item \textbf{Stop safely.} Let the door close slowly and do not jump back from it. The closer hits whoever stands behind a half open door, and somebody may be coming through.
+\item \textbf{Tell somebody.} “This door needs more than 100\,N. I cannot open it.” The number helps the person who repairs the closer.
+\item \textbf{Remember it.} Mark the door on the map and choose another way next time.
+\end{itemize}
+Reaching a limit is normal. Hiding it is dangerous.
+
+\begin{tryit}[Put the wishes in order]
+What are the limits, which wish comes first, and which one second? \textbf{A}~The robot carries a full cup of tea through a door with a closer. \textbf{B}~A child runs towards the door from the other side while the robot opens it. \textbf{C}~The battery is almost empty, and the charging station is behind the door. \textbf{D}~There is a fire alarm. The robot stands in the doorway, and people want to leave.
+
+Our answers: \textbf{A}~Limit: not falling. First the cup stays level, then the door opens, slowly. If the tea is hot, the cup is a limit, too. \textbf{B}~Limits: not hitting the child, not falling. First hold the door still, then speak and wait. Letting go is no solution, because the closer would push the door against the child. \textbf{C}~Limits: not falling, strength of the motors. First the door, then little energy. Many people put energy first, but without the door the robot never reaches the station. \textbf{D}~Limits: not touching people, not falling. First free the doorway. Then hold the door open, if it is not a fire door. Yours may be different. The order of the wishes is written by people, and it should be discussed before the robot drives.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{B4.6}{Does it need a human shape?}
+
+Doors, stairs and handles were made for people. Does a robot for doors have to look like a person? Take a vote in your class before you read on. The facts about products in this section are from December 2026 and get old quickly.
+
+\subsection{What is inside a humanoid}
+
+A \term{humanoid} is a robot with a body like a person: two legs, two arms and an upper body. The G1 is our example because its model is public, and this is no recommendation (\figref{g1}). The model has 29 motors: 12 in the legs, 14 in the arms and 3 in the waist. For the basic version, which has fewer motors than this model, the maker states a height of 1.32\,m, a weight of about 35\,kg, a load of about 2\,kg for one arm, and about two hours with one battery [\citeref{g1_page}].
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=66mm]{topic6_g1.jpg}\hspace{14mm}\includegraphics[height=66mm]{topic6_air.jpg}
+\caption{The humanoid G1, drawn from its published model. Left: standing. Right: in the air. Both postures were calculated for this book.}\label{f:B4:g1}\end{figure}
+
+\subsection{Six numbers have no motor}
+
+Where is the robot in the room? This takes three numbers. How is it turned? Three more. No motor sits on these six numbers. An industrial arm is bolted to the floor, so there these numbers never change. A humanoid is not bolted to anything. If it jumps, all 29 motors together cannot change the way of its centre of mass. Only the next touch with the floor can. This is the deep reason why legs are harder than arms: every push of the hand has to go through the feet. \deeper{B4.G1} shows the same thing in the equations.
+
+Sit on a chair with wheels and lift your feet. Can you travel through the room without touching anything? You can turn a little by swinging your arms. If the wheels rolled without any friction, you could not travel. (On a real floor a few quick jerks help. Then the friction of the wheels gives you a push from outside.) Our robot on wheels has the same six numbers. As long as all wheels stand on the floor, we may forget them. When it tips, they come back.
+
+\subsection{Three layers think about one door}
+
+In many humanoids the work is divided by time.
+\begin{itemize}
+\item \ct{\textbf{Plan.}} Which foot goes where, and when does the hand let go? This layer looks at the next seconds. It works about 1 to 50 times per second.
+\item \cs{\textbf{Whole body.}} Which forces and motions now, inside all limits? This is the calculation of \see{B4.5}. It works about 200 to 1,000 times per second.
+\item \ca{\textbf{Joint.}} Give exactly this torque. One small controller for each motor, more than 1,000 times per second.
+\end{itemize}
+The numbers are typical sizes and not the values of one product. Some new robots \emph{learn} one, two or all three of these layers from examples and from simulation. The company Figure, for example, reports three networks that work at different speeds for its robot: a slow one that understands the scene, one with 200 rounds per second for the body, and one with 1,000 for balance and contact [\citeref{figure2026}]. The questions of the three layers stay the same.
+
+\subsection{What was measured at real doors}
+
+Films of robots at doors are easy to find. Studies with numbers are rarer. \tabref{studies} shows three that we read in December 2026, each written by the people who built the system.
+
+\begin{tabbox}{Robots at real doors, and our simulated one. The sources are \citeref{zhang2024doors}, \citeref{xue2025} and \citeref{calvert2026}.}{studies}{P{29mm}P{31mm}P{31mm}L}
+\hd{Study} & \hd{Robot} & \hd{Successful tries} & \hd{What counted, and what to ask}\\\midrule
+Zhang and others, 2025 & Four legs and an arm & Pull 20 of 20, push 18 of 20 & Opened and passed. It opened the door in all 40 tries and got stuck twice in the doorway. The place of the handle was given from outside\\
+Xue and others, 2025 & Humanoid G1, own camera and body sensors & 83\% & Opened and passed. The number of tries is not stated. People with a remote control reached 80\% (experts) and 60\% (beginners)\\
+Calvert, 2026 & Humanoid Alex & Pull 12 of 12, push 11 of 11 & Opened only, and few tries\\
+Our exercise & Wheels and an arm, simulated & Push 10 of 10, pull 10 of 10 & Push: passed. Pull: opened to $70^\circ$. One door, closer 30\,N, place of the handle known\\
+\end{tabbox}
+
+Robots can open doors today. In the third study another humanoid, Nadia, goes through a push door with a spring in 14 seconds without stopping. But none of these studies shows a robot that manages every door it meets.
+
+And what do so few tries prove? Twenty successes out of twenty sound perfect. But a robot that works in nine of ten cases has a chance of $0.9^{20}=12\%$ to do this by luck. \figref{studies} shows for each result the range of true success rates that fit it, a \term{95\% interval}. For 12 of 12 it goes from 74 to 100\%. All ranges are wide, and the tasks were different as well, so the picture gives no ranking. We used the exact two-sided interval of Clopper and Pearson. \see{B2.G25} explains such ranges with another formula, so its numbers differ a little. In a building the rates multiply. Five doors in a row with 95\% each give $0.95^5=77\%$, if the doors do not depend on each other. A nearly empty battery can spoil all five.
+
+\fig[.64]{topic6_studies.png}{What so few tries prove: the share of successes and its 95\% interval.}{studies}
+
+\begin{careful}[Five questions to a film of a robot]
+\textbf{How often?} One good take, or twenty tries in a row? \textbf{Who decides?} The robot, or a person with a remote control? \textbf{Which door?} Push or pull, with a closer, with a handle that must be turned? \textbf{What was prepared?} Tags at the handle, cameras in the room, a map? \textbf{Who says it?} The maker, a university, or an independent tester? If the film gives no answer, the right word is “unknown”.
+\end{careful}
+
+\subsection{What the makers say}
+
+The following sentences are statements of companies about their own products, in alphabetical order. We have tested none of them. Agility Robotics says that its robot Digit had moved more than 100,000 boxes in one warehouse by November 2025 [\citeref{agility2025}]. Boston Dynamics says that Atlas is 1.9\,m tall, weighs 90\,kg, lifts 30\,kg “sustained”, and works for four hours with one battery, or two hours with heavy lifting [\citeref{atlas_spec}]. Figure showed in January 2026 four minutes of work at a dishwasher, with walking in between, done by a learned program called Helix~02 [\citeref{figure2026}]. The numbers of the G1 stand above.
+
+For each sentence you can now ask a question. How often did a person have to help? At which distance from the body can it lift the 30\,kg? How many tries were made before the film? A statement starts the questions, and a test answers them.
+
+\subsection{Wheels, legs, or both?}
+
+\begin{tabbox}{Wheels and legs in front of a door.}{base}{P{36mm}P{48mm}L}
+\hd{} & \hd{Wheels} & \hd{Legs}\\\midrule
+Standing still & Usually stable without a motor & Two legs usually have to balance all the time\\
+Pushing a heavy door & Limited by the width of the base & Can put one foot further back\\
+Stairs and sills & A sill of a few centimetres can stop it & Can step over them\\
+Narrow places & A wide base is in the way & Can turn on the spot and go sideways\\
+When something fails & It usually stops & It may fall\\
+\end{tabbox}
+
+Robots with four legs stand between the two columns of \tabref{base}. They have more ground under them than two legs, and they can still step.
+
+The last line of the table is about safety. Many machines stop when you switch them off. A robot that walks on two legs usually falls, and 90 kilograms can hurt somebody. Such a robot needs power until it sits or lies. The number of legs or wheels alone does not decide. A robot on three wheels tips over when its centre of mass is outside the triangle of the wheels, and a robot on two legs can stand without power if its joints are locked and its weight is above its feet. So ask: does it stand in this posture, with this load, on this floor, when the motors are off? And switching off is not safe by itself even for a robot that stays upright: an arm without brakes sinks, a gripper may open, and on a ramp the robot rolls away. So ask for every machine: what still moves, what can fall, and what stays dangerous when the power is gone? An international standard for “dynamically stable” industrial mobile robots, on legs, on wheels or others, ISO 25785-1, was a committee draft in December 2026 [\citeref{isocd25785-1}]. A draft can still change. \see{E3.4} has more about standards.
+
+\subsection{Start with the building}
+
+Which body for which door? Begin with the answer that engineers forget: \textbf{change the door}. An automatic door that opens by radio needs no arm, and it also helps people with a wheelchair, a bed or a full tray. A base with wheels and no arm is then enough on flat floors with lifts. With wheels \emph{and} an arm a robot can open light doors and lever handles, if it is wide or heavy enough for the closer. Four legs and an arm bring stairs, sills and rough ground. Two legs and two arms make sense when one robot has to use many tools and places that were made for people, and when nothing can be changed. A human shape is one answer among several. The building and the job come first.
+
+Now you can answer the question of the beginning. Why is a door so hard for a robot, when a child can do it? The handle goes round, so arm and body have to move together. Every push pushes back, so the body has to lean or step before the hand pulls. When the door gives way, there is no time to think, so the body must be prepared. And if not everything is possible at once, somebody must know what matters most. A child has practised all of this for years.
+
+% ==================================================================
+\simulation{through the door}{B4_through_the_door}
+The robot of this chapter stands in front of its door. In the first second it takes the bar, and from this moment the time is counted. You choose who moves, how heavy the door is, how far the body leans, how wet the floor is, and what comes first: the door or the balance.
+
+\textbf{Guess first,} because the first run starts by itself. It is experiment~2: wheels and arm move together, and the closer pushes with 30\,N. The hand goes round with the handle. What do the wheels do: do they follow the circle, drive straight ahead, or drive to and fro? Does the robot get through? Write it down. Then open \code{worlds/through_the_door.wbt} in Webots, and press play if the simulation is paused. The control panel opens in your browser. Nothing is downloaded.
+
+Beside the robot lies a green ruler on the floor. It is as long as the distance between the wheels. The black and white disc on it is the centre of mass, the orange disc is the centre of pressure, estimated from the push. When the orange disc reaches the end of the ruler in slow motion, the first wheels lift.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=100mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=80mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: a run with a closer of 45\,N, while the door opens. The map shows the way of the robot, of its hand and of the edge of the door. Below it is the reserve, calculated from the push of the hand.}\label{f:B4:panel}\end{figure}
+
+The robot knows where the handle is, and it knows the circle. It loses the bar when it pulls or pushes along the door with more than 100\,N. The values stand at the top of \code{controllers/door/door.py}, and you can also change them there. Then put the old values back before the next experiment.
+
+\begin{tabbox}{Seven experiments. The same values are in the panel. Write down your answer before each run.}{exp}{P{40mm}P{52mm}L}
+\hd{Experiment} & \hd{In door.py} & \hd{Predict}\\\midrule
+1\enspace One moves alone & \codet{MOVE = "arm"}, then \codet{"wheels"} & How far does the door open?\\
+2\enspace Both together & nothing & What do the wheels do?\\
+3\enspace A pull door & \codet{DOOR = "pull"} & Will it drive backwards?\\
+4\enspace A heavy door & \codet{CLOSER = 60}, then \codet{90} & Is the robot heavy enough?\\
+5\enspace Lean into it & \codet{CLOSER = 90}, \codet{LEAN = 0.15} & Is this enough?\\
+6\enspace A wet floor & \codet{CLOSER = 60}, \codet{FRICTION = 0.15} & What happens first?\\
+7\enspace What comes first? & \codet{CLOSER = 90}, \codet{FIRST = "balance"}, first without and then with \codet{LEAN = 0.15} & Does the door open?\\
+\end{tabbox}
+
+Experiment 7 has a task. First compare the largest pushes of the two runs. Does this fit to what you know about leaning? Then look at the function \codet{allowed\_push}. Calculate on paper which push it should allow for the upright and for the leaning robot, repair it, save the file, and do \emph{both} runs again.
+
+\Needspace{14\baselineskip}
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a, 10 tries for each line. Start, closer and grip were a little different each time. The last two columns are the averages of the largest push and of the smallest reserve of each try, in brackets the smallest and the largest value. Push means the force that the program commands.}{res}{P{33mm}LP{31mm}P{28mm}}
+\hd{Experiment} & \hd{Result} & \hd{Largest push} & \hd{Smallest reserve}\\\midrule
+1\enspace Only the arm & 10 stuck at $16^\circ$ (15 to 20) & 80\,N (74 to 88) & 11.4\,cm\\
+\hphantom{1\enspace}Only the wheels & 10 lost the bar at $15^\circ$ (14 to 17) & 103\,N (103 to 104) & 8.8\,cm\\
+2\enspace Both & 10 through after 8.5\,s & 39\,N (35 to 42) & 11.6\,cm\\
+3\enspace Pull door & 10 open after 4.1\,s & 40\,N (37 to 43) & 8.5\,cm\\
+4\enspace Closer 60\,N & 10 through after 8.6\,s & 76\,N (66 to 81) & 2.1\,cm\\
+\hphantom{4\enspace}Closer 90\,N & 10 fell over after 0.7\,s & 99\,N (94 to 102) & none\\
+5\enspace 90\,N, leans & 9 through, 1 fell over & 109\,N (100 to 113) & 1.1\,cm\\
+6\enspace 60\,N, wet floor & 10 turned away after 1.3\,s, the wheels slid by 32\,cm & 73\,N (63 to 77) & 3.2\,cm\\
+7\enspace Balance first & 10 stuck, upright and leaning & 71\,N & 3.3 and 10.8\,cm\\
+\hphantom{7\enspace}After the repair, upright & 10 stuck & 75\,N & 2.1\,cm\\
+\hphantom{7\enspace}After the repair, leans & 10 through after 10.0\,s & 102\,N (100 to 104) & 2.9\,cm\\
+\end{tabbox}
+
+\textbf{What the simulation leaves out.} There are no fingers, no latch, no handle that must be turned, and no sill. The robot knows the place of the bar without an error and without delay. The motors do not get hot. The closer pushes with the same force at every angle above $1^\circ$, and most real ones do not. The base, the wheels and the door can touch each other and the wall. The upper body and the arm touch nothing: they have no collision shape. The wall on the side of the handle is drawn only 30\,cm high, so that you can see the robot, and the elbow swings through the place where a real wall would be. At a real frame the robot would need another motion. So take from this exercise the two limits and the order of the effects. Do not take “a robot needs 8.5 seconds for a door”, and do not take “ten of ten, so it is safe”. At a real door somebody first has to look at people, fingers, trapping and a door that suddenly comes free (\see{E3.1}).
+
+\begin{takehome}
+\home{B4.1}{The handle goes round. Arm alone and wheels alone fail, together they succeed.}
+\home{B4.2}{One rule is enough for the wheels: keep the arm comfortable. The hand can stay while the base moves.}
+\home{B4.3}{Whoever pushes is pushed back. Compare push times height with weight times distance, and then with the grip.}
+\home{B4.4}{Small feet need preparation: lean first, and keep a step or a hand ready.}
+\home{B4.5}{Limits first, then the wishes in their order. At a limit the robot has to say so.}
+\home{B4.6}{Start with the building and the job. Ask how often it was tried.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The handle of a door is 70\,cm from the hinge. How far does it travel until the door is open by $90^\circ$?}{A quarter of a circle: $0.70\cdot1.57=1.10$\,m.}
+\question{The hand is 57\,cm in front of the shoulder. What do the wheels do with the rule of \see{B4.2}?}{$4\cdot(0.57-0.60)=-0.12$\,m/s. They roll slowly backwards.}
+\question{A robot has four motors, and its task has two numbers. What can it do that a robot with two motors cannot?}{It can move its body without moving the hand. So it can choose the posture that is best for the balance, for the reach or for the energy.}
+\question{Why does the robot drive backwards at a pull door, although no line of its program says so?}{The door brings the hand closer than 60\,cm to the shoulder. The rule reacts to this distance and gives a negative speed.}
+\question{A robot of 60\,kg has its centre of mass 25\,cm in front of its back wheels. Its hand pushes 1.1\,m above the floor. The grip of the floor is 0.2. What happens first, and at which push? Take $g=10$\,m/s².}{It tips at $600\cdot0.25/1.1=136$\,N. It slides at $0.2\cdot600=120$\,N. The smaller limit decides, so it slides at 120\,N.}
+\question{The same robot leans, and its centre of mass moves 10\,cm forwards. How hard can it push now?}{Tipping: $600\cdot0.35/1.1=191$\,N. But the floor has not changed, so it still slides at 120\,N. Leaning does not help here.}
+\question{The balance wants a push of 60\,N, the door wants 110, and the tipping limit is 84. Why is the average a bad answer?}{The average is 85\,N. The door stays shut, and the robot falls over. The balance is a limit, and limits must not be averaged with wishes.}
+\question{In experiment 7 the leaning robot stops at 71\,N. Which line of \codet{allowed\_push} spoils it, and which push is allowed after the repair?}{The line \codet{centre = 0.20}. The function already receives the right distance, and this line replaces it by 20\,cm, as if the centre of mass were always in the middle. Delete it. With $b=0.283$\,m the allowed push becomes $0.9\cdot392\cdot0.283/1.0=100$\,N, and the closer needs 90. The upright robot has $b=0.213$\,m and may push with 75\,N, so it still does not open this door.}
+\question{You pull a door that sticks, with 40\,N at a height of 1\,m. You weigh 60\,kg. How far behind the middle of your foot is your weight, and what helps when the door comes free?}{$40\cdot1.0/589=0.068$\,m, about 7\,cm. One foot further back, bent knees, or a hand near the frame help. How much time is there? With the assumptions of \figref{late} the capture point leaves the foot after 0.18 seconds, not after 0.06 as with 60\,N. The first muscles can answer earlier than this. But a first answer is not yet a saved balance, so these numbers alone do not tell how it ends. Being prepared helps in both cases.}
+\question{A company film shows a robot that opens a door once. What do you know, and what do you not know?}{It worked at least once. Unknown: how often it failed, who controlled it, what was prepared, and whether it manages another door.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{B4.G1}{A body that is bolted to nothing}
+This section shows where the sentence “six numbers have no motor” stands in the equations, and what a robot can command with one foot, two feet or a hand on the frame.
+
+\subsection{The floating base}
+Choose one body of the robot, usually the pelvis. Its place $\mathbf p$ and its orientation $R$ belong to the state, together with the $n$ joint angles:
+\begin{equation}
+\mathbf q=\bigl(\,\underbrace{\ca{\mathbf p,\;R}}_{\text{6, no motor}}\,,\;\underbrace{\cs{q_1,\dots,q_n}}_{\text{one motor each}}\bigr),\qquad
+\mathbf u=\bigl(\ca{\mathbf v_0,\boldsymbol\omega_0},\,\cs{\dot q_1,\dots,\dot q_n}\bigr)\in\mathbb R^{6+n} .
+\label{b4:state}
+\end{equation}
+A rotation has three degrees of freedom, but it is not a vector of three numbers (\see{A2.G2}). So the velocity is written as $\mathbf u$ and not as $\dot{\mathbf q}$. The model of the G1 has $n=29$, which gives 35 velocities and only 29 motors.
+
+A robot on wheels has the same six coordinates. As long as all wheels touch a flat floor, height, roll and pitch are fixed by the floor, and the other three follow from the wheels (\see{B1.G1}). When the front wheels lift, pitch and height are free again. No motor acts on them directly, and this is why our robot cannot “hold itself”.
+
+\subsection{Six rows without a motor}
+The equation of motion looks like the one of an arm, with two differences: there are contact forces $\ct{\mathbf f_c}$, and the first six motor torques are zero.
+\begin{equation}
+M(\mathbf q)\,\dot{\mathbf u}+\mathbf h(\mathbf q,\mathbf u)=
+\begin{bmatrix}\ca{\mathbf 0}\\ \cs{\boldsymbol\tau}\end{bmatrix}+\sum_c J_c^{\Tr}\,\ct{\mathbf f_c} .
+\label{b4:float}
+\end{equation}
+$M$ is the mass matrix, $\mathbf h$ contains gravity and the terms of speed, and $J_c$ is the Jacobian of the contact point $c$. The force $\mathbf f_c$ acts \emph{on} the robot; the force $F$ of the hand on its surroundings in \see{B2.G12} has the opposite sign. The upper six rows can be written for the centre of mass $\mathbf c$ and the angular momentum $\mathbf k$ about it. They are the equations of Newton and Euler for the whole robot:
+\begin{equation}
+m\,(\ddot{\mathbf c}-\mathbf g)=\sum_c\ct{\mathbf f_c},\qquad
+\dot{\mathbf k}=\sum_c(\mathbf p_c-\mathbf c)\times\ct{\mathbf f_c} .
+\label{b4:six}
+\end{equation}
+Here $\mathbf p_c$ is the place of a contact. A flat foot can also carry torques. We describe it by the forces at its four corners, so every $\mathbf f_c$ is a pure force and the sums are complete. No motor torque appears. Motors work on these rows only by changing what the contacts give back. So whole-body control begins with the question which contact forces are possible, and the motor torques follow from the lower rows. A derivation is in the handbook chapter of Wieber, Tedrake and Kuindersma [\citeref{wieber2016}].
+
+\subsection{How much can be commanded?}
+\begin{tabbox}{Numbers in the contact forces, and what they are good for.}{contacts}{P{38mm}P{20mm}L}
+\hd{Contacts} & \hd{Numbers} & \hd{What the robot can do with its six rows}\\\midrule
+None, in the air & 0 & Nothing. The centre of mass flies on a parabola\\
+One point foot & 3 & Push itself in three directions, but the body turns too\\
+One flat foot (one force and one torque) & 6 & All six, with small torques\\
+Two flat feet & 12 & All six, and six more numbers to press the feet safely on the ground\\
+Two feet and a hand & 15 & The same with a much larger support\\
+\end{tabbox}
+
+A robot that cannot command all its accelerations at a moment is called \term{underactuated}. In the air a humanoid is always underactuated. With two flat feet it has twelve numbers for six equations. The six extra ones are internal forces: the feet press against each other, and the body does not move. \tabref{contacts} counts only numbers. Whether a force is possible also depends on the grip and on the size of the foot, which is the topic of \see{B4.G4}.
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G2}{One matrix for wheels and arm}
+You get the matrix behind the three arrows of \see{B4.2}, the formula for the cheapest mixture, and the motion that the hand does not feel.
+
+\subsection{Wheels are a joint like any other}
+Let $\ell=0.45$\,m be the length of both links, $q_1$ the angle of the shoulder and $q_2$ the angle of the elbow. The robot looks along $x$, and its wheels move the whole arm along $x$ with the speed $v$. With $a=q_1$ and $c=q_1+q_2$, the directions of the two links in the room, the velocity of the hand is
+\begin{equation}
+\cs{\mathbf v_{\text{hand}}}=\begin{bmatrix}\dot x\\ \dot y\end{bmatrix}=
+\underbrace{\begin{bmatrix}1&-\ell\sin a-\ell\sin c&-\ell\sin c\\0&\ell\cos a+\ell\cos c&\ell\cos c\end{bmatrix}}_{J}
+\begin{bmatrix}\ca{v}\\ \ct{\dot q_1}\\ \cs{\dot q_2}\end{bmatrix} .
+\label{b4:jac}
+\end{equation}
+At the start of the exercise the hand is 0.60\,m in front of the shoulder and 0.29\,m to its right. This belongs to $q_1=-68^\circ$ and $q_2=84^\circ$, and
+\[
+J=\begin{bmatrix}1&0.290&-0.127\\0&0.600&0.432\end{bmatrix} .
+\]
+Read it by columns: each column is one arrow of \figref{directions}. (The body slide is held fixed here.) There are three columns and two rows, so there is one direction in which the motors move and the hand does not. Read it by rows, too: the zero in the second row says that the wheels cannot help to the side. If the arm is stretched and points sideways, it can move its hand only along $x$. The wheels do the same, and nothing moves the hand to the side. If the stretched arm points straight ahead, the wheels replace the direction that it has lost.
+
+The leaning body has the same column as the wheels, $(1,0)$. The hand cannot tell the two apart. The balance can: leaning moves the centre of mass over the wheels, and driving does not.
+
+\subsection{Prices}
+Give every motor a price and collect the prices in a diagonal matrix $W$. The cheapest motion that moves the hand with $\cs{\mathbf v}$ minimises $\dot{\mathbf q}^{\Tr}W\dot{\mathbf q}$ under the condition $J\dot{\mathbf q}=\cs{\mathbf v}$. The method of Lagrange gives the weighted pseudo-inverse:
+\begin{equation}
+\dot{\mathbf q}=W^{-1}J^{\Tr}\bigl(JW^{-1}J^{\Tr}\bigr)^{-1}\cs{\mathbf v} .
+\label{b4:pinv}
+\end{equation}
+
+\begin{tabbox}{The hand moves with 0.25\,m/s straight ahead in every line.}{prices}{LP{26mm}P{26mm}P{26mm}}
+\hd{Prices for wheels, shoulder, elbow} & \hd{Wheels} & \hd{Shoulder} & \hd{Elbow}\\\midrule
+1, 1, 1 & 0.233\,m/s & $2^\circ$ per s & $-3^\circ$ per s\\
+25, 1, 1 & 0.087\,m/s & $20^\circ$ per s & $-28^\circ$ per s\\
+Wheels blocked & 0 & $31^\circ$ per s & $-43^\circ$ per s\\
+\end{tabbox}
+
+Do not think that equal prices are “neutral”. The sum adds squares of metres per second to squares of radians per second. With the wheels measured in centimetres per second the answer would be another one. So $W$ is always a choice. Good choices are the mass matrix, which gives the smallest kinetic energy, the largest allowed speeds of the motors, or prices that grow near a joint limit. If the arm is almost stretched to the side, the matrix in the brackets is almost singular as well, and damping is needed (\see{A2.G10}).
+
+\subsection{Motion that the hand does not feel}
+Every wish $\ct{\mathbf z}$ for the body can be sent through a filter that removes the part that would move the hand:
+\begin{equation}
+\dot{\mathbf q}=J^{+}\cs{\mathbf v}+\bigl(I-J^{+}J\bigr)\,\ct{\mathbf z} .
+\label{b4:null}
+\end{equation}
+With $\cs{\mathbf v}=\mathbf 0$ and a wish to roll back, our robot moves its wheels with $-0.10$\,m/s, the shoulder with $+12^\circ$ and the elbow with $-17^\circ$ per second, and the hand stands still (\figref{null}). The rule of \see{B4.2} is a relative of it, with the wish $\ct{\mathbf z}=(4(\cs{d_{\text{hand}}}-0.60\,\text{m}),0,0)$. The filter would give the wheels only a part of this wish. In the exercise they get all of it, and the arm supplies what the hand is missing. Second tasks in the null space go back to Nakamura and others [\citeref{nakamura1987}], and the platform that keeps its arm in a preferred posture to Yamamoto and Yun [\citeref{yamamoto1994}].
+
+\fig[.62]{G2_null.png}{From above: the base rolls back, the elbow opens, and the hand stays at the bar.}{null}
+
+Two limits. The filter is correct for the velocities of one moment, so over a longer time the hand drifts, and its position error must be fed back in $\cs{\mathbf v}$. And a wheel that slips is not in $J$: the hand then moves, although the calculation says that it stands still. For robots that command torques the filter has to be weighted with the mass matrix (\see{B2.G18}).
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G3}{The momentum of the whole body}
+A robot with 35 velocities can be planned with six equations. This section says which six, and shows how swinging arms turn a body in the air.
+
+\subsection{Six numbers that no motor changes directly}
+Collect the linear momentum $m\dot{\mathbf c}$ and the angular momentum $\mathbf k$ about the centre of mass in one vector. It is linear in the velocities, and its change contains no motor torque [\citeref{orin2013}]:
+\begin{equation}
+\mathbf h_G=\begin{bmatrix}m\,\dot{\mathbf c}\\ \mathbf k\end{bmatrix}=A_G(\mathbf q)\,\mathbf u,\qquad
+\dot{\mathbf h}_G=\begin{bmatrix}m\,\mathbf g+\sum_c\ct{\mathbf f_c}\\ \sum_c(\mathbf p_c-\mathbf c)\times\ct{\mathbf f_c}\end{bmatrix} .
+\label{b4:mom}
+\end{equation}
+This is \eqref{b4:six} again, now with the matrix $A_G$ that connects the momentum to all joints. It gives three levels of models. The \textbf{pendulum} puts all mass into one point at constant height and forgets the turning; it is good for steady walking (\see{B1.G11}). The \textbf{centroidal model} keeps $\mathbf c$ and $\mathbf k$ and takes the contact forces as inputs; it is good for planning steps and touches. The \textbf{full model} \eqref{b4:float} has all 35 velocities and all limits, and it is used many times per second for the present moment.
+
+Be careful with one habit: $\mathbf k$ is not “inertia times angular velocity of the body”. A robot whose parts move against each other has no single angular velocity.
+
+\subsection{Turning in the air}
+We put the model of the G1 into the air, without gravity and at rest, moved its limbs, and calculated how the body has to move so that all six numbers stay zero (\tabref{air}).
+
+\begin{tabbox}{Motion of the limbs in the air, and the turning of the body. Plus means forwards. Own calculation.}{air}{LP{40mm}}
+\hd{Motion} & \hd{The body turns by}\\\midrule
+Both arms $90^\circ$ forwards, from hanging to horizontal & $-0.5^\circ$\\
+Both arms, one full circle & $+24^\circ$\\
+Both legs $60^\circ$ forwards & $+34^\circ$\\
+\end{tabbox}
+
+After the full circle every joint is back at its start, the momentum was zero all the time, and still the body has turned by $24^\circ$. This is possible because “angular momentum equals zero” is a condition on velocities that cannot be integrated to a condition on angles. It is nonholonomic, like the car that parks sideways in \see{B1.G2}. Divers and falling cats use the same effect. The small value for $90^\circ$ comes from two parts that nearly cancel: the arms turn, and at the same time their mass moves forwards at the height of the shoulders. (The shoulders of the real robot cannot make a full circle. This is a calculation about the model.)
+
+The centre of mass did not move at all. So arms and hips can help the balance for a moment, by turning the body. They cannot replace a contact. In the hip strategy of \see{B4.4} the body bends quickly, $\mathbf k$ changes, and for a short time the force from the floor no longer has to point to the centre of mass. The effect ends when the hip reaches its limit.
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G4}{Balance with a hand on the frame}
+Here you find the condition for a posture with several contacts, a formula for one supporting hand, and the reasons why robots seldom use it.
+
+\subsection{Every contact has a cone}
+A contact can press but not pull, and its sideways part is limited by the grip. All possible forces of one contact form a cone. A posture at rest is possible if one can find forces inside all cones that hold the weight and do not turn the body:
+\begin{equation}
+\sum_c\ct{\mathbf f_c}=-m\,\mathbf g,\qquad
+\sum_c(\mathbf p_c-\mathbf c)\times\ct{\mathbf f_c}=\mathbf 0,\qquad
+\bigl|\ct{\mathbf f_c^{\,t}}\bigr|\le\mu_c\,\ct{f_c^{\,n}} .
+\label{b4:cwc}
+\end{equation}
+The letters $n$ and $t$ mean the parts normal and tangential to the surface. If such forces exist and the motors are strong enough, the posture can be held. If not, no controller can help. Seen from above, all places of the centre of mass that can be held form a convex area. On a flat floor with enough grip it is the support area of \see{B1.3}. With a hand on a wall it grows (\figref{cones}).
+
+\fig[.62]{G4_contacts.png}{A person leans with a hand on a wall. Each contact force must stay inside its cone.}{cones}
+
+If the body accelerates, replace $-m\,\mathbf g$ by $m(\ddot{\mathbf c}-\mathbf g)$ and add the change of $\mathbf k$ from \eqref{b4:six}. For a flat rectangular foot the conditions can be written as a few inequalities, including the one against turning on the spot [\citeref{caron2015}].
+
+\subsection{How far can one hand carry?}
+Look at the robot from the side. It leans forwards, and its hand presses against the frame with the force $\ca{N}$ at the height $\ca{z_h}$. The hand is $\cs{\ell_h}$ in front of the toes, and its grip is $\mu_h$. The frame pushes back, and friction at the frame carries a part of the weight. Written as torques about the toes, the centre of mass may be in front of the toes by
+\begin{equation}
+\Delta x=\frac{\ca{N}\,(\ca{z_h}+\mu_h\,\cs{\ell_h})}{m\,g} .
+\label{b4:hand}
+\end{equation}
+
+\begin{tabbox}{How far in front of the toes the centre of mass may be, with one hand on the frame. Grip of the hand 0.4, of the feet 0.6.}{onehand}{LP{17mm}P{17mm}P{17mm}P{17mm}}
+\hd{The hand presses with at most} & \hd{10\,N} & \hd{20\,N} & \hd{50\,N} & \hd{100\,N}\\\midrule
+Person, 60\,kg, $z_h=1.2$\,m, $\ell_h=32.5$\,cm & 2.3\,cm & 4.5\,cm & 11.3\,cm & 22.6\,cm\\
+Model of the G1, 33.3\,kg, $z_h=0.9$\,m, $\ell_h=23.3$\,cm & 3.0\,cm & 6.1\,cm & 15.2\,cm & 30.4\,cm\\
+\end{tabbox}
+
+The foot of the G1 model is 17\,cm long. So one hand with 50\,N gives almost as much support again. A linear program over all contact forces gives the same values as \eqref{b4:hand}. The floor has to hold the same force $N$ sideways, and with 100\,N the feet of the G1 model need a grip of about 0.35.
+
+\subsection{Why robots seldom do it}
+The equations are short. Most of the work is in four other questions. \textbf{Is the thing strong enough?} A plaster wall, a glass door and a chair on wheels all look solid. A light press sorts out only the loose things. After it the load has to grow slowly, the robot watches for motion, and until the end it must be able to stand without this hand. \textbf{When does the hand touch?} Map and body position are a few centimetres wrong, so the hand should arrive slowly and softly (\see{B2.3}). \textbf{What happens at the switch?} A new contact adds new conditions at once, and the motors jump. Controllers let the allowed force grow within some hundredths of a second. \textbf{What if it slides?} Then friction has a fixed direction and cannot be chosen any more. The robot must notice it early and take the load away.
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G5}{The whole body as one small optimisation}
+This is the calculation inside the middle layer of \see{B4.6}: which numbers are unknown, what is a task, what is a limit, and what goes wrong in practice.
+
+\subsection{Tasks: a sum of squares}
+In each round the computer looks for accelerations, motor torques and contact forces that fit all tasks best:
+\begin{equation}
+\min_{\dot{\mathbf u},\,\boldsymbol\tau,\,\mathbf f}\;\sum_i w_i\,\bigl\|J_i\,\dot{\mathbf u}+\dot J_i\mathbf u-\cs{\mathbf a_i^{\,*}}\bigr\|^2+\varepsilon\,\|\mathbf f\|^2 .
+\label{b4:qpcost}
+\end{equation}
+Each task $i$ has a Jacobian $J_i$ and a wanted acceleration $\cs{\mathbf a_i^{\,*}}$, which comes from a plan plus a PD feedback: $\mathbf a^{*}=\ddot{\mathbf x}_{\text{ref}}+K_p(\mathbf x_{\text{ref}}-\mathbf x)+K_d(\dot{\mathbf x}_{\text{ref}}-\dot{\mathbf x})$. Typical tasks are the centre of mass (3 numbers), the hand at the door (3 to 6), the foot in the air (6) and a comfortable posture (29, with a small weight). The last term is small. It prefers small contact forces, so the feet do not press against each other without need, and it makes the forces unique. The accelerations are unique only if the tasks together fix all of them; the posture task usually does this.
+
+\subsection{Limits: straight lines}
+\begin{equation}
+\begin{aligned}
+\text{physics:}\quad&M\dot{\mathbf u}+\mathbf h=S^{\Tr}\boldsymbol\tau+\textstyle\sum_c J_c^{\Tr}\ct{\mathbf f_c}\\
+\text{feet stay:}\quad&J_c\,\dot{\mathbf u}+\dot J_c\,\mathbf u=\mathbf 0\\
+\text{grip:}\quad&|\ct{f_c^{x}}|,\,|\ct{f_c^{y}}|\le\tfrac{\mu}{\sqrt2}\,\ct{f_c^{z}},\quad \ct{f_c^{z}}\ge0\\
+\text{motors:}\quad&\boldsymbol\tau_{\min}\le\boldsymbol\tau\le\boldsymbol\tau_{\max}
+\end{aligned}
+\label{b4:qpcon}
+\end{equation}
+$M$, $\mathbf h$ and the Jacobians depend on the state, but the state is measured and constant within one round. So everything in \eqref{b4:qpcon} is linear in the unknowns, and with a sum of squares this is a convex quadratic program. It has no false minimum, and it is fast. The round friction cone is replaced by a pyramid inside it; the factor $1/\sqrt2$ puts its corners on the cone and gives away up to 30\% of the grip along the two axes. The centre of pressure needs no extra line: if the corners of a foot can only push up, it stays inside the foot.
+
+Count it for 29 motors and two feet with four corners each. There are 24 force numbers, 32 lines for the grip and 58 for the motors. The torques can be removed with the lower rows of \eqref{b4:float}, and 59 unknowns are left. Koolen and others and Kuindersma and others describe complete controllers of this kind for the humanoid Atlas [\citeref{koolen2016}, \citeref{kuindersma2016}]. The order “limits, then tasks, then posture” for whole bodies with torques goes back to Sentis and Khatib [\citeref{sentis2005}].
+
+\subsection{A problem that fits on paper}
+The three doors of \tabref{round} come from a program with only two unknowns, the push $\ca{F}$ and the lean $\ct{s}$:
+\begin{equation}
+\min_{\ca{F},\,\ct{s}}\;\Bigl(\tfrac{\ca{F}-F_{\text{door}}}{100\,\text{N}}\Bigr)^2+0.01\Bigl(\tfrac{\ct{s}}{0.15\,\text{m}}\Bigr)^2
+\quad\text{with}\quad \ca{F}\,z\le0.9\,m\,g\,(b_0+k\,\ct{s}),\;\;0\le \ct{s}\le0.15\,\text{m} .
+\label{b4:toy}
+\end{equation}
+Here $b_0=0.213$\,m, $z=1$\,m, and $k=0.465$ says how far the centre of mass moves for each metre of lean. Without the limits the solution is $\ca{F}=F_{\text{door}}$ and $\ct{s}=0$. Is this allowed? For 60\,N yes, and we are done. For 100\,N the tipping line is active. On this line $\ca{F}=75.2+1.64\,\ct{s}$, with $\ct{s}$ in centimetres. Insert it into the cost, set the derivative to zero, and you get $\ct{s}=13.0$\,cm and $\ca{F}=96.5$\,N. For 120\,N two limits are active, tipping and the largest lean, and nothing is left to choose: 99.8\,N.
+
+Read the active limits after each solution. They tell which part of the robot stops the job, and this is the message that the robot should give to people.
+
+\subsection{What goes wrong in real controllers}
+\textbf{No solution.} When a foot already slides, hard conditions can contradict each other. The solver stops, and the robot goes limp. Tasks get extra variables with a high price; physics and motor limits stay hard. \textbf{Jumps.} Every new contact changes the problem. Let the allowed contact force grow slowly. \textbf{Wrong model.} The robot carries a load that the model does not know, and it leans the wrong way. Feedback in every task corrects a part, and measuring the load corrects more. \textbf{Only this moment.} The program does not see the next second, so it decides too late for a step. A planner above it has to look ahead (lecture C7).
+
+Two rounds are nearly equal. So the solver starts from the limits that were active in the last round. In this way Kuindersma and others needed about 0.2\,ms for solving and 1\,ms together with the preparation [\citeref{kuindersma2016}].
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G6}{Order or weights}
+Two ways to put wishes in order: strictly, or with numbers. You will see how large a weight must be to act like a strict order.
+
+\subsection{Strict order}
+The second task gets only what the first one leaves over:
+\begin{equation}
+\min_{\mathbf x}\|A_2\mathbf x-\mathbf b_2\|^2\quad\text{among all }\mathbf x\text{ that minimise}\quad\|A_1\mathbf x-\mathbf b_1\|^2 .
+\label{b4:strict}
+\end{equation}
+Without limits the solution can be written down, with $N_1=I-A_1^{+}A_1$:
+\begin{equation}
+\mathbf x=A_1^{+}\mathbf b_1+N_1(A_2N_1)^{+}\bigl(\mathbf b_2-A_2A_1^{+}\mathbf b_1\bigr) .
+\label{b4:strictsol}
+\end{equation}
+$N_1$ removes everything from the second task that would disturb the first one. This formula goes back to Nakamura and others, and Siciliano and Slotine extended it to many levels [\citeref{nakamura1987}, \citeref{siciliano1991}]. When the first task leaves only very little freedom for the second one, a singular value of $A_2N_1$ becomes tiny, and the joints get very fast. Chiaverini proposed a gentler formula for this case: the second task is fulfilled less exactly, and the speeds stay small [\citeref{chiaverini1997}]. With limits, a projector is not enough. Then one quadratic program per level is solved, and each level keeps the result of the level before [\citeref{escande2014}].
+
+\subsection{Weights}
+The other way is one single sum. Here it has a third part, a small price for all motor speeds:
+\begin{equation}
+\min_{\mathbf x}\;w\,\|A_1\mathbf x-\mathbf b_1\|^2+\|A_2\mathbf x-\mathbf b_2\|^2+0.05^2\,\|\mathbf x\|^2 .
+\label{b4:soft}
+\end{equation}
+How large must $w$ be? We let the hand of our robot move forwards with 0.25\,m/s and asked the wheels to stand still (\figref{weights}). The third part is damping, and in this example it creates the error. Without it the hand would have no error in either posture, for every weight: the arm alone can move the hand while the wheels stand still. With it fast joints cost something, so a little of the hand's speed is given up. From a weight of about 10 on, ten times the weight gives a tenth of the error. But the size of the error depends on the posture. With a weight of 100 it is 0.07\,mm/s for the comfortable arm (hand 60\,cm in front of the shoulder) and 1.24\,mm/s for an arm that is almost stretched (89.3 of 90\,cm). A strict order gives no error at all, and it pays with speed: the stretched arm must turn its fastest joint with $256^\circ$ per second, because it does alone what it can hardly do. With weights the wheels begin to help.
+
+\fig[.62]{G6_weights.png}{Error of the first task over its weight. Both axes are logarithmic.}{weights}
+
+\subsection{Which one should I take?}
+\begin{tabbox}{Strict order and weights.}{which}{P{44mm}P{42mm}L}
+\hd{} & \hd{Strict order} & \hd{Weights}\\\midrule
+First task & Never disturbed & Slightly disturbed, less with a larger weight\\
+Tasks begin to fight & Joint speeds can jump & The error grows smoothly\\
+Change the order while moving & Needs a special transition & Let the numbers change slowly\\
+Tuning & Only the order & Many numbers that depend on units\\
+Calculation & One program per level & One program\\
+\end{tabbox}
+
+A common mixture is: physics and safety as hard limits, and all wishes in one weighted sum. A safety limit never belongs in the sum. Remember the 85\,N of \see{B4.5}.
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G7}{Planning feet and contacts}
+You will see how a plan for touches is written down, how programs find one, and what it needs so that it survives a surprise.
+
+\subsection{A score for feet and hands}
+A \term{contact schedule} looks like a score for musicians (\figref{schedule}). Each foot and each hand has a line, and a bar says: it touches now, and forces may go through it. Two rules hold for our door: at every moment at least one foot stands, and while the robot is in the doorway something holds the door.
+
+\fig[.68]{G7_schedule.png}{Contact schedule for the five steps of \see{B4.4}: the left foot swings in steps 1, 3 and 5, the right one in steps 2 and 4. The times are an example.}{schedule}
+
+With fixed bars the rest is an optimisation of motion and forces over time, for example with the centroidal model of \see{B4.G3}. Finding the bars is harder. Two feet, a hand and a shoulder that each touch or do not touch give $2^4=16$ sets of contacts. For ten moments in a row these are $16^{10}$ schedules, about $10^{12}$. With our two rules, 3 of the 4 states of the feet and 3 of the 4 states of hand and shoulder are left. This still gives $9^{10}$, about 3.5 billion, and each schedule needs its own optimisation. These are too many to try them all.
+
+\subsection{Four ways to find the contacts}
+\textbf{By hand.} An engineer writes the order. This is clear and testable, and a new door needs new work. \textbf{With yes-or-no variables.} The free floor is cut into convex pieces, and an optimiser chooses one piece for each step. Deits and Tedrake found a few steps in less than a second [\citeref{deits2014}]. \textbf{Search and optimise.} The program tries orders and calculates the motion for each of them. Sleiman and others found touches for doors with springs and for a dishwasher in this way [\citeref{sleiman2023}]. \textbf{Learn it.} A network finds the contacts by trying in simulation (\see{B4.G8}). It is fast on the robot, and it is hard to say why it fails. The ways can be combined: search first, then let a network copy the solutions.
+
+\subsection{A plan has to survive a surprise}
+After each phase the robot should compare what it expected with what it measures, and it needs a prepared answer for the difference. \tabref{surprise} is such a list for a door. Fill in a table like this before you program a behaviour, and leave no field empty. The tools for this layer, state machines and behaviour trees, are in \see{C6.2}. Calvert builds such behaviours for two humanoids. The actions in his lists can overlap, and a person can change the list while the robot runs [\citeref{calvert2026}].
+
+The third line of the table needs care, because the right step depends on the direction. A robot that pushed and leaned forwards falls forwards when the door comes free, so it steps forwards, if the floor is free. A robot that pulled and leaned back falls backwards, so it steps back. The capture point of \see{B4.4} says where the foot should go. A step in the wrong direction makes the fall worse.
+
+\begin{tabbox}{Surprises at a door, and prepared answers. The third line depends on the direction, see the text.}{surprise}{P{24mm}P{34mm}P{40mm}L}
+\hd{Phase} & \hd{What can surprise} & \hd{How the robot notices} & \hd{Prepared answer}\\\midrule
+Take the bar & The hand misses it & No force when the hand closes & Look again, move back 5\,cm\\
+Open & Locked, or too heavy & Force grows, angle does not & Lean, then stop and tell\\
+Open & It suddenly comes free & Force falls, body speeds up & Stop pushing, step to where it falls\\
+Go through & The closer is faster & Force at arm or shoulder & Hold the door again\\
+Go through & A person comes & Camera, laser scanner & Hold still and wait\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G8}{Whole bodies that learned to move}
+This section compares three studies in which a network moves the whole body, and says what is better calculated and what is better learned.
+
+\see{D2.2} explains how a robot learns to walk by trying in simulation. Here we look only at what is special for whole bodies. Fu, Cheng and Pathak trained \emph{one} network for the legs and the arm of a robot with four legs, where earlier work often had two separate controllers [\citeref{fu2022}]. Zhang and others trained one policy for push and pull doors. It finds out during the motion in which direction the door opens [\citeref{zhang2024doors}]. Xue and others went from the pictures of one colour camera and the robot's own body sensors directly to the motions of the humanoid G1 [\citeref{xue2025}]. The numbers of the last two are in \tabref{studies}. In all three the network was trained in simulation and then used on the real robot.
+
+\begin{tabbox}{Calculated or learned?}{learned}{P{32mm}P{54mm}L}
+\hd{} & \hd{Calculated (\see{B4.G5})} & \hd{Learned (\see{D2.2})}\\\midrule
+Needs & A good model of robot and contacts & A good simulator and many tries\\
+Limits & Can be kept exactly, if the model is right & Usually a penalty, so they may be broken\\
+Surprises & Only those that somebody wrote down & Often handles variations of its training\\
+Camera pictures & Need a separate program & Can be used directly\\
+Why did it fail? & Look at the active limits & Hard to answer\\
+\end{tabbox}
+
+Look at the line about limits. In the reward of a learned policy the balance is usually one term of a sum, like the compromise of \see{B4.5}. The policy can learn to accept a fall now and then if this brings more reward elsewhere. A common mixture avoids this: a network chooses goals or footholds, and a calculation with hard limits carries them out. For our exercise a good division would be to learn how a door and a bar look, and to calculate the tipping limit, because we know its formula and need to trust it.
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G9}{Finding the hinge by feel}
+Our exercise knows where the hinge is. This section lets the robot find it, and says how far the door must move before the answer is good.
+
+The hand holds the bar softly, pulls a little and writes down where it goes. All points lie near a circle. The equation of a circle can be written so that its three unknowns $A$, $B$ and $C$ are linear:
+\begin{equation}
+x_i^2+y_i^2+A\,x_i+B\,y_i+C=0\;\;\text{(least squares)},\qquad
+\cs{r}=\sqrt{\tfrac{A^2+B^2}{4}-C} .
+\label{b4:circ}
+\end{equation}
+The hinge is the centre $(-A/2,\,-B/2)$. We tried this 2,000 times with 60 points on the arc and random errors of 1\,mm. The true radius is 80\,cm (\figref{hinge}). After $10^\circ$ the median of the answers is 39\,cm, and 90\% of them lie between 33 and 45\,cm. After $20^\circ$ it is 75\,cm (71 to 79), and after $30^\circ$ it is 79\,cm (77 to 81). The hinge itself is then wrong by less than 2.6\,cm in 90\% of the tries. With errors of 3\,mm the answer is 8\,cm after $10^\circ$ and still only 72\,cm after $30^\circ$.
+
+\fig[.62]{G9_hinge.png}{Two circles that were fitted to 60 points with errors of 1\,mm, after $10^\circ$ and after $30^\circ$. One example; other tries give slightly different circles.}{hinge}
+
+The answers from a short arc are uncertain, and most of them are too small. This simple method is known for that. A fit that starts here and minimises the true distances is better, and so is a known range of door widths. For the robot it means: at first follow the direction of the motion with a soft hand, and do not trust the circle yet. From about $20^\circ$ on, fit again and again. The robot does not know the true radius, but it can see when the answer stops changing. Then it can lead the hand along the circle. What about a sliding door? Do not wait for a very large radius: after 20\,cm of straight motion with errors of 1\,mm, the circle fit gives a radius of about 16\,cm. Fit a straight line instead, and compare the error that remains with the noise of the hand, which the robot has measured before. We propose two borders. An error of more than 1.5 times the noise means a hinge. An error of less than 1.25 times the noise after 40\,cm means a sliding door. In all other cases the robot does not know yet, and it moves on softly. We tested this with 1,000 random tries for each case. At our door the error is 2.2 times the noise after 20\,cm if the noise is 1\,mm. With a noise of 3\,mm it is only 1.2 times after 20\,cm, too little for a decision, but 2.7 times after 40\,cm. For a sliding door it stays at 1.0. A wider door needs a longer way.
+
+Afterwards, store hinge, radius and force. Next time the robot can lean \emph{before} it pulls.
+
+Try this only with a tested robot in a closed test area. Nobody stands behind the door or between door and frame, and somebody is at the stop. For a door that people use, the risk assessment comes first (\see{E3.1}).
+
+Jain and Kemp let the base of a robot move while its soft arm pulled, and opened doors and drawers in 37 of 40 tries [\citeref{jain2010pull}]. The forces they measured at 29 doors and 15 drawers are published as well [\citeref{jain2010doors}].
+
+% ------------------------------------------------------------------
+\deeptopic{B4.G10}{How far to trust the simulated robot}
+Two errors made our simulated robot look better than it was. Both can happen in any simulator. This section tells how we found them and what we checked afterwards.
+
+\subsection{The robot that could not fall}
+In the first version a hinge joined the hand and the bar. It could turn about the vertical axis, as a hand slides around a bar. But a hinge also carries torques about the other two axes, and so the door held the robot upright like a railing. We measured it again for this book: with this hinge the robot goes through a door with a closer of 120\,N, pushes with 139\,N, and its largest tilt is $0.0^\circ$. By equation~\eqref{b4:tip} it should fall at 84. With a ball joint, which carries only forces, it falls at a closer of 90\,N in 10 of 10 tries.
+
+Which one is right? A real gripper that closes firmly around a bar carries some torque, so the truth lies between the two. We chose the case that is less friendly to the robot, and we say so.
+
+\subsection{The robot that fell in slow motion}
+The second version tipped at the right push, but it needed many seconds to fall. Webots stops calculating bodies that hardly move, to save time. A robot that begins to tip hardly moves at first, so it was put to sleep again and again. With a push of 95\,N it had tilted by $1.3^\circ$ after 5 seconds. Calculated all the time, it reaches $10^\circ$ after half a second (\figref{sleep}). With this error a robot can go through doors that would throw it over in reality. In the world file of the exercise the two values \codet{physicsDisableLinearThreshold} and \codet{physicsDisableAngularThreshold} are now zero. Other simulators have the same idea under names such as “sleeping”.
+
+\fig[.62]{G10_sleep.png}{Tilt over time for a constant push of 95\,N.}{sleep}
+
+What gave it away was a calculation on paper: a falling body with this push needs about half a second to $10^\circ$. “It looks stable” was not enough.
+
+\subsection{Checks}
+\begin{tabbox}{Six checks of the final world. Repeat them when you change masses, contacts or the version of Webots.}{checks}{LP{66mm}}
+\hd{Check} & \hd{Result}\\\midrule
+Slow push, when do the wheels lift? 8 cases & Within 2\% of the formula\\
+Slow push in the middle, when does it slide? Grip 0.05, 0.10, 0.15 & 24, 43 and 63\,N; formula 20, 39 and 59\,N\\
+Slow push of the hand, 29\,cm beside the middle, same grips & 20, 35 and 48\,N: less, because the robot also turns\\
+Push along the circle and reserve, compared with a second estimate, 4 runs without a fall & 95\% of the samples within 4\,N and 2.1\,cm; largest difference 12\,N and 12\,cm\\
+Time steps of 2, 4 and 8\,ms & Same ends, pushes within 1\,N\\
+Closer of 30\,N from $90^\circ$ to $12^\circ$, from rest & 5.1\,s; on paper 5.1\,s\\
+\end{tabbox}
+
+The values for sliding in the middle are about 4\,N too high, because the test force grows and the robot needs a moment to start. With 5.1\,s our closer just keeps the rule of 5 seconds from \see{B4.1}. An earlier version of this test gave the door a kick at the start and measured 4.9\,s. So a test program can be wrong as well.
+
+The fourth line needs a word. It compares two estimates, and it is no proof. The panel shows the push that the program commands, and a reserve without the acceleration of the robot. The second estimate uses the measured motion. From the acceleration of the door we get only the part of the push along the circle. A push towards the hinge does not turn the door, so it stays invisible. The second reserve contains the acceleration of the robot, with the arm as two point masses. We left out the first 0.04 seconds, moments with a tilt of $0.5^\circ$ or more, and door angles from $80^\circ$ on. With a closer of 30\,N the largest push along the circle is 38\,N as commanded and 36\,N from the motion of the door, with 90\,N and a leaning body 109 and 105\,N. The smallest reserve is 11.7\,cm on the panel and 10.0\,cm with the acceleration, and for the leaning robot 1.0 and 0.2\,cm. Most of the time the two estimates are close, but in quick moments they are not: once they differ by 12\,cm. Only force sensors under the wheels would settle it.
+
+Three things stay open: the floor has one friction number, the wheels have no rolling resistance, and the wrist carries no torque at all. How simulation and reality differ in general is the topic of \see{C2.3}.
+
+% ------------------------------------------------------------------
+\begin{sources}
+\source{horak1986}
+\source{stephens2007}
+\source{yoshikawa1985}
+\source{yamamoto1994}
+\source{nakamura1987}
+\source{siciliano1991}
+\source{chiaverini1997}
+\source{sentis2005}
+\source{jain2010doors}
+\source{jain2010pull}
+\source{accessboard_doors}
+\source{atkeson2015}
+\source{kuindersma2016}
+\source{koolen2016}
+\source{wieber2016}
+\source{orin2013}
+\source{caron2015}
+\source{escande2014}
+\source{deits2014}
+\source{sleiman2023}
+\source{fu2022}
+\source{zhang2024doors}
+\source{xue2025}
+\source{calvert2026}
+\source{isocd25785-1}
+\source{menagerie}
+\source{g1_page}
+\source{atlas_spec}
+\source{agility2025}
+\source{figure2026}
+\end{sources}
+\noindent All pictures are our own. The humanoid is drawn from the public model of the G1 in MuJoCo Menagerie (licence BSD-3-Clause). Numbers without a source come from our own programs \codet{source/B4/B4\_numbers.py} and \codet{source/B4/B4\_webots\_series.py}.

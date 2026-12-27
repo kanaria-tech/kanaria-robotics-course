@@ -1,0 +1,228 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture A2 part 1: teach an arm to draw"
+    "Two joints, one pen. Link lengths 0.20 m and 0.15 m."
+  ]
+  title "A2 part 1 - The drawing arm"
+  basicTimeStep 16
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+}
+Viewpoint {
+  orientation -0.24 0.93 0.27 1.10
+  position -0.2 -0.32 0.75
+}
+Background {
+  skyColor [
+    0.86 0.9 0.93
+  ]
+  luminosity 0.7
+}
+DirectionalLight {
+  ambientIntensity 0.3
+  direction 0.3 0.4 -1
+  intensity 1.5
+}
+DEF TABLE Solid {
+  translation 0.18 0 -0.02
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.36 0.42 0.47
+        roughness 0.9
+        metalness 0
+      }
+      geometry Box {
+        size 0.9 0.9 0.02
+      }
+    }
+  ]
+  name "table"
+}
+DEF PAPER Solid {
+  translation 0.2 0 -0.005
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColorMap ImageTexture {
+          url [
+            "textures/paper.png"
+          ]
+        }
+        roughness 1
+        metalness 0
+      }
+      geometry DEF PAPER_BOX Box {
+        size 0.5 0.5 0.01
+      }
+    }
+  ]
+  name "paper"
+  boundingObject Shape {
+    geometry USE PAPER_BOX
+  }
+}
+DEF ARM Robot {
+  children [
+    DEF COLUMN Shape {
+      appearance PBRAppearance {
+        baseColor 0.13 0.19 0.24
+        roughness 0.5
+        metalness 0
+      }
+      geometry Cylinder {
+        height 0.06
+        radius 0.03
+      }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 0 1
+      }
+      device [
+        RotationalMotor {
+          name "shoulder"
+          maxVelocity 3
+          controlPID 40 0 0
+        }
+        PositionSensor {
+          name "shoulder sensor"
+        }
+      ]
+      endPoint DEF LINK1 Solid {
+        translation 0 0 0.045
+        children [
+          Pose {
+            translation 0.1 0 0
+            children [
+              Shape {
+                appearance DEF ORANGE PBRAppearance {
+                  baseColor 0.89 0.34 0.18
+                  roughness 0.5
+                  metalness 0
+                }
+                geometry Box {
+                  size 0.2 0.026 0.014
+                }
+              }
+            ]
+          }
+          Shape {
+            appearance USE ORANGE
+            geometry Cylinder {
+              height 0.022
+              radius 0.022
+            }
+          }
+          Pose {
+            translation 0.2 0 0.004
+            children [
+              Shape {
+                appearance DEF DARK PBRAppearance {
+                  baseColor 0.13 0.19 0.24
+                  roughness 0.5
+                  metalness 0
+                }
+                geometry Cylinder {
+                  height 0.034
+                  radius 0.018
+                }
+              }
+            ]
+          }
+          HingeJoint {
+            jointParameters HingeJointParameters {
+              axis 0 0 1
+              anchor 0.2 0 0
+            }
+            device [
+              RotationalMotor {
+                name "elbow"
+                maxVelocity 3
+                controlPID 40 0 0
+              }
+              PositionSensor {
+                name "elbow sensor"
+              }
+            ]
+            endPoint DEF LINK2 Solid {
+              translation 0.2 0 0.016
+              children [
+                Pose {
+                  translation 0.075 0 0
+                  children [
+                    Shape {
+                      appearance DEF TEAL PBRAppearance {
+                        baseColor 0.04 0.54 0.56
+                        roughness 0.5
+                        metalness 0
+                      }
+                      geometry Box {
+                        size 0.15 0.022 0.012
+                      }
+                    }
+                  ]
+                }
+                DEF PEN Pen {
+                  translation 0.15 0 -0.058
+                  children [
+                    Pose {
+                      translation 0 0 0.036
+                      children [
+                        Shape {
+                          appearance PBRAppearance {
+                            baseColor 0.95 0.66 0.23
+                            roughness 0.5
+                            metalness 0
+                          }
+                          geometry Cylinder {
+                            height 0.07
+                            radius 0.006
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                  inkColor 0.36 0.32 0.72
+                  leadSize 0.004
+                  maxDistance 0.05
+                  write FALSE
+                }
+              ]
+              name "link 2"
+              physics Physics {
+                density -1
+                mass 0.05
+                centerOfMass [
+                  0.075 0 0
+                ]
+                inertiaMatrix [
+                  1e-05 0.0001 0.0001
+                  0 0 0
+                ]
+              }
+            }
+          }
+        ]
+        name "link 1"
+        physics Physics {
+          density -1
+          mass 0.1
+          centerOfMass [
+            0.1 0 0
+          ]
+          inertiaMatrix [
+            1e-05 0.0004 0.0004
+            0 0 0
+          ]
+        }
+      }
+    }
+  ]
+  name "drawing arm"
+  controller "draw"
+  supervisor TRUE
+  window "course_panel"
+}

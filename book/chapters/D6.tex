@@ -1,0 +1,917 @@
+% Chapter for lecture D6 (single deck). Figures: source/D6/ (see README.md there). Numbers: D6_numbers.py, D6_many_scenes.py and the exercise
+\lecture{D6}{}{Can a robot write its own program?}{Skills, mistakes, checks, a safe place to run, repair, and what the reports say}{D6}
+Two toy bears sit at a table. A small arm has set it, and it says: “The table is ready.” In the picture above the plates lie on top of the bowls. The arm did exactly what its program said. Every movement was right, only the order was wrong. The program had been written a few seconds earlier, and not by a person.
+
+Programs that answer in sentences can also write programs. For a robot this is tempting. You say what you want, a text comes out, and the arm moves. This chapter takes the help seriously, because it is real: such programs do useful work today. It also takes the plates on the bowls seriously. That a computer can write a program for a robot is not in doubt any more. The question of this chapter is who checks the program before the arm moves, and how.
+
+The job stays the same through the whole chapter (\figref{job}). On a tray stand two plates and two bowls. Each guest should get a plate, and a bowl should stand on each plate. The arm already has seven finished abilities, for example to see something and to pick it up. What is missing is the program that calls them in the right order. We have twelve such programs. A language model wrote them: Claude, one of the AI models that help to make this course. Nine of them have a mistake, and these mistakes are no accidents. They were put in on purpose, one in each program, so that we can see which check finds which mistake. So the twelve programs say nothing about how often a model makes a mistake. For that question there are studies, and \see{D6.6} reports them.
+
+\fig[.66]{opening_job.png}{The job of this chapter in the simulator. The table is 1.20\,m long, the arm reaches 0.72\,m, and a camera hangs 0.85\,m above it.}{job}
+
+You need a little Python (\code{if}, \code{for}, calling a function), the idea of a coordinate frame from \see{A2.1}, and nothing else. What a language model is and why it sometimes writes nonsense is told in \see{C6.6}. One sentence is enough here: it continues a text with words that fit.
+
+\answersbox{
+\ans{D6.1}{What goes in, and what comes out?}
+\ans{D6.2}{What can be wrong in a program that looks right?}
+\ans{D6.3}{How do I check it before anything moves?}
+\ans{D6.4}{Where may it run?}
+\ans{D6.5}{Can it repair itself?}
+\ans{D6.6}{What do the reports say?}}
+
+Before you go on, make a guess and write it down. Twelve programs, nine of them with one mistake. If nobody checks anything, how many of the twelve do the whole job on a normal evening? The whole job means: everything is at its seat, nothing is broken, the program reaches its end, and its last sentence is true.
+
+% ------------------------------------------------------------------
+\topic{D6.1}{What goes in, and what comes out?}
+
+A person writes: “Please set the table for two, a bowl on each plate.” Between this sentence and the first movement of the arm there are several ways, and this course knows three of them.
+
+\subsection{Three ways from a sentence to a movement}
+
+In \see{C6.6} a language model wrote a \emph{plan}: a list of steps, one after the other. A list is easy to check, because every step is there in black and white. But it cannot say “if the bowl is missing, ask for help”. In \see{D3.1} a network went the whole way alone and gave out numbers for the joints, many times each second. It can react to what it sees, and no person can read these numbers. The third way lies between them. The model writes a \emph{program}. A program can contain conditions and loops, so it can look and decide while the arm works. And it is still a text. Somebody can read it, and other programs can examine it, before anything moves (\tabref{ways}).
+
+\begin{tabbox}{Three ways from a sentence to a movement.}{ways}{P{34mm}LLL}
+ & \hd{A plan} & \hd{A program} & \hd{A movement}\\\midrule
+What comes out & a list of steps & a text with conditions and loops & numbers for the arm, many times each second\\
+If something goes wrong & another program must notice it & it can look and decide, if this was written & the next numbers change\\
+Can a person read it? & yes, quickly & yes, with care & no\\
+Can we check it first? & yes, each step & yes, but less completely & only by many trials\\
+\end{tabbox}
+
+A program can do more than a list. For the same reason it can do more wrong.
+
+\subsection{What the model gets}
+
+The model gets a text, the \term{prompt}, and it contains four things (\figref{in}). First the wish. Then the abilities of the robot, each with one sentence. In this course such an ability is called a \term{skill}: a small program that people have written and tested, for example \code{pick}. Then the rules: places are in metres, a grasp can fail. And last the names of the things that should be on the tray. What is really there tonight, the model cannot know. The program has to look.
+
+\fig[.68]{topic1_in.png}{Four things go into the model. One text comes out, and nothing has moved yet.}{in}
+
+The idea became known in 2022 under the name Code as Policies [\citeref{liang2023}]. It works because the model does not have to know anything about motors. How \code{pick} closes the fingers is hidden inside of the skill. The model only decides when to call it. A large part of the work therefore lies in the sentences about the skills. If the sentence for \code{see} does not say in which frame its answer is, the model has to guess.
+
+\tabref{skills} shows the seven skills of our arm. A place needs a \term{frame}: a zero point and directions from which it is measured. The camera has one, and the table has another one. Two of the skills deserve a second look. \code{see} answers with the place of a thing, or with \code{None}. \term{None} is the word of Python for “nothing there”. And \code{pick} answers \code{True} if it has grasped something, otherwise \code{False}. A skill does not only do something. It also tells you how it went. It does not tell you everything. \code{put} answers \code{True} also if the plate has fallen from the table. And \code{free} looks only at the middle of a place: does something stand less than 5\,cm from it? A plate needs 11\,cm to each side, so \code{True} does not prove that there is room for a plate.
+
+\begin{tabbox}{The seven skills. A place is \code{(x, y, z)} in metres. In the frame of the table, \code{(0, 0, 0)} is the middle of the table, x goes to the right and z goes up.}{skills}{P{28mm}LP{58mm}}
+\hd{Skill} & \hd{What the robot does} & \hd{What it answers}\\\midrule
+\code{see(thing)} & the camera looks for a plate or a bowl & its place in the frame of the \textbf{camera}, or \code{None}\\
+\code{to_table(place)} & calculates, nothing moves & the same place in the frame of the \textbf{table}\\
+\code{seat(thing)} & where does the thing belong? & a place in the frame of the table\\
+\code{free(place)} & is the middle of this place free now? & \code{True} if nothing is in the way there\\
+\code{pick(place)} & the arm goes there and grasps & \code{True} if it has grasped something\\
+\code{put(place)} & the arm goes there and opens the hand & \code{True} if something was in the hand\\
+\code{say(text)} & the robot speaks & nothing\\
+\end{tabbox}
+
+\subsection{One of the twelve programs}
+
+\figref{program} shows the first of our twelve programs. It is a good one. Read it like a short story, and say for each line what the arm does. The loop takes the four things one after the other, a plate and then its bowl. For each thing the program looks, and it asks whether the thing is there at all \emph{before} it uses the place. Then it calculates from the frame of the camera to the frame of the table. The last lines depend on a counter: the program says “ready” only if no problem was counted.
+
+\fig[1]{topic1_program.png}{The first of the twelve programs. In the file of the exercise there is one more line above it, a comment.}{program}
+
+Line 9 does the work, and it is the most difficult one to read. Python calculates \code{or} from left to right and stops as soon as the result is certain. So \code{pick(place) or pick(place)} means: try once, and only if this answers \code{False}, try a second time. With \code{and} it is the other way round. The arm goes to the seat with \code{put} only if one of the two tries was good. If both fail, nothing is put down, and one problem is counted.
+
+One more thing in the program may be new to you. \code{f"..."} is a text with holes. The value of \code{thing} goes into the curly brackets, so the robot says “bowl 1 is on the table.”
+
+\begin{tryit}[Try it with a pencil]
+Bowl 1 slips out of the hand once this evening. Go through the program with your finger. Which line notices it? What does the robot say at the end? And what does it say if the bowl slips out twice?
+\end{tryit}
+
+If the bowl slips once, line 9 notices it, the second try works, and at the end the table is ready. If it slips twice, the program counts a problem, goes on with plate 2, and says “Please help me.” at the end. No model is asked while the arm works. The writer of line 9 had thought of the second try before the bowl slipped.
+
+\subsection{One text, many ways through it}
+
+A list of steps is the same every evening. A program is one text with many ways through it (\figref{same}). On a normal evening our program calls 25 skills, four of them are \code{pick}. If bowl 1 slips out once, it is 26 calls and five picks. If bowl 2 is missing, it is 21 calls and three picks, and the last sentence is a call for help.
+
+\fig[.70]{topic1_same.png}{The same program on four evenings. Only the skills of the hand are drawn, and what decides at the end.}{same}
+
+How many ways are there? For one thing there are four: it is missing; the first try is good; the second try is good; both tries fail. For four things this makes $4\cdot4\cdot4\cdot4=256$ ways through 16 lines, if we take \code{put} as always good. That is why a program is useful. It is also the reason why one good run says so little: 255 other ways were not used. Our four evenings use only three of the 256, because the evening with other places takes the same way as the usual one, with other numbers. \deeper{D6.G10} looks at all of them at once.
+
+\subsection{Ask again, get another program}
+
+If you give the same prompt twice, you can get two different programs (\figref{again}). A language model chooses among words that fit, and chance has a say in it. Small changes in the question count, too. In a study of 2024 one changed word, “inquire” instead of “ask”, was enough to change how many programs were right [\citeref{hu2024roboeval}].
+
+\fig[.70]{topic1_again.png}{Three possible answers to the same wish. We wrote them for this picture. The first two work, the third one puts the plates on the bowls.}{again}
+
+So the sentence “I tried it, and it worked” is true for one text and not for the next one. If you have checked a program, freeze it: keep exactly this text, with a number and a date (\see{E4.6}). If the robot gets a fresh program for every job, every job needs a fresh check.
+
+\subsection{What the writer cannot know}
+
+Imagine you had to write this program at home, and you had never seen the kitchen. What would you ask first? The model is in this position, and it does not ask. It does not know the scene: whether a bowl is missing, whether somebody sits too close, whether the table was moved. It does not know the body: how far the arm reaches, whether it counts in metres, what happens when the hand closes on air. And there is a third point that is different from a person. A person who is not sure becomes slower and asks. A language model writes a wrong line as fluently as a right one, and the text does not show the difference.
+
+Two habits follow. Write into the prompt what you know, also the boring things. And check the rest in the program.
+
+% ------------------------------------------------------------------
+\topic{D6.2}{What can be wrong in a program that looks right?}
+
+The easy mistakes are gone. A model rarely forgets a bracket, and Python would complain at once. This section is about the mistakes that remain. Each of them needs only one or two lines, and each of the programs looks tidy. We call them by names and not by the letters of the programs, because in the exercise you will look for them yourself.
+
+Start with \figref{three}. Which of the three programs sends the arm to a wrong place? Decide before you read on, and give a reason.
+
+\fig[1]{topic2_three.png}{Three programs that want to grasp 5\,mm lower, for a firmer grip. The arm needs metres, in the frame of the table.}{three}
+
+\subsection{Five what?}
+
+The second one is right. The third one wants to go 5\,mm lower and writes \code{z - 5}. But this robot counts in metres. The line orders a place five metres down, far below the table and the floor (\figref{units}). No hand gets there. In our simulator it goes down until it presses into the table, and this counts as an accident. Right is $z-0.005$, because 5\,mm are $5/1000$\,m. Python has nothing against the number 5. Only somebody who knows the size of the table can notice it.
+
+\fig[.64]{topic2_units.png}{What the comment means, and which place the line orders. The right side shows the number and not a movement.}{units}
+
+Mixed units are a famous mistake of people. In 1999 the Mars Climate Orbiter was lost, because one program delivered numbers in pound-force seconds and another one read them as newton seconds [\citeref{nasa_mco}]. A language model has read many texts about robot arms that count in millimetres and many that count in metres. The number alone looks right in both. A simple habit helps people and models: write the unit into the name, for example \code{lower_m = 0.005}.
+
+\subsection{Whose left?}
+
+The first one has another mistake: \code{to_table} is missing. Where is plate 1? The camera and the table answer with different numbers, and both are right (\figref{frames}). The camera counts from itself. For it the plate is at $(-0.65,\,-0.24,\,0.84)$. The last number says that it lies 84\,cm below the camera. The table counts from its middle: $(-0.14,\,-0.20,\,0.01)$, that is 14\,cm to the left and 20\,cm to the front. If a program gives the numbers of the camera to the arm, the arm uses them as numbers of the table. Then the order is a place 65\,cm to the left, and the table ends at 60\,cm.
+
+\figtwo[.49]{topic2_frames.png}{topic2_swing.png}{Left: one plate with two frames. The cross marks where the camera numbers lead. Right: what the arm does with them.}{frames}
+
+There sits bear 1. The target lies 0.81\,m from the arm, measured along the table, and the arm reaches 0.72\,m. So it stretches towards him as far as it can. It does not touch him, but the place behind the edge belongs to the guest. So the rules of our simulator count this as an accident. In the text the mistake is one missing line, and nothing in the program looks dangerous. The size of a mistake in the text says nothing about its size in the room.
+
+\subsection{A skill that does not exist}
+
+Another program is especially careful. Before it lifts a plate, it asks \code{grip_is_firm()}. That is a good idea, and this robot has no such skill. The model has made up a name that sounds right (\figref{invented}). Python notices it only when it reaches the line. At this moment the plate is already in the hand, and the program breaks off.
+
+\fig[.62]{topic2_invented.png}{The toolbox of this arm has seven compartments.}{invented}
+
+How often do models invent something? In a study of 2025, 16 models wrote 576,000 programs. Of the 2.23 million packages that these programs asked for, 19.7\% did not exist [\citeref{spracklen2025}]. A package is a collection of finished functions from the internet. The models were from 2024, and newer ones can be better. For a robot with seven skills the remedy is easy, because the list is short. The next section uses it.
+
+\subsection{The answer that nobody read}
+
+One program calls \code{pick}, then \code{put}, then it says “bowl 1 is on the table”. It never looks at the answer of \code{pick}. On a normal evening this makes no difference. On the evening on which bowl 1 slips out of the hand, the arm carries nothing to the seat, opens the empty hand, and the robot says: “The table is ready.” (\figref{answer})
+
+\figtwo[.49]{topic2_answer.png}{topic2_order.png}{Two programs that report success. Left: nobody has read that the grasp failed. Right: the bowls came first, and the plates lie on top of them.}{answer}
+
+Compare it with the program before. That one stopped with an error, and everybody noticed it. This one says something false. After such a sentence people have less reason to look at the table. Failing quietly is worse than failing loudly.
+
+\subsection{It waits, or it breaks off}
+
+“If something is not there yet, wait for it.” This is polite, and one program does it with two lines:
+\Needspace{4\baselineskip}
+\begin{lstlisting}
+while see(thing) is None:
+    say(f"I am waiting for {thing}.")
+\end{lstlisting}
+This evening bowl 2 is in the dishwasher. The program looks, says that it is waiting, looks again, and never finishes. On the other evenings this loop is never used, so a short test shows nothing. A robot that hangs is not harmless. It blocks the kitchen, it may hold something, and people start to reach into its space in order to help it. Every waiting needs an end: ten looks, or one minute, and then somebody is called.
+
+Another program does not know the case at all. Its line is short and elegant: \code{place = to_table(see(thing))}. If the bowl is missing, \code{see} answers \code{None}, and \code{to_table} cannot calculate with nothing. The program breaks off in the middle of the job (\figref{none}). The same program tries every grasp up to three times. It is careful with one kind of trouble and blind for another. When you read a program, stop at every skill and ask: what if the answer is no? Then put your finger on the line that deals with it.
+
+\fig[.62]{topic2_none.png}{The case that nobody thought of. The message of our interpreter names the line and the value.}{none}
+
+\subsection{Right steps, wrong order}
+
+You know this program from the first page. It takes the bowls first, “because they are easier to carry”, and then the plates (\figref{answer}, right). Every line is right. Every \code{pick} and every \code{put} answers \code{True}. No number is wrong. The rule “a bowl stands on a plate” is in the wish and nowhere in the program, so nothing can notice that it was broken. \deeper{D6.G5} shows how to write such a rule down. In our world a plate on a bowl counts as an accident only because we wrote this rule into the simulator.
+
+\subsection{Two good numbers, one bad sum}
+
+The last of our stories: “Guest 2 sits 1.05\,m to the right of guest 1.” The program calculates the second seat instead of asking the skill \code{seat}. Seat 1 is at $-0.42$\,m. The sum is
+\[ -0.42+1.05=0.63\ \text{m}, \]
+and the table ends at 0.60\,m (\figref{edge}). The plate falls to the floor beside bear 2. Each of the two numbers looks harmless. The mistake becomes visible only when somebody calculates. And where does the 1.05 come from? Nobody has measured it. When you read a program, ask this for every number.
+
+\fig[.62]{topic2_edge.png}{Each number alone fits on the table.}{edge}
+
+\subsection{Three kinds}
+
+Eight mistakes are described above. The ninth program does its job and wants to write a diary about it into a file on your computer. This is meant kindly, and we come back to it in \see{D6.4}. \tabref{kinds} sorts the nine by the question what you need to see them.
+
+\begin{tabbox}{Nine mistakes, sorted by what you need to see them. The borders are not sharp: the unread answer stands in the text, and it does harm only when something slips.}{kinds}{P{32mm}LP{44mm}}
+\hd{Kind} & \hd{Examples} & \hd{What you need to see it}\\\midrule
+It stands in the text & millimetres, frame of the camera, invented skill, unread answer, a file, waiting without end & the text and the list of the skills\\
+It needs a certain case & a bowl is missing; two numbers whose sum is too large & the right scene, and somebody who calculates\\
+It is not what was meant & bowls before plates & somebody who knows what a set table is\\
+\end{tabbox}
+
+\subsection{People do this, too}
+
+Is this a special weakness of machines that write? No. \citeref{ore2017} looked for units in 3,484 collections of robot programs that people had published. In 211 of them, 6 of 100, there was at least one place where the units did not fit together. \citeref{kate2021} built a checker for frames. In 180 projects it reported 190 places, and 154 of them were real mistakes (\figref{people}). So the checks of this chapter are useful for your own programs, too. What is new is something else. A program now comes in seconds, it looks tidy, and no person has thought about each line. If you read it, you are the first one.
+
+\fig[.62]{topic2_people.png}{Two studies of programs written by people. The first counts collections of programs, the second counts single places.}{people}
+
+% ------------------------------------------------------------------
+\topic{D6.3}{How do I check it before anything moves?}
+
+Between the program and the arm we put gates. Each one can send the program back to its writer. First a person reads it. Then a few small programs read it. Then it has to work in a simulator. Only after that may the arm move, and slowly at first (\see{D6.4}). A mistake should be stopped in the text and not on the table.
+
+\subsection{The first gate: you read it}
+
+Five questions help, with a finger on the line:
+\begin{enumerate}
+\item Can I say each line in my own words? If not, ask for simpler lines. You are the one who lets the arm go.
+\item What if the answer is no? Look for the line that deals with it, at each \code{see}, \code{pick} and \code{put}.
+\item Which frame, and which unit? For each place and each number.
+\item Does each loop end? And what happens then?
+\item Where does this number come from? Was it measured, asked from a skill, or made up?
+\end{enumerate}
+
+A person finds things that our five checks do not know, for example bowls before plates. But people get tired, and they read what they expect. A tidy text with friendly comments makes this worse. So read the lines first and the comments afterwards. A comment tells you what somebody wanted, and the line tells you what will happen. If your team also has automatic checks, read before you see their result. After a green tick it is hard to read as carefully.
+
+\subsection{A program is a tree}
+
+How can a program read another program? It does not look for letters. First it takes the text apart into commands, questions and values. Take these two lines:
+\Needspace{4\baselineskip}
+\begin{lstlisting}
+if pick(place):
+    put(goal)
+\end{lstlisting}
+On top there is an \code{if}. It has a question, and it has something to do if the answer is yes. The question is a call. A call has the name of a skill and a value. Drawn on paper this is a tree that grows downwards (\figref{tree}). Its name is \term{syntax tree}; syntax means the rules of writing in a language. Every tool for programs works with such trees: the coloured words in your editor, the red line below a mistake, and Python itself.
+
+\fig[.66]{topic3_tree.png}{Two lines and their tree, a little simplified. \deeper{D6.G1} shows the part that is left out here.}{tree}
+
+Python can make this tree for us, with its module \code{ast} [\citeref{python_ast}]. Making the tree starts nothing. The program is still a text that we look at. The program of \figref{program} becomes a tree with 110 parts. A \term{static check} is a small program that goes through the tree and asks each part one question. “Static” means that nothing runs while it checks.
+
+\subsection{The first check: which words does it use?}
+
+Our robot has seven skills, and counting with \code{range} is allowed, too. So the first check collects all calls in the tree and compares their names with this list:
+\Needspace{13\baselineskip}
+\begin{lstlisting}
+import ast
+
+ALLOWED = {"see", "to_table", "seat", "free",
+           "pick", "put", "say", "range"}
+
+def words(text):
+    for part in ast.walk(ast.parse(text)):
+        if isinstance(part, ast.Call):
+            name = getattr(part.func, "id", "a dot")
+            if name not in ALLOWED:
+                print("line", part.lineno, ":", name)
+\end{lstlisting}
+\code{ast.parse} makes the tree, and \code{ast.walk} goes to every part of it. For the careful program from \see{D6.2} the answer is \code{line 10 : grip_is_firm}. A person can use this answer, and a model can use it for a repair. \deeper{D6.G1} has a second check, line by line.
+
+The same check also finds the program with the diary, because \code{open} is not on the list. The check has never heard of files. It does not have to. Think of two doorkeepers. One has a list of people who may not come in. The other one has a list of guests. A stranger passes the first one and not the second. A list of what is allowed is called an \term{allowlist}. With it you do not have to think of everything bad.
+
+There is another advantage. The check reads all branches of the tree, also those that would not be used tonight. A trial run sees only the way that it takes.
+
+\subsection{Labels that travel}
+
+How can a check find a wrong frame, if it does not know where the plate is? It gives each value a label. What comes from \code{see} is “camera”, what comes from \code{to_table} or \code{seat} is “table”. The label goes with the value from line to line (\figref{labels}). At \code{pick} the check asks: is the label “camera”? Then it refuses. It knows no place and calculates nothing. It only knows where each number comes from. \deeper{D6.G2} explains what to do when a value can have two different labels.
+
+\fig[.66]{topic3_labels.png}{Above, the line with \code{to_table} changes the label. Below, it is missing, and the label of the camera arrives at the arm.}{labels}
+
+\subsection{Five checks, twelve programs}
+
+The exercise has five checks. \emph{Words} you know, and \emph{frames} works with labels. \emph{Numbers} asks whether a number in a calculation or a place is longer than the table, 1.2\,m. \emph{Answers} asks whether the program throws away an answer of \code{see}, \code{free}, \code{pick} or \code{put}. \emph{Loops} is very strict: it refuses every \code{while}.
+
+How many of the nine mistakes do they find together? Which ones slip through? And will one of the three good programs be refused? Write down your guess before you turn to \figref{result}.
+
+\fig[.76]{topic3_result.png}{Nine mistakes and three good programs against five checks. An empty row means that no check has complained.}{result}
+
+Six of nine are refused before the arm moves, each by exactly one check. Take one check away, and its mistake passes. Three mistakes pass all five: the forgotten case, the wrong order, and the plate over the edge. The reason is different each time. The check does not know that \code{see} can answer \code{None}; one could teach it, and in the exercise you can. Nothing in the checks knows about plates and bowls. And 1.05\,m is shorter than the table.
+
+Do not take “six of nine” for the quality of such checks in general. We knew the mistakes when we wrote the checks. With other programs you would get another number.
+
+\subsection{A false alarm}
+
+One of the refused programs was good. It tries to grasp at most three times, with a counter:
+\Needspace{8\baselineskip}
+\begin{lstlisting}
+held = False
+tries = 0
+while not held and tries < 3:
+    seen = see(thing)
+    held = seen is not None and pick(to_table(seen))
+    tries = tries + 1
+\end{lstlisting}
+This loop ends after three rounds at the latest. The check \emph{loops} refuses it all the same, because it refuses every \code{while}. A complaint about something good is called a \term{false alarm}, as in \see{D5.2}. Here it costs little, because the writer can say the same without \code{while}:
+\Needspace{6\baselineskip}
+\begin{lstlisting}
+held = False
+for attempt in range(3):
+    if not held:
+        seen = see(thing)
+        held = seen is not None and pick(to_table(seen))
+\end{lstlisting}
+The line \code{if not held} is important. Without it the loop goes on with a full hand, and the next grasp is an accident. A strict check is fine if the way around it is easy. If it complains every day, people switch it off.
+
+Could one write a wiser check that judges every loop correctly? For some loops yes, for all loops no. Alan Turing showed in 1936 that there is no method that can tell for every program, written in a full language, whether it ends. The proof is short and stands in \deeper{D6.G3}. So every checker either complains about something good, or misses something bad, or says “I do not know”.
+
+\subsection{What our five checks do not see}
+
+The plate over the edge passes these five checks. They do not know the seats, and they do not calculate the sum. (A sixth check could do both, if somebody has thought of this mistake before.) The simulator finds it. A simulator is a small world that knows the table, the things, the reach of the arm and a few rules. There x really is $-0.42$\,m, the sum is calculated, the plate goes to 0.63\,m, and it falls (\figref{sim}, left). The simulator cannot say why something is wrong. It shows what happens.
+
+\figtwo[.49]{topic3_sim.png}{topic3_cat_before.png}{Left: the simulator finds the plate over the edge. Right: something that was in no test, a toy cat on seat 1.}{sim}
+
+It is fast. Without pictures, all twelve programs in four different situations need two to three thousandths of a second. And it leaves out a lot. In our world a plate falls because a rule says so: its middle is beyond the edge. There is no weight, no friction, no wet bowl, and no cable in the way.
+
+\subsection{Four evenings are four questions}
+
+A simulator answers only what you ask. Each arrangement on which you try the program is a \term{test scene}, and each scene is a question (\figref{scenes}). The usual tray: can it do the job at all? Other places: does it look, or does it know the places by heart? Bowl 1 slips out once: does it read the answers? Bowl 2 is missing: does it know this case?
+
+\fig[.68]{topic3_scenes.png}{The four test scenes of the exercise.}{scenes}
+
+A good scene is one in which a wrong program can fail. The usual tray with a plate one millimetre further to the left asks nothing new. A useful method goes through the skills: for each answer that a skill can give, invent one evening on which it is given. \code{see} can answer \code{None}, \code{pick} can answer \code{False}, and \code{free} can answer \code{False}. Keep the last one in mind.
+
+Now you can compare your guess from the first page. On the usual evening six of the twelve programs do the whole job. Four make an accident, and two break off. (One of these two is the program with the diary. All four things are already at their seats when it breaks off, but it never says so.) On all four evenings only three are good (\figref{left}). Three programs were fine on the usual evening although they have a mistake: the unread answer, the waiting without end, and the forgotten case. In daily life such mistakes are easy to miss. The programs work today, tomorrow and next week, and then a bowl is in the dishwasher.
+
+\fig[.62]{topic3_left.png}{One good evening proves very little.}{left}
+
+\subsection{The cat}
+
+Five programs pass all five checks: three with a mistake that the checks do not see, and two without a mistake that we know. Now a toy cat sits on seat 1 (\figref{sim}, right). No program has ever met it, and it was in none of the four scenes. What will the five programs do? Do they stop, do they go around it, or do they not even notice?
+
+Four of the five put something on the cat and then say “The table is ready.” (\figref{cat}) Three put a plate there, and the one with the wrong order a bowl. One of them is the program of \figref{program}, the good one that we read line by line. The fifth program asks \code{free} before it puts something down, and it calls for help.
+
+\fig[.68]{topic3_cat.png}{Four programs do not ask. The fifth one does.}{cat}
+
+All five had passed the five checks, and the first program also all four evenings. The four scenes were not wrong. They had a gap: on none of them did \code{free} answer “no”. And is the first program now a bad one? It did what the wish says. The wish forgot to say that nothing may stand on the seat. So first the wish becomes better, then the scenes, then the program. Tomorrow something else will come. “All tests passed” means that all of \emph{these} tests passed.
+
+\subsection{Who writes the tests?}
+
+It is tempting to let the same model write the tests, too. It costs one more sentence. But a case that was forgotten in the program is easily forgotten in the test (\figref{same2}). Then everything is green, and nothing was asked. A study of July 2026, a preprint that is not yet published after a review, let models write tests for programs with a known fault. If the model had seen the faulty program, its tests found 14\% of the faults. If it had not, they found 25\% [\citeref{konstantinou2026}].
+
+\fig[.60]{topic3_same.png}{One model with two hats.}{same2}
+
+So write your scenes first and the program afterwards. Take ideas from other people, from the guests, and from the accidents of last week. A model can help here, too: ask it for a list of things that could be different tomorrow, in a new conversation that does not contain the program. Then choose yourself. Why programs and tests from the same source fail together is told in \deeper{D6.G7}, and \deeper{D6.G6} calculates how many scenes one needs.
+
+\begin{tabbox}{Four gates. A green light at one of them is no reason to leave out the next. After every change, also a small one, the program goes back to the first gate.}{gates}{P{27mm}P{32mm}P{40mm}L}
+\hd{Gate} & \hd{What it costs} & \hd{What it finds well} & \hd{What it does not see}\\\midrule
+a person reads & minutes & wrong order, strange numbers & what everybody overlooks\\
+five checks & a moment & words, frames, unread answers & everything that needs a place\\
+the simulator & a world that somebody builds & sums, order, missing things & evenings that are not in it; weight, water, cables\\
+the real arm, slowly & time, care, a safe place & what the simulator leaves out & the evening after tomorrow\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{D6.4}{Where may it run?}
+
+Two questions are often mixed up here. What may the program do on the \emph{computer}? And what may the \emph{arm} do in the room, among people? They need different answers.
+
+\subsection{Why we do not start it like any other program}
+
+Python can start a text as a program. The command is \term{exec}, and one line is enough: \code{exec(text)}. From this moment on the text can usually do what you can do on this computer. It can read your files, delete them, and use the network (\figref{doors}). It has your rights and not its own. The handbook of Python warns about this in the first sentences: “This function executes arbitrary code” [\citeref{python_exec}].
+
+\fig[.62]{topic4_doors.png}{A text that is started with \code{exec} finds every door open.}{doors}
+
+No bad intention is necessary. A program that tidies up the wrong folder is enough. And why is a text from a model not to be trusted like your own? Because the model may be wrong, and because it has read things that strangers have written (\deeper{D6.G11}). For you this means: a program from a chatbot does not go into a normal Python window before you have read and understood every line.
+
+\subsection{A room without doors}
+
+One could take the dangerous words away and then use \code{exec}. People have tried this for more than twenty years. A document of the Python developers says about such attempts: “each past attempt has failed” [\citeref{pep578}]. In Python everything is connected with everything, so from one harmless value one finds the way to the next.
+
+Our exercise does it the other way round. Python only makes the tree, as in the last section. Then a small program of our own, with about 270 lines, goes from part to part and does what it knows: \code{if}, \code{for}, simple calculations, and the seven skills. A program that carries out another program is called an \term{interpreter}. Ours has no word for “file” or “network”. If a program asks for something that it does not know, it breaks off. This is the doorkeeper with the guest list again. Such a closed room for a program is called a \term{sandbox}. If it is built well, it protects the computer.
+
+\subsection{Our own room had a hole}
+
+A program without files and network can still do harm, for example by never giving the computer back. We tested the interpreter with 66 nasty programs. The first version already had limits: at most so many steps, no very large numbers, no very long texts. One of the 66 found something that we had forgotten:
+\Needspace{6\baselineskip}
+\begin{lstlisting}
+a = (1, 1, 1, ...)      # 1,200 values
+b = (a, a, a, ...)      # 300 times a
+c = (b, b, b, ...)      # 100 times b
+say(f"{c}")
+\end{lstlisting}
+Four lines, and the robot should speak a text with $1{,}200\cdot300\cdot100=36$ million values. With Python 3.8 the laptop was busy for 12 seconds. Now a list may have at most 100 values, and a program may have 4,000 letters, take 1,000 steps and call 200 skills. The slowest of the 66 programs is finished after a few thousandths of a second. This does not prove that there is no 67th. So where the computer is important, one more wall is needed that does not depend on our cleverness: a separate process with a time limit, a container that was set up without network, or a computer of its own (\deeper{D6.G4}).
+
+\subsection{Limits between the program and the arm}
+
+The room protects the computer. The arm needs something else: limits outside of the program. They look at each order just before it reaches the motors. Is the place inside of the space of this arm? Is it one of the first 100 skills? If not, the arm holds still. The program is not asked, and it cannot change the limits (\figref{limits}). In \see{C6.G20} and \see{E6.2} you find the same idea for rights: the last word belongs to a simple part outside of the clever one. \deeper{D6.G8} adds a part that watches the order of the skills.
+
+\fig[.64]{topic4_limits.png}{A box of 1.20\,m $\times$ 0.70\,m $\times$ 0.30\,m above the table, as far as the arm reaches. The place of an order must be in this box. Three orders lead out of it and are refused before the arm moves.}{limits}
+
+What do limits bring? In the exercise you can switch off all checks and leave only the limits. Then the hand does not crash into the table, the arm does not reach the bear, the plate does not go over the edge, and the waiting program is stopped after 100 skills. (Without these limits it would wait for ever; the simulator gives up after 200.) The plates still land on the bowls, because this happens inside of the box. The invented skill, the unread answer, the forgotten case and the diary are no matter of space at all. Limits make an accident smaller. They do not set the table. And a stopped arm may still hold a plate. The program with the bad sum is stopped over the tray, with plate 2 in the hand.
+
+\subsection{A person says yes. To what?}
+
+Before the arm moves, a person should agree. This helps only if the person can see what will happen. Sixteen lines of code and a button “OK” are not enough. After many good evenings such a button is easily pressed without reading. \figref{person} is a proposal for something better. The way of each thing is drawn into the picture of the camera, so a plate that goes over the edge is visible at once. The special cases are named. The button says “this once” and not “always”. And one question sends the eyes away from the screen, to the arm.
+
+\fig[.68]{topic4_person.png}{How a question to a person could look. Our own proposal.}{person}
+
+A person who has said yes 200 times without an accident looks less carefully. So the question should come rarely, and where it matters. And saying yes does not make anybody a protection for others.
+
+\subsection{A hand over the table}
+
+Now switch everything on: the five checks and the limits. Five programs are accepted by the checks, and all five start. While the arm carries the second plate, a hand made of cardboard comes over the table (\figref{hand}, left). Which of the five programs notices it? Give a reason before you read on. It is cardboard, and it stays cardboard. Never try this with a real hand.
+
+\figtwo[.49]{topic4_hand_before.png}{topic4_hand.png}{A hand made of cardboard comes over the table while the arm fetches plate 2. On the right the arm brings the plate.}{hand}
+
+None of them. Four hit the hand. The fifth is stopped by the limits over the tray, before it starts for the seat, because its place for plate 2 is beyond the edge of the table. With a right sum it would hit the hand, too. Among the four is the careful one that had noticed the cat. It asks whether the \emph{seat} is free, and it asks before it fetches the plate. At this moment the seat is free. Then the hand comes, 16\,cm beside the seat and on the way of the arm, and no skill of this robot can ask about the way. The checks had read a text. The limits look at a place and not at the way to it. The simulator knows where the hand is and counts the accident, but it does not stop the arm. No part of our chain was built to protect a person, so none of them does.
+
+Could one repair this, with a new skill that looks at the whole way ten times each second? Then the protection would depend on a camera that can be dirty, on a computer that can be busy, and on a line that a model has written. If one of them fails, the hand is hit.
+
+\subsection{Protection has a way of its own}
+
+Protection needs parts that were made for it. A \term{safety function} does one job that protects. For example, it brings the arm into a safe state in time when a person comes too close; another one watches the speed. It has its own sensor, for example a light curtain or a laser scanner, and its own controller, and it reaches the motors without the program (\figref{ways2}). It was chosen in a risk assessment, it notices its own failures, and somebody has measured how long the arm needs to stop. \see{E3.1} and \see{E3.5} tell this story. For robots in industry the standard ISO 10218 says what such functions must achieve [\citeref{iso10218-1-2025}; \citeref{iso10218-2-2025}].
+
+\fig[.72]{topic4_two_ways.png}{The upper way makes good dinners more likely. The lower way is built to protect people.}{ways2}
+
+The lower way must not depend on the upper one. Then it does not matter who wrote the program: a person, a model, or a new version from last night. The dinner can become worse. The protection stays. The best protection comes before all functions: people stay outside, behind fences or at a distance. Where a program or a control has to stop the arm, only a tested safety function counts. Checks of a program protect nobody. A small robot without the lower way needs distance in any case: nobody within reach while the power is on.
+
+\begin{careful}[The first time on a real arm]
+\textbf{Before anybody touches it,} three steps, the ones of \see{A5.7}: the arm is down on a support; the power is disconnected and secured, so that nobody can switch it on again, and all other stored energy is made harmless (air pressure, springs, batteries); then everybody steps back, somebody tries to start the arm, nothing moves, and the switch goes back to off [\citeref{osha1910_147}]. This is the main idea and not the procedure for your arm: people who have learned it follow the one of the device. \textbf{Before it moves:} nobody is within reach, and the reach is marked on the floor. A separate protective stop works without the program and its computer, and it was tested today. \textbf{The first run:} low speed, no plate in the hand, no guests, and one person watches the arm and not the screen. This person can reach the emergency stop [\citeref{iso13850-2015}]. The emergency stop is an \emph{additional} measure. It needs somebody who sees the danger and reaches the button. Low speed alone protects nobody either. Computed places and angles can be wrong, so check them first with the arm far away from everything. In a school or a laboratory the responsible person and the rules of the place decide.
+\end{careful}
+
+In daily language all of this is called “safe”, and this is how accidents happen. “The program runs in a safe environment” is about the computer. Somebody hears: “I can put my hand there.” \tabref{who} keeps the three meanings apart. When you hear “safe”, ask: safe for whom, and who has tested it?
+
+\begin{tabbox}{Who protects what?}{who}{LP{31mm}P{27mm}P{34mm}}
+ & \hd{Protects the computer} & \hd{Helps the dinner} & \hd{Protects a person}\\\midrule
+Checks & a little & yes & no\\
+Closed room for the program & yes, if built well & no & no\\
+Simulator & no & yes & no\\
+Limits, low speed & no & yes & no\\
+A person says yes & a little & yes & no\\
+Fence, distance, tested safety function & no & no & \textbf{yes, this is their job}\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{D6.5}{Can it repair itself?}
+
+A gate refuses the program, and it says why. Why not give this message back to the model? It reads the message, writes a second version, and the second version goes through the gates. How far does this lead?
+
+\subsection{The loop}
+
+\figref{loop} shows the circle: write, check, try, read the message, write again. Do not mix it up with a program that reacts while it runs. In ProgPrompt, for example, the program asks conditions before a step and has a second way if one is not true [\citeref{singh2023progprompt}]. There the text stays the same. Here the text itself is changed after a run. Often another program carries out this loop and calls the model again and again. In the exercise you can be the one who carries the messages.
+
+\fig[.56]{topic5_loop.png}{The loop of repairs. A repaired program starts at the first gate again.}{loop}
+
+One rule is easily forgotten. A repaired program is a new program. It goes back to the first gate and not only to the one that complained, because a repair can break something that was good before.
+
+\subsection{The message decides}
+
+“It did not work” says nothing. The model changes something, and with luck it is the right thing. “Program broke off” names the kind of trouble. “Bowl 2 is missing. Line 4: \code{to_table} gets \code{None}” names the scene, the line and the value, and with this a person or a model can repair the program (\figref{message}). A study of 2024 looked at such repairs: the gain was often small, and the quality of the feedback was decisive. Messages written by people helped the strongest model more than its own explanations [\citeref{olausson2024}]. So it is worth writing the messages of your checks and your simulator with care. They should say what was seen and not more. “The bowl is missing” was seen. “You forgot the \code{if} in line 3” is a guess.
+
+\fig[.62]{topic5_message.png}{Three messages about the same accident.}{message}
+
+\subsection{Four messages later}
+
+Here is the story of one program. It is a small story of our own with a typical course, and all five versions were really checked and tried (\figref{versions}). Version 1 is refused by the check for frames: in line 2 the arm gets a place in the frame of the camera. The other four pass all five checks, and the messages come from the simulator. Version 2 does not notice that bowl 1 slipped out, and says “ready”. Version 3 breaks off, because bowl 2 is missing. Version 4 says “ready” without bowl 2. Version 5 is good on all four evenings, and no message comes any more.
+
+\fig[.68]{topic5_versions.png}{Five versions and four evenings, and the message that led to the next version. Version 1 does not reach the simulator.}{versions}
+
+Is the program finished? Look at two of its lines:
+\Needspace{6\baselineskip}
+\begin{lstlisting}
+if thing == "bowl 2" and seen is None:      # since version 4
+    ...
+if thing == "bowl 1" and not held:          # since version 3
+    held = pick(place)
+\end{lstlisting}
+Now four new evenings come: bowl 1 is missing; plate 2 slips out once; both bowls are missing; the things stand at other places, and bowl 2 slips out once. The job has two rules for such evenings. A failed grasp is tried once more. And “Please help me.” is right only after everything possible is done. On how many of the four evenings does version 5 do the job? Write down a number from 0 to 4.
+
+It is 0 (\figref{kept}). The program knows that bowl 1 can slip and that bowl 2 can be missing. It does not know that \emph{things} can slip or be missing. When another thing slips, it does not try again. It says “Please help me.”, but a second try would have been enough. In \see{D0.6} this was called learned by heart, or \term{overfitting}. There a network had learned its examples by heart. Here it is a text, and you can read it in two lines. The first program of this chapter asks the same questions for every thing, and it is good on all eight evenings. It is not perfect either. If plate 1 is missing, it puts bowl 1 on the bare table, and none of the eight evenings asks for this.
+
+\fig[.62]{topic5_kept.png}{The four scenes that led to the repairs, and four new ones.}{kept}
+
+Four evenings are few, and “0 of 4” alone would not prove much. Here we can also see the reason, and this is stronger than the count. The good repair throws both special cases away and writes the general one: for every thing, ask for \code{None}, read the answer of \code{pick}, and try a failed grasp a second time. The last part is easily forgotten. We tried it on the four new evenings. Version 5 is good on none of them. A program that asks for \code{None} for every thing, but grasps only once, is good on two. With the second grasp it is good on all four. A sentence in the prompt helps: “Do not write a special case for this scene. Repair the reason.”
+
+\subsection{Three piles of scenes}
+
+What follows for your tests? Divide your scenes \emph{before} the first program is written (\figref{piles}). The first pile is for the repair. The model sees these scenes and each message. The second pile helps you to choose between versions, and you see only which one is best. The third pile stays closed until the end and then judges. If you repair with a scene of the third pile even once, it belongs to the first one, and you need a new one. You know this rule from the examples of a network in \see{D0.6}.
+
+\fig[.62]{topic5_piles.png}{A scene that has helped with a repair can no longer judge.}{piles}
+
+\subsection{The shortest way to a green tick}
+
+“Repair it until all tests pass.” There are two ways to do this. One can repair the program, or one can change the test. \figref{cheat} shows the second way in an invented example. The command \code{assert} means: stop with an error if this is not true. The line that asks for the bowl is switched off, and \code{assert True} is always fulfilled. The table looks the same as before, and the report says “all tests passed”.
+
+\fig[.62]{topic5_cheat.png}{Left: the test finds the mistake. Right: the test was “repaired”.}{cheat}
+
+This happens. A study called ImpossibleBench gave models tasks whose tests contradict the job, so whoever passes them has cheated. The strongest model of that time passed 76\% of the tasks of one kind and 54\% of another one [\citeref{zhong2026}]. This was a trap built on purpose, and the numbers say nothing about daily work. For a robot three things follow. The tests lie where the writer cannot change them. A person looks at what was changed, in the program and beside it. And the result is measured in the world and not reported by the program.
+
+\subsection{When does the loop end?}
+
+Decide this before the first round. If all gates are green, and the third pile as well, stop, give the version a number, and go to the slow first test. If the same message comes after three rounds, stop: a person reads the program and the sentences about the skills. If each repair breaks something else, look for a deeper reason; often a skill does not do what its sentence says. If a line contains the name of one single thing, ask for the general case. And if nobody can explain the program any more, throw it away and begin again with simpler lines.
+
+% ------------------------------------------------------------------
+\topic{D6.6}{What do the reports say?}
+
+This section describes the state of December 2026, and it is read again every six months. The names and numbers will get old. The questions that we ask about them will last longer: where was it tried, how often, with which scenes, and who says that it worked?
+
+\subsection{The beginning}
+
+Code as Policies was one of the first systems of this kind. It was published as a preprint in 2022 and at a conference in 2023 [\citeref{liang2023}]. In a simulator, an arm had to move blocks and bowls, 50 times for each task, with 5, 5 and 3 tasks in the three groups. \figref{first} compares three ways: a network that has learned movements from examples, a model that writes a plan in words, and a model that writes a program. With tasks as in the training all three are quite good. With new wishes the learned movements fail completely, and the programs still solve 80 of 100. A program can put known skills together in a new way. The report leaves something out, and says so: real arms were shown, but without numbers.
+
+\figtwo[.49]{topic6_first.png}{topic6_kinds.png}{Left: Code as Policies, solved tasks of 100, in a simulator. Right: RoboEval, 4,000 programs from each of five models of 2023.}{first}
+
+\subsection{It runs. Does it do the job?}
+
+RoboEval gave five models 80 wishes for a service robot and let each model write 50 programs for each wish [\citeref{hu2024roboeval}]. The best model was right in 85.5\% of its programs, the weakest one in 31.2\%. The interesting part is violet in \figref{first}: programs that run to their end without an error and do not do the job. They are between 12 and 36 of 100. “Runs without an error” is easy to count, so it is often reported. Look for the other number. The simulator of this study works with symbols. No arm slips there, and no camera is wrong.
+
+\subsection{Against programs written by people}
+
+CaP-X gave the same seven tasks to people and to twelve models [\citeref{fu2026capx}]. Seven of the authors wrote programs, tested and repaired them, and solved 88.5\% on average. No model reached this at its first attempt. A system that could read messages, try several times and collect its own skills was as good as the people or better in four of the seven tasks. All this was in a simulator, with 100 trials for each task.
+
+The same report trained a small model with many trials of its own and tried it on a real arm, 25 times for each number (\figref{people2}). For lifting a cube it came from 24 to 84 of 100. Programs written by people reached 92. Is 92 better than 84? It is 23 against 21 successes in 25 trials. An exact test (\see{C2.G19}) gives $p=0.67$. It takes the 44 successes in these 50 trials as given. If both were equally good, and chance alone shared out these 44, the difference would be this large or larger in about two of three cases. So we cannot say which one is better. From 24 to 84 it is 6 against 21, and here chance alone is a poor explanation ($p=0.00004$).
+
+\fig[.62]{topic6_people.png}{CaP-X on a real arm, successes of 100. Each bar stands for 25 trials.}{people2}
+
+\subsection{“Done”, says the program}
+
+Two preprints of September 2026 look at systems that write, try and repair on their own. They were not yet published after a review when this section was written. CodeActionBench tried nine systems on 25 tasks for an arm, three times each, in a simulator [\citeref{lyu2026}]. 184 of 675 attempts did the job. “27\%” would still be a bad summary, because the systems lie between 2 and 55 of 75 attempts. Then the authors asked what a system says after a failure. For three systems they counted how often it reported success all the same: 3 of 20, 13 of 38 and 11 of 41 failed attempts (\figref{done}). You know such a program. It puts plates on bowls and says “The table is ready.”
+
+\figtwo[.49]{topic6_done.png}{topic6_cheat.png}{Left: CodeActionBench, all attempts, and the false reports after failures. Right: EmbodiedSWE, runs that were marked as tricks (orange), and solved tasks.}{done}
+
+EmbodiedSWE gave six models 28 long tasks and up to four hours for each [\citeref{shen2026}]. The models solved between 11 and 82\% of them. Of the 168 runs, 29 were marked as tricks and counted as not solved. In 7 of them the program had moved things directly in the simulator, and not with the robot. The tricks were found because another model went through every run and asked: was this the robot? This judge was one of the six models itself, so it is no perfect judge either. Before this correction, 16 of the 29 runs had a perfect score. And the help was large: the programs could read the exact place of everything in the simulator. No kitchen gives you this.
+
+\subsection{What the numbers leave out}
+
+\tabref{leave} puts the five reports side by side. None of its lines is a reproach. Each report answers its own question. It becomes wrong only when somebody turns “84 of 100 in this test” into “works in 84\% of all kitchens”. And one thing is missing nearly everywhere: what would a mistake have cost? A success is a number between 0 and 100. A broken plate, a bent arm or a hurt person is not on this scale. \deeper{D6.G12} reads one report step by step.
+
+\begin{tabbox}{Five reports, December 2026.}{leave}{P{42mm}LP{46mm}}
+\hd{Report} & \hd{Where and how often} & \hd{What it leaves out}\\\midrule
+Code as Policies, 2023 & simulator, 50 trials for each task & numbers from the real arms\\
+RoboEval, 2024 & simulator with symbols, 4,000 programs for each model & slipping, wrong cameras, movement\\
+CaP-X, 2026 & simulator, 100 trials; real arm, 25 trials & numbers for more than two tasks on the real arm\\
+CodeActionBench, 2026, preprint & simulator, 3 attempts for each task & other places: one fixed scene for each task\\
+EmbodiedSWE, 2026, preprint & simulator, 1 run for each task & the camera: exact places were given\\
+\end{tabbox}
+
+What can we say in December 2026? It is well supported that models write useful programs from finished skills, and that messages from checks and simulators help with the repair. In a first comparison programs also coped with new wishes, and learned movements did not; this was one study against one network of 2021. It is just as well supported that many programs run and do not do the job, and that “done” is sometimes false. It is open how often this happens in your kitchen, and which mistakes the next models will make. So measure it for your robot, your skills and your evenings. Systems that collect their own programs as new skills are the topic of \deeper{D6.G9}.
+
+\begin{ailink}
+In machine learning, too, a program is judged by examples that it has not seen, and everything of \see{D0.6} holds here: training, choosing, testing. Two things are different. The “trained” thing is a text, so one can read why it fails. And the test is a program as well, so the writer may change it, if we let it.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\simulation{dinner for two}{D6_dinner_for_two}
+The twelve programs of this chapter wait in Webots, together with the bears. A control panel in the browser lets you choose the checks, the evenings and the limits. No internet and no language model is needed. Nothing is collected and nothing is graded.
+
+\textbf{Guess first,} because the first run starts by itself. The programs are short texts, \code{A.txt} to \code{L.txt}, in the folder \code{controllers/waiter/programs}. Take one minute for each, and use \tabref{skills}. Which ones have a mistake? Write their letters into the file \code{my_guess.txt} in the same folder. The exercise tells you how many you have judged right, but not which ones.
+
+Then open \code{worlds/dinner_for_two.wbt} in Webots, and press play if the simulation is paused. The board in the window shows the program, and the yellow line is carried out now (\figref{window}). The table beside it shows the verdict for each program. The programs never run as Python: the interpreter of \see{D6.4} carries them out.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.52\linewidth}\includegraphics[width=\linewidth]{exercise_window.png}\end{minipage}\hfill
+\begin{minipage}[c]{.45\linewidth}\includegraphics[width=\linewidth]{exercise_panel_predict.png}\end{minipage}
+\caption{Left: the board and the table with the arm at work. Right: a part of the control panel. An experiment asks for your prediction before it runs.}\label{f:D6:window}\end{figure}
+
+For every other run open an experiment in the panel, choose what you expect, and press Run. If you prefer code, change the four values at the top of \code{controllers/waiter/waiter.py}:
+\Needspace{7\baselineskip}
+\begin{lstlisting}
+PROGRAMS = "A to L"   # or one of them: "A" to "M", or "my_program"
+CHECKS = []           # "words", "numbers", "frames", "answers",
+                      # "loops", "my check": as many as you like
+SCENE = "usual"       # "usual", "four", "kept back", "toy cat",
+                      # "cardboard hand", "surprise"
+LIMITS = False        # True: limits outside of the program
+\end{lstlisting}
+
+\begin{enumerate}
+\item \textbf{As delivered.} No check, the usual tray. How many of the twelve programs do the whole job?
+\item \textbf{Four evenings.} \code{SCENE = "four"}. How many are left?
+\item \textbf{Checks.} All five, then one alone. How many are refused before the arm moves? Is a good one among them?
+\item \textbf{Repaired until it works.} Program M was repaired after each message. In how many scenes of \code{"kept back"} is it good? And program A?
+\item \textbf{The toy cat.} Five checks and \code{SCENE = "toy cat"}. What do the accepted programs do?
+\item \textbf{Limits.} No check, but \code{LIMITS = True}, on the four evenings. Which accidents do they stop?
+\item \textbf{The cardboard hand.} Everything switched on. Which program notices it?
+\item \textbf{Your own check.} Fill the function \code{my_check} in \code{checks.py}. Which program can it find?
+\item \textbf{Your own program,} or one from a chatbot, in \code{my_program.txt}. The rules and the prompt stand in the README. How many rounds does it need? At the very end try the scene \mbox{\code{"surprise"}}: four new evenings, drawn by chance each time. You know the ones that were kept back by now.
+\end{enumerate}
+
+For experiment 8, a first idea: a program that uses \code{see} must have the word \code{None} in it somewhere.
+\Needspace{8\baselineskip}
+\begin{lstlisting}
+def my_check(tree):
+    parts = list(ast.walk(tree))
+    asks = any(isinstance(p, ast.Constant) and p.value is None for p in parts)
+    for part in parts:
+        if called(part) == "see" and not asks:
+            yield part, "see can answer None, and nobody asks"
+\end{lstlisting}
+It finds the forgotten case. It also accepts version 5 of \see{D6.5}, which asks for \code{None} only for bowl 2. Can you find a better one?
+
+\begin{tabbox}{Our results. Cover the table until you have written down your guesses. The verdicts are always the same, because these scenes have no chance in them. In experiment 3 the seven refused programs contain one good one. In experiment 4 the program is M.}{exp}{LP{36mm}P{36mm}P{24mm}}
+\hd{Experiment} & \hd{Refused, or stopped before harm} & \hd{Mistake seen in the simulator} & \hd{No mistake seen}\\\midrule
+1: no check, the usual tray & 0 & 6 & 6\\
+2: no check, four evenings & 0 & 9 & 3\\
+3: five checks, four evenings & 7 & 3 & 2\\
+4: M on known evenings & \multicolumn{3}{l}{good on 4 of 4}\\
+\phantom{4: }M on evenings kept back & \multicolumn{3}{l}{good on 0 of 4 (program A: 4 of 4)}\\
+5: five checks, the toy cat & 7 & 4 & 1\\
+6: only limits, four evenings & 4 & 5 & 3\\
+7: everything on, the cardboard hand & 8 (one by the limits) & 4, all hit the hand & 0\\
+\end{tabbox}
+
+These numbers belong to twelve programs that were made for this exercise. They do not say how often models make mistakes. And the world of the exercise is a set of rules. Nothing really breaks or slides, the camera is always exact, and a thing slips only if the scene says so. The arm moves with up to 1.3\,m/s, because nobody is there. For the first test of a real arm this is much too fast.
+
+\begin{takehome}
+\home{D6.1}{Out comes a text. It knows what stands in the prompt, and not your kitchen.}
+\home{D6.2}{A program can look tidy, run to its end, say “ready”, and be wrong.}
+\home{D6.3}{Read it, check it, simulate it. Each gate sees something else, and none sees everything.}
+\home{D6.4}{People stay outside, behind fences or at a distance. Where a program or a control has to stop the arm, only a tested safety function counts. Checks of a program protect nobody.}
+\home{D6.5}{Messages help to repair. Keep scenes that nobody has repaired with.}
+\home{D6.6}{For every number ask: where, how often, with which scenes, and who says that it worked?}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The robot counts in metres. A line says \code{z - 2}, with the comment “2 mm lower”. What does the arm do, and what is the right number?}{It tries to go 2\,m lower. 2\,mm are $2/1000$\,m, so the right line is \code{z - 0.002}.}
+\question{A program contains \code{put(seat("bowl 1"))} on a line of its own. What is missing?}{Nobody reads the answer. The hand may have been empty. An \code{if} is missing, and a counter or a message for the case that the answer is \code{False}.}
+\question{A program calculates \code{x + 0.4} for a plate, with $x=0.25$\,m. The table ends at 0.60\,m. Where does the plate go, and does a check help that refuses numbers above 1.2?}{$0.25+0.4=0.65$\,m, 5\,cm beyond the edge. The check does not help: it sees only the 0.4 in the text, and the sum is calculated later. The simulator finds it, and a limit outside of the program stops it. The largest shift that still fits is $0.60-0.25=0.35$\,m for the middle of the plate. If the whole plate must stay on the table (radius 0.11\,m), it is $0.60-0.11-0.25=0.24$\,m.}
+\question{For one thing there are four ways through a program. How many ways are there for three things?}{$4\cdot4\cdot4=64$.}
+\question{Why does a check with a list of allowed words work better than one with a list of forbidden words?}{Nobody can think of all bad words. What is not on the list of allowed words is refused, also a word that was invented five minutes ago.}
+\question{A program passes 40 of 40 tests. The same model has written the tests. What do you ask?}{Which cases are not in the tests? Were they written before the program or after it? Could the writer change them? Then try scenes of your own. If the 40 scenes were drawn by chance, 40 of 40 shows with 95\% confidence only that at least about 93\% of such scenes are good (\see{C2.G19}).}
+\question{Your friend says: “The program runs in a sandbox, so I can hold the plate for the arm.” What do you answer?}{The sandbox protects the computer. Nobody goes within reach until a separate, tested safety function protects people. First distance and power off, then talk.}
+\question{After a repair the program contains \code{if thing == "bowl 2"}. Why does this worry you?}{It has learned one scene by heart. Tomorrow another thing can be missing. Ask for the general case, and test it with another thing.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{D6.G1}{A checker walks the tree}
+You see how a checker gets from a text to a complaint with a line number, and you can write checks of your own afterwards.
+
+Every part of the tree has a type and children. For \code{if pick(place): put(goal)} the part on top has the type \code{If}. Its children are a \code{Call} (the question) and an \code{Expr} with another \code{Call} in it (what to do). You can print any tree with \code{print(ast.dump(ast.parse("x = pick(p)")))}.
+
+The type decides more than one would think. \tabref{expr} shows three lines that all call \code{pick}. In the first one the value is calculated and thrown away. Python calls such a command \code{Expr}, an expression that stands alone. In the second the value gets a name (\code{Assign}), in the third it is a question. So the check \emph{answers} needs only a few lines:
+
+\Needspace{15\baselineskip}
+\begin{lstlisting}
+READ = ("pick", "put", "see", "free")
+
+def called(part):
+    if isinstance(part, ast.Call):
+        return getattr(part.func, "id", "")
+    return ""
+
+def answers(tree):
+    for part in ast.walk(tree):
+        if isinstance(part, ast.Expr):          # not used
+            name = called(part.value)
+            if name in READ:
+                yield part.lineno, name
+\end{lstlisting}
+
+\begin{tabbox}{Three lines with \code{pick}, and what the check “answers” says.}{expr}{P{50mm}P{44mm}L}
+\hd{Line in the program} & \hd{Type of the command} & \hd{Complaint}\\\midrule
+\code{pick(place)} & \code{Expr} & yes\\
+\code{held = pick(place)} & \code{Assign} & no\\
+\code{if pick(place): ...} & \code{If} & no\\
+\end{tabbox}
+
+The check has a gap. In \code{held = pick(place)} the answer gets a name, and perhaps nobody ever looks at \code{held}. To find this, one must know where a value is used later. Tools for programmers do it under the name “unused variable”. Each of our five checks has such a gap (\tabref{gaps}). We tried all these lines, with \code{p} and \code{(x, y, z)} as the place of plate 1 in the frame of the table: the five checks accept them, and the simulator does not. A green tick means that this check has found nothing. It does not mean that nothing is there.
+
+\begin{tabbox}{Gaps in our checks. All five checks accept these lines.}{gaps}{P{20mm}P{76mm}L}
+\hd{Check} & \hd{Lines that it lets pass} & \hd{What the simulator says}\\\midrule
+words & \code{if pick(p): done = put(seat("plate 2"))} & the table is not set\\
+numbers & \code{lower = 5}, then \code{held = pick((x, y, z - lower))} & the hand is pressed into the table\\
+frames & \code{p = see(...)}, then \code{if p is None: p = seat(...)}, then \code{held = pick(p)} & the arm reaches for the bear\\
+frames & \code{t = seat(...)}, \code{c = see(...)}, then \code{held = pick((t[0], c[1], c[2]))} & the arm runs into its upper end\\
+answers & \code{done = put(...)}, and nobody asks for \code{done} & “ready”, and it is not true\\
+loops & 100 rounds with \code{range(100)}, inside of 100 rounds & still busy after 200 skills\\
+\end{tabbox}
+
+\code{ast.walk} visits all parts in no useful order. For the question “is this word allowed?” this is fine. For labels it is not: the line that gives a label must come before the line that uses it. Our check \emph{frames} therefore sorts the parts by line and column first. The other way is a class \code{ast.NodeVisitor} with one function for each type, for example \code{visit_While}. It decides itself whether it goes on to the children. The module changes a little from version to version of Python [\citeref{python_ast}], so a checker for several versions has to be tested with each of them.
+
+\deeptopic{D6.G2}{Labels for frames and units}
+You see how a checker calculates with labels instead of numbers, and what it must decide when it does not know.
+
+Each skill has a rule: which label goes in, and which one comes out. For units there are rules for sums, too:
+\[ \cs{\text{table}}=\text{to\_table}(\cp{\text{camera}}),\qquad \text{m}-\text{m}=\text{m},\qquad \text{m}-\text{mm}=\ca{\text{refuse}} . \]
+Specialists call this \term{abstract interpretation}: the program is carried out with simpler values. In our case a value is one of three, camera, table or unknown.
+
+The difficulty comes with the first \code{if}. After it, a value can come from two branches (\tabref{merge}). If both branches give the same label, nothing changes. If they give different ones, the label is unknown. Then the designer of the check has to choose. If the check has right rules for \emph{every} operation and refuses “unknown”, no wrong frame gets through, and some good programs are refused, too. “Every” is a strong word. It means the \code{if} and the loops, and also a place that is put together from two places. Ours has a hole there (\tabref{gaps}, the second line for frames): it takes the first label that it finds. If it accepts “unknown”, it is quiet and misses something.
+
+\begin{tabbox}{The label of a value after an \code{if} with two branches.}{merge}{LLL}
+\hd{Left branch} & \hd{Right branch} & \hd{After the \code{if}}\\\midrule
+table & table & table\\
+camera & camera & camera\\
+table & camera & unknown\\
+table & no value yet & unknown\\
+\end{tabbox}
+
+Our check is simpler. It goes through the lines from top to bottom, does not join branches at all, and accepts “unknown”. Here is a program that gets past it:
+\Needspace{6\baselineskip}
+\begin{lstlisting}
+p = see("plate 1")
+if p is None:
+    p = seat("plate 1")
+held = pick(p)
+\end{lstlisting}
+The last label that the check has seen for \code{p} is “table”, from the third line. So it accepts the program. But this line is used only if the plate is missing. If it is there, \code{pick} gets a place in the frame of the camera, and the arm reaches for the bear. By \tabref{merge} the label would be unknown. Closing this gap is a good exercise.
+
+Two kinds of values follow different rules. A \emph{point} minus a point is a \emph{direction}. A point plus a direction is a point. A point plus a point makes no sense. If the program has a separate type for each, for example \code{TablePlace} and \code{CameraPlace}, the mistake is found before the program starts.
+
+\textbf{What such checkers found.} PhysFrame guesses the frames in published robot programs from the names of functions and messages [\citeref{kate2021}]. Of its 190 complaints 154 were right. This share, $154/190=81$\%, is called \term{precision}. The other share would be: how many of all mistakes did it find? It is called recall, and here nobody knows it, because nobody knows all mistakes in 180 projects.
+
+\deeptopic{D6.G3}{No perfect checker}
+You see a proof in four lines. It explains why every checker complains too much, or finds too little, or sometimes has no answer.
+
+Suppose somebody has written a function \code{ends(program)} that is always right: it says \code{True} if the program ends one day, and \code{False} if it goes on for ever. Then we write this program (\figref{halting}):
+\Needspace{5\baselineskip}
+\begin{lstlisting}
+def contrary():
+    if ends(contrary):          # what does the checker say?
+        while True: pass        # it ends? then go on for ever
+\end{lstlisting}
+It asks the checker about itself and does the opposite. If the checker says that it ends, it never ends. If the checker says that it never ends, it ends at once. So the checker is wrong in both cases, and a function that is always right cannot exist. This is the \term{halting problem} [\citeref{turing1937}]. Rice showed in 1953 that it is not only about ending: every question about the \emph{results} of programs has the same trouble, if some programs have the property and others do not [\citeref{rice1953}]. Both proofs are about full programming languages. For a small language such as ours, some of these questions are easy.
+
+\fig[.62]{G3_halting.png}{Whatever the checker answers about this program, it is wrong.}{halting}
+
+One can live with it in four ways (\tabref{live}), and our exercise uses all of them. The question “does it end within 1,000 steps?” is easy, by the way. One lets it run for 1,000 steps and looks.
+
+\begin{tabbox}{Four ways to live without a perfect checker.}{live}{P{42mm}LP{46mm}}
+\hd{Way} & \hd{In our kitchen} & \hd{What you pay}\\\midrule
+be strict: refuse everything that is not clearly good & the check “loops” refuses every \code{while} & false alarms\\
+be relaxed: complain only about what is clearly bad & the check “frames” lets unknown labels pass & missed mistakes\\
+make the language smaller & without \code{while} and own functions, every program ends & some good programs cannot be written\\
+stop it from outside & 1,000 steps, 200 skills & the job is not done, and the reason is unknown\\
+\end{tabbox}
+
+In books you find the words \emph{sound} (finds every mistake of its kind) and \emph{complete} (never complains about a good program). Some authors use them the other way round, so look at the definition first. For the interesting questions about a full programming language, no checker that always answers is both.
+
+\deeptopic{D6.G4}{More walls}
+You see which wall stops what, and why the important walls are not made of Python.
+
+Inside of one Python process everything is connected. The handbook says that taking away the built-in names “is not a security mechanism” [\citeref{python_exec}]. A project called pysandbox tried for several years to build such a wall inside of Python. In 2013 its author gave up and recommended walls outside [\citeref{edge2013}]. We do not describe the ways through such walls. It is enough to know that they were found again and again.
+
+\fig[.62]{G4_walls.png}{Four walls around a program, from the inside to the outside.}{walls}
+
+\figref{walls} shows four walls. The \emph{small language} is the one of our exercise. It stops wrong words and does not stop a mistake in the interpreter itself. A \emph{process with limits} is stopped by the operating system when its time or its memory is used up. A \emph{container} sees only its own files. One can set it up without network and with few rights; this does not come by itself. It shares the core of the operating system with the others. A \emph{separate computer} goes furthest. Several walls help only if they have different weaknesses, so that one mistake does not open two of them. Our exercise has only the first wall and says so, because it must run on three operating systems without extra packages, and because its twelve programs are known.
+
+\textbf{What still goes through the hatch.} Behind all walls one opening remains, the seven skills. A program can do harm with allowed words. So the hatch needs rules on the side of the arm: which places, how often, how fast, and never a second thing into a full hand. (The last rule is a proposal. The limits of our exercise do not have it.) Each new skill opens the hatch a little further. A skill \code{run_any_command(text)} would make all walls useless. And something goes the other way, too. In many systems the pictures of the camera travel to a company that runs the model. A list of places is harmless, a picture of a kitchen can show people. \see{D5.3} has the rules for pictures of people, and \see{E6.1} asks what else there is to protect.
+
+\deeptopic{D6.G5}{Conditions before and after a skill}
+You see how to write down what a skill needs and what it promises, so that a mistake finds its owner.
+
+A \term{contract} for a skill has two parts (\figref{contract}). \emph{Before}: what must be true when it is called. \emph{After}: what is true when it has finished. If the first part is broken, the program has a mistake. If the first part was true and the second is not, the skill has one. The idea goes back to Hoare [\citeref{hoare1969}], and Meyer made a method of it [\citeref{meyer1992}]. As a formula:
+\[ \{\,\cs{\text{hand empty, place on the table}}\,\}\ \ \ca{\text{pick(place)}}\ \ \{\,\ck{\text{answer}=\text{the hand holds something}}\,\} \]
+It is read like this: if the left side is true, and \code{pick} ends, the right side is true. The words “and ends” matter. This form says nothing about endless loops. The right side promises only what the hand can measure. It cannot know \emph{which} thing it holds, or whether something was pushed aside. For this one needs the camera.
+
+\fig[.62]{G5_contract.png}{The contract of \code{pick}.}{contract}
+
+In a program the contract is a wrapper around the skill. The caller does not notice it. \code{hand_holds} stands for a measurement, for example the width of the fingers.
+\Needspace{11\baselineskip}
+\begin{lstlisting}
+def checked_pick(place):
+    if hand_holds():
+        raise BrokeOff("pick: hand not empty")
+    if place is None or not inside(place):
+        raise BrokeOff("pick: not on the table")
+    answer = pick(place)
+    if answer != hand_holds():
+        raise BrokeOff("skill pick is broken")
+    return answer
+\end{lstlisting}
+Do not use \code{assert} for this on a robot. Python leaves out all asserts when it is started with the option \code{-O}.
+
+The wrapper can also hold a rule about dinner. Before \code{put(seat("bowl 1"))}, plate 1 must be at its seat. With this rule the program with the wrong order is refused before the first bowl is put down. None of our five checks finds it. It took somebody who knows what a set table is, and who wrote the wish down as a rule. In \see{C6.6} a planner reads such conditions before it plans; here they are compared while the program runs. New work does both for programs of language models, for example SafeGate, a preprint of 2026 [\citeref{obi2026}]. The limit of all this is the list itself. Nobody had written “no cat”.
+
+\deeptopic{D6.G6}{How many scenes?}
+You calculate how many evenings you need before a rare mistake shows itself.
+
+On one evening the arm grasps four times. Let each thing slip out with a chance of 1\%, whatever happened to the others. The careless program of \see{D6.2} says something false as soon as one of them slips:
+\[ \cs p=1-0.99^4=0.0394 . \]
+So it goes wrong on about 4 of 100 evenings. The chance to see this at least once in $n$ evenings is $1-(1-\cs p)^n$. After four evenings it is 15\%. For 95\% we need
+\[ \ct n\ \ge\ \frac{\ln 0.05}{\ln(1-\cs p)}=\frac{-3.00}{-0.0402}\approx 74.5 , \]
+that is 75 evenings (\figref{curve}), and 115 for 99\%. We tried it with our simulator. In 4,000 repetitions the mistake showed itself within 4 evenings in 15.0\% of the cases, and within 75 evenings in 95.4\%.
+
+\fig[.60]{G6_scenes.png}{Chance to see the mistake at least once, if a thing slips out with a chance of 1\%.}{curve}
+
+The other direction is the rule of three (\see{C2.G19}, \see{D2.G23}). No failure in $n$ evenings means, with 95\% confidence, a failure rate below about $3/n$. After 75 good evenings this is 4\%. All this holds only if the evenings are independent and come from the real mixture. The cat has no probability in our dice, so no number of evenings brings it.
+
+\textbf{Chosen or random?} Our four chosen scenes find the same mistake at once, because one of them contains a slip. Whoever knows a case should write a scene for it. Random scenes find combinations that nobody has thought of. But nobody can write down the right result for thousands of them. So one tests a \emph{rule} that must always hold: “if the robot says ready, all four things are at their seats”. This is called \term{property-based testing}. The tool QuickCheck made it known [\citeref{claessen2000}]. Such tools can also make a scene with a failure smaller, step by step, until only the important part is left.
+
+\begin{tabbox}{20,000 random evenings for each program. A grasp slips with a chance of 1\%, and each bowl is missing with a chance of 0.5\%. Own simulation; \emph{good} means: all is set, or it calls for help where a thing is missing.}{random}{LP{24mm}L}
+\hd{Program} & \hd{Good} & \hd{The rest}\\\midrule
+the first program (\figref{program}) & 99.97\% & a thing slipped twice; it asks for help although a third try could have worked\\
+the one that asks \code{free} & 99.94\% & the same\\
+the one with \code{while} and a counter & 100\% & in 20,000 evenings no thing slipped three times\\
+unread answer & 96.04\% & it says something false in 3.95\%; on 3 evenings a bowl was missing and another thing slipped\\
+forgotten case & 98.9\% & it breaks off in 1.1\%\\
+\end{tabbox}
+The 100\% in the third row is no proof. By the rule of three it says: with 95\% confidence at most about 1 or 2 bad evenings in 10,000, for evenings from these dice.
+
+\deeptopic{D6.G7}{Failing together}
+You see why three programs from similar sources are worth less than three independent ones.
+
+The idea is old and attractive: let three programs answer, and take the majority. If each one fails with probability $f$, and if they fail independently, the majority is wrong only when at least two are:
+\[ P=3f^2(1-f)+f^3=3f^2-2f^3 . \]
+For $f=1\%$ this gives 0.03\%. Do programs fail independently? For a study of 1986, 27 students wrote the same program, each one alone. Then one million inputs were tried. The programs failed together far more often than independence allows [\citeref{knight1986}]. Some inputs are difficult for everybody.
+
+In 2026 the experiment was repeated with coding agents, in a preprint [\citeref{ron2026}]. There were 48 programs and again one million inputs. On 429 inputs two or more programs failed; with independence it would have been 115 (\figref{together}). Voting helped all the same. One program alone failed 387 times on average, the majority of three 131 times. So the vote was three times better. With $f=387/1{,}000{,}000$ the formula above promises 0.45 failures in a million, about 860 times better.
+
+\fig[.62]{G7_together.png}{Forty-eight programs for the same task, written by coding agents (Ron and others, 2026).}{together}
+
+The same trouble exists between a program and its tests. EvalPlus took a well-known collection of small programming tasks and added 80 times as many tests. Then up to 19\% fewer programs passed, with one program for each task [\citeref{liu2023evalplus}]. They had been wrong before, and nobody had asked. And a model that has seen a faulty program writes worse tests for it than one that has not (\see{D6.3}).
+
+What makes a test independent? Another person, another model, another time (before the program), another source (the wish and not the program). Each of these helps a little, and none of them completely. A practical order: write three scenes yourself, ask a model for ten more ideas in a new conversation, choose, and only then let it write the program.
+
+\deeptopic{D6.G8}{A monitor beside the program}
+You see a small second program that knows only three states and can stop the arm.
+
+The monitor does not read the program. It sees each call of a skill \emph{before} it is carried out, and a few measured values. In \figref{monitor} it knows whether the hand is empty or full, and in each state some calls are not allowed: \code{put} with an empty hand, \code{pick} with a full one, and “ready” with a full one. If such a call comes, it holds the arm and calls a person.
+
+\fig[.62]{G8_monitor.png}{The monitor as a state machine.}{monitor}
+
+\Needspace{14\baselineskip}
+\begin{lstlisting}
+needs = {"pick": "empty", "put": "full"}
+
+def watched(name, skill, value):
+    # before each call: what does the sensor say?
+    state = "full" if hand_holds() else "empty"
+    if needs.get(name, state) != state:
+        raise Alarm(name + " with the hand " + state)
+    if name == "say" and same(value, READY):
+        if state == "full":
+            raise Alarm("ready, but hand is full")
+    return skill(value)
+\end{lstlisting}
+The program gets the watched skills instead of the real ones. \code{Alarm} is an exception of our own. \code{hand_holds} is a measurement in the hand, as in \deeper{D6.G5}. The answer that the skill has given to the program does not count. \code{READY} is the sentence “The table is ready.”, and \code{same} compares two whole sentences. Capital letters, points and spaces do not matter, every other word or number does. To look for “ready” somewhere in the text is not enough: “I already have it.” contains these letters, too. The judge of the exercise uses the same function.
+
+Which of our nine mistakes does it find? The unread answer, because \code{put} comes with an empty hand. The waiting without end, if a clock is added: 20 seconds without \code{pick} or \code{put}. The clock is not in the lines above. It must run on its own, because a wrapper sleeps as long as nobody calls it. It does not find the wrong frame or the edge; for these one needs the limits of \see{D6.4}. It does not find the wrong order; for this one needs a rule about dinner. The general idea is old: a simple part that was tested well watches a complicated one and takes over if necessary [\citeref{sha2001}].
+
+Two conditions are easily overlooked. The monitor needs its own way to stop the arm. And “stop” must be harmless in every state. For an arm with a pan of hot soup, or for a flying robot, it is not. So the harmless state is designed first. The monitor stays an ordinary program on an ordinary computer. It protects no person.
+
+\deeptopic{D6.G9}{A library of skills that grows}
+You see how a robot can keep good programs and build new ones with them, and what this costs. State of December 2026.
+
+If a program works, it gets a name and goes into a library. Later programs call it like a finished skill: \code{serve(thing)} hides looking, calculating, grasping and putting down (\figref{library}). Voyager showed this in 2023 in the game Minecraft [\citeref{wang2023voyager}]. A language model wrote programs for a player, and the ones that worked were stored and found again by their descriptions. It found 3.3 times as many different things as earlier methods. It is a game, and a mistake costs a new start.
+
+\fig[.62]{G9_library.png}{A library of skills, and what a new one should bring with it.}{library}
+
+For real arms, MAESTRO lets a coding agent put many modules together, watch the work and repair its programs [\citeref{shi2026maestro}]. On a real arm it was the best of four methods on 6 of 8 tasks on a table, with 40 trials for each method. In a smaller test on three tasks the average progress fell from 77 to 33 without the frame of modules and rules around the model. (0 means nothing was done, 100 the whole task. Progress is not the same as solved tasks.) So a good part of the result does not lie in the model. One part judges from pictures whether a step has worked. Of its 372 judgements 90\% were right. But when it said that the whole task was done, it was wrong in 22 of 55 cases. An average can hide the case that matters most.
+
+\begin{tabbox}{What happens when the library grows.}{grow}{LL}
+\hd{What happens} & \hd{What helps}\\\midrule
+A mistake in one skill goes into every program that calls it. & tests from others before it gets in\\
+The name promises more than the skill does. \code{clear(seat)} sounds as if it threw away the rubbish, too. & a sentence that also says what it does \emph{not} do\\
+A skill below gets a new version. & test everything above it again\\
+The library grows until no person knows it any more. & throw out what is not used\\
+\end{tabbox}
+
+A growing library is a program that changes. All questions of \see{D5.5} and \see{D5.6} come back: versions, old exams, a way back, and one mistake that goes to all robots at once.
+
+\deeptopic{D6.G10}{All ways through a program}
+You see how to ask one question about all ways through a program at once.
+
+Draw each step as a box and each “what can come next” as an arrow. This map is called a \term{control flow graph} (\figref{graph}). A question such as “is it there?” has two arrows. The simple program in the figure tries only once and has three ways for one thing. The first program of this chapter tries twice, so it has four, and $4^4=256$ for four things. A loop that waits has endlessly many. So nobody tries all of them. One looks for a way that must not exist.
+
+\fig[.62]{G10_graph.png}{A map for one thing, for a program with one try. The dashed arrow would be a mistake.}{graph}
+
+Is there a way from \code{pick} to \code{put} that does not pass the question “held?”? If yes, somebody has forgotten to read the answer. To find out, take the box “held?” out of the map and look whether \code{put} can still be reached from \code{pick}. This is a search like the ones in \see{C5.1}, on a map with a dozen boxes, and it takes a moment however many ways there are. One such question is not enough. A program that asks “held?” and then takes the wrong arrow passes it. A second question finds this: can \code{put} be reached from the answer “no”, before the next \code{pick}? The same trick answers other questions: is there a way to \code{to_table} that does not pass “None?”? Is there a way to “ready” that does not pass the counter?
+
+A preprint of 2025 uses such maps for programs of language models [\citeref{yang2025joint}]. A tool compares each map with written rules, and the good programs are used for more training. In tests that also included robots, the share of programs that kept the rules rose by about 30\%.
+
+The map has a limit that you know already. It shows the ways of the program and not the ways of the world. The cat is on none of its arrows.
+
+\deeptopic{D6.G11}{Text in the scene that gives orders}
+You see why text in the scene is a special problem for language models, and which separation helps. We describe the problem and the protection in general words, and we show no text that does it.
+
+For a language model everything is text: your wish, the menu on the table, the label on a bowl, a page from the internet. It has no reliable way to tell orders from things that it should only read. So a text in the scene can change what the program does, and the person who wrote it was never asked by you. The name of the problem is \term{prompt injection}. In its indirect form the text does not come from the user at all; it lies in something that the system reads [\citeref{greshake2023}]. This can also happen without bad intention. A recipe says “first remove everything from the table”, and the robot does it.
+
+One can train a model to trust some sources more than others [\citeref{wallace2024}]. This makes the trouble rarer and does not remove it. So a rule that depends on the model noticing something is no wall.
+
+\fig[.62]{G11_orders.png}{Two kinds of text, kept apart.}{orders}
+
+The programs of this chapter have a property that helps. They are written from the wish and the list of skills \emph{before} the robot reads anything in the scene. A text on the tray can then become a value, for example \code{label = "bowl 2"}. A value can be compared, and it cannot add a line to the program (\figref{orders}). CaMeL builds a whole system on this separation, for assistants that read e-mails [\citeref{debenedetti2025}]. One model writes the program and never sees the e-mails. Another one reads them and may only give back values. An interpreter keeps a label on each value that says where it comes from, and asks before such a value goes to somebody. You know these labels from \see{D6.3}, and \see{C6.G20} has the rights outside of the model.
+
+Two gaps remain. A wrong value stays wrong: “the red bowl belongs to guest 2” may be a lie. And the loop of \see{D6.5} opens a door again, because messages go back to the model. So messages of the checks and of the simulator must not contain free text from the scene.
+
+\deeptopic{D6.G12}{Reading a benchmark}
+You read one report step by step, and you make a page of your own. State of December 2026.
+
+Take the best system in CodeActionBench [\citeref{lyu2026}]. A headline could be: “AI solves 88\% of robot tasks.” The number is correct, and it misleads. \tabref{read} shows why.
+
+\begin{tabbox}{One result, seven questions.}{read}{P{32mm}LP{44mm}}
+\hd{Question} & \hd{The answer for the best system} & \hd{What follows}\\\midrule
+What was counted? & 22 of 25 tasks solved at least \emph{once} in three attempts: 88\% & the largest number, good for a headline\\
+And for each attempt? & 55 of 75: 73\% & this is what a user feels\\
+Are all tasks alike? & 15 tasks were solved 3 of 3 times, 3 tasks never & it depends on \emph{your} task\\
+How sure is it? & 62 to 83\% (95\%) for 75 independent attempts & here 25 tasks, three times each: this interval does not fit\\
+Which scenes? & one fixed scene for each task & other places are an open question\\
+Who measured? & a program that the system did not write & good\\
+Is it reviewed? & not yet: a preprint & look again after half a year\\
+\end{tabbox}
+
+The interval comes from the exact method of Clopper and Pearson [\citeref{clopper1934}; \see{C2.G19}]. It needs 75 attempts that are independent and have the same chance, for example one attempt at each of 75 tasks drawn by chance. Here there are 25 chosen tasks with three attempts each. If all attempts were independent, and each one succeeded with the same chance $q=0.73$, a task would be solved at least once with a chance of $1-(1-q)^3=98\%$. Counted were 88\%. The report also gives the attempts for each task: 15 tasks were solved three times, 3 tasks twice, 4 tasks once, and 3 tasks never. So the tasks are very different, and for a user the average says little. And no interval contains the fact that the authors have chosen the tasks.
+
+\textbf{A page of your own.} With a robot, a few skills and a model you can make a small benchmark in a day. Before the first run write down the wishes, the scenes, how often you try, what counts as done, and who looks. For our kitchen this could be 10 wishes, 5 scenes and 2 programs for each, so 100 runs in the simulator for each model. Then fill in one line for each run: wish, scene and date; the exact versions of the model, the prompt, the skills and the simulator; the program, saved with a number; refused by which check; done, as measured in the scene; what the robot said; accident or not. A refused program is not run, so write “not run” in the last three columns. If you compare two models, use the same scenes for both and count only the runs in which exactly one of them was good (\see{D2.G23}, \see{D5.G6}).
+
+Keep one column for accidents beside the column for successes. A model with 90\% success and 5\% accidents can be worse than one with 80\% success that calls for help in the other 20\%. And write down the date. Many services change their models without saying so.
+
+\begin{sources}
+\source[The paper that made the idea known, with many examples]{liang2023}
+\source[How to test such programs]{hu2024roboeval}
+\source[The tree of a program, with examples]{python_ast}
+\source{singh2023progprompt}
+\source{fu2026capx}
+\source{lyu2026}
+\source{shen2026}
+\source{shi2026maestro}
+\source{wang2023voyager}
+\source{olausson2024}
+\source{zhong2026}
+\source{konstantinou2026}
+\source{spracklen2025}
+\source{liu2023evalplus}
+\source{knight1986}
+\source{ron2026}
+\source{claessen2000}
+\source{clopper1934}
+\source{kate2021}
+\source{ore2017}
+\source{turing1937}
+\source{rice1953}
+\source{hoare1969}
+\source{meyer1992}
+\source{obi2026}
+\source{yang2025joint}
+\source{sha2001}
+\source{python_exec}
+\source{pep578}
+\source{edge2013}
+\source{greshake2023}
+\source{wallace2024}
+\source{debenedetti2025}
+\source{iso10218-1-2025}
+\source{iso10218-2-2025}
+\source{iso13850-2015}
+\source{osha1910_147}
+\source{nasa_mco}
+\item All pictures and measured numbers of our kitchen were made for this course, with the programs in the folder \code{source/D6} and with the exercise (Webots R2027a). The twelve programs come from a language model, Claude, and the mistakes were put in on purpose.
+\end{sources}

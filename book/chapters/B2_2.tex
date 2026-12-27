@@ -1,0 +1,892 @@
+% Chapter for lecture B2, part 2. Same topics, words and numbers as source/B2/B2_part2_deck.js.
+% Sign of a force in this chapter, as in the whole course: F is the force that the hand exerts on its surroundings, F_ext = -F (always) is the force on the hand.
+% F_cmd is the ordered force, without weight and speed forces; at rest F = F_cmd. F_tot (only in G14) is all that the motors do: F_cmd + mu + p. Never write F for an ordered force.
+\lecture{B2}{part 2}{What changes at contact?}{Force, teleoperation, looking while moving, two hands}{B2_2}
+Take a sheet of paper between two fingers. How hard do you press? You do not know the number, and you do not need it. Now take a paper cup in the same way. Your hand uses another force, and you did not have to think about it.
+
+In \seel{B2_1} the arm moved through free air, and only its position was important. In this chapter it touches something. We begin with one small mistake. The plan says: move the hand to a point close to the wall. But the wall stands one centimetre closer than in the drawing, so the goal is now \emph{inside} the wall. The program does not know that. It sees that the hand has not arrived, and pushes harder. In free air an error of one centimetre is an error of one centimetre. At a wall it becomes a force.
+
+How large is this force? That depends on the \term{stiffness} $k$ of the arm: how much force it uses for every metre that is missing. The unit is newton per metre (N/m):
+\begin{equation}
+\ca{F}=\ct{k}\cdot e .
+\end{equation}
+For an error of $e=1$\,cm, a soft arm with 500\,N/m pushes with 5\,N, the weight of a small bottle of water. A light arm with 20{,}000\,N/m pushes with 200\,N, about the weight of 20\,kg. A stiff factory arm with 1{,}000{,}000\,N/m would push with 10{,}000\,N, the weight of one tonne, and something breaks before that. (The three values are examples of a typical size, not data of a product.) The error is the same in all three cases. \emph{Stiffness turns an error into a force.}
+
+\answersbox{
+\ans{B2.3}{How hard does it push?}
+\ans{B2.5}{Can a person lead the arm?}
+\ans{B2.7}{Can the eye lead the hand?}
+\ans{B2.8}{Why have two hands?}}
+
+One pattern comes back three times on the following pages: a loop that corrects \emph{too strongly and too late} begins to swing. Watch for it when an arm presses on steel, when a person steers a robot far away, and when a camera leads a hand. You should remember the P and the D part of a controller (\see{A2.5}) and the force sensor (\see{A3.7}). The main text needs only school mathematics. Formulas, limits and literature are in the part “Go deeper” at the end.
+
+% ------------------------------------------------------------------
+\topic{B2.3}{How hard does it push?}
+
+Close your eyes and stroke with one finger over the edge of the table, a book and a bottle. You follow shapes that you have never measured, because you feel the force and give way. What must a robot do to stroke something?
+
+\subsection{Which way does the force point?}
+
+A contact always has two forces. The hand pushes on the wall, and the wall pushes back on the hand. They are equally large and point in opposite directions, at rest and in motion: $\ca{F}=-\cg{F_{\text{ext}}}$. If a program mixes them up, the arm runs away instead of giving way, so this book has one rule for all chapters (\figref{sign}):
+\begin{itemize}
+\item $\ca{F}$ is the force that the \emph{hand} exerts on its surroundings.
+\item $\cg{F_{\text{ext}}}$ (“external”) is the force that acts \emph{on the hand} from outside.
+\end{itemize}
+A program can only \emph{order} a force with its motors. At rest, and if the weight of the arm is carried separately, all of it arrives at the surroundings. While the hand speeds up, a part of it moves the mass of the arm. The ordered force is therefore called $\ca{F_{\text{cmd}}}$ (“command”). The weight of the arm is not in it. When you see an arrow in a paper or a number from a force sensor, ask first: who pushes on whom? Many sensors at the wrist show the force on the hand, others the force of the hand. \deeper{B2.G12} turns $F$ into torques of the joints.
+
+\begin{careful}
+\textbf{Never push a real arm with your hand to find out what its sensor or its program does.} If the sign is wrong, the arm runs away or moves towards you. Test the sign in a simulator. On a real arm check the sensor as its maker says, together with a trained person, and with a known weight instead of a hand. Before anybody touches the arm or mounts the weight, the arm lies down on a support, its power is disconnected, and somebody has checked it (\see{A5.7}) [\citeref{osha1910_147}]. An emergency stop is not enough, and a small force or a low speed alone protects nobody.
+\end{careful}
+
+\fig[.68]{topic3_sign.png}{The two forces of a contact. Orange: the force of the hand on its surroundings. Grey: the force on the hand. If a person pushes the hand to the left, the program answers with a force to the right.}{sign}
+
+\subsection{Three orders, one wall}
+
+Now back to the wall that is one centimetre too close. Three programs give three different orders, and we simulated all of them with a hand of 5\,kg (\figref{ways}, and \figref{damp} on the right).
+
+\textbf{Position control}\index{position control} says: “Go to this point.” Here it is a P part with 20{,}000\,N/m and a brake (\see{A2.5}). The wall is in the way, and the force grows to 143\,N. Why not 200, as in our calculation? Because the wall of the simulation gives way a little as well, like a spring of 50{,}000\,N/m. Arm and wall are two springs in a row, and two springs in a row are softer than each of them: $1/(1/20{,}000+1/50{,}000)=14{,}286$\,N/m, and this times 0.01\,m is 143\,N.
+
+The \term{virtual spring} says: “Be pulled to this point by a spring.” The goal is the same, 10\,mm behind the surface, and the formula is the same, too. Only the numbers are much smaller. A small force is enough to hold back a soft spring, and the hand stops at the wall. With 500\,N/m the wrong centimetre costs 5\,N. The short peak of 24\,N is the moment when the moving hand is stopped.
+
+\textbf{Force control}\index{force control} says: “Press with 15 newtons.” It names no point at all. In the simplest form, the one of our simulation, the motors push with 15\,N, and a brake limits the speed. No force is measured, only the speed, for the brake. With a force sensor in the hand the program can also correct: too little, move on; too much, go back. Where the wall stands does not matter; the wall decides the position. At the end the force is 15\,N. But at the first contact it is 43\,N for a moment, because in free air nothing holds the hand. It moves on with 0.1\,m/s and has to be stopped.
+
+\fig[.72]{topic3_wall.png}{Three orders for the same hand at the same wall, which is one centimetre closer than in the plan. Own simulation.}{ways}
+
+All three programs are correct. They answer three different questions, and \tabref{three} puts them side by side. The idea in one sentence: in one direction of a contact you can choose the position or the force, never both, because the world decides the other one. Hold your hand against a wall. You choose how hard you press, but the wall decides where your hand is. This is physics and no weakness of the software. With the spring you choose how the two belong together, that is, how much force an error costs. So before you choose, ask: what is the product of this job, the place or the force?
+
+\begin{tabbox}{What you command and what you give up. The numbers belong to 20{,}000\,N/m and 500\,N/m, with a load of which the program does not know.}{three}{P{32mm}LLL}
+ & \hd{Position control} & \hd{Virtual spring} & \hd{Force control}\\\midrule
+You choose & Where the hand is & How much force an error costs & How hard the hand presses\\
+The world decides & The force & Both, within your limits & The position\\
+In free air, with 1\,kg of load & 0.5\,mm too low & 2\,cm too low & Runs away\\
+Wall in the wrong place & A large force, 143\,N here & A small force & The wanted force\\
+What the arm needs & Good encoders & Joints that obey a torque command & A force sensor, or motors with little friction\\
+Typical work & Weld, cut, stack & Insert, open doors, work with people & Polish, wipe, press\\
+\end{tabbox}
+
+\subsection{There is no spring in the arm}
+
+The virtual spring exists only in the program. The program measures where the hand is, calculates which force a spring \emph{would} make, and lets the motors produce it, about 1{,}000 times per second:
+\begin{equation}
+\ca{F_{\text{cmd}}}=\ct{k}\,(\cs{x_{\text{goal}}}-x)-\ct{d}\,v .
+\end{equation}
+Here $x_{\text{goal}}-x$ is the way that is missing, $v$ the speed of the hand, and $d$ a brake that we need in a moment. A second step turns the ordered force into torques of the joints with the Jacobian (\see{A2.8}), and a third one adds the torques that carry the weight of the arm. Engineers call the method \term{impedance control} [\citeref{hogan1985}].
+
+So the stiffness is a number in the software. You can be soft while you search and stiff while you carry. We pushed the hand of a simulated Franka arm with 20\,N to the side (\figref{spring}). With $k=400$\,N/m it gave way by $20/400=5$\,cm, with $k=2{,}000$\,N/m by 1\,cm, and both came back. Why not make every arm soft, then? Because a soft arm is also moved away by its load and by every cable. Stiff is more exact, soft is gentler, and we want both, at different moments or in different directions. The method needs joints that can produce a wanted torque: motors with little friction, or a torque sensor in every joint. A classic factory arm with large gears cannot do it directly. How heavy the hand feels when you push it, and why it does not always move where you push: \deeper{B2.G14}.
+
+\fig[.62]{topic3_spring.png}{The same push on the hand (grey arrow, $F_{\text{ext}}=20$\,N) with two settings of the virtual spring. The cross marks the goal. Own simulation with a model of the Franka arm.}{spring}
+
+A mass on a spring alone swings and swings. A robot hand should not do that, so the program adds a brake, a force against the speed. This is the \term{damping} $d$, in newton seconds per metre (\figref{damp}, left). With too little of it the hand swings many times. With too much it creeps back, like a door with a very strong door closer. A good value is
+\begin{equation}
+\ct{d}\approx1.4\sqrt{\ct{k}\,m},\qquad\text{here}\quad 1.4\sqrt{500\cdot5}=70\,\text{Ns/m},
+\end{equation}
+and the hand is back after 0.3\,s. Four times the stiffness needs twice the damping. You know the two parts from \see{A2.5}: the spring is the P part of a PID controller, and the damping is the D part. The I part is missing on purpose. It adds force until the error is zero, and at a wall the error never becomes zero. A position controller with an I part therefore presses harder and harder, until a limit stops it. The full law, the choice of the numbers and a program are in \deeper{B2.G13}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=43mm]{topic3_damping.pdf}\hfill\includegraphics[height=43mm]{topic3_forces.pdf}
+\caption{Left: a hand of 5\,kg on a virtual spring of 500\,N/m is moved by 5\,cm and let go, for three values of the damping in Ns/m. Right: the force on the wall with the three orders of \figref{ways}. Even force control has a peak of 43\,N at the first contact.}\label{f:B2_2:damp}
+\end{figure}
+
+\subsection{To press gently: a soft spring, pulled far}
+
+How do you press with 15\,N on a surface that may be 4\,mm higher or lower than in the drawing? Take a soft spring and put its goal deep below the surface. A spring of 500\,N/m that is stretched by 30\,mm pulls with $500\cdot0.030=15$\,N. If the surface is 4\,mm higher, the spring is stretched by 34\,mm and presses with 17\,N. If it is 4\,mm lower, 13\,N are left. Hardly a difference.
+
+A stiff spring of 20{,}000\,N/m needs only 0.75\,mm for the same 15\,N. Now 4\,mm of error are a lot: the force is 95\,N on the high side, and on the low side the tool does not touch the surface at all (\figref{soft}). What counts is the error compared with the stretch of the spring. Four millimetres of 30 are little, 4 of 0.75 are far too many. Soft alone is not enough, by the way. With 500\,N/m and a goal only 2\,mm deep, the hand presses with one newton. You will need this idea for the exercise at the end of the chapter.
+
+\fig[.47]{topic3_soft.pdf}{Two springs that both press with 15\,N if the drawing is right. The soft one, stretched far, hardly notices the error. Own calculation for a surface that does not give way.}{soft}
+
+\begin{careful}
+\textbf{Force control does not know where it is.} In free air nothing holds it, so it moves on and on. If the surface ends, the tool falls over the edge. The damping is then the only brake, and the largest speed is the ordered force divided by the damping: $15/200=0.075$\,m/s with a strong brake, $15/10=1.5$\,m/s with a weak one. Real programs add three limits: for the position (“at most 2\,cm below the drawing”), for the speed, and for the time (“no contact for half a second: stop”). Then many mistakes end with a stop and not with an accident.
+\end{careful}
+
+\subsection{The first touch is a hit}
+
+A hand that moves has energy. When it meets a hard surface, it has to stop within a very short way, and that needs a large force. Think of a free mass $m$ that meets a spring $k$ with the speed $v$. The largest force is
+\begin{equation}\label{e:B2_2:hit}
+\ca{F_{\max}}=v\,\sqrt{m\,k}=0.1\cdot\sqrt{5\cdot50{,}000}=\ca{50}\,\text{N}.
+\end{equation}
+In our example the peak comes after 16\,ms, and after 31\,ms the hand jumps off again. A sensor signal that is 20\,ms late reports the contact after the peak, so a program that waits for it cannot prevent the hit. Two things help. Arrive slowly, because half the speed gives half the peak. Or put something soft on the tip: a pad that is ten times softer gives about a third of the peak ($\sqrt{10}\approx3.2$). A typical program moves fast until 5\,cm before the surface, then slowly until the sensor feels a first small force, and only then changes to force control. Near people this peak is one of the dangers. \deeper{B2.G24} says what we could read about the limits for contact, and calculates an example with invented values.
+
+\subsection{Why does it hammer on steel?}
+
+Sometimes a robot touches a metal table and starts to hammer on it, about twelve times per second. On a soft mat the same program is calm (\figref{hammer}). The program is a force controller with a sensor, and its measured value arrives 0.02\,s late. It feels too little force and moves on. When the message “enough” arrives, the hand has already gone too far. It goes back, again too far, and so on.
+
+\fig[.56]{topic3_hammer.pdf}{One program on three surfaces. It wants 15\,N, corrects its speed by 0.002\,m/s for every newton that is missing, and its measurement is 20\,ms old. On the hard surface the tool is in the air for a third of the time. Own simulation with an ideal arm.}{hammer}
+
+What is different on steel? A step of 0.1\,mm changes the force by 5\,N on a surface with 50{,}000\,N/m, and by 0.5\,N on one with 5{,}000\,N/m. So the same correction is ten times stronger on steel. This is new compared with \see{A2.5}, where the arm moved in free air: at a contact, \emph{the world is a part of the loop}.
+
+\begin{example}
+The strength of the whole loop is the strength of the program times the stiffness of the surface. On the three surfaces it is $0.002\cdot5{,}000=10$, then 40, then 100 per second. Multiply it by the delay of 0.02\,s, and you get 0.2, 0.8 and 2.0. The first one never passes the goal, the second one swings a few times, less each time, and the third one hammers.
+
+The border of \emph{this} loop lies at 1.57, which means a surface of about 39{,}000\,N/m. Do not learn this number by heart. It belongs to a loop in which the arm has the ordered speed at once. If the arm needs 0.05\,s to follow, the border falls to 1.06, or 26{,}500\,N/m. The person and the camera of the next topics have other borders again. What you can keep is the direction: stronger and later are bad together.
+\end{example}
+
+Three things help against hammering: measure faster, correct more gently, or make the tip softer. A piece of rubber is often the cheapest one. \deeper{B2.G16} calculates the limits, and \deeper{B2.G15} shows why the virtual spring stays calm where the force controller hammers: it does not need a measured force, only joints that produce their torque quickly.
+
+\subsection{Soft in one direction, stiff in the others}
+
+To wipe a table you need two kinds of control at the same time. Look at the directions of the \emph{task}, not at the joints of the robot (\figref{task}). Along the strip you want position, because the way is the product. Across the strip you want position as well, so that no gap is left between two strips. Downwards you want a force of 15\,N, and the table decides the height. This mixture is called \term{hybrid control} [\citeref{mason1981}, \citeref{raibert1981}]. The directions turn with the surface: on a car roof, “down” is another direction at every point. How it is written with a matrix, and what can go wrong: \deeper{B2.G19}.
+
+\fig[.44]{topic3_task.png}{Wiping: position control along the strip (red) and across it (green), force control downwards.}{task}
+
+\begin{tabbox}{Four jobs, sorted by direction. “Soft” means a virtual spring with a small stiffness.}{jobs}{P{29mm}LLL}
+\hd{Job} & \hd{You decide the position} & \hd{You decide the force} & \hd{The world leads: be soft}\\\midrule
+Wipe a table & Along and across the strip & Down & Tilt of the tool\\
+Open a drawer & Along the rails & Only a limit & Sideways, up and down\\
+Put in a plug & Turn about its own axis & Along the hole & Sideways and tilt\\
+Close a screw cap & Turn, until the torque limit & Down, lightly & Sideways and tilt\\
+\end{tabbox}
+
+\tabref{jobs} shows the pattern. Where the world leads, be soft. If an arm insists on its own line while the rails lead a drawer, the drawer jams. The SCARA of \see{B2.1} has such a mixture built into its bearings: soft sideways, stiff downwards. Here we choose it in software, in any direction. How a robot \emph{searches} for a hole, and what it does when a plug tilts and jams, is a topic of lecture B3.
+
+There are two ways to make an arm soft, and their names are easy to confuse. With \emph{impedance} the robot measures a movement and answers with a force: “You moved me 5\,cm, so I push back with 20\,N.” The arm itself has to be easy to push. It is good at a hard contact and a little less exact in free air, where friction eats small forces. With \term{admittance control} the robot measures a force and answers with a movement: “You push with 20\,N, so I go back 5\,cm.” This works with most arms if you add a force sensor at the wrist, and it is good in free air and with heavy tools. But it can hammer at a hard contact, because the force is measured first and turned into a movement afterwards [\citeref{ott2010}, \citeref{keemink2018}]. For the person who pushes, both feel the same. The limit is calculated in \deeper{B2.G17}.
+
+\begin{ailink}[Link to AI: where does the neural network sit?]
+A network that looks at pictures may give a new answer 20 times per second. In the 0.05\,s between two of them, a hand with 0.2\,m/s moves by 1\,cm, blind. If this centimetre goes into a table that does not give way, a stiff arm with 20{,}000\,N/m presses with 200\,N in the end, a soft spring with 5\,N. So robots work in layers. The slow layer says where to go, and in some research programs also how softly [\citeref{hou2025acp}]. The fast layer is the virtual spring. It works 1{,}000 times per second and never waits for the slow one. So an error of a centimetre costs only a small lasting force. The first touch is another question, and its number must not be added to the 200 or the 5\,N: by equation~\eqref{e:B2_2:hit} a free hand of 5\,kg with 0.2\,m/s meets a surface of 50{,}000\,N/m with 100\,N. A soft spring does not prevent this, so the hand also has to slow down near the table. This is one reason why learned programs for contact jobs often steer the goal of a spring and not the motors.
+\end{ailink}
+
+\begin{tryit}[Your turn: which order would you give?]
+Position, spring or force, and in which direction? \emph{Pen on paper}, on a table that is a little crooked. \emph{Hand over a cup} to a person who takes it at a moment that you do not know. \emph{Drill a hole} at a marked point. \emph{Put a book} into a full shelf; the gap is 2\,mm wider than the book.
+
+\emph{Our answers.} Pen: position along the paper, force downwards, because the table decides the height. Cup: a soft spring in all directions, and the pull of the person is the sign to let go. Drill: position sideways, a limited force along the drill, because the material decides the speed. Book: slowly inwards with a force limit, soft sideways, because the neighbours lead the book. Another answer can be right as well. Ask for each direction: what is the product, and who leads?
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{B2.5}{Can a person lead the arm?}
+
+A person sees the scene, understands it and knows what to do. How can this person lend these abilities to an arm that stands somewhere else? Steering a robot from a distance is called \term{teleoperation}. People do it for a living in surgery, in nuclear plants, in the deep sea and in space. For robot learning it has a second use. Language models learn from text that people have already written. For robot movements the collections are much smaller, and for your robot and your job there are often no examples at all. Somebody has to produce them, and teleoperation is one way to do it.
+
+\subsection{Leader and follower}
+
+Build two arms with the same joints. A person moves the small one, the \term{leader arm}, by hand. The other one, the \term{follower}, gets the same joint angles many times per second (\figref{leader}). No inverse kinematics is needed; six numbers go through a cable. The person also feels limits, because the hand notices when a joint of the leader is at its end. With a joystick you would have to translate a movement of your hand into six speeds. With a leader arm the hand does what it wants to do.
+
+\fig[.66]{topic5_lead.png}{A person moves the teal arm, and the orange arm copies its joints. The two points on every line show the angles. The follower is always a little late.}{leader}
+
+A leader arm fits only robots with similar joints. All other devices send a position or a speed of the \emph{hand}, and then the robot needs inverse kinematics (\see{A2.3}). \tabref{devices} compares five of them.
+
+\begin{tabbox}{Five ways to hand over your movement. Prices in US dollars, for the parts or the device, as given by the authors of one of the leader arms [\citeref{zou2025}]; the leader arm for 270 dollars is \citeref{wu2024gello}.}{devices}{P{33mm}P{31mm}LL}
+\hd{Device, price} & \hd{You move} & \hd{Strong} & \hd{Weak}\\\midrule
+Leader arm, 50 to 270 & a copy of the joints & Fast, you feel the limits & Fits only similar arms\\
+Headset with controllers, 500 & your hands in space & Free movement, two hands & Tired arms, nothing stops you\\
+3D mouse, 220 & a knob in six directions & Small, precise & Slow, needs practice\\
+Game controller, 20 & two sticks and buttons & Cheap, well known & Few directions at once\\
+Camera that watches you & your own hand & Nothing to hold & Fingers hide each other\\
+\end{tabbox}
+
+Which one is better? The makers of a cheap leader arm let people steer a real arm through five tasks [\citeref{zou2025}]. With the leader arm a task took 17.7\,s and 76\% of the attempts succeeded. With a game controller it took 29.0\,s, and 83\% succeeded. So one is faster, the other one more careful. But read such a table with care. The paper does not say how many people and how many attempts there were, and the authors built one of the two devices. Take it as a hint, not as a law. Under \see{B2.8} we ask the same questions about robots.
+
+\subsection{The person is part of the loop}
+
+With a delay the person sees the past. On the screen the hand is still far away, so you push on. In reality it has already arrived. We let a simulated person follow a square of 20\,cm, always with the same strength of correction, 2 per second (an error of 1\,cm gives a speed of 2\,cm/s). The simulated person reacts after 0.15\,s. He or she also knows how fast the point on the line moves. Only the delay of the picture changes (\figref{square}). With 0.3\,s the line is about three times as bad, with 0.6\,s it is no square any more. Too strong and too late: we know this from the hammer on steel.
+
+\fig[.74]{topic5_square.png}{The same simulated person traces a square three times. The number is the mean distance from the line. This is a model; we did not measure people.}{square}
+
+A person who notices the delay corrects more gently. The hand becomes calm again, and slow. In our model, with the best strength for each delay, the hand reaches a point after 0.3\,s without extra delay, after 1.5\,s with half a second and after 4.9\,s with two seconds. The time grows in step with the whole delay, picture plus reaction: twice the delay, twice the time. Real people need more time than that, because they have to look and to decide. And they often change their strategy: move a little, wait, look, move again. William Ferrell described this in 1965 [\citeref{ferrell1965}], when people asked how to control a machine on the Moon. A radio signal needs 2.6\,s to go there and back.
+
+What helps against a delay? Shorten the way of the signal. Show a prediction, that is, draw the hand where it will be and not where it was. Or give the robot reflexes of its own: the person says where, and the robot does the last centimetre alone.
+
+\subsection{What the person does not feel}
+
+Steer a robot hand over a screen and let it grasp an egg. You see that the shell breaks, but too late. The feeling is missing. There are three answers. \emph{Show it}: a bar, a colour or a sound tells you the force. This is cheap and stays calm, but you have to look at it. \emph{Give it back}: motors in the leader push against your hand (\term{force feedback}). You feel the contact, but the force now travels back with a delay, and both arms can begin to hammer; in our simulation 20\,ms in each direction are enough (\deeper{B2.G20}). \emph{Limit it}: the follower is a soft spring that cannot press harder than its stretch allows. This helps with every delay, although you still feel nothing. For a robot on the Moon, take the first and the third.
+
+\subsection{Teaching by hand}
+
+Another way: take the arm itself and lead it. For this it has to be easy to move. Without motor torque it falls. In our simulation the hand falls by 46\,cm in half a second (\figref{guide}). Many real arms have brakes in their joints that close when the current is off, but not all of them. So the program calculates which torques carry the weight of the arm at this moment, and gives these, no more and no less. This is called \term{gravity compensation}. A small brake is added, because carried weight alone does not stop a moving arm. You pull with about 10\,N, and the arm follows. You let go, and it stays. Press “store”, and the point is taught. With seven joints you can even move the elbow while the hand stays; \deeper{B2.G18} shows how a program does that. In this course we lead an arm by hand only in the simulation, because the person touches an arm whose motors work. On a real arm use only the function that the maker has built in for this, together with a trained person and after a risk assessment (\see{E3.1}). A low speed or a small force alone protects nobody.
+
+\fig[.64]{topic5_guide.png}{Left: no motor torque. Right: the motors carry the weight, and a person leads the hand along the violet line. Own simulation with a model of the Franka arm.}{guide}
+
+The program can carry the weight only if it knows it: all links, and the tool. Suppose you mount a new gripper of 0.7\,kg and forget to enter it. When you let go, the arm sinks, in our simulation by 21\,cm in the first second. A real arm has more friction and sinks more slowly, or not at all, but every force that it feels is then wrong by the weight of the tool. So after a new tool, enter its mass and the centre of its mass before the arm moves. In this course we try it only in the simulation. Before anybody mounts a tool or touches a real arm, the arm lies down on a support, its power is disconnected, and somebody has checked it (\see{A5.7}) [\citeref{osha1910_147}]. An emergency stop is not enough. Then follow the manual of the maker, together with a trained person. The first movement is slow, low above the support, and nobody is within reach. A stop button does not prevent the first wrong movement.
+
+\subsection{Repeat it or learn from it?}
+
+What happens with the recorded movement? One way is \term{playback}: one good demonstration is stored and repeated. This is right for paint, glue and camera movements, and you can predict the path. But if the cup stands somewhere else, the hand grips the air. The other way is to learn from many demonstrations with camera pictures (\see{D2.3}). Fifty for each task is a well-known example [\citeref{zhao2023}]. Then another path comes out for another place, if the examples were varied, and you know how good it is only after testing (\see{D2.9}).
+
+What has to be recorded? Joint angles, gripper, pictures, one common clock (\see{A3.6}), and one more thing that is easy to miss. The person presses on a table through two arms. The follower stops at the table. The leader goes on, 10\,mm deeper (\figref{wish}). These 10\,mm are the wish to press. A spring of 1{,}000\,N/m in the follower turns them into $1{,}000\cdot0.010=10$\,N. (This holds at rest. While both arms move, the follower is behind the leader in free air as well.) Whoever records only the follower loses this, and the robot learns to touch the table, but not to press. In the language of machine learning: the label is the command, not the result. The authors of the ALOHA system record the leader for this reason [\citeref{zhao2023}].
+
+\fig[.62]{topic5_wish.png}{At rest, the stiffness of the follower times the difference between leader and follower is the force that the person wanted. It is the idea of the soft spring again, a goal below the surface.}{wish}
+
+% ------------------------------------------------------------------
+\topic{B2.7}{Can the eye lead the hand?}
+
+Look at a needle for a long time, close your eyes, and then thread it. Hardly anybody can do that. With open eyes you look, move a little and look again. A robot that does the same uses \term{visual servoing}: a camera leads the hand while it moves.
+
+\subsection{Look once, or look all the time}
+
+In \see{B2.4} the robot took one picture, calculated the goal and moved there. Suppose that the camera is mounted $5^\circ$ crooked and measures 5\% too much. For a goal 40\,cm away the angle alone gives an error of $0.40\,\text{m}\cdot\sin5^\circ=35$\,mm, and with both errors the hand lands 41\,mm beside the goal. If somebody moves the box on the way, the robot does not even notice (\figref{look}, left).
+
+On the right the same bad camera looks 30 times per second. After every picture the hand moves a small part of the way that is left. Why does the error disappear, although the camera is still crooked? It says “40\,cm, that way”, and the direction is wrong by $5^\circ$. The hand moves a small step, a little to the side. New picture: “35\,cm, that way”, again $5^\circ$ wrong, but now of a shorter way. At the goal the camera sees no difference at all, and $5^\circ$ of nothing is nothing. If each step covers 15\% of the way, 13\,mm are left after 20 pictures and 0.4\,mm after 40, that is after 1.3\,s. \emph{A camera that is mounted a little crooked still leads the hand to the goal, if it sees goal and hand all the time and if each correction is gentle.} There is a border. In this simple loop, without a delay, it lies at about $85^\circ$. With $86^\circ$ every step leads a little farther away, although the camera sees everything. With a late picture or a stronger correction the border is lower.
+
+\fig[.66]{topic7_look.png}{The box is moved by 13\,cm while the hand is on its way. With one look the hand ends 105\,mm beside it. With 30 looks per second it arrives, with the same camera. Own simulation.}{look}
+
+There is one more condition. The camera has to compare hand and goal in the same picture, or it has to sit on the hand and know how the goal should look from the right place. If it measures only where the goal is, and the arm measures where the hand is, the errors between the two remain.
+
+\subsection{Four points lead the camera home}
+
+The camera sits on the hand. You do not have to know where the object is. Store one picture that shows how it should look from the right place. Then compare: where are the four points now, and where should they be (\figref{four})? The difference is the error, in pixels. The program moves the camera so that every point comes closer to its cross, and it never calculates where the plate is in metres. This is \textbf{image-based}\index{visual servoing!image-based} visual servoing.
+
+\fig[.66]{topic7_four.png}{A camera on its way home. In the picture on the right the points move almost straight to their crosses. The way of the camera through space is only a result. Own simulation.}{four}
+
+How does the program know which way to move? Every movement of the camera has its own pattern in the picture (\figref{patterns}). Read a pattern backwards, and you have the controller: the points must go to the right, so move to the left. In numbers, four points with two coordinates each give a list of eight errors, and the camera can move in six ways, along three axes and about three axes. A matrix $L$ says how each of the six ways shifts the points. With eight errors and six movements $L$ is not square, so it has no normal inverse. The \emph{pseudo-inverse} $L^+$ takes its place and reads the patterns backwards:
+\begin{equation}
+\ca{v}=-\ct{\lambda}\,L^{+}\,(\cs{s}-\cs{s^{*}}) .
+\end{equation}
+Here $v$ is the movement of the camera, $s$ are the points now, $s^{*}$ the points in the stored picture (both counted from the middle and divided by the focal length), and $\lambda$ says how strongly to correct [\citeref{chaumette2006}]. It is the idea of the Jacobian (\see{A2.8}), a matrix that translates small movements. The step has to be small, because the matrix is right only near the present place. \deeper{B2.G21} writes down the two rows of $L$ for one point.
+
+\begin{tryit}
+Open the camera of your phone and point it at a lamp on the ceiling. Move it closer, to the side, turn it like a wheel, tilt it up, and watch the lamp. After a minute you know the matrix $L$. Now test yourself: the points should come closer together. What do you do? (Move back.) They should turn clockwise? (Turn the camera anticlockwise.)
+\end{tryit}
+
+\fig[.72]{topic7_patterns.png}{How the picture answers four movements of the camera. “Move left” and “turn left” look nearly the same when the object is small and far away, and a program can mix them up.}{patterns}
+
+\subsection{Pixels or metres?}
+
+The other school works in metres. \textbf{Position-based}\index{visual servoing!position-based} visual servoing calculates where the object is in space, with a printed mark or a network that estimates the pose, moves the hand there, and repeats. \tabref{schools} compares the two. Threading a needle works in pixels: you do not know the distance in centimetres, you see that the thread is beside the hole.
+
+\begin{tabbox}{Two schools of visual servoing. The row about the crooked camera holds for a small error, for a camera on the hand, and for a goal picture that was taken with the same camera.}{schools}{P{36mm}LL}
+ & \hd{In metres (position-based)} & \hd{In pixels (image-based)}\\\midrule
+The goal is & A pose: 10\,cm above the cup & A picture: so should the cup look\\
+The program calculates & Where the object is in space & How the points have to move\\
+A camera that is a little crooked & Leaves an error at the end & The error disappears\\
+The way through space & Straight, easy to predict & Can be a detour\\
+Good for & Work with a planner and obstacles & The last ten centimetres\\
+\end{tabbox}
+
+And where does the camera sit? \emph{On the hand} the picture becomes better the nearer the hand comes, but in the last centimetres the fingers hide the object. \emph{On a stand} the camera sees hand and object together, but the arm often stands in front of the object. A camera with 1{,}000 pixels across, whose picture is as wide as its distance, shows one millimetre per pixel from one metre away and 0.2\,mm per pixel from 20\,cm. Many robots use both: the stand to find the object, the hand for the last part of the way.
+
+\subsection{Late, lost, or too close}
+
+A picture has to be taken, sent and understood. Together this easily takes a tenth of a second. So a camera loop has the same problem as the hammer and the person (\figref{late}). With a delay of 0.12\,s, a correction of 1 per second is calm and slow; the error is below 5\% after 2.6\,s. With 4 per second it takes 0.3\,s. With 12 the hand swings around the goal for 6\,s. The border of this loop lies at 13 per second, if the arm itself follows at once; with a slower arm it is lower (\deeper{B2.G16}). To become faster, first make the picture faster, with a smaller picture or a smaller network. Or let the program calculate where the hand is now, from the commands of the last 0.12\,s.
+
+\fig[.47]{topic7_late.pdf}{The remaining error of a camera loop with a delay of 0.12\,s, for three strengths of the correction. Own calculation, arm without its own delay.}{late}
+
+Visual servoing has four classic ways to fail. \emph{The points leave the picture}: with three of four points the loop can often go on, but several places of the camera can have the same picture. With two points it is not enough. A good program notices the loss, slows down and searches. How a program keeps hold of one thing in a film, and how it can notice that it has lost it, is in \see{C3.10}. \emph{Nothing to hold on to}: a white plate, a glass or a shiny tap has no point that can be found again. Printed marks, other light or a network help. \emph{A long detour}: look at \figref{retreat}. The camera is already at the right place and is only turned by $150^\circ$. Turning back would be enough. But the program wants every point to go straight to its cross, and for that the points first have to come closer together. Points come together when the camera moves away. So it flies from 50\,cm to 1.94\,m, turns, and comes back [\citeref{chaumette1998}, \citeref{corke2001}]. For a turn of $90^\circ$ it is only 71\,cm. It helps to calculate the turn separately, or to plan a few pictures in between.
+
+\fig[.60]{topic7_retreat.png}{The camera that flies away, at its highest point. It only had to turn by $150^\circ$. Own simulation.}{retreat}
+
+\emph{The last centimetre}: the fingers hide the object. Now the camera has to hand over to the sense of touch. Think of a finger that presses a button. From far away the camera leads, fast and without contact. Shortly before the button the hand hides it, and the hand goes on slowly in the direction that it has. At the first contact the force takes over: press until 5\,N are felt, then stop. With 2\,cm per second the first hit stays at about 10\,N, by equation~\eqref{e:B2_2:hit}. In a program these are three states with a condition for every change (\see{B2.4}), and always with the question: what if the condition never comes true? No contact after 5\,cm: stop.
+
+\begin{ailink}[Link to AI: what is compared?]
+The loop has always the same parts: picture, error, small movement, next picture. What has changed is the thing that is compared. Printed marks such as AprilTag [\citeref{olson2011}] are found reliably, but somebody has to put them there. Corners and patterns, for example SIFT [\citeref{lowe2004}] or ORB [\citeref{rublee2011}], work on a cereal box and not on a white cup. Features from a large network can find “the handle” on a new cup. In one test of 2025 a robot led by them had to grip six objects that it had not seen before, of three kinds (toy cars, shoes and mugs), each one five times. It succeeded in 27 of the 30 attempts [\citeref{scherl2025}]. In a learned policy the network decides everything: picture in, movement out. No person chooses any more what is compared, and it is harder to check. But it is a loop as well. If your policy swings around the goal, look at the delay before you collect more data.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{B2.8}{Why have two hands?}
+
+Keep one hand behind your back for a minute, and try to take the cap off a pen or to tear a page out of a notebook. You will use the table, your knees or your teeth. A robot with one arm does the same: it needs a clamp, a tray, a holder. In a factory somebody builds the holder. At home nobody does.
+
+\subsection{Two arms, one box, one millimetre}
+
+How much do two arms have to know about each other [\citeref{smith2012dual}]? \emph{Side by side} they do two jobs at the same time, and the only rule is not to hit each other. In \emph{hold and work} one arm is a clever clamp, as when you cut bread, and only the distance between the two hands counts. If \emph{both hold} the same thing, it connects them, and every error becomes a force.
+
+In \figref{box} two arms carry a box, and each one follows its own plan. The plans are good: they differ by one millimetre at most. If both arms are stiff, this millimetre has no place to go. Two springs of 200\,N/mm in a row are half as stiff as one:
+\begin{equation}
+\ca{F}=\frac{\ct{k}}{2}\cdot e=\frac{200\,\text{N/mm}}{2}\cdot1\,\text{mm}=\ca{100}\,\text{N}.
+\end{equation}
+Nobody ordered this force, and the box does not even move because of it. The two forces cancel each other in the box and squeeze it. This is called an \term{internal force}. If one of the two arms is soft, with 1\,N/mm, the same millimetre costs 1\,N. The softer one decides.
+
+\fig[.66]{topic8_box.png}{Two arms carry a box. Their plans differ by one millimetre. If both are stiff, they squeeze it with 100\,N; if one is soft, with 1\,N. Own calculation, the stiffness values are examples.}{box}
+
+So the usual recipe is that one arm leads and follows the plan, and the other one holds the box with a soft spring. But zero squeeze is not the goal. Two flat hands need friction to carry a box, and for friction they have to press. A box of 1.5\,kg weighs 14.7\,N, and each hand has to hold half of it. With a coefficient of friction of 0.5 each hand must press with at least $7.4/0.5\approx15$\,N; we take 20\,N, so that a small disturbance does not drop the box. To move the box to the right with 2\,m/s$^2$, the left hand presses a little more, with 21.5\,N, and the right one a little less, with 18.5\,N. The difference of 3\,N moves the box, the rest squeezes it (\figref{internal}). The movement of the box is controlled as a position, the squeeze as a force. This is hybrid control for two arms, and \deeper{B2.G22} separates the two parts.
+
+\fig[.62]{topic8_internal.png}{Two flat hands carry a box of 1.5\,kg. Left: the difference of the two pushes, 3\,N, moves it to the right. Right: equal pushes only squeeze it. Friction of 7.4\,N at each hand carries the weight. Own example.}{internal}
+
+\subsection{A hand with many joints}
+
+Your hand holds a hammer, a needle, a pen and a bag in four different ways (\figref{grips}). A well-known list has 33 types of human grasps [\citeref{feix2016}].
+
+\fig[.72]{topic8_four.jpg}{Four ways to hold. \emph{Power}: all fingers and the palm. \emph{Pinch}: two fingertips. \emph{Tripod}: thumb and two fingers. \emph{Hook}: four fingers, no thumb. The postures were set by hand on a model of the Shadow Hand.}{grips}
+
+A simple gripper has one motor: open, close. The Shadow Hand in the pictures has 24 joints and 20 motors [\citeref{shadow_hand}]. All of them must fit into a hand or a forearm. More joints mean more cables, more heat and more things that can break. They also mean more numbers for the program: the joint map of \see{B2.2} now has 24 axes. Many robots choose the middle, for example five fingers with only six motors. One motor then bends all joints of a finger together. When the first link touches, the others go on, and the finger wraps itself around the object. Such a mechanism has fewer motors than joints and is called \textbf{under-actuated}\index{under-actuated hand} [\citeref{birglen2008}, \citeref{dollar2010}, \citeref{odhner2014}]; \see{A4.G19} calculates one.
+
+What does a hand cost? In 2023 a university group built the LEAP Hand with 16 joints, from parts for about 2{,}000 dollars, and its plans are free. In the same paper the authors give 16{,}000 and 100{,}000 dollars for two hands that one can buy [\citeref{shaw2023}]. Read such numbers with care: the parts of one hand are compared with the shop price of another, by the makers of the cheapest one, in 2023. And a price does not say how long the hand works before it breaks.
+
+You do not think about each joint when you take a glass. The fingers move together, in a few basic patterns, which are called \idx{synergy}\emph{synergies}. A well-known study measured 15 joint angles while people formed grips for many familiar objects. Two patterns explained more than 80\% of the differences [\citeref{santello1998}]. So a program can search with two or five numbers instead of 24, and the details come later. The method behind it is principal component analysis (\deeper{B2.G23}). It ends where the fine work begins: turning a coin between the fingers needs the movements that are missing in the first two patterns.
+
+\subsection{Turn a pen inside the hand}
+
+Take a pen and turn it between thumb and index finger, without the other hand and without the table. The two fingers move in opposite directions and roll the pen. If it is a thick one with a radius of 10\,mm, and each finger moves 40\,mm along it, the pen turns by $40/10=4$\,rad, or $229^\circ$. Then both fingers are at their ends. To go on, somebody has to hold the pen while they go back, so you need a third finger. Turning or moving a thing inside the hand is called \term{in-hand manipulation}.
+
+Changing the fingers is hard to program. With four fingers, each of which touches or does not touch, there are $2^4=16$ cases at every moment, and the planner of \see{B2.2} knew only one of them: touch nothing. In 2019 a robot hand turned the sides of a Rubik's cube, with a network that had learned it in simulation. Of ten attempts, six reached 15 turns, and two reached all 26 turns of a hard cube [\citeref{openai2019}]. How a planner deals with contacts that come and go is a topic of \seel{B3}, and the learning is one of \seel{D2_1}.
+
+\subsection{How good are they today?}
+
+This question has no answer without the job and the conditions. Here are three results of different kinds, checked in December 2026. They will change quickly.
+
+\textbf{In simulation.} The \term{benchmark} Bench2Dex of September 2026 has 26 tasks for two arms with 12 different hands. Four learned programs were tested, with 50 attempts for each task and condition [\citeref{yang2026}]. In scenes that they know, the best one succeeds in about half of the attempts. Then the testers change background, light, camera, places and the height of the table, and the best one falls from 48.5\% to 19.8\% (\figref{bench}). A result from a known scene tells you little about a new one.
+
+\fig[.56]{topic8_bench.pdf}{Four learned programs on 26 tasks with two hands, in simulation. In a changed scene every one of them loses. Data: \citeref{yang2026}, averages over the tasks.}{bench}
+
+\textbf{On a real table.} In 2023 the ALOHA system learned six small jobs, with a network trained separately for each one, from 50 demonstrations for most jobs. It was tested 25 times per job, in the scene of the training [\citeref{zhao2023}]. Putting a battery into a remote control worked in 96\% of the attempts, putting on a shoe in 92\%, opening a zip bag in 88\%, opening a cup in 84\%, preparing a piece of tape in 64\%, and threading a thin velcro strip in 20\% (this one with 100 demonstrations). In DuoBench, a test of 2026, two Franka arms did four other jobs, 15 attempts for each. The best of three programs that were trained with real examples reached 15\% [\citeref{julg2026}]. You cannot compare the two tests: other tasks, other robots, other rules for success.
+
+\textbf{In a factory.} In April 2026 Siemens reported a two-week test in its factory in Erlangen, Germany. A robot with two arms on wheels moved 60 boxes per hour, and more than 90\% of the moves succeeded [\citeref{siemens2026humanoid}]. This is a statement of the company, and we found no independent check. Calculate what it can mean: with one box per minute, one failure in ten moves is a failure every ten minutes. If each one needed a person, somebody would have to stand beside the robot. We do not know how the failures were solved.
+
+Ask five questions before you believe a number. \emph{Who measured, and does this person sell the robot? How many attempts? Simulation, laboratory or real work? What changed between the attempts? Did a person help?} The second question can be answered with a calculation. A robot succeeds in 7 of 10 attempts. Is it a 70\% robot? Perhaps, but a robot with 45\% can also be lucky ten times, and one with 85\% can be unlucky. \figref{attempts} shows which true values fit the result. To halve the bar you need four times as many attempts. \deeper{B2.G25} has the formula, and a test for “is robot A better than robot B?”.
+
+\fig[.60]{topic8_attempts.png}{How much do 7 of 10 tell you? The same rate of 70\% from 10, 100 and 1{,}000 attempts, with the range of true values that fit (95\% interval, own calculation).}{attempts}
+
+\begin{tabbox}{Gripper or hand?}{gripper}{P{39mm}LL}
+\hd{Question} & \hd{Two-finger gripper} & \hd{Hand with many joints}\\\midrule
+How many different things? & A few, or all of similar size & Many shapes and sizes\\
+Tools made for people? & Only with special fingers & Scissors, spray bottle, door handle\\
+Turn it inside the hand? & Put it down and grip again & Possible, not yet reliable\\
+What can break? & Little: one motor & Cables, small motors, skin\\
+When? & First choice, if it can do the job & If the things were made for hands and you cannot change them\\
+\end{tabbox}
+
+So which one should you take (\tabref{gripper})? Start with the cheapest tool that does the job. In between there are three fingers, soft fingers, suction cups, and a tool changer: a robot can take off its hand and put on another one.
+
+\begin{keyidea}
+At a contact you choose the position or the force, or, with a virtual spring, how the two belong together. Make the arm soft where the world leads. And correct gently wherever the measurement is late.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{wipe the glass}{B2_2_wipe_the_glass}
+A tool wipes a pane of glass (\figref{glass}). The drawing says that the glass is flat. In reality it is up to 4\,mm higher in one half and a little lower in the other. The dirt needs at least 8\,N, and above 60\,N the glass breaks. The first run starts by itself, so guess before you open the world. As delivered, the arm insists on the drawing with a stiffness of 20{,}000\,N/m, and its goal lies 2\,mm below the drawing. Does the glass survive? Write your answer down. Then open \code{worlds/wipe_the_glass.wbt} in Webots, and press play if it waits. A control panel opens in your browser. Put it beside the Webots window. The tool starts at $x=2$\,cm and goes to $x=78$\,cm. The heart of topic B2.3 is one small function in \mbox{\code{controllers/wipe/wipe.py}}, and it has four lines:
+
+\begin{lstlisting}
+if MODE == "force":
+    return -FORCE - DAMPING * speed
+target = planned - PUSH / 1000             # PUSH: mm below the drawing
+return STIFFNESS * (target - height) - DAMPING * speed
+\end{lstlisting}
+
+Look at the signs. The function returns the \emph{ordered} force on the tool, without its weight, and up is positive. The weight of the tool (1\,kg, 9.8\,N) is carried by another part of the program, in \codet{tools.py}. In force control the function returns $-15$ at rest, and $-15-200\,v$ while the tool moves up or down with the speed $v$. At rest the tool presses on the glass with 15\,N, our $F$. (The motor itself then gives $-15+9.8=-5.2$\,N, and the weight does the rest.) Whatever the function returns, the program never orders more than 250\,N. The second term is the brake. If the tool moves down, \codet{speed} is negative, so the brake pushes up, against the movement. With the virtual spring the goal lies \codet{PUSH} millimetres below the drawing, the bracket is negative above the goal, and the spring pulls down.
+
+\fig[.54]{exercise.png}{The exercise in Webots with \codet{STIFFNESS = 500} and \codet{PUSH = 30}. The red line is the contact force, between too little and too much. The violet line is the height of the tool: it draws the real shape of the glass.}{glass}
+
+Now calculate and check your guess. Where the glass is 4\,mm too high and the goal lies 2\,mm below the drawing, the spring is stretched by 6\,mm, and $0.006\cdot20{,}000=120$\,N. The glass holds 60\,N, that is 3\,mm of stretch. So with \codet{PUSH = 2} it may be at most 1\,mm higher than drawn, and with \codet{PUSH = 0} at most 3\,mm. The place where this happens you cannot calculate, because you do not know the shape of the glass. You have to measure it. Then open an experiment in the panel, choose what you expect, and press \textbf{Run} (\figref{panel22}). Do this before you look at the last column of \tabref{exp22}. Every finished run becomes a line in a table, and under \textbf{Your own values} you can change all settings yourself. If you prefer the program, change the numbers at the top of the file, save it and reset the simulation. After each experiment go back to the values of the delivery: \codet{MODE = "position"}, \codet{STIFFNESS = 20000}, \codet{PUSH = 2}, \codet{FORCE = 15}, \codet{DAMPING = 200}, \codet{SPEED = 0.10}, \codet{END = 0.78}.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=84mm]{exercise_panel_first.png}\hspace{8mm}\includegraphics[height=84mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the run as delivered. The force rises to the limit of the glass, the glass breaks, and the run ends.}\label{f:B2_2:panel22}\end{figure}
+
+\begin{tabbox}{Six experiments with the glass. Predict first, then run. Measured in Webots R2027a.}{exp22}{P{54mm}P{41mm}L}
+\hd{Change in wipe.py} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace nothing, then \codet{PUSH = 0} & Does the glass survive? & Broken at $x=8$\,cm, then at $x=20$\,cm\\
+2\enspace\codet{STIFFNESS = 2000}, \codet{PUSH = 8} & Smallest and largest force? & 11 to 25\,N, all clean\\
+3\enspace\codet{STIFFNESS = 500} with \codet{PUSH = 30}, then with 2 & Is it enough to be soft? & 13 to 18\,N, all clean; then 0 to 3\,N, nothing clean\\
+4\enspace\codet{MODE = "force"} & Who decides the height now? & 13 to 17\,N, all clean\\
+5\enspace the same with \codet{SPEED = 0.5} & Why does the force change more? & 11 to 20\,N, all clean\\
+6\enspace\codet{MODE = "force"}, \codet{END = 0.86}, then also \codet{DAMPING = 10} & The glass ends at 0.80\,m. What happens? & Falls onto the table, with 0.08\,m/s, then with 1.14\,m/s\\
+\end{tabbox}
+
+Compare experiments 3 and 4. A soft spring that is stretched far is nearly a force controller. But it has a goal: with 500\,N/m and 30\,mm the tool also goes over the edge (\codet{END = 0.86}), but it stops at its goal and does not fall onto the table. Experiment 4 does not show exactly 15\,N, because the brake adds or takes a little force while the tool goes up and down. In experiment 5 it goes up and down faster. With \codet{DAMPING = 20} the panel shows 13 and 17\,N (before rounding 12.6 and 16.9), but the first touch of the glass is then a hit of 43\,N instead of 16. If the tool also goes over the edge (\codet{END = 0.86}), it hits the table with 0.74\,m/s instead of 0.08.
+
+The simulation is simplified. The motor produces exactly the ordered force, without friction, and the glass does not bend. So this force control needs no force sensor. The program measures only the height of the tool and calculates the speed for the brake from it. A real arm needs a force sensor, or joints with torque control. The contact force in the panel is calculated from the ordered force and the acceleration of the tool, as a mean over 20\,ms. The way down and the first 5\,mm are left out of the smallest and largest value; their largest force stands in the column “First touch”. “Broken” means only “above 60\,N on the glass”, and “clean” means “at least 8\,N once in this strip of 1\,cm”. Both limits are examples. Behind the edge there is no glass: the force is zero while the tool falls, and it comes back when the tool lies on the table.
+
+\begin{takehome}
+\home{B2.3}{Stiffness turns an error into a force. In one direction you choose position or force. A virtual spring lets you choose how the two belong together.}
+\home{B2.5}{A person can lead an arm with a second arm, a headset or the bare hand. A delay makes the person slow. Record the leader: it contains the wish to press.}
+\home{B2.7}{A camera that is mounted a little crooked still leads the hand to the goal, if it sees goal and hand all the time. Correct gently, above all if the picture is late.}
+\home{B2.8}{Two arms with one object: at least one has to be soft. For every success rate ask: which job, which conditions, how many attempts?}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A virtual spring has 2{,}000\,N/m, and the wall is 5\,mm closer than planned. How large is the force at rest?}{$2{,}000\cdot0.005=10$\,N, if the wall does not give way.}
+\question{A hand presses with 20\,N to the right against a wall. Which way does $F$ point, and which way $F_{\text{ext}}$?}{$F$ points to the right: hand on wall. $F_{\text{ext}}$ points to the left: wall on hand. Both are 20\,N.}
+\question{A force controller with 15\,N and a damping of 100\,Ns/m reaches the end of the table. How fast does the tool become?}{Force divided by damping: $15/100=0.15$\,m/s, until something stops it. It needs a limit for the position or a rule to stop.}
+\question{The same program is calm on foam and hammers on steel. Why? Name two things that help.}{On steel the same step gives more force, so the loop is stronger, and its measurement is late. A softer tip, a gentler correction or a faster measurement help.}
+\question{You screw a cap onto a bottle. In which directions do you want position, in which force?}{Turn: position, until a torque limit. Down: a light force. Sideways and tilt: soft.}
+\question{Why should you record the leader arm and not only the follower?}{When the follower presses on something, the leader is deeper. The stiffness times this difference is the force that the person wanted. Without it a program learns to touch, not to press.}
+\question{A camera is mounted $5^\circ$ crooked. How far beside the goal do you land after 30\,cm with one look? And with many?}{$0.30\,\text{m}\cdot\sin5^\circ=26$\,mm. With many looks the error is nearly zero, if the camera sees hand and goal in every picture and each correction is gentle.}
+\question{Two arms, each with 200\,N/mm, hold a box. Their plans differ by 0.5\,mm. How strong is the squeeze?}{The two springs in a row have 100\,N/mm, and $100\cdot0.5=50$\,N.}
+\question{A person steers a hand over a camera. He or she reacts after 0.15\,s, the picture is 0.25\,s late, and the correction has the strength 5 per second. Is this calm in our simple model? Which strength is the border?}{$5\cdot(0.15+0.25)=2.0$, more than 1.57, so the hand swings more and more. The border is $1.57/0.40=3.9$ per second (\see{B2.G16}). Real people correct in a cleverer way.}
+\question{Robot A succeeds in 8 of 10 attempts, robot B in 6 of 10. Is A better?}{We cannot say. Two equally good robots show such a difference or a larger one in 63\% of all such tests (\see{B2.G25}). The ranges alone, 49 to 94\% and 31 to 83\%, only show how little ten attempts say.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{B2.G12}{Force signs and joint torques}
+This section shows which torque each joint needs so that the hand presses with a wanted force, and why the signs come out as they do. Force and torque of the hand on its surroundings form one list of six numbers, the \term{wrench} $\ca{\vect F}=(\vect f,\vect m)$, with $\vect f$ in N and $\vect m$ in Nm. An ordered force $\vect F_{\text{cmd}}$ is a list of the same kind. Both belong to the same frame and the same point as the Jacobian $J$. (The order is a habit: \see{A2.G9} has turning and torque first, here shifting and force come first, as in most programs of robot makers. To change between the two, exchange the upper and the lower three rows of $J$.)
+
+In a slow movement without friction, and with the weight of the arm carried separately, the motors give as much power as the hand passes on:
+\begin{equation}
+\ct{\vect\tau}^{T}\dot{\vect q}=\ca{\vect F}^{T}\vect v=\ca{\vect F}^{T}J\,\dot{\vect q}
+\qquad\Rightarrow\qquad \ct{\vect\tau}=J^{T}\ca{\vect F}.
+\end{equation}
+The step to the right is allowed because the left equation holds for \emph{every} joint speed $\dot{\vect q}$. No inverse of $J$ is needed, so the formula also works with seven joints and at a singularity. There a force in the blocked direction needs no torque: a stretched leg carries you with little work of the muscles [\citeref{lynch2017}, \citeref{siciliano2016}].
+
+For a force \emph{on} the hand the sign changes, because $\cg{\vect F_{\text{ext}}}=-\ca{\vect F}$. At rest the joints have to hold with $\vect\tau=-J^{T}\cg{\vect F_{\text{ext}}}$. Together with the weight $\vect g(\vect q)$ of the arm:
+\begin{equation}
+\ct{\vect\tau}=\vect g(\vect q)+J^{T}\ca{\vect F}=\vect g(\vect q)-J^{T}\cg{\vect F_{\text{ext}}} .
+\end{equation}
+In motion $\ca{\vect F}=-\cg{\vect F_{\text{ext}}}$ is still true, but a part of the \emph{ordered} force $\vect F_{\text{cmd}}$ moves the arm itself. The surroundings feel the rest, $\vect F=\vect F_{\text{cmd}}-\Lambda\ddot{\vect x}$, if weight and speed forces are carried separately. $\Lambda$ is the mass of the hand from \see{B2.G14}. Many books write the external force on the side of the motors, $M\ddot{\vect q}+\vect c+\vect g=\vect\tau+J^{T}\vect F_{\text{ext}}$. That is the same convention: there the external force helps the motors to move the arm. Here $M$ is the mass matrix and $\vect c$ collects the forces that come from the speeds.
+
+\subsection{What do 15 newtons cost each joint?}
+Let the Franka arm of \figref{press} press downwards with 15\,N, its hand 45\,cm in front of the base. Three of the seven joints have to work for it (\tabref{press}). The other four need no torque for the pressing in this posture. Now add the weight of the arm. For the shoulder (joint 2) the two parts have opposite signs, and pressing makes its work \emph{easier}: the table carries a part of the arm. Pushing up against a ceiling with 15\,N would need $-15.03-6.75=-21.8$\,Nm. The sign of a joint torque belongs to the direction in which this joint counts its angle. It does not say “up” or “down”.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.40\linewidth}\includegraphics[width=\linewidth]{G12_press.png}\end{minipage}\hfill
+\begin{minipage}[c]{.55\linewidth}\caption{The Franka arm presses with 15\,N, and three joints share the work. The values are $J^{T}\vect F$ without the weight of the arm. Own calculation with the model of \citeref{menagerie}.}\label{f:B2_2:press}\end{minipage}
+\end{figure}
+
+\begin{tabbox}{Torques in Nm for the arm of \figref{press}. Joints 3 and 5 also carry a little weight ($-0.3$ and $+0.6$\,Nm).}{press}{Lrrr}
+\hd{Joint} & \hd{Press with 15 N} & \hd{Weight of the arm} & \hd{Sum}\\\midrule
+2, shoulder & $+6.75$ & $-15.03$ & $-8.28$\\
+4, elbow & $-7.21$ & $+19.19$ & $+11.98$\\
+6, wrist & $-1.32$ & $+1.69$ & $+0.37$\\
+\end{tabbox}
+
+Read the equation the other way round, and the arm becomes a force sensor: at rest, measured torque minus weight minus friction gives $J^{T}\vect F$. Arms with torque sensors in their joints estimate the contact force in this way (\see{A3.G4}). In motion the torques for acceleration and speed must be subtracted as well. The place of the contact must be known, because $J$ belongs to this point, and at a singularity a part of the force cannot be seen. In practice friction is the weak point.
+
+\deeptopic{B2.G13}{Impedance control in equations}
+This section turns the virtual spring of \see{B2.3} into a controller for all six directions of the hand. The error goes from the goal to the hand, $\vect e=\vect x-\cs{\vect x_{\text{goal}}}$. Spring and brake pull against it, and $J^{T}$ turns their force into torques:
+\begin{equation}\label{e:B2_2:imp}
+\ct{\vect\tau}=J^{T}\bigl(-\ct{K}\,\vect e-\ct{D}\,\dot{\vect e}\bigr)+\vect c+\vect g .
+\end{equation}
+The bracket is the ordered force $\ca{\vect F_{\text{cmd}}}$. The two parts $\vect c$ and $\vect g$, for the speed forces and the weight of the arm, are not in it. At rest $\vect F_{\text{cmd}}$ is also the force $\ca{\vect F}$ of the hand on its surroundings. $K$ and $D$ are matrices with one stiffness and one damping for each direction. Put the law into the equation of motion of the arm. If the goal stands still, and if we leave out the friction of the joints and the effect of the changing Jacobian, the hand obeys (for the turning part only for small angles)
+\begin{equation}\label{e:B2_2:closed}
+\Lambda\,\ddot{\vect e}+\ct{D}\,\dot{\vect e}+\ct{K}\,\vect e=\cg{\vect F_{\text{ext}}} .
+\end{equation}
+It reacts to a push like a mass on a spring. $\Lambda$ is the mass that the hand has at this place (\see{B2.G14}).
+
+Check the signs. Somebody pushes to the right, so $\vect F_{\text{ext}}$ is positive. The hand moves to the right until $K\vect e=\vect F_{\text{ext}}$, and the program then orders $\vect F_{\text{cmd}}=-K\vect e=-\vect F_{\text{ext}}$, to the left. With 10\,N and 500\,N/m the hand stands 20\,mm away in the end. At the first moment, before the spring is stretched, it accelerates with 10\,N divided by its mass.
+
+This simple form leaves the mass of the hand as it is, and it is also called Cartesian stiffness control [\citeref{salisbury1980}]. Hogan's original idea covers the mass as well [\citeref{hogan1985}]. A program that measures $\vect F_{\text{ext}}$ can make the hand feel lighter, but the measurement is late and noisy and the arm bends, so in practice the loop becomes unstable if the wanted mass is much smaller than the real one.
+
+\subsection{How to choose stiffness and brake}
+\textbf{Stiffness.} Ask how much the force may change. If the surface is uncertain by 4\,mm and the force may change by 2\,N, then $k=2/0.004=500$\,N/m. The upper limit comes from the elasticity of the arm and from the time step (\see{B2.G15}). A stiffness in the directions of a task is $K=R\,\text{diag}(k_1,k_2,k_3)\,R^{T}$, where $R$ turns the frame of the task into the frame of the base.
+
+\textbf{Brake.} For one direction with the mass $m$
+\begin{equation}
+\ct{d}=2\,\zeta\sqrt{m\,\ct{k}}=2\cdot0.7\cdot\sqrt{5\cdot500}=70\,\text{Ns/m}.
+\end{equation}
+The \term{damping ratio} $\zeta$ (“zeta”) says how the hand comes back. With $\zeta=0.1$ it passes the goal by 36 of 50\,mm and needs 2.9\,s until it stays within 5\%. With 0.7 it passes by 2.3\,mm and needs 0.3\,s, with 2.0 it does not pass and needs 1.2\,s. The mass is not the same in every direction. A program that knows $\Lambda$ solves the eigenvalue problem $K\vect u=\lambda\Lambda\vect u$ and gives each direction its own brake, again in every step, because $\Lambda$ changes with the posture.
+
+\textbf{Turning.} Never subtract Euler angles. Take the rotation from the hand to the goal, $R_{\text{goal}}R^{T}$, as an angle $\theta$ about an axis $\hat{\vect u}$. The ordered torque of the hand is then
+\begin{equation}
+\ca{\vect m_{\text{cmd}}}=\ct{K_r}\,\theta\,\hat{\vect u}-\ct{D_r}\,\vect\omega ,
+\end{equation}
+with $K_r$ in Nm per radian and $\vect\omega$ the speed of turning. The sign of the first term is positive here, because $\theta\hat{\vect u}$ is the angle that is still \emph{missing}, while $\vect e$ is the way that is too much.
+
+\subsection{The controller as a program}
+\begin{lstlisting}
+K = Rg @ np.diag([800, 800, 200]) @ Rg.T   # N/m, soft along z
+D = Rg @ np.diag([90, 90, 45]) @ Rg.T      # Ns/m
+e = x - x_goal                             # metres
+turn = rotvec(Rg @ R.T)                    # missing angle, radians
+f = -K @ e - D @ v                         # ordered force, F_cmd
+m = 20 * turn - 2 * omega                  # ordered torque
+tau = J.T @ np.concatenate([f, m])         # torques of the joints
+tau += coriolis(q, qd) + gravity(q)        # some arms add gravity!
+tau = np.clip(tau, tau_last - 1, tau_last + 1)    # at most 1 Nm per step
+tau = np.clip(tau, -TAU_MAX, TAU_MAX)
+\end{lstlisting}
+
+This runs about 1{,}000 times per second; the interface of the Franka arm works with this rate [\citeref{franka_fci}]. The numbers are our own example. \codet{R} is the orientation of the hand now and \codet{Rg} the wanted one, and \code{rotvec} gives axis times angle. $K$ is turned with \codet{Rg}, so it stays constant while the hand turns. Look into the manual of your arm before you add the weight: some arms, the Franka arm among them, add it themselves, and twice the weight lets the arm rise. The two last lines limit the torque. If somebody moves the goal by 10\,cm at once, a stiffness of 800\,N/m asks for 80\,N at once. It is better to move the goal in small steps.
+
+Test such a program in a simulator first. Choose a small $K$ (100\,N/m) and push the simulated hand with 5\,N. It must give way by 5\,cm and come \emph{back}. If it runs away, a sign is wrong. On a real arm a stop button does not prevent the first wrong movement. Go there only after the simulation, with a trained person, with the limits of the maker switched on and with nobody within reach. A small $K$ or a low speed alone protects nobody. Before anybody touches the arm, it lies down on a support, its power is disconnected, and somebody has checked it (\see{A5.7}).
+
+\deeptopic{B2.G14}{Operational space: how heavy is a hand?}
+This section calculates the mass that you feel when you push a robot hand, and shows a controller that uses it. Let the arm rest, without weight. A force on the hand gives the joint torques $J^{T}\vect F_{\text{ext}}$, the joints accelerate with $\ddot{\vect q}=M^{-1}J^{T}\vect F_{\text{ext}}$, and the hand with $J\ddot{\vect q}$. So
+\begin{equation}
+\ddot{\vect x}=J\,M^{-1}J^{T}\,\cg{\vect F_{\text{ext}}}=\Lambda^{-1}\cg{\vect F_{\text{ext}}},\qquad \Lambda=\bigl(J\,M^{-1}J^{T}\bigr)^{-1}.
+\end{equation}
+$M$ is the mass matrix of the joints, and $\Lambda$ (“Lambda”) is the mass matrix of the hand, the \term{operational space inertia} [\citeref{khatib1987}]. For one direction $\vect u$ the mass that a push meets is
+\begin{equation}
+m_{\vect u}=\frac{1}{\vect u^{T}\Lambda^{-1}\vect u}.
+\end{equation}
+At a singularity $\Lambda$ does not exist: in the blocked direction the hand feels infinitely heavy.
+
+We calculated it for the Franka arm at two places (\tabref{mass}). All links of the model weigh 16.7\,kg together, but the hand feels like 3 to 8\,kg, depending on the direction. Far away it becomes lighter sideways, because the arm turns about its vertical axis and the lever is longer. The motors count as well. The inertia of a rotor is multiplied by the square of the gear ratio, so with gears of 100\,:\,1 the rotors can feel heavier than the links. This $m_{\vect u}$ is the mass that belongs into the first touch, equation~\eqref{e:B2_2:hit}, and into the safety calculation of \see{B2.G24}.
+
+\begin{tabbox}{The mass that a push meets at the hand of a Franka arm, in kg. Own calculation with the model of \citeref{menagerie}, for the three directions of moving only, without a gripper, with the 0.1\,kg\,m$^2$ per joint that this model contains for the rotors (already multiplied by the square of the gear ratio).}{mass}{Lrrr}
+\hd{Place of the hand} & \hd{Forward} & \hd{Sideways} & \hd{Up}\\\midrule
+Near the base, 45\,cm & 6.2 & 3.3 & 3.7\\
+Far away, 74\,cm & 8.3 & 2.9 & 3.8\\
+\end{tabbox}
+
+\subsection{Push forward, and it moves up as well}
+A free ball moves in the direction in which you push it. A robot hand does not. Near the base a push of 10\,N forward gives an acceleration of 1.61\,m/s$^2$ forward and 0.69\,m/s$^2$ up, $23^\circ$ beside the push. Farther out the angle is $15^\circ$. For all pushes of 10\,N in the plane of forward and up, the accelerations form an ellipse (\figref{ellipse}; the part sideways is very small here): a long side means a light hand, a short side a heavy one. Only along the axes of the ellipse do push and movement agree. To move forward only, with 1\,m/s$^2$, the force must be 7.0\,N forward and 1.8\,N \emph{down}.
+
+\fig[.72]{G14_ellipse.png}{A push of 10\,N forward (orange) and the acceleration that follows (teal line). The ellipse contains the accelerations for pushes of 10\,N in every direction of the plane. Own calculation.}{ellipse}
+
+Does this disturb the virtual spring? At rest only the spring counts, and its force points in the right direction. The ellipse decides the way back: the hand returns on a slightly curved line. For slow jobs this does not matter. (The ellipse of \see{A2.G10} looks at speeds and uses only $J$. This one looks at accelerations and contains the masses.)
+
+\subsection{Control in the space of the hand}
+Seen at the hand, the equation of motion is
+\begin{equation}
+\Lambda\,\ddot{\vect x}+\vect\mu+\vect p=\ca{\vect F_{\text{tot}}}+\cg{\vect F_{\text{ext}}},
+\end{equation}
+where $\vect\mu$ are the forces that come from the speeds and $\vect p$ is the weight. $\vect F_{\text{tot}}$ is all that the motors do, $\vect\tau=J^{T}\vect F_{\text{tot}}$. It is more than the ordered force of \see{B2.3}, because it also carries the weight and the speed forces: $\vect F_{\text{tot}}=\vect F_{\text{cmd}}+\vect\mu+\vect p$. If the model is known, the program can cancel everything on the left side:
+\begin{equation}
+\ca{\vect F_{\text{tot}}}=\underbrace{\hat\Lambda\,\cs{\vect a_{\text{ref}}}}_{\ca{\vect F_{\text{cmd}}}}+\,\hat{\vect\mu}+\hat{\vect p},\qquad \cs{\vect a_{\text{ref}}}=\ddot{\vect x}_{\text{goal}}-K_p\,\vect e-K_d\,\dot{\vect e} .
+\end{equation}
+The hats mean “calculated with the model”. In free air the hand then accelerates as ordered, in every direction. A push from outside still adds its part, $\ddot{\vect x}=\vect a_{\text{ref}}+\Lambda^{-1}\vect F_{\text{ext}}$: with a mass of 5\,kg, 10\,N add 2\,m/s$^2$, also with a perfect model. Oussama Khatib called this \term{operational space control} [\citeref{khatib1987}]. It is the computed torque control of \see{A2.G17}, for the hand instead of the joints.
+
+Compare it with the impedance law of \see{B2.G13}. There you choose a stiffness in N/m, and the mass stays as it is. Here you choose an acceleration, and $K_p$ has the unit 1/s$^2$. The real stiffness at a contact is $\Lambda K_p$, so it changes with the posture. This controller is exact in quick movements if the model is exact, and errors of the model become errors of the hand. Nakanishi and others compared several versions on a real arm with seven joints [\citeref{nakanishi2008}]. Simple versions that did not use the full mass matrix were often as good or better, because the model was not exact. Near a singularity $\Lambda$ becomes very large. Then small singular values are limited, and the program gives up the blocked direction.
+
+\deeptopic{B2.G15}{Passivity: why a spring stays calm}
+This section explains why the virtual spring stays calm on steel while a late force controller hammers, and what a computer changes. Take one direction and a goal at rest, and count the energy $V$ of the mass and of the virtual spring:
+\begin{equation}
+V=\tfrac12\,m\,v^2+\tfrac12\,\ct{k}\,e^2,\qquad
+\dot V=v\,(m\dot v+k\,e)=\cg{F_{\text{ext}}}\,v-\ct{d}\,v^2\le\cg{F_{\text{ext}}}\,v .
+\end{equation}
+The energy changes in two ways only. Somebody pushes from outside, or the brake takes energy away. Integrate over the time, and use that $V$ is never negative:
+\begin{equation}
+\int_0^{T}\cg{F_{\text{ext}}}\,v\,dt\;\ge\;V(T)-V(0)\;\ge\;-V(0).
+\end{equation}
+Whatever you do with this robot, you can never take out more energy than it had at the start. Such a system is called \textbf{passive}\index{passivity}. A real spring is passive, and so are a stone and a table. Two passive things that touch are passive together. So at every passive surface, soft or hard, known or not, the swinging cannot grow by itself [\citeref{colgatehogan1988}]. Passive does not mean “comes to rest”: a spring without a brake is passive and swings for ever. The brake takes the energy away.
+
+For a whole arm take the law $\vect\tau=-J^{T}(K\vect e+D\vect v)+\vect g(\vect q)$ with a constant $K$ and a goal at rest, and do \emph{not} cancel the speed forces $\vect c=C\dot{\vect q}$. With the energy of all links and of the spring,
+\begin{equation}
+V=\tfrac12\,\dot{\vect q}^{T}M\,\dot{\vect q}+\tfrac12\,\vect e^{T}\ct{K}\,\vect e,\qquad \dot V=\cg{\vect F_{\text{ext}}}^{T}\vect v-\vect v^{T}\ct{D}\,\vect v ,
+\end{equation}
+because two terms cancel each other: $\frac12\dot{\vect q}^{T}\dot M\dot{\vect q}$, from the masses that change with the posture, and $\dot{\vect q}^{T}C\dot{\vect q}$, the power of the speed forces. They are equal, since $\dot{\vect q}^{T}(\dot M-2C)\,\dot{\vect q}=0$. Alone, neither of them is zero. For the Franka arm in the posture of \figref{press}, with joint speeds of 1 to 2\,rad/s, we calculated about 3\,W for each, and $-3$\,W for the movement backwards. So if the program cancels $\vect c$, as in \see{B2.G13}, the term $\frac12\dot{\vect q}^{T}\dot M\dot{\vect q}$ is left over, and if $K$ turns with the hand, a term with $\dot K$. Both are small in slow movements, but this proof does not hold any more. For arms with elastic joints it has to include the torque sensors and the rotors [\citeref{albu2007passivity}].
+
+\subsection{What a delay does to the energy}
+The proof needs a spring that answers at once. We simulated a hand of 5\,kg that presses on a hard surface with a virtual spring of 2{,}000\,N/m and a brake of 60\,Ns/m, and added up its energy (\figref{energy}). Without a delay the energy only falls. If the measurement is 20\,ms late, the spring pushes in the wrong moments and pumps energy in; the hand hardly calms down. With 40\,ms each hit is harder than the one before, and in the calculation 1.4 joules have grown to 5.7 after 0.2\,s. The spring has not changed. Its passivity is gone.
+
+\fig[.47]{G15_energy.pdf}{Energy of the mass, the virtual spring and the surface (50{,}000\,N/m) for three delays. Own simulation.}{energy}
+
+A delay is not the only danger. A program that raises $k$ while the spring is stretched adds energy. So does a goal that moves in step with the oscillation, for example a goal from a neural network. One remedy is an \emph{energy tank}: the program counts the energy that the brake has taken away and allows active actions only as long as the tank is not empty.
+
+\subsection{A computer works in steps}
+A program reads the position, calculates, and holds its force until the next step. In between it knows nothing, and this is a small delay, too. Colgate and Schenkel calculated when a virtual wall with the stiffness $k$ and the virtual brake $d$ stays passive in spite of the time step $T$ [\citeref{colgate1997}]:
+\begin{equation}
+b>\frac{\ct{k}\,T}{2}+\lvert\ct{d}\rvert .
+\end{equation}
+Here $b$ is the \emph{real} friction of the device, in Ns/m, not the brake of the program. With $b=10$\,Ns/m and $d=0$ a program with 1{,}000 steps per second has to stay below $k=2b/T=20{,}000$\,N/m, with 100 steps below 2{,}000\,N/m, with 10 steps below 200\,N/m. The virtual brake stands on the wrong side: in this condition more virtual damping makes it worse [\citeref{colgate1994}]. Passive is stricter than stable. A robot that is not quite passive can still be stable at the surfaces that it really meets, and \see{B2.G16} calculates larger values for one mass. The condition matters for devices with force feedback and little friction, and for every plan to close a contact loop with a slow network.
+
+\deeptopic{B2.G16}{The limit of a late loop}
+This section calculates how strongly a program may correct when its measurement is late, and why every loop has its own number. In the simplest loop the speed is $K$ times the error, but the error is $\tau$ seconds old:
+\begin{equation}
+\dot e=-\ct{K}\,e(t-\cp{\tau})\qquad\text{is stable for}\qquad \ct{K}\,\cp{\tau}<\frac{\pi}{2}\approx1.57 .
+\end{equation}
+At the limit the loop swings for ever, like a sine. Try $e=\sin\omega t$. Then $\omega\cos\omega t=-K\sin(\omega t-\omega\tau)$ must hold, and this needs $\omega\tau=\pi/2$ and $K=\omega$. A sine that is followed by its own past, a quarter of a period late, keeps itself going [\citeref{astrom2021}].
+
+For the force controller of \see{B2.3} the strength is $K=0.002\,k$, with the stiffness $k$ of the surface, and $\tau=0.02$\,s. The limit $K=78.5$ per second belongs to $k=39{,}300$\,N/m. Above it our simulation (50{,}000\,N/m) hits the surface twelve times per second. For a loop that only has to be calm this is the border. If it should not pass its goal at all, the product must stay below $1/\text{e}=0.37$; at 0.5 it passes the goal by about 5\%.
+
+What does this loop assume? The arm has the ordered speed at once, the surface is a pure spring, the contact is never lost, and there is no other delay. None of this is exact for a real arm.
+
+\subsection{A real arm needs time to follow}
+Let the arm follow its order with a time constant $T$: after $T$ it has reached 63\% of the change. Now the limit is
+\begin{equation}
+\ct{K_{\max}}=\frac{\omega}{\sin\omega\cp{\tau}}\qquad\text{with}\qquad \tan\omega\cp{\tau}=\frac{1}{T\,\omega}.
+\end{equation}
+The angle of delay and lag together must stay below $90^\circ$, and this gives $\omega$. For $T=20$, 50 and 100\,ms the product $K_{\max}\tau$ is 1.14, 1.06 and 1.03, and the surface may have 28{,}400, 26{,}500 and 25{,}800\,N/m (\figref{limit}). We checked each value with a simulation: at 95\% of the limit the loop is calm, at 105\% it grows. The slower arm also hammers more slowly, with 3.4 hits per second for $T=100$\,ms. Elastic gears and a sensor on a soft plate bring their own frequencies and lower the limit further [\citeref{eppinger1992}]. The question is old; \citeref{whitney1987} gives an overview of the early years of force control.
+
+\fig[.47]{G16_limit.pdf}{The hardest surface on which the force loop of \see{B2.3} stays calm, for an arm that follows with a lag. Delay of the measurement 20\,ms. Own calculation.}{limit}
+
+\subsection{Four loops, four limits}
+\tabref{loops} collects the loops of this chapter, the first one with two kinds of arm. The rule $K\tau<1.57$ holds for the first one. It also holds for the person in our model, who has no lag, and that says little about real people: they predict, change their strategy and get tired. A camera gives pictures in steps. If the program corrects the share $g$ of the error with each picture, and each picture is used $n$ pictures late, the loop is stable for
+\begin{equation}
+0<\ct{g}<2\,\sin\frac{\pi}{2\,(2n+1)} .
+\end{equation}
+Without delay this is 2, for one picture 1, for three pictures 0.445. At 30 pictures per second, 0.445 per picture is 13.4 per second.
+
+\begin{tabbox}{Loops of this chapter with their limits. Own calculations with simple models; no real robot was measured.}{loops}{P{45mm}P{31mm}P{29mm}L}
+\hd{Loop} & \hd{What is late} & \hd{Limit} & \hd{It depends on}\\\midrule
+Force on a surface, ideal arm & force, 20\,ms & 39{,}300\,N/m & stiffness of the surface, delay\\
+The same, arm needs 50\,ms & force, 20\,ms & 26{,}500\,N/m & also the lag of the arm\\
+Person, simple model & eyes and picture, 0.75\,s & 2.1 per second & practice, attention\\
+Camera, 30 pictures per second & picture, 3 steps & 13.4 per second & delay and number of pictures\\
+Virtual spring, 5\,kg, 20 steps per second & position, 1 step & 490\,N/m & mass, brake, time step\\
+\end{tabbox}
+
+The last row is another kind of loop: a mass with a spring controller, calculated from values that are one step old. We searched its largest stable stiffness with the eigenvalues of the step matrix, for a brake with $\zeta=0.7$. With 1{,}000 steps per second it is about 1.2 million N/m, with 100 steps 12{,}250, with 20 only 490. It grows with the square of the number of steps. These are borders and no good settings: at the border the hand swings for ever. This is what would happen if a network with 20 answers per second closed the spring itself, and it is the reason for the layers of \see{B2.3}.
+
+So calculate the limit of \emph{your} loop, for the hardest surface that the robot will ever touch, and test it in a simulator. A program that is calm on foam says nothing about steel. Even a third of our strength, $0.002/3$, gives $0.00067\cdot150{,}000\cdot0.02=2.0$ on a surface of 150{,}000\,N/m, and it hammers. Do not search for the limit on a real arm.
+
+\deeptopic{B2.G17}{Impedance or admittance?}
+This section puts the two ways to a soft arm side by side and calculates how stiff a surface may be for the second one. With \emph{impedance}, position and speed go in and a force comes out: $\vect F_{\text{cmd}}=-K\vect e-D\vect v$, then $\vect\tau=J^{T}\vect F_{\text{cmd}}$. The inner loop controls the torque of the joints. With \emph{admittance}, a force goes in and a movement comes out. The program calculates how a virtual mass $M_v$ with a brake $D_v$ \emph{would} move, and the normal position controller of the arm follows:
+\begin{equation}
+\ct{M_v}\,\dot{\vect v}_{\text{cmd}}+\ct{D_v}\,\vect v_{\text{cmd}}=\cg{\vect F_{\text{ext}}} .
+\end{equation}
+$\vect F_{\text{ext}}$ is the measured force on the hand, without the weight of the tool. If your sensor shows the force of the hand on its surroundings, change the sign first. With $M_v=5$\,kg and $D_v=150$\,Ns/m a push of 30\,N gives 0.2\,m/s in the end. For leading an arm by hand there is no spring in this equation, so the arm stays where you leave it. With an additional spring it returns to its path.
+
+Impedance is good at stiff surfaces, because it answers with a force and the torque loop in the joints is quick. In free air friction disturbs it. Admittance is good in free air and with heavy tools, because the inner position loop removes friction. At stiff surfaces it is the difficult one. Ott and others showed how to switch between the two and get the better side of each [\citeref{ott2010}]. A third way puts a real spring behind the gear and measures its stretch (\see{A4.5}). It is robust, because the spring is there even if the program is slow [\citeref{vanderborght2013}].
+
+\subsection{How stiff may the surface be?}
+Let the arm follow its order with the small lag $T$, $T\dot v+v=v_{\text{cmd}}$. The surface is a spring $k$, so $F_{\text{ext}}=-k\,x$ during the contact. Together this gives
+\begin{equation}
+M_vT\,s^3+(M_v+D_vT)\,s^2+D_v\,s+k=0,
+\end{equation}
+and by the criterion of Routh and Hurwitz the loop is stable if
+\begin{equation}
+k<k_{\max}=\frac{D_v\,(M_v+D_vT)}{M_v\,T} .
+\end{equation}
+For 5\,kg, 150\,Ns/m and $T=20$\,ms this is 12{,}000\,N/m (\figref{adm}). Steel is stiffer. A stronger brake helps, but the arm then feels heavy: with 600\,Ns/m a push of 30\,N gives only 0.05\,m/s, and a person who leads this arm works hard. So good programs change $D_v$, high near a contact and low in free air, and a piece of rubber on the tool lowers $k$. The limit also grows for a very small virtual mass, but then the noise of the force sensor shakes the arm [\citeref{keemink2018}].
+
+\fig[.47]{G17_admittance.pdf}{The hardest surface for an admittance controller with a virtual mass of 5\,kg and an arm that follows with 20\,ms of lag. Own calculation, one direction, no other delay.}{adm}
+
+\deeptopic{B2.G18}{Redundancy and the null space}
+This section shows how an arm moves its elbow while its hand holds still, now with torques. A hand has six numbers, and an arm with seven joints has one number left. All joint movements that do not move the hand form the null space (\see{A2.3}). In \see{A2.G6} the matrix $I-J^{+}J$ kept a \emph{speed} away from the hand. For torques we add a second part to the task of the hand:
+\begin{equation}
+\vect\tau=J^{T}\ca{\vect F_{\text{cmd}}}+N\,\ct{\vect\tau_0} .
+\end{equation}
+$\vect\tau_0$ belongs to a second task of the joints, for example “stay near the middle of your range”, “keep the elbow up”, or the push of a person at the elbow. The matrix $N$ removes from it everything that would disturb the hand. There is a choice for $N$ [\citeref{khatib1987}, \citeref{dietrich2015}]:
+\begin{equation}
+N_{\text{static}}=I-J^{T}\bigl(J^{T}\bigr)^{+},\qquad
+N_{\text{dyn}}=I-J^{T}\bar J^{T}\quad\text{with}\quad \bar J=M^{-1}J^{T}\Lambda .
+\end{equation}
+The first one uses only $J$. As long as nothing moves, a torque that passes through it can neither replace nor balance a force of the hand. But the arm has mass. The torque makes the joints accelerate, and the hand is pulled along. The second one is called \textbf{dynamically consistent}\index{dynamic consistency}. $\bar J$ is an inverse of $J$ that is weighted with the masses, and a torque that passes through $N_{\text{dyn}}$ causes no acceleration of the hand, at rest and in motion:
+\begin{equation}
+J\,M^{-1}N_{\text{dyn}}\vect\tau_0=J\,M^{-1}\vect\tau_0-\underbrace{J\,M^{-1}J^{T}}_{\Lambda^{-1}}\,\Lambda\,J\,M^{-1}\vect\tau_0=0 .
+\end{equation}
+We tested both with the Franka arm at rest and a second torque of 10\,Nm at joint 1. With the static matrix the hand accelerates with 0.2\,m/s$^2$, with the consistent one not at all.
+
+\subsection{In motion, one more term decides}
+Then we let the elbow swing quickly, 12\,cm from one side to the other, while a soft spring of 400\,N/m holds the hand (\tabref{null}). Static or consistent makes no difference here. The reason is $\ddot{\vect x}=J\ddot{\vect q}+\dot J\dot{\vect q}$: while the arm moves, $J$ changes, and the second term accelerates the hand as well. The consistent matrix keeps the second \emph{torque} away from the hand in every moment, but not this effect of the \emph{speed}. No matrix for torques can do that. Add $-\Lambda\dot J\dot{\vect q}$ to the ordered force, and the error almost disappears. In slow movements all of it is small. On real robots, where the model is not exact, the simple static matrix can do well, too [\citeref{dietrich2015}].
+
+\begin{tabbox}{Largest error of the hand while the elbow swings. Own simulation with an exact model of the Franka arm.}{null}{Lr}
+\hd{Second part of the torque} & \hd{Error of the hand}\\\midrule
+No matrix, the second torque acts directly & 53\,mm\\
+Static matrix & 8.8\,mm\\
+Dynamically consistent matrix & 8.7\,mm\\
+Dynamically consistent, with the term for $\dot J$ & 0.04\,mm\\
+\end{tabbox}
+
+The order has a consequence. The hand comes first, always. If the second task is “do not hit the person”, this is the wrong order. Many tasks with strict and soft orders, feet and balance are the subject of lecture B4.
+
+\deeptopic{B2.G19}{Hybrid control}
+This section writes “soft in one direction, stiff in the others” as an equation, and lists four traps. Choose a frame at the contact, with $z$ along the normal of the surface. For each of the six directions you decide between force and position. The matrix $S$ has a 1 for force and a 0 for position:
+\begin{equation}
+\ca{\vect F_{\text{cmd}}}=S\,\ca{\vect F_{\text{force}}}+(I-S)\,\ct{\vect F_{\text{motion}}},\qquad\text{wiping: } S=\text{diag}(0,0,1,0,0,0).
+\end{equation}
+The order is force $x,y,z$, then torque about $x,y,z$. The idea behind it is Mason's [\citeref{mason1981}]. At each contact the world sets some rules (the table does not let the tool go down, and a smooth surface gives no force along it), and you set the others (the way along the table, the force down). Every direction has one rule of each kind. Raibert and Craig built two loops of this kind in the space of the joints [\citeref{raibert1981}]; the version with the forces of the hand comes from Khatib [\citeref{khatib1987}]. For the three forces the program is short:
+\begin{lstlisting}
+S = np.diag([0, 0, 1])                  # force along z, into the table
+Rt = task_frame                         # columns: along, across, z
+f_pos = Rt.T @ (-K @ e - D @ v)         # seen in the task frame
+f_z = F_want + 0.5 * (F_want - F_meas)  # F_meas: hand on the table
+f = Rt @ (S @ np.array([0, 0, f_z]) + (np.eye(3) - S) @ f_pos)
+\end{lstlisting}
+Here $z$ points into the table, so \codet{F\_want = 15} presses. If the surface is tilted, turn the frame and leave $S$ as it is. A simpler way is a virtual spring with $K=0$ along $z$ plus the wanted force. Then no force is measured, and the friction of the joints stays as an error. At the wanted force both ways order the same 15\,N. Without contact they differ: the program above orders $15+0.5\cdot15=22.5$\,N.
+
+\subsection{Four traps}
+\textbf{The frame is wrong.} If the surface is tilted by $5^\circ$ against the frame, the force control pushes sideways as well, with $15\cdot\sin5^\circ=1.3$\,N, and the spring along the surface gets a part into the table: with 800\,N/m and 5\,mm of error it is $4\cdot\sin5^\circ=0.35$\,N. Estimate the normal while the tool works, and do not make the stiff directions too stiff.
+
+\textbf{Friction.} The sensor feels the normal force and the friction together. With a coefficient of friction of 0.5 the force of a sliding tool is tilted by $27^\circ$. Use only the part along the normal, and do not take the direction of the measured force for the normal.
+
+\textbf{No contact.} $S$ does not know whether the tool touches anything. Without a contact the force part runs away. The program needs states (approach, contact, work, lost contact) and the three limits of \see{B2.3}. If $S$ changes suddenly, the force jumps.
+
+\textbf{Mixed units.} The list of a wrench contains newtons and newton metres, the list of a speed metres per second and radians per second. A dot product of two wrenches changes its value when you choose another origin or another unit of length, so an argument with “orthogonal” forces and speeds can depend on the units. Joseph Duffy published this criticism in 1990 [\citeref{duffy1990}]. In a good contact frame with one normal the simple matrix works. For complicated contacts use the power: an ideal contact force without friction does no work on an allowed movement, $\vect F^{T}\vect v=0$. This does not depend on the units. Friction does take power.
+
+\deeptopic{B2.G20}{Teleoperation with force}
+This section has the program of a leader and a follower, and shows what happens when the force comes back.
+\begin{lstlisting}
+last = follower.read().q             # start here
+while pedal.pressed():
+    lead = leader.read()             # angles and the time of the measurement
+    q = np.clip(lead.q, Q_MIN, Q_MAX)
+    q = np.clip(q, last - 0.05, last + 0.05)    # radians per step
+    sent = time.monotonic()          # the time of this command
+    follower.write(q)
+    log(leader=lead,                 # what was wanted
+        command=(sent, q),           # what was ordered
+        state=follower.read(),       # what happened
+        picture=camera.latest())     # each with its own time
+    last = q
+    clock.tick(50)                   # steps per second
+follower.stop()                      # let go: stop
+\end{lstlisting}
+This is a sketch; the names of the functions depend on your arm. The loop reads, limits, sends, looks and stores. The limit of the step is important: 0.05\,rad per step at 50 steps per second is 2.5\,rad/s, already quick for a small arm. If a cable is loose for a second, the follower must not jump to the new place. Before the loop starts, move the follower slowly to the posture of the leader. When the loop ends, the follower does not stop by itself: call the stop function. If the connection is lost, the arm must stop by its own time limit, and this belongs into the controller of the arm. The follower moves where another person decides, so nobody may be within its reach. A low speed alone protects nobody. The leader, the limited command and the real follower are three different things, so store all three, each with its own time, on one common clock. A measurement gets the time when it was measured, the command the time when it was sent. Better still is the time that the interface of the arm gives back, if it does so. Without this time nobody can say later how late the follower was. ALOHA uses the angles of the leader as the action for the training [\citeref{zhao2023}]. If the limit was active, look at the example before you use it.
+
+\subsection{Send the force back, and both arms swing}
+Now the leader has motors. A spring of 1{,}000\,N/m with a brake pulls the follower to the late position of the leader, and the same force goes back, late as well. In our simulation a person (a spring of 300\,N/m) moves the leader against a wall at 50\,mm. Without delay the contact is calm. With 20\,ms in each direction both arms swing at the wall and do not stop, the leader by 31\,mm and the follower by 24\,mm from end to end (\figref{waves}). The line with a delay is not passive: it gives back more energy than it received (\see{B2.G15}).
+
+\fig[.62]{G20_waves.pdf}{Leader and follower at a wall. Direct feedback of the force with 20\,ms of delay swings, a line with waves stays calm even with 50\,ms. Own simulation, one direction.}{waves}
+
+Anderson and Spong showed in 1989 how to make such a line passive [\citeref{anderson1989}], and Niemeyer and Slotine introduced the name \term{wave variables} [\citeref{niemeyer1991}]. The idea is not to send speed and force, but two mixtures of them, a wave $u$ that goes out and a wave $w$ that comes back:
+\begin{equation}
+\cs{u}=\frac{b\,\dot x+F}{\sqrt{2b}},\qquad \ca{w}=\frac{b\,\dot x-F}{\sqrt{2b}},\qquad F\dot x=\tfrac12\cs{u}^2-\tfrac12\ca{w}^2 .
+\end{equation}
+$b$ is a number that you choose, in Ns/m. The power that goes into the line is “wave out minus wave back”, so the line contains the energy of the waves that are on their way. This is never negative. A constant delay only stores the waves for a while and cannot make energy.
+
+But a wall far away then feels softer. For slow movements the line itself acts like a spring with the stiffness
+\begin{equation}
+k_{\text{line}}=\frac{b}{\cp{\tau}}=\frac{20}{0.05}=400\,\text{N/m},
+\end{equation}
+in a row with all the others. In our simulation the person feels 6.6\,N at the wall without delay, 5.4\,N with 20\,ms, 4.3\,N with 50, 3.1\,N with 100 and 2.1\,N with 200\,ms, for the same movement. A larger $b$ makes the contact stiffer and the free movement heavier. Lawrence called a system \emph{transparent} if the person feels exactly the remote world, and showed that transparency and stability with a delay contradict each other [\citeref{lawrence1993}]. \citeref{hokayem2006} give an overview.
+
+\deeptopic{B2.G21}{Visual servoing in equations}
+This section has the equations behind “four points lead the camera home”. A point at $(X,Y,Z)$ in the frame of the camera ($z$ forward, $x$ right, $y$ down) appears in the picture at $x=X/Z$, $y=Y/Z$. These coordinates have no unit: they are pixels, counted from the middle and divided by the focal length (\see{C3.1}). If the camera moves with $\vect v=(v_x,v_y,v_z,\omega_x,\omega_y,\omega_z)$, a fixed point moves in the camera frame with $-v-\omega\times P$. Differentiate $x=X/Z$ and $y=Y/Z$, and the two rows of the \term{interaction matrix} appear [\citeref{chaumette2006}]:
+\begin{equation}
+\begin{bmatrix}\dot x\\\dot y\end{bmatrix}=
+\begin{bmatrix}-\frac1Z&0&\frac xZ&xy&-(1+x^2)&y\\[1mm]0&-\frac1Z&\frac yZ&1+y^2&-xy&-x\end{bmatrix}\ca{\vect v}.
+\end{equation}
+Read the columns. The first three belong to shifting and contain the depth $Z$: a far point hardly moves. The last three belong to turning and do not contain $Z$. Near the middle of the picture the first column ($-1/Z$) and the fifth (about $-1$) are nearly the same pattern: shift right and turn right look alike. The \term{condition number} of the matrix for four points says how much small errors in the picture are enlarged. For a square of 20\,cm at 50\,cm it is 64, for a square of 4\,cm at 1\,m about 5{,}000.
+
+\subsection{When does it arrive?}
+With the error $\vect e=\vect s-\vect s^{*}$ and the law $\vect v=-\lambda\hat L^{+}\vect e$,
+\begin{equation}
+\dot{\vect e}=-\ct{\lambda}\,L\,\hat L^{+}\,\vect e .
+\end{equation}
+$L$ is the true matrix and $\hat L$ the one that the program uses. If both are equal, an error that a movement of the camera can remove shrinks to 37\% in every $1/\lambda$ seconds. The program has only an estimate, because the depth is guessed and the camera is crooked. Near the goal describe the small error of the camera itself by six numbers $\vect\xi$, with $\vect e=L\,\vect\xi$. Then $\dot{\vect\xi}=-\lambda\,\hat L^{+}L\,\vect\xi$, and the loop arrives if all eigenvalues of the $6\times6$ matrix $\hat L^{+}L$ have a positive real part. We tested it with points that were 0.49 to 0.74\,m away during the runs. The program used one wrong depth for all of them, and arrived each time: after 29\,s with 0.2\,m, and after 12\,s with 1 and with 2\,m, as with the true depths.
+
+There is no promise from far away. Four points have eight errors, and the camera has six movements, so $L\hat L^{+}$ has rank 6 at most. Errors with $\hat L^{+}\vect e=0$ can hide, and the camera stops with a wrong picture [\citeref{chaumette1998}]. A quick check for your program is the logarithm of $\lvert\vect e\rvert$ over the time. Near the goal it is close to a straight line. If it waves or rises, look for a delay or a wrong matrix.
+
+\subsection{How far does the camera fly away?}
+Let the camera only be turned, by $\theta$ about its own axis. Every point goes on a straight line to its goal. In the middle of the way the points form a smaller square, smaller by the factor $\cos(\theta/2)$. A smaller picture means a larger distance:
+\begin{equation}
+\ca{Z_{\max}}=\frac{Z^{*}}{\cos(\theta/2)} .
+\end{equation}
+For $Z^{*}=50$\,cm this is 71\,cm at $90^\circ$, 100\,cm at $120^\circ$ and 193\,cm at $150^\circ$; the simulation gives nearly the same (\figref{fly}). At $180^\circ$ all points would have to meet in the middle, and in our calculation the camera flies up without end. It matters which matrix the program uses. With the constant matrix of the \emph{goal} and a turn of $165^\circ$, our camera dived towards the plate. After 0.32\,s it was nearer than 1\,cm, and there we ended the calculation. A real camera could hit the plate, so a program needs a limit for the distance. With the mean of both matrices it stayed at 50\,cm in this test [\citeref{chaumette2007}]. That is a result for one example and no general proof.
+
+\fig[.47]{G21_retreat.pdf}{The largest distance of a camera that only had to turn. Start and goal are 50\,cm above the plate.}{fly}
+
+\subsection{In metres, or half and half}
+Position-based visual servoing calculates where the camera is, seen from the goal: a shift $\vect t$ and a rotation $R$, which is a turn by $\theta$ about an axis $\hat{\vect u}$. Then it moves against both:
+\begin{equation}
+\vect v=-\ct{\lambda}\,R^{T}\vect t,\qquad \vect\omega=-\ct{\lambda}\,\theta\,\hat{\vect u} .
+\end{equation}
+The camera goes home on a straight line. But the points can leave the picture, and an error of the measured pose stays: a pose that is 3\,mm wrong leaves 3\,mm, unless hand and object are measured with the same camera in the same way. The pose comes from known points (\see{C3.G6}), a printed mark or a network.
+
+The third way takes the best of both. \emph{2½D visual servoing} calculates the turn from the matrix between the two pictures (the homography) and the shift from one point in the picture and the ratio of the distances [\citeref{malis1999}]. It needs no model of the object, the camera does not fly away, and one point is held in view. How to choose? With a model of the object and a well calibrated camera: position-based. With a stored goal picture and small distances: image-based. For large turns: 2½D, or a separate control of the turn [\citeref{corke2001}].
+
+\deeptopic{B2.G22}{Two arms: the force inside the box}
+This section separates the force that moves a box from the force that squeezes it. Each hand that holds the box firmly gives six numbers, three for force and three for torque, together twelve. The box can move in six ways. The \term{grasp matrix} $G$ (6 rows, 12 columns) adds up what the hands do to the box:
+\begin{equation}
+\vect w=G\,\vect f,\qquad \vect f=G^{+}\vect w+\ca{\vect f_{\text{int}}}\quad\text{with}\quad G\,\ca{\vect f_{\text{int}}}=0 .
+\end{equation}
+$\vect f$ is the list of all forces of the hands on the box, $\vect w$ their common effect. The forces with $G\vect f=0$ do not move the box. They squeeze, pull, bend or twist it, and there are $12-6=6$ independent ones. In \see{B2.G18} the null space of $J$ held movements that the hand does not see. Here the null space of $G$ holds forces that the motion of the box does not see. The mathematics is the same. The kind of contact decides the numbers: two fingertips that touch in one point each give only three forces and no torque. Then $G$ has 6 columns and rank 5. The box can turn freely about the line through the two points, and one internal force is left, the squeeze along this line.
+
+In one direction, with forces to the right counted as positive,
+\begin{equation}
+w=f_1+f_2,\qquad \ca{f_{\text{int}}}=\tfrac12\,(f_1-f_2).
+\end{equation}
+
+\begin{example}
+Two flat hands move a box of 1.5\,kg to the right with 2\,m/s$^2$ and squeeze it with 20\,N. The movement needs $w=1.5\cdot2=3$\,N, so 1.5\,N from each hand. The left hand pushes to the right with $f_1=1.5+20=21.5$\,N. The right hand has $f_2=1.5-20=-18.5$\,N, so it pushes to the left with 18.5\,N. The sum is 3\,N, and half the difference is 20\,N.
+\end{example}
+
+The formula does not know what a contact can do, so check each hand afterwards. Flat hands can only push, so the squeeze must be larger than $\lvert w\rvert/2$, and friction needs enough of it to carry the weight (\see{B2.8}). A controller uses one impedance for the middle of the box and a second one, or a force controller, for the squeeze. \citeref{caccavale2008} did this with two arms in all six directions. One detail: which part of $\vect f$ is called “internal” depends on the choice of the inverse $G^{+}$ when forces and torques are mixed. The fingers of one hand are the same problem with more contacts, and \seel{B3} takes it up.
+
+\deeptopic{B2.G23}{Patterns of the hand}
+This section shows how two numbers can describe a hand with 24 joints. Collect many postures $\vect q$ of the hand and subtract their mean $\bar{\vect q}$. Find the pattern $\vect s_1$ along which the postures differ most, then $\vect s_2$, at a right angle to the first, and so on. With two patterns
+\begin{equation}
+\vect q\approx\bar{\vect q}+\ca{a_1}\,\vect s_1+\ca{a_2}\,\vect s_2 ,
+\end{equation}
+and $a_1$ and $a_2$ are the two knobs of \see{B2.8}. This is \term{principal component analysis}. In practice you put the postures into the rows of a matrix, subtract the mean and take the singular value decomposition $X=USV^{T}$. The rows of $V^{T}$ are the patterns, and the squares of the singular values, divided by their sum, are the shares of the variance.
+
+We did it with five postures of our hand model: open, power, pinch, tripod and hook. The first four patterns have 67.2, 25.5, 4.5 and 2.8\% of the variance. With two of them the joint angles are wrong by $5.3^\circ$ (root mean square), with the mean posture alone by $19.5^\circ$. Five postures that we set by hand only show the method; four patterns describe five postures exactly, whatever they are. The study with people had 15 angles and many objects and found more than 80\% for two patterns [\citeref{santello1998}].
+
+The method has limits. It is linear, so joint angles that depend on each other along a curve need more patterns; an autoencoder can learn the curve. Large angles count most, although a small angle of the fingertip can decide whether a grasp holds. And variance is not success: the share that is left out can contain the contact. A real hand closes further than the object allows, and the fingers stop when they touch. This is the soft spring of \see{B2.3} again.
+
+\deeptopic{B2.G24}{When the hand meets a person}
+This section says where the rules for robots that touch people are written today, and calculates one example with invented values. It does not replace the standard or a risk assessment.
+
+In 2016 ISO published the technical specification ISO/TS~15066 for work beside a robot [\citeref{iso15066-2016}]. Since 2025 the second part of the safety standard, ISO~10218-2, about the application, has taken over its content [\citeref{iso10218-2-2025}, \citeref{hartmann2026}]. The limits for contact are now in Annex~M, and a paper that compared the texts reports that they did not change [\citeref{zanella2026}]. The public table of contents calls this annex \emph{informative}, that is advice (\see{E3.G2}). In December 2026 the catalogue of ISO still listed the older document as published, with the note “to be revised”. Use the new one. We did not read these paid texts. We say only what papers that everybody can read report about them, and we print no values of the standard. The risk assessment always looks at the whole job, that is, arm, tool, part and place (\see{B2.1}).
+
+There are two cases [\citeref{zanella2026}]. In a \emph{short hit} (transient contact) the contact lasts less than half a second, and the hand can move away. The limit is then twice as high as for a lasting contact, but \emph{not} for skull, forehead and face. There no higher limit exists, so plan the work in such a way that no part of the robot comes near a head. In a \emph{lasting contact} (quasi-static) the lower limit counts. A \emph{trapped} hand belongs here: it is between the tool and a table, it cannot move away, and the motor goes on pressing. A short hit can also turn into a lasting one. For each part of the body there are \emph{two} limits, one for the force and one for the pressure. A sharp edge reaches the second one long before the first. This is why tools for shared work are large, round and soft.
+
+\subsection{One example: how fast may the hand be?}
+A robot hits a person's hand that is free to move. The model is the first touch of equation~\eqref{e:B2_2:hit}, now with two masses:
+\begin{equation}
+v_{\max}=\frac{\ca{F_{\max}}}{\sqrt{\mu\,\ct{k}}},\qquad \frac1\mu=\frac1{m_{\text{body}}}+\frac1{m_{\text{robot}}} .
+\end{equation}
+\emph{We invented the values for this example. They are not the limits of the standard, and nobody may use them for a real robot.} Let 80\,N be allowed for a trapped hand, so 160\,N for a short hit. The hand has 0.6\,kg and a stiffness of 75\,N/mm. (This is the stiffness of one of the instruments that are used for measuring at the hand [\citeref{ifa2022_cobots}].)
+
+\begin{example}
+With a robot mass of 5\,kg, $\mu=1/(1/0.6+1/5)=0.536$\,kg, and $\sqrt{\mu k}=\sqrt{0.5357\cdot75{,}000}=200.4$\,Ns/m. So $v_{\max}=160/200.4=0.798$\,m/s. An allowed value is rounded \emph{down}: 0.79\,m/s. This is the speed of robot and hand towards each other. If both move with 0.5\,m/s towards each other, it is 1\,m/s, and the peak is 200\,N. With a robot mass of 20\,kg the speed is hardly lower, 0.76\,m/s, because the light partner decides.
+
+If the hand is trapped, it cannot move away and counts like a very heavy body. The lower limit gives $80/\sqrt{5\cdot75{,}000}=0.13$\,m/s, and the motors that go on pressing are not even in this number. Now the whole mass of the robot matters.
+\end{example}
+
+The example looks at the force only, in one case. It shows for no job that it is safe. Real applications near people often move much more slowly. The pressure limit is reached much earlier with a small contact area. The hand can be trapped. A face can be in the way. And a stop needs time. For the robot mass the old document uses half of the moving mass of the arm plus the load; the mass of \see{B2.G14} is more exact [\citeref{zanella2026}]. The limits of the standard go back to a study about the start of pain with 100 healthy adults [\citeref{zanella2026}]. They are not limits for injury, and people differ.
+
+How is a real application checked? Buy the standard and work with an expert (\see{E3.1}). An instrument with a spring and a soft layer takes the place of the person and measures force and pressure. If a value is too high, more protection is needed, for example a lower speed that is monitored, and a new measurement [\citeref{ifa2022_cobots}]. This is work for trained people. Nobody puts a hand or an arm in the way. A small force or a low speed alone protects nobody. And do not take the virtual spring for a safety function: a mistake in the program can switch it off. Safety needs parts of the controller that are built and tested for it.
+
+\deeptopic{B2.G25}{Reading a success rate}
+This section helps you to read the tables of papers about robots. With $k$ successes in $n$ attempts the rate is $\hat p=k/n$. Which true rates fit this result? The simple formula is
+\begin{equation}
+\hat p\pm1.96\,\sqrt{\frac{\hat p\,(1-\hat p)}{n}} .
+\end{equation}
+It is good for many attempts and rates in the middle. With 10 of 10 it says “100\% ± 0”, which is wrong. The formula of Wilson works there, too, with $z=1.96$ for 95\%:
+\begin{equation}
+\frac{\hat p+\dfrac{z^2}{2n}\pm z\,\sqrt{\dfrac{\hat p(1-\hat p)}{n}+\dfrac{z^2}{4n^2}}}{1+\dfrac{z^2}{n}} .
+\end{equation}
+Brown, Cai and DasGupta compared the methods and recommend this one or the one of Jeffreys for small $n$ [\citeref{brown2001interval}]. \tabref{rates} has examples. “95\%” means: if you make many such tests, about 95 of 100 intervals contain the true rate.
+
+\begin{tabbox}{Success rates with their 95\% intervals (Wilson). Own calculation.}{rates}{Lrr}
+\hd{Result} & \hd{Rate} & \hd{True rates that fit}\\\midrule
+7 of 10 & 70\% & 40\% to 89\%\\
+70 of 100 & 70\% & 60\% to 78\%\\
+700 of 1{,}000 & 70\% & 67\% to 73\%\\
+10 of 10 & 100\% & 72\% to 100\%\\
+21 of 25 & 84\% & 65\% to 94\%\\
+24 of 25 & 96\% & 80\% to 99\%\\
+\end{tabbox}
+
+The formula assumes that every attempt has the same chance and that the attempts are independent. In robot tests both are often wrong. Forty-five attempts can be nine tasks with five scenes each, and a program that was trained once with bad luck fails everywhere. Then the true uncertainty is larger than the interval.
+
+\subsection{Is robot A better than robot B?}
+A test gives 8 of 10 for A and 6 of 10 for B. Suppose that both robots are equally good, and that these 14 successes in 20 attempts were shared out between them by chance. Then 63\% of all ways to share them out give such a difference or a larger one (Fisher's exact test, two-sided, $p=0.63$). So you may say nothing yet. With 40 of 50 against 30 of 50, $p=0.05$: perhaps, test again. With 80 of 100 against 60 of 100, $p=0.003$, and chance alone hardly explains the difference. The $p$-value is not the probability that both are equal, and the test is only valid for independent attempts.
+
+As an exercise take a published table. RoboShadow of December 2026 tested six programs on a real table with two arms, in 45 layouts, nine tasks with five layouts each [\citeref{zhang2026roboshadow}]. The best two succeeded in 21 and 20 layouts, the third in 12, and three more in 5, 4 and 4. All programs saw the same layouts, so Fisher's test is the wrong one. The right one (McNemar) counts only the layouts in which one program succeeded and the other failed. The totals do not tell us how many these were, but we can calculate the range. Between 21 and 20 no difference can be seen. For 21 against 12, $p$ lies between 0.004 and 0.16, so the totals alone cannot decide it. For 21 against 4 it is below 0.001 in every case. And five layouts of one task are not independent, so the real uncertainty is larger. (Four of the programs were large language models that see pictures, two were policies trained for robots. On the real table the language models had no time limit. Companies whose programs helped to make this book took part, so check the table yourself.)
+
+How many attempts do you need? We calculated it for this test and for independent attempts: to see the difference between 50 and 70\% with good certainty (5\% error, 80\% power), each robot needs 102 attempts, between 70 and 80\% 311, and between 90 and 95\% 466. The usual approximate formula gives a little less: 91, 291 and 432 (\see{D2.G23}).
+
+\subsection{Zero failures}
+If a robot had no failure in $n$ attempts, the true failure rate is, with 95\% confidence, below about $3/n$. To support “99\% success” you need 299 attempts in a row without a failure, for 99.9\% 2{,}995, and for 99.99\% 29{,}956. At one attempt per minute the last one takes three weeks without a break.
+
+A good report therefore names what counts as success, the number of attempts, how the scenes were chosen, who placed the objects, whether a person helped, how many versions were tried before, and the failures. Test two robots in the \emph{same} scenes, in random order, and fix the rules before the test. In simulation many attempts are cheap and the interval becomes small. Then another question is open: is the simulation like reality?
+
+\begin{sources}
+\source{hogan1985}
+\source{mason1981}
+\source{raibert1981}
+\source{ott2010}
+\source{keemink2018}
+\source{franka_fci}
+\source{hou2025acp}
+\source{zou2025}
+\source{wu2024gello}
+\source{ferrell1965}
+\source{zhao2023}
+\source{chaumette2006}
+\source{chaumette2007}
+\source{chaumette1998}
+\source{corke2001}
+\source{malis1999}
+\source{olson2011}
+\source{lowe2004}
+\source{rublee2011}
+\source{scherl2025}
+\source{smith2012dual}
+\source{caccavale2008}
+\source{feix2016}
+\source{shadow_hand}
+\source{shaw2023}
+\source{birglen2008}
+\source{dollar2010}
+\source{odhner2014}
+\source{santello1998}
+\source{openai2019}
+\source{yang2026}
+\source{julg2026}
+\source{zhang2026roboshadow}
+\source{siemens2026humanoid}
+\source{brown2001interval}
+\source[Chapter 11: control of motion and force]{lynch2017}
+\source{siciliano2016}
+\source[Chapter on force control]{tedrake_manipulation}
+\source[Chapters on vision-based control]{corke2023}
+\source{khatib1987}
+\source{nakanishi2008}
+\source{dietrich2015}
+\source{salisbury1980}
+\source{colgatehogan1988}
+\source{colgate1994}
+\source{colgate1997}
+\source{albu2007passivity}
+\source{astrom2021}
+\source{eppinger1992}
+\source{whitney1987}
+\source{vanderborght2013}
+\source{duffy1990}
+\source{anderson1989}
+\source{niemeyer1991}
+\source{lawrence1993}
+\source{hokayem2006}
+\source{iso15066-2016}
+\source{iso10218-2-2025}
+\source{zanella2026}
+\source{hartmann2026}
+\source{ifa2022_cobots}
+\source{osha1910_147}
+\source[Models of the Franka arm, the Shadow Hand, the ALOHA arms and the SO-101 arm in the pictures]{menagerie}
+\item Forces, delays, camera ways, energies and intervals were calculated or simulated for this course. The person with a delay is a simple model; we measured no people. Stiffness values of arms and surfaces are examples. The results of the exercise were measured in Webots R2027a.
+\end{sources}

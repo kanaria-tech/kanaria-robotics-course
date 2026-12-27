@@ -1,0 +1,1062 @@
+% Chapter for lecture E6 (one deck without parts).
+\lecture{E6}{}{Who may move my robot?}{Names, keys, signed updates, a lowest layer that holds, and a plan for the bad day}{E6}
+A helper robot waits on our ward with a cup of tea. It is robot 12. On the next ward a nurse takes her new tablet and sends her own robot to the kitchen. The tablet was set up yesterday, and somebody typed a wrong number. Robot 12 hears a command for robot 12, and it obeys. It drives away with our tea, and on our ward no button was pressed (\figref{opening}).
+
+It was a mistake, without any bad intention. But look at it from the side of the robot. It received a command, and the command was addressed to it. It had no way to ask: who are you, and may you send me? This chapter gives it this way. It is about protecting a robot from commands, files and visitors that should not reach it.
+
+\fig[.62]{opening_who_sent_it.png}{A tablet on the next ward was set to the wrong number. Our robot hears a command for robot 12 and drives away with the tea.}{opening}
+
+\answersbox{
+\ans{E6.1}{What is there to protect?}
+\ans{E6.2}{Who are you, and what may you do?}
+\ans{E6.3}{Is this message real, and is it new?}
+\ans{E6.4}{Is this update ours?}
+\ans{E6.5}{What if I was wrong?}
+\ans{E6.6}{Who looks after it for ten years?}}
+
+You know most of the ideas already, from your phone. It asks for a code or a finger. It marks a call from an unknown number. It installs only updates that it has checked. You can lock it when it is lost. And one day it gets no more updates. A robot needs the same protections, for the same reasons. There is one difference. A phone shows things, and a robot moves. If a phone is misused, somebody loses money or pictures, which is bad enough. If a robot is misused, something heavy can move beside a person. So this chapter has a topic that a chapter about phones would not have: \see{E6.5}, in which we assume that all our checks have failed.
+
+This is a chapter for people who build a robot or work with one, and it is about protection only. Think of a course on fire safety: it teaches exits, alarms and extinguishers. The examples are accidents such as the tablet with the wrong number. Most of the protections help against accidents and against bad intentions in the same way.
+
+% ------------------------------------------------------------------
+\topic{E6.1}{What is there to protect?}
+
+\subsection{Four things are worth a lock}
+
+Before you buy a lock, ask what is behind the door. On our helper there are four things (\figref{four}).
+
+\begin{itemize}
+\item \textbf{The people.} A heavy robot that moves at the wrong moment can hurt somebody.
+\item \textbf{The movement.} If the robot stands still or drives away, the work stops. In a hospital the medicine arrives late.
+\item \textbf{The pictures.} The camera sees bedrooms and faces. Maps, voices and times belong here, too: a map with the word “bedroom” says something about a person (\see{D2.5}).
+\item \textbf{The program.} With its maps, settings and network weights it decides about the other three.
+\end{itemize}
+
+\fig[.60]{topic1_four_things.png}{Four things that are worth a lock on our robot. Whoever can change the program can often reach the other three, too.}{four}
+
+The order matters. When two protections disagree, and they sometimes do, the people come first. The last point has a consequence that will come back in \see{E6.4}. Whoever can change the program can reach much of the rest. (The small board with the limits of \see{E6.5} is there for this case.) A speed limit that stands in a file is a part of the program in this sense.
+
+\subsection{Safety and security}
+
+In \seel{E3} we asked how to protect people from the robot: from a broken part, from a fault in the program, from a wrong picture in a neural network. This is \textbf{safety}. Now we protect the robot from people and programs that have no right to use it. This is \term{security}. The two words look in two directions (\figref{directions}). In everyday Turkish \emph{güvenlik} is used for both, and German has one word, \emph{Sicherheit}. English has two, and engineers keep them apart, because the work is different. A bolt breaks by chance. A person who wants to open a door chooses the weakest one.
+
+\fig[.60]{topic1_safety_and_security.png}{Safety asks what the robot may do to people. Security asks what others may do to the robot.}{directions}
+
+They meet at the wheels. A command from the wrong sender can make a safe robot dangerous. And every argument from \see{E3.5} of the form “the robot is safe because …” assumes that the robot runs the program that was tested, with the settings that were tested. Security keeps this assumption true. So a robot is only safe if its safety cannot be switched off by somebody else.
+
+Sometimes the two pull in different directions. Security wants fewer people at the door. Safety wants help to arrive quickly. \tabref{pull} has four cases. It is good to decide them on a calm day, because on a bad day there is no time to think.
+
+\begin{tabbox}{Four situations in which security and safety want different things, and what we do.}{pull}{P{30mm}P{27mm}P{33mm}L}
+\hd{Situation} & \hd{Security says} & \hd{Safety says} & \hd{What we do}\\\midrule
+The stop button on the robot & only known people & everybody, at once & Everybody may press it\\
+The robot room at night & lock the door & let a person out & It opens from inside, always\\
+An update is ready & install it now & not with hot soup on the tray & When the robot is parked, within days\\
+A strange command arrives & refuse it & do not stand in the way & Refuse it, and end in a safe place\\
+\end{tabbox}
+
+The first row gives a rule for the whole chapter. The \emph{stop button} on the robot, with its own wire, needs no password. To \emph{start the robot again}, a person with the right to do it is needed. The price is small: somebody may press the button without a reason, and this person stands beside the robot and sees the place. The rule is the same as for the emergency stop in \see{E3.1}, where releasing the button does not start the machine. A wish to stop that comes \emph{by radio} is another thing. It is a message like the others and needs a known sender. Otherwise one faulty tablet could stop every robot in the house.
+
+\subsection{All the doors}
+
+A \term{door} is, in this chapter, every place where something from outside comes in: a command, a file, a picture, a hand on the tray. If you ask a group to list the doors of a robot, they usually find four. Our robot has at least six (\figref{doors}).
+
+\fig[.92]{topic1_all_doors.png}{The doors of our robot. Behind each door are people or programs who use it.}{doors}
+
+The \textbf{network} brings orders from the tablet and from the fleet manager (\see{E1.6}). \textbf{Radio} is more than Wi-Fi: a remote control, or Bluetooth for the first set-up. \textbf{Sockets} are the USB ports and the network cable, and a charging plug if it also carries data. The \textbf{cloud} sends updates and lets the maker help from a distance. The \textbf{service laptop} comes twice a year and has the widest rights of all. And the \textbf{camera and the microphone} are doors as well. A robot that reads signs and listens to words takes something in. Text that a camera has read is data and never an order; \see{C6.6} has the rules for robots with a language model.
+
+People are not in the picture, although they use every door. A person beside the robot can press, pull and carry it away. A robot that stands alone in a corridor at night needs a room with a door.
+
+\begin{tryit}
+Draw the doors of a robot that you know, for example a vacuum cleaner. Do not forget the app, the charging station, the account at the maker and the shop that repairs it. Which door did you find last?
+\end{tryit}
+
+\subsection{A door that is not there needs no lock}
+
+Now go through the list and ask for each door: does the robot need it for its work, today? The robot network, yes, for the orders. Bluetooth, only on the first day; so it is switched off after the set-up. The USB sockets, no; they are switched off, and the cover is closed. The service laptop, twice a year; so this door is open for one visit and then closes. The cloud, yes, for updates. But here the direction can change. The robot calls the maker and asks whether there is something new. No computer outside can call the robot.
+
+The last row of such a list is often a surprise: old test programs. While a robot is developed, the team installs helpful tools, such as a screen that can be seen from another room, or a folder that everybody can open. In the finished product each of them is a forgotten door. Remove them. What you remove cannot be forgotten, and it needs no update.
+
+A door is closed when it is closed in the settings of the robot and somebody has tested it. A sticker over a USB socket is a reminder. The Cyber Resilience Act of the European Union, which \see{E6.6} describes, makes this idea a duty for makers: a product is delivered with secure standard settings and with as few ways in as possible [\citeref{eu2024-2847}, Annex I, Part I].
+
+\subsection{Three questions for every door that stays open}
+
+You do not need a special method to begin. Take one door and answer three questions in full sentences.
+
+\begin{enumerate}
+\item \textbf{Who uses it?} Which people, which programs, and where are they?
+\item \textbf{What may come in?} Write down everything that is allowed. The rest is not.
+\item \textbf{What if it is wrong?} Suppose that somebody else stands at this door. What happens to people?
+\end{enumerate}
+
+\begin{example}[Worked example: the door for the cloud]
+\emph{Who uses it?} The maker, for updates and for help. \emph{What may come in?} Signed updates and nothing else: no speeds, no goals, no maps. \emph{What if it is wrong?} A wrong program would control everything. So the robot checks the signature before it installs anything, there is a way back to the old version, and the limits in the motor board stay as they are.
+
+For the tablet of the ward the third answer is shorter: the robot would drive among people. So the limits must hold without the tablet.
+\end{example}
+
+The third question decides how much protection a door needs. It is also the one that is skipped most often, because the answer is unpleasant. A longer version, with six kinds of trouble for each door, is in \deeper{E6.G1}.
+
+\subsection{Zones: not everything has to reach the robot}
+
+The phone of a visitor, the printer in the office and the robot do not have to be in one network. In a hospital there are areas for visitors, for staff and for operations, and each border has a door with a rule. A network can be divided in the same way into \textbf{zones}\idx{zone (network)} (\figref{zones}). Things that work together share a zone. Between two zones nothing passes, unless a short list of rules allows it.
+
+\fig[.60]{topic1_zones.png}{Three zones in one house. The robot may call out and ask for updates. Nothing calls in.}{zones}
+
+Zones keep a problem in one place, and they make the list of possible senders short. But the tablet of the next ward is in the robot zone, too, and it has a right to be there. So our accident would still happen. Being in the right zone is no proof of who you are.
+
+Do not confuse a zone with the group number of ROS 2. Programs with the same domain number hear each other (\see{C1.5}). The number sorts messages, and everybody can choose the same one. How a house is divided and which message may pass which border is in \deeper{E6.G2}.
+
+\subsection{Several layers, because each one can fail}
+
+\figref{layers} is the plan of the next topics. Commands arrive on the left. The first gate looks at the name. The second one looks at the \emph{seal}, a short text that can be made only with a secret key. The third one looks at the \emph{number}, which goes up with every message. Each gate finds another kind of wrong command. At the end stands the last gate, the limits. It does not ask who has sent a command. A command that is much too fast becomes slow, even if it comes from our own nurse. What was refused goes into a record.
+
+\fig[.62]{topic1_layers.png}{Three checks and a limit. The amber command is genuine and much too fast: it passes the checks, and the limit makes it slow.}{layers}
+
+Why not one very good gate? Because each layer has its own way to fail: a list with an old entry, a key that was copied, a clock that is wrong. But \see{E3.5} has the warning that belongs to this argument. Layers help only if they do not fail for the same reason. If name, seal and limit all stand in one settings file, then this file is the only layer.
+
+\begin{keyidea}
+Ask of every layer: what still holds if this one fails?
+\end{keyidea}
+
+\subsection{Eight guesses}
+
+In the exercise of this chapter a small cart brings tea through a care home. A nurse steers it by radio, and by accident others send commands, too. We can switch six protections on and off: three checks (name, seal, number) and three “limits” (a highest speed, a stop without commands, the cart's own sensors). Write down your guesses before you read on.
+
+Three words help. A \emph{checksum} is a short number calculated from the message, and everybody can calculate it. A \emph{seal} is a short text for which one needs a secret key as well. The \emph{number} goes up with every message, and the cart accepts only a number above the last accepted one.
+
+\begin{tryit}
+\begin{enumerate}
+\item No protection at all. Will the tea arrive?
+\item A list of names. Which senders still get through?
+\item A checksum or a secret key. Which one finds a copy of our tablet?
+\item Numbers without a seal. The next ward sends 50,001. Is our next number, 10,036, accepted?
+\item All three checks, no limits. Can the cart still touch something?
+\item No checks, only limits. Does the cart touch something? Is the tea in time?
+\item All six protections. Our tablet gets a new battery and counts from one again, but the cart remembers the last number. What happens?
+\item All six protections, but one key for all tablets. Which wrong commands get through now?
+\end{enumerate}
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E6.2}{Who are you, and what may you do?}
+
+\subsection{A name in a message is no proof}
+
+Our tablet writes its name into every message: \emph{from tablet-1, number 418, speed 0.45\,m/s, turn 0.12\,rad/s to the left}. The robot has a list of the names that it may obey. This helps. The tablet of the next ward has another name, and the robot refuses it. It costs nearly nothing, and it makes the record readable.
+
+But last week somebody set up a new tablet from a backup of ours, as you do with a new phone. The new tablet has the same name. Look at the two messages in \figref{name}. The robot sees only what is written on them, and both say “from tablet-1”. The sender writes the name. So a name is a \emph{claim}, and the robot needs a proof.
+
+\fig[.60]{topic2_name_is_no_proof.png}{Two tablets with one name. The second one was set up from a backup of the first.}{name}
+
+\subsection{Two questions that sound alike}
+
+At the door of the medicine room two questions are asked. Who are you? And may you come in here? A card answers the first one. A list answers the second one. Professionals have a long word for each. The first is \term{authentication}, the second \term{authorisation}. The words look alike, and even experienced people mix them up. So we say the questions, and we use the words only when we read documents.
+
+Keep them apart in your program as well. A technician logs in with a correct card and wants to see pictures of the bedrooms. The first question says yes, the second one no. A nurse has forgotten her card. The first question says no, and her rights have not changed.
+
+\subsection{Know, have, are}
+
+A person can show who he or she is in three ways. You \emph{know} something: a password, a PIN. It can be told, seen or guessed. You \emph{have} something: a card, a phone. It can be lost. You \emph{are} something: a finger, a face. If it was copied, you cannot get a new one, and so finger data should never leave the device that reads them.
+
+Each way has a weak side, and two different ones together are much stronger than one. A bank card needs the card and the number. For our robot we make a difference. Whoever may \emph{change} it, with settings, updates or rights, shows two different ones. To send a cup of tea, the card is enough. Otherwise the tea is cold before the nurse has logged in.
+
+A program has no finger, and it cannot remember a word. It uses the second way: it \emph{has} a key. Most of this chapter is about such keys.
+
+\subsection{Passwords that people can live with}
+
+Many old rules made passwords harder for people and no better. The present guide of the American standards institute NIST says it differently [\citeref{nist_sp800_63b}]. If a password is the only proof, it should have at least 15 characters. If it is one of two proofs, 8 are enough. There should be no rule about special signs. Users should not have to change it without a reason, because then most of them only add a number at the end. New passwords are compared with a list of common ones. Password managers must be allowed, and pasting a password should be. Length helps more than strange signs: four random words are long, and a person can remember them.
+
+For the robot itself there is one more rule. A European standard for connected products at home asks that no two devices of a type leave the factory with the same password [\citeref{etsi303645}]. Each device has its own, or it asks for a new one on the first day. A good password is long, it is used in one place, and it is known to one person.
+
+\subsection{Every device gets its own key}
+
+A \term{key} is a long random number. A device can show that it has the key without giving it away, and \see{E6.3} explains how. “Random” is important. A person cannot think of a random number, but a computer can produce one. In Python it is \codet{secrets.token\_bytes(32)}: 32 random bytes [\citeref{python_secrets}].
+
+One key for the whole house is easy on the first day. Everything works, and only one number has to be copied. Then a tablet is lost, and every device in the house needs a new key (\figref{keys}). With a key for each device you cross out one line in a list. Your flat works in the same way: if five friends share one key and one of them loses it, you need a new lock and five new keys.
+
+\fig[.60]{topic2_one_key_or_own_keys.png}{One tablet is lost. With one key for the house, all keys are worthless. With a key for each device, only one is.}{keys}
+
+In the exercise you can try both. With one shared key the copy of our tablet passes every check, because it now has the right name and the right key. Its commands are accepted, and since it also counts higher than our tablet, our own nurse is refused from then on. The tea was cold on 30 of 30 days.
+
+So ask on the first day: what do we do when one is lost? And look after the backups. A key lives best in a protected part of the chip, which uses the key and does not give it out. A backup must not contain it. If this had been done, the copied tablet would have had our name and no key.
+
+\subsection{Who may do what?}
+
+Rights fit on one page. The team writes the table together with the people who work beside the robot. \tabref{rights} is ours.
+
+\begin{tabbox}{Who may do what with our robot. What is not in the table is not allowed.}{rights}{P{38mm}P{12mm}P{34mm}L}
+\hd{Act} & \hd{Nurse} & \hd{Technician} & \hd{Program}\\\midrule
+Press the stop button on the robot & \textbf{yes} & \textbf{yes} & no hands, no button\\
+Ask for a stop by radio & yes & yes & only the fleet manager\\
+Send it to a room & yes & no & only the fleet manager\\
+Set the speed of the wheels & no & no & only the path planner\\
+Change the working speed & no & two people together & no\\
+Install an update & no & two people together & only the updater, and only if signed\\
+See live pictures & no & no & only the program that finds cups and doors\\
+\end{tabbox}
+
+Read the first two rows together. The button on the robot is for everybody, also for people who are not in the table. A stop by radio needs a known sender. If the radio is silent, the robot stops by itself, and \see{E6.5} shows how. The working speed is the speed for daily work. The limit in the motor board is not in this table: it is changed only at the robot, with a cable, and tested afterwards. Two technicians for an update may look like too much. But two people who say yes to the same act protect against a mistake, against pressure, and against one stolen card. No person has the right to see live pictures. If remote help needs the camera one day, the ward switches it on for one call.
+
+The most important rule stands in the caption: what is not in the table is not allowed. In a program this means that the answer starts as “no”, and a line in the table can turn it into “yes”. \deeper{E6.G3} shows a part of the table as ten lines of Python, with tests.
+
+\subsection{Give the least that is enough}
+
+Programs need rights, too. The program behind the camera reads pictures and writes a list of what it has seen. It needs nothing else. If it has a fault one day, the motor board does not listen to it (\figref{least}). Its wrong list can still mislead the planner, and for this case the robot has sensors that brake without any program above them (\see{E6.5}). Engineers call this \term{least privilege}: every person and every program gets the smallest set of rights that is enough for the work. Jerome Saltzer and Michael Schroeder described it in a paper of 1975, which is still worth reading [\citeref{saltzer1975}]. Our rule “what is not in the table is not allowed” stands there, too.
+
+\fig[.60]{topic2_least_rights.png}{Three programs and their rights. The camera program and the cloud service cannot send commands to the wheels.}{least}
+
+Why is this rule broken so often? Because it is easier to give all rights to everything, and then the robot works at once. In ROS 2 without protection, every program in the network can publish on every topic, also on the speed of the wheels. A container that was started with all rights of the computer is no box any more (\see{C1.7}). Fewer rights do not repair a fault. They make its consequences smaller.
+
+\subsection{A right has an end}
+
+Giving a right is easy to remember, because somebody is waiting for it. Taking it back is easy to forget. So every right gets its end on the day when it is given. The visit of the technician ends by itself in the afternoon, the account of a student ends with the project (\figref{ends}). Some rights must end at once: a lost tablet, a person who leaves the house.
+
+\fig[.60]{topic2_a_right_ends.png}{Four rights in one week. Only the first one has no end yet, and it ends when the nurse leaves.}{ends}
+
+To block a tablet you need three things. You need a list of all devices with their keys. You need a person who may change it at any hour. And the robots must ask for the list often enough, because a robot that was offline for a week still knows the old one. Practise it once: how many minutes pass from the phone call until the tablet is blocked? And once a month, two people read the list aloud. Does everybody on it still need it?
+
+% ------------------------------------------------------------------
+\topic{E6.3}{Is this message real, and is it new?}
+
+\subsection{Four worries, four tools}
+
+A message by radio is like a postcard. On its way it can be changed, it can be read, it can be delivered late, and everybody can write one. Each of these worries is a question of its own, and there is a tool for each one (\tabref{worries}). Some tools answer more than one question: a seal finds noise as well.
+
+\begin{tabbox}{Four worries about a message, and the tool against each.}{worries}{P{44mm}P{48mm}L}
+\hd{The worry} & \hd{Example} & \hd{The tool}\\\midrule
+Has noise changed it? & 0.45\,m/s has become 0.75\,m/s & Checksum\\
+Is it from the right sender? & a second tablet with our name & Seal with a secret key\\
+Did a newer one come already? & “turn left”, after 50 newer commands & Number that only goes up\\
+Can others read it? & a picture of a bedroom & Encryption\\
+\end{tabbox}
+
+Sentences such as “the connection is encrypted” or “it has a checksum” often sound as if everything was solved. Ask which of the four worries they answer.
+
+\subsection{A checksum finds noise}
+
+The sender adds up the digits of the speed and sends the sum with the message. The robot adds them up again. For 0.450\,m/s the sum is 9. If noise has turned the 4 into a 7, the robot gets 12, and 12 is not 9. It throws the message away (\figref{checksum}). Real checksums are cleverer. Ours does not notice when two digits have changed places. A real one, such as the CRC of \deeper{C1.G16}, does. The idea is the same.
+
+\fig[.58]{topic3_checksum.png}{A small checksum. It finds the digit that noise has changed. It says nothing about the sender.}{checksum}
+
+Now another tablet sends its own command, 0.400\,m/s with the sum 4. The sum is correct, and the robot obeys. There is no secret in a checksum: everybody can add. It finds most accidents. It does not say who has written the message. In the exercise about 148 of 165 wrong commands a day are still accepted when the only protection is a checksum.
+
+\subsection{A seal that needs a secret key}
+
+In old times a letter was closed with wax, and a stamp was pressed into it. Whoever had the stamp could make the seal. We do the same with a number. Our tablet and the robot share a secret key. The tablet mixes the message with the key, and a short text comes out. This is the \term{seal}, and it travels with the message. The robot has the same key, mixes in the same way, and compares. The key itself never travels.
+
+\fig[.58]{topic3_seal.png}{The seal of one command, calculated with HMAC and SHA-256. One digit of the speed is different, and the seal is completely different.}{seal}
+
+The seals in \figref{seal} are real. They were made with the module \codet{hmac} of Python. Between the two messages one digit has changed, and of the 256 bits of the seal 129 are different. That is about half, as if somebody had thrown a coin for each bit. What do we trust here? A public method that specialists have examined for decades, a long random key from a library, and our own care for this key.
+
+Professionals call this seal a \emph{message authentication code}\idx{message authentication code}, and the method is HMAC [\citeref{rfc2104}]. A correct seal says: somebody with this key wrote the message, and it was not changed. It does not say which device it was, because everybody who has the key makes the same seal. Only if one tablet alone has the key, and the key is well protected, may we conclude “it was this tablet”. Which person held the tablet is another question, and the tablet can answer it only if this person has logged in.
+
+\fig[.62]{topic3_groups.pdf}{Wrong commands that the cart accepts in one run of the exercise. Median (the value in the middle) of 30 days in Webots, rounded.}{groups}
+
+\figref{groups} shows what this changes in the exercise. “Accepted” means that a message has passed all checks. Sometimes several messages arrive in the same moment. Then all of them are counted, and the last accepted one goes to the motion rules of \see{E6.5}, which can still change it. The next ward, the copy of our tablet and the noise are gone. About 49 wrong commands a day are left. Their name is right, and their seal is right. What kind of command can this be? Think for a moment before you read on.
+
+\subsection{An old command has a correct seal}
+
+A radio station in the corridor is silent for two seconds. Such stations store messages and send them later. In our exercise it sends commands that are five seconds old: some of the missing ones, and some that have already arrived (\figref{old}). “Turn left” was right in the curve. Now the cart is beside a table. The name is correct and the seal is correct, because our own tablet has made them.
+
+\fig[.60]{topic3_old_command.png}{Two commands arrive five seconds late. Name and seal are correct. Only the number shows that newer commands have already come.}{old}
+
+So every message gets a \textbf{number} that only goes up. The robot remembers the last number that it has accepted and refuses everything that is not higher. The number belongs to the text that is sealed. Otherwise a fault, or somebody else, could change it. The literature calls this \term{replay protection}, and the number a \emph{sequence number}. Networks repeat and delay messages all the time and without bad intentions, so a robot needs it on ordinary days as well. A fleet manager numbers its orders for a similar reason (\see{E1.6}).
+
+Be careful with what the number shows. It shows the \emph{order}: this command comes after the last one. It does not show how old the command is. If a command is delayed and no newer one has arrived, its number is still the highest. So the watchdog and the limits of \see{E6.5} stay, and a time in the message helps (\deeper{E6.G6}).
+
+\subsection{The seal first, then the number}
+
+Is a number enough without a seal? It sounds better than nothing. Look at \figref{order}. The next ward sends a command with the number 50,012, because its tablet has been in use for a long time. The robot accepts it and remembers 50,012. Our nurse is at 10,032. From now on all her commands are too low.
+
+\fig[.60]{topic3_seal_first.png}{Above: the right order. Below: without a seal, one message with a high number locks our own tablet out.}{order}
+
+In the exercise the robot then refuses about 656 \emph{good} commands on a day, and the tea was cold on 30 of 30 days. A protection that is right by itself has made things worse. With seal and number together, no wrong command got through and no good one was refused. (The list of names finds nothing more in this case, because every tablet has its own key. It makes the record easier to read.)
+
+The rule behind this is short: whatever is written into the memory of the robot must be checked before. The guide for signed messages of MAVLink, a language of many drones, says it for its own numbers: a message with a wrong signature must never change the stored time stamp [\citeref{mavlink_signing}].
+
+\begin{lstlisting}
+def refuse(message, last):
+    if NAMES and message.name not in ALLOWED:
+        return "unknown name"       # who are you?
+    if not hmac.compare_digest(message.seal, seal(message.text(), KEY)):
+        return "wrong seal"         # is it real?
+    if COUNTER and message.number <= last:
+        return "old number"         # did a newer one come?
+    return ""
+\end{lstlisting}
+
+This is the function of the exercise. \codet{last} is the number of the last accepted message, and 0 before the first one. The program changes it only after the function has said yes. For the comparison of two seals the Python documentation recommends \codet{compare\_digest} in place of \codet{==} [\citeref{python_hmac}]. An example: \codet{last} is 418. Number 419 arrives, the answer is an empty text, and \codet{last} becomes 419. Then number 417 arrives. The answer is “old number”, and \codet{last} stays 419.
+
+\subsection{After a new battery the nurse is locked out}
+
+All six protections are on. Our tablet gets a new battery, starts again, and counts from one. The robot waits for a number above 10,200. With ten commands per second we calculate 17 minutes. Name, key and robot are all right, and nothing works (\figref{battery}).
+
+\fig[.58]{topic3_new_battery.png}{A tablet that counts from one after a new battery is refused, by calculation for 17 minutes. If the tablet starts with the clock, its first undamaged command is accepted.}{battery}
+
+What would the ward do, late in the evening? Somebody would switch the check off, and staff may leave it disabled. The correction is easy if you think of it on the first day. The tablet takes its first number from the clock, for example the milliseconds since 1970. This works if the clock is right and never goes back behind the last number. Or the tablet stores its number in a memory that needs no battery. So test a protection with ordinary days: a new battery, a new tablet, a new nurse, a day without a network. Clocks can be wrong after a restart, too, and \deeper{E6.G6} compares three ways to recognise an old message.
+
+\subsection{Two keys: one makes the seal, the other one checks it}
+
+With a shared key both sides can make the seal. For one tablet and one robot this is fine. An update goes to a thousand robots. If all of them had the secret key, one lost robot would be enough to seal a wrong update for the others.
+
+So there are methods with a \emph{pair} of keys (\figref{twokeys}). The \term{private key} makes the seal. The \term{public key} can only check it. The maker keeps the private key, and every robot may have the public one. A seal of this kind is called a \term{signature}. Sign in one place, check everywhere. It sounds like magic, but with small numbers you can calculate a signature by hand: \deeper{E6.G4}.
+
+\fig[.58]{topic3_two_keys.png}{The private key makes the signature. The public key can check it and cannot make one.}{twokeys}
+
+\tabref{tools} puts the three tools side by side. Read its first row first, because everything else follows from it. A fingerprint of a file, as in \see{E4.6}, is made without a key. It says “the same file”. It does not say “our file”.
+
+\begin{tabbox}{Three short texts that belong to a longer one. The question is who can make them.}{tools}{P{27mm}P{32mm}P{34mm}L}
+ & \hd{Checksum, fingerprint} & \hd{Seal with a shared key} & \hd{Signature}\\\midrule
+Who can make it? & everybody & both sides & only the owner of the private key\\
+Finds changes? & yes, by accident & yes & yes\\
+Shows whose key it was? & no & yes, to the other side & yes, to everybody\\
+Good for & files that arrive complete & many commands per second & updates, certificates, records\\
+\end{tabbox}
+
+One gap is left. A new tablet shows the robot its public key. How does the robot know that this key belongs to our tablet? Somebody has to vouch for it, with a certificate. This is \deeper{E6.G5}.
+
+\subsection{Who may read it?}
+
+A sealed message can still be read by everybody. \textbf{Encryption}\idx{encryption} makes it unreadable for all who do not have the key. For a speed command the seal is a must, and encryption is good and comes second. For a picture of a bedroom or a map of the house you need both. For the message “battery at 40\%” the seal matters more than one would think: a false value can stop the work.
+
+Encryption hides. It does not by itself say who has written something. Good modern methods, for example AES-GCM, do both at once, and the parts should not be put together by hand. Better than hiding is not to send at all. \see{D4.3} counts the chairs at a table in the café: the answer “2 chairs” needs one byte, the picture 44,000. What never left the robot cannot be read on the way. And encrypt the storage in the robot as well, because a robot that goes to a repair shop carries its pictures with it.
+
+\subsection{What it costs}
+
+We measured the time on one laptop. The seal of one command takes about 0.7 millionths of a second (µs) in Python. Checking a signature takes 41\,µs, making one 17\,µs. To encrypt and seal a small picture of 44,000 bytes takes 5\,µs. Our cart gets a new command about every 100,000\,µs. So time is no reason to leave the seal out. A small motor board is much slower than a laptop. Measure there. The bytes on the radio, and measurements that others made with ROS 2, are in \deeper{E6.G8}.
+
+The real cost is the care for the keys. Somebody makes them, brings them into the devices, renews them and blocks them. Plan hours for this work, and give it to a person with a name.
+
+\subsection{Is it switched on?}
+
+You do not have to invent a method, and you should not. The tools exist in the software that robots use, but often they are switched off (\tabref{on}). There is a good reason for it: a beginner should be able to start without keys. It means that switching them on is a task for your team.
+
+\begin{tabbox}{What three systems offer, after their own documents. Seen on 27 December 2026.}{on}{P{42mm}P{48mm}L}
+\hd{System} & \hd{What it offers} & \hd{How it is delivered}\\\midrule
+ROS 2 with its tools SROS 2 [\citeref{ros2_docs_security}] & proof of the sender, seal, encryption, a list of rights & switched off\\
+MAVLink 2 [\citeref{mavlink_signing}] & a seal with a shared key, and a time stamp & optional\\
+VDA 5050 for fleets [\citeref{vda5050}] & nothing of its own & left to the computer that passes the messages on (broker)\\
+\end{tabbox}
+
+(MAVLink calls its method “signing”. Both sides share the key, so in the words of this chapter it is a seal.)
+
+Write one test for your robot, and run it after every change: a program without a key must be refused. If this test fails, your protection is off, whatever the settings say. How ROS 2 is protected, file by file, is in \deeper{E6.G7}.
+
+\begin{careful}
+The exercise uses a protocol that was written by hand, so that you can read every line. Do not take it for a product. Use a tested one, such as TLS or the security part of DDS. In home-made protocols the methods are usually fine, and the mistakes are in the places between them: a number that is not sealed, or a key that ends up in a backup.
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{E6.4}{Is this update ours?}
+
+\subsection{The widest door of all}
+
+A wrong command moves the robot until the next one comes, mostly for a tenth of a second. A wrong setting changes every movement, until somebody notices it. A wrong program can change all that its computer does: the movements, the pictures, and also the checks that we have built in the last topic. So the door for programs needs the best lock.
+
+And we cannot close it. A robot without updates keeps every weak point that is found later. Updates are dangerous, and no updates are dangerous, too. So we need an update that is checked, and a way back if it fails. \see{E4.6} comes later in the course and treats updates as a question of faults: how to bring a new version to many robots without breaking all of them at once. Here we ask who has made the update.
+
+\subsection{The way of a signed update}
+
+The maker signs the update with the private key. The robot knows the public key since the day it was built. Four things follow, and none of them can be left out (\figref{update}).
+
+\begin{enumerate}
+\item \textbf{Check first, then install.} Without the right signature, nothing is installed. A large file may lie in a free place while it is checked. But it is not started, and it is thrown away if the check fails.
+\item \textbf{Use a second place.} The robot has two places for programs. The update goes into the free one, and the old version stays as it is. \see{D4.6} calls them A and B.
+\item \textbf{Test after the restart.} The robot starts from the new place and tests itself: cameras, motors, brakes, the connection.
+\item \textbf{Have a way back.} If a test fails, the robot returns to the old version by itself.
+\end{enumerate}
+
+\fig[.60]{topic4_update.png}{Version 7 had the right signature and failed its test. The robot runs version 6 again, which was never touched.}{update}
+
+Who may sign? Not every programmer. One or two people, with a key that does not lie on a normal laptop. The server that hands out the updates does not need the private key. So a fault of this server cannot turn a wrong file into a valid update. RFC 9019 describes such a system for small devices [\citeref{rfc9019}].
+
+\subsection{Back to yesterday, but not to last year}
+
+Version 6 has a fault, and the robot goes back to version 5. This is what the way back is for. But version 2 was signed by the maker, too, and a signature does not become wrong with time. Its weak point is known to everybody by now. It is the same thought as with the old command in \see{E6.3}: a correct seal does not mean “new”.
+
+So the robot stores a number, the \term{lowest allowed version}, in a place that an update cannot turn back (\figref{versions}). In our example it is 4. From 6 the robot may go back to 5 or 4. Version 2 is refused, even with a correct signature. The maker raises the number later, when nearly all robots run well with the new version. If it is raised too early, a robot with a fault has no place to go. Uptane, a standard for updates of vehicles, uses a counter of this kind in the signed list of each release [\citeref{uptane_std}].
+
+\fig[.58]{topic4_versions.png}{A way back for faults, and no way back to known weak points.}{versions}
+
+\subsection{Each program checks the next one}
+
+When the robot is switched on, a very small program starts first. It is fixed in the chip and cannot be changed. It checks the signature of the second program and starts it. The second one checks the third one, and so on, up to the programs of the robot (\figref{chain}). This is called \term{secure boot}. It is like a relay race in which each runner looks at the next one before handing over the baton.
+
+\fig[.58]{topic4_chain.png}{A chain of checks. Maps, settings and network weights belong to it, because they change the behaviour as much as a program does.}{chain}
+
+The last link is often forgotten. A map with a moved wall, or a speed limit of 5 in place of 0.5\,m/s, works like a changed program.
+
+Be careful with what the chain shows. It shows that a program is \emph{ours}. It does not show that it is \emph{good}. A signed program can have faults, and usually has some. The chain also has a price: on such a robot a developer cannot try something quickly. So teams have development robots with other keys, and these robots never leave the lab. Which keys a maker needs, and what the signed list of an update contains, is in \deeper{E6.G9}.
+
+\subsection{If a check fails at the start}
+
+One morning the signature of the robot program is not correct. Perhaps the storage has a fault, perhaps somebody has changed something. The robot cannot know which. Should it start anyway? The breakfast is waiting.
+
+Our answer follows the idea of fail-safe from \see{E3.5}. First, the robot \emph{stands}: brakes on, no power for the motors. Then it \emph{tries the other place}, which holds an older version that is still allowed, and checks its signature as well. If this does not help, it \emph{says so}: a sentence on its screen and a message to the service, with the check that has failed and the time. And it \emph{waits for a person} with the right to start it again. A robot that stands in the corridor and says nothing costs much time. A clear sentence on its screen saves most of it.
+
+The worst answer is to start without the check and write one line into a file. Many systems do exactly this, because it looks friendly.
+
+\subsection{Most of our software was made by others}
+
+A robot uses hundreds of packages from other people. We are thankful for them, and we want to know what we install. “The newest version” is a different thing every day. A fixed version is the same in all robots, and it was tested. A list of all packages with their versions, the software bill of materials of \see{E4.3}, answers the question “is this package in one of our robots?” in a minute.
+
+One kind of file surprises many people. The weights of a neural network look like plain numbers, but some file formats can also contain program code, which runs while the file is loaded. The Python documentation says about its module \codet{pickle}: “Only unpickle data you trust” [\citeref{python_pickle}]. Formats such as safetensors store numbers and a short description, and no program [\citeref{safetensors_docs}]. You are responsible for the parts that you choose, also for those that were free.
+
+% ------------------------------------------------------------------
+\topic{E6.5}{What if I was wrong?}
+
+\subsection{Every command is genuine, and still it goes wrong}
+
+All checks of \see{E6.3} are on, and no wrong command is accepted. At second 35 of our simulated day the sleeve of the nurse touches the tablet and pushes the speed to the top. The cart gets a command with the right name, a correct seal and a new number: 1.4\,m/s, three times too fast (\figref{sleeve}).
+
+\fig[.64]{topic5_sleeve.pdf}{Speed of the cart on day 1 of the exercise. With only the checks it follows the sleeve and then touches a table. With a limit in the lowest layer it stays at about 0.5\,m/s. Simulation in Webots.}{sleeve}
+
+Which check could have found this? None. The nurse did nothing wrong either: a sleeve on a touch screen is as normal as a wet floor. On 30 simulated days the cart with only the checks touched a table or a test figure on 21 days. On 15 of them the first touch came after the sleeve. On the other 6 it came earlier, shortly after the two seconds in which the radio was silent and the cart drove on with its last command. A check says who has sent a command. It does not say that the command is a good idea.
+
+\subsection{The lowest layer holds for every command}
+
+Below all checks there is a small layer that every command has to pass, whoever has sent it (\figref{layer}). In our cart it has three rules. The \textbf{limit}: a faster command is cut down to 0.5\,m/s. The \textbf{watchdog}: if no command was accepted for more than 0.3\,s, it orders speed zero (\see{C1.4}). And the \textbf{sensors} of the cart: something is in the way, so the speed forward becomes lower, down to zero. This is the guardian of \see{E3.6}. The stop button does not even need this layer. In our example its wire cuts the power of the motors. (For some robots another stop is better, see \see{E3.5}.)
+
+\fig[.60]{topic5_lowest_layer.png}{The violet parts are large, change often, and are connected to the network. The orange part is small, changes rarely, and cannot be reached by radio.}{layer}
+
+Two of these rules can do less than one might think. The watchdog does not know who has sent a command. Every accepted command starts its time again, so a wrong command that was accepted keeps it quiet as well. And the sensors do not stop the cart from turning, because it has to turn away from the obstacle. A turning cart can still touch something.
+
+The strength of this layer is that it is simple and out of reach. If the limit stands in a settings file that the network can write, it belongs to the violet part of the picture. Then somebody with the password can change the limit as well, and there is no second layer. The American guide for the security of industrial plants gives the same advice: keep safety systems separate from the control network, and be able to work by hand [\citeref{nist_sp800_82}]. In a real robot this layer has a safety level and tested hardware of its own (\see{E3.2}). Our cart shows only the idea. Its limit cuts the \emph{command}. The measured speed was a little higher for moments: at most 0.51\,m/s with all six protections and 0.52\,m/s with only the lowest layer (smoothed over about 0.05\,s). And its rule for braking uses only the braking distance and a fixed reserve; \deeper{E3.G1} has the full formula with the time to react.
+
+\subsection{What the two protect}
+
+We let the cart drive on 30 different days, with four settings (\figref{result}). Without any protection the tea arrived on 2 days. With only the checks no wrong command got through, but the cart touched something on 21 days. With only the lowest layer it was the other way round. About 162 wrong commands were accepted in a run, the cart was led away from its line, braked in front of the tables, and returned to the route when the wrong sender stopped. On all 30 days nothing was touched, and the tea arrived on 25 of them. So delivery is not guaranteed. With both, nothing was touched, and the tea arrived every time.
+
+\fig[.68]{topic5_result.pdf}{Four settings, 30 days each. Simulation in Webots.}{result}
+
+Without any protection the cart accepted about 165 wrong commands, with only the lowest layer 162. Does the lowest layer refuse some? No, it checks nothing. A run that fails lasts 75 seconds, a run that arrives is shorter, and in a longer run there is more noise. In the first 40 seconds the cart accepts 158 wrong commands with both settings (median). So compare the checks with each other, and be careful with small differences between runs of different length.
+
+\begin{keyidea}
+The checks protect the work, the lowest layer limits the harm when they fail. If you can build only one of them this week, build the lowest layer. For people it must be a separate, tested safety function (\see{E3.5}).
+\end{keyidea}
+
+Be careful with the word “nothing”. It is a result of these 30 days, with a simulated cart between round test figures. We also let another, simpler model of the cart drive on 200 days, without Webots. With only the lowest layer it touched something on one of them. The sensors had seen the test figure and had ordered zero speed forward. But the cart still rolled, went on turning, and touched the figure. We then tried a rule that stops both wheels. It had no touch on 200 days, but the cart often could not leave the place any more, and the tea was in time on only 39 days. So the stricter rule prevents touches, and it costs deliveries. Whether people are safe beside a real robot is shown only by the tests of \seel{E3}.
+
+\subsection{Somebody else has the password. Is every person still protected?}
+
+\see{E1.6} had a test question for a fleet: switch off the radio, is every person still protected? Here is the second one. Somebody else has the radio, and the password as well. Go through all the protections that you have for people, one by one (\tabref{still}).
+
+\begin{tabbox}{The test question, for six protections.}{still}{P{52mm}P{22mm}L}
+\hd{Protection} & \hd{Still holds?} & \hd{Why}\\\midrule
+Stop button with its own wire & yes & no program is in between\\
+Speed limit in the motor board & yes & it is changed only by cable, and then tested\\
+Speed limit in a settings file & \textbf{no} & whoever has the password can change the file\\
+Sensors that brake without the planner & yes & no message is needed\\
+Watchdog that accepts any message & \textbf{no} & every sender can keep it quiet\\
+Forbidden areas in the map & \textbf{no} & a map is a file, too\\
+\end{tabbox}
+
+For every danger to people there must be at least one row with a yes. And a yes is only the beginning. \seel{E3} asks more: does this protection cover the danger, is it fast enough, does it work without the parts that have failed, and who has tested it? If there is no yes, move a protection into the lowest layer, or add one there. In this way security becomes a part of the risk assessment of \see{E3.1}: for each hazard ask also what happens if the control system does not belong to us any more.
+
+\subsection{What does the robot do when it is in doubt?}
+
+As in \see{C6.7}, the answer grows with the problem.
+
+\begin{enumerate}
+\item \textbf{One strange message.} Refuse it, write it down, go on.
+\item \textbf{Many in a short time.} Refuse them, go on, and call a person.
+\item \textbf{No accepted command for more than 0.3\,s.} Order speed zero and hold the tea.
+\item \textbf{A check of its own program or sensors fails.} Stop, brakes on, and wait for a person.
+\end{enumerate}
+
+Why not stop at the first wrong message? Then one faulty tablet somewhere in the house could stop all robots. Our cart follows the accepted commands as long as they come. It stops when no command is accepted any more, and not because others were refused. (If a check lets a wrong command through, this step does not help.) The real stop button is another case. Everybody may press it, because a person stands beside the robot and sees the place. And remember that standing still is not always the safe state: not on a crossing, not in the door of a lift, not with a person in the arms.
+
+\subsection{Would you notice it?}
+
+Some refused messages are normal, because the radio has noise. So decide before the first day what is \emph{not} normal. For our cart it is ten refused messages in two seconds. \figref{notice} shows day 1. There are three hills: the next ward, the copy of our tablet, and the old commands. The first call to a person came 0.9 seconds after the next ward had begun.
+
+\fig[.64]{topic5_notice.pdf}{Refused messages in the last two seconds on day 1, with all six protections on. At ten the cart calls a person.}{notice}
+
+There are other signs, and the people who work beside the robot know them best: a login at night, a new device in the robot network, a drive without an order, a program version that is not on your list. Write five of them down together. You find only what you look for, and somebody has to be at the other end of the call.
+
+After a bad day everybody asks the same questions. What has happened, since when, and is it over? The answer stands in the \term{record}\idx{log}. A useful line says when, who and what, whether it was accepted, and if not, why not. This is the record of our cart on day 1, in short:
+
+\begin{lstlisting}
+# name     reason         how often, when
+tablet-1   wrong seal     61 x    0.7 to 43.5 s
+tablet-7   unknown name   51 x    3.4 to  8.4 s
+tablet-1   old number     50 x   26.9 to 31.8 s
+# 4.3 s: the cart calls a person
+\end{lstlisting}
+
+\begin{tryit}
+Read these lines as a detective. Which three things have happened on this day? Whom would you call? (There is noise as well, so the first line mixes two causes.)
+\end{tryit}
+
+A copy of the record goes to another computer at once. A record that lies only on the robot can be lost together with it. It also contains traces of people: who worked when, and where. So decide who may read it and when it is erased (\see{E3.3}, \see{E4.4}). How a later change in a record is noticed, and where the limit of ten comes from, is in \deeper{E6.G11}.
+
+\subsection{A plan for the bad day, on one page}
+
+It is Sunday evening, and robot 12 drives without an order. Who does what? The plan has six steps and fits on one page.
+
+\begin{enumerate}
+\item \textbf{People first.} Press stop. Look after everybody near the robot.
+\item \textbf{Cut the connection.} Take the robot out of the network. Leave it switched on if this is safe, because a part of the traces is only in its memory.
+\item \textbf{Keep the traces.} Copy the record, take photos, write down the time.
+\item \textbf{Tell somebody.} The person on duty, the maker, and the office that the law names (\see{E6.6}).
+\item \textbf{Repair.} Find the cause, close it, make new keys, install a signed program.
+\item \textbf{Go back to work.} Only after a test, and after a responsible person has said yes.
+\end{enumerate}
+
+Print it, and write names and telephone numbers on it, because on this day the network may not work. Practise it once a year. The first practice usually finds an old telephone number. A longer version of the same idea is in the guide of NIST for such days [\citeref{nist_sp800_61}].
+
+The last step needs a list of its own, because the pressure is high at this moment: the work is waiting, and the robot looks normal. Do we know the cause? (If not, driving slowly is no way around this question: we do not know whether the limit still holds.) Is the way in closed, on all robots? Are all keys new that somebody may have seen? Was the program installed again from a signed copy? Have the stop button, the limits and the sensors passed their tests? Has a person with the right to do it signed the list? One “no” is enough to wait. Until then the ward works without the robot, and it has practised this, too.
+
+% ------------------------------------------------------------------
+\topic{E6.6}{Who looks after it for ten years?}
+
+\subsection{A robot lives longer than a phone}
+
+A lock that is good today can be weak in five years. So protection needs a person and a calendar, for the whole life of the robot (\figref{life}). In our example the maker sends updates for seven years, and the robot works for ten. What happens in year eight? The robot still drives. But a weak point that is found now stays open. There are three possible answers. Replace it. Take it out of the network and give it simple work. Or pay somebody who continues the updates. So the three years without updates are a risk, and the buyer should ask about them.
+
+\fig[.92]{topic6_long_life.png}{Ten years of a robot, an invented example. Each event needs a person with a name.}{life}
+
+So the first question before you buy a robot is: until which month and year do we get updates? For many products in the EU this answer will be a duty at the time of purchase from 11 December 2027 [\citeref{eu2024-2847}, Article 13(19)]. The support period must also fit the time for which the product is expected to be used. Five years are a lower limit and not the normal answer (Article 13(8)).
+
+\subsection{The safe way must be the easy way}
+
+A password hangs on a paper on the back of the robot. Who is to blame? People go around a protection because they have work to do, and seldom because they are careless. At six in the morning, with a tray in the hand, a password with 20 signs is no solution. So read such a paper as a message about your design. A card that the nurse holds to the tablet solves the same problem better. One account for all nurses tells you that changing the user takes too long. A USB stick with maps tells you that the official way does not work. An alarm that was switched off tells you that it calls too often.
+
+Saltzer and Schroeder wrote about this in 1975: a protection must be so easy to use that people apply it in the right way without thinking [\citeref{saltzer1975}]. If people go around a protection, repair the protection. And when somebody says “I think I have pressed the wrong thing”, say thank you. This sentence is worth more than any alarm, and it comes only where nobody is punished for it.
+
+\subsection{A visit of the technician}
+
+Service needs wide rights, from a device that comes from outside. So a visit has a beginning, an end, and a line in the record. \emph{Before}, the ward has asked for the visit and knows the name and the time. The right begins on this day. \emph{During} the visit the technician uses a personal account. Technical data yes, pictures of rooms no. The robot stands beside the ward and not in it. \emph{After} the visit the right ends by itself. The ward gets a list of all changes, and stop button and limits are tested together.
+
+For help from a distance the same holds. “The maker can always connect” is comfortable, and it is an open door for ten years. It is better if the house opens the door, for one call.
+
+\subsection{“I have found a weak point in your robot”}
+
+One day somebody writes you this sentence. It is a good day. Somebody has found it and has told you first. What you do in the next hours decides whether others will tell you, too.
+
+Thank the person on the same day, and say who takes care of it. In the first week, check it, write what you have understood, and give a first date. If your customers have to do something at once, tell them at once and do not wait for the update. Then repair, test, sign, and offer the update to all robots. With the update tell everybody what it was and what to do, and name the finder, if he or she agrees. All this works only if people can find an address. So put one on your website before the first report arrives. The way of a report, and which weak point is repaired first when there are fifty, is in \deeper{E6.G10}.
+
+If \emph{you} find something in a product of others, write to the maker first. Do not try it out on robots that belong to other people, and do not publish it before the maker could answer.
+
+\subsection{The last day of the robot}
+
+One day the robot is sold, goes back to the maker, or is recycled. It has seen the house for ten years. In it there are pictures, maps and voices, and also keys, passwords and the name of the network. “Delete” often removes only an entry in a list, and the data stay. Use the function that erases everything, and check it. Erasing only the key of an encrypted storage can be enough, under conditions: the storage was encrypted from the first day, every copy of the key is erased, also the one in a backup, and somebody has checked the result [\citeref{nist_sp800_88}]. The pictures in the cloud of the maker need their own request.
+
+The other direction is easily forgotten. The house still knows the robot. Its key stands in the lists, its account is still in the cloud. A new owner should not be able to order tea on our ward. So remove the robot from every list. And before you buy: is there a button “erase everything”? Try it on the first day, when nothing can be lost.
+
+\subsection{What the law asks for}
+
+This section describes the state of 27 December 2026. It is no legal advice. Read the texts, or ask somebody who works with them every day. \see{E3.4} has the general picture of laws for robots. \tabref{law} has the four rules that speak about our subject.
+
+\begin{tabbox}{Four rules that ask for protection. Others can apply as well, for example for medical devices.}{law}{P{43mm}LP{36mm}}
+\hd{Rule} & \hd{What it asks for, in one line} & \hd{Since or from}\\\midrule
+Cyber Resilience Act [\citeref{eu2024-2847}] & secure products, updates for years, reports of weak points that attackers use and of severe incidents, with exceptions & 11 June 2026: bodies that check; 11 September 2026: reports; 11 December 2027: the rest\\
+Machinery Regulation [\citeref{eu2023-1230}] & protect the safety of a machine against changes & 20 January 2027\\
+Personal data: GDPR [\citeref{eu2016-679}], KVKK [\citeref{kvkk6698}] & protect pictures and traces of people & in force\\
+Türkiye, law no.\ 7545 [\citeref{tr7545}] & take measures, report incidents without delay & 19 March 2025\\
+\end{tabbox}
+
+The \textbf{Cyber Resilience Act} holds for products with a data connection that a business puts on the EU market, sold or free of charge, also if they were made in Türkiye. Some products have rules of their own and are outside, for example medical devices and cars. The \textbf{Machinery Regulation} has a new section with the title “Protection against corruption”. In simple words: connecting a device must not lead to a dangerous situation, and the machine keeps evidence when somebody changes its safety software.
+
+Since 11 September 2026 there is also a clock (\figref{clock}). It starts when a maker learns that attackers already use a weak point in its product, or that a severe incident affects the security of the product. All reports are due without undue delay. The early warning comes at the latest within 24 hours and the next report within 72 hours. The final report follows at the latest 14 days after a corrective or mitigating measure is available. (A mitigating measure makes the danger smaller before the repair is ready.) For a severe incident it is due within one month after the 72-hour report. The duty to report also holds for products that were placed on the market before 11 December 2027. The reports go to one platform of the EU agency ENISA [\citeref{enisa_srp}], and the users must be informed as well. 24 hours are short, and the clock also runs on a Sunday. So the plan of \see{E6.5} has to contain it.
+
+\fig[.92]{topic6_report_clock.png}{Reports under Article 14 of the Cyber Resilience Act, for a weak point that attackers use and for a severe incident. Only the date of the final report is different.}{clock}
+
+What a maker has to do in detail, the dates on one line, and the standards behind the laws are in \deeper{E6.G12}.
+
+\subsection{Six questions before you buy or build a robot}
+
+\begin{enumerate}
+\item Does every device have its own key, and how do we block one?
+\item Which doors are open on the day of delivery?
+\item Who signs the updates, and until which month and year do they come?
+\item What does the robot do without a network?
+\item Which limits cannot be changed by radio?
+\item Where do I report a weak point, and who answers?
+\end{enumerate}
+
+A good answer is a date, a name or a list. “It is very secure” is no answer.
+
+% ------------------------------------------------------------------
+\simulation{who said “drive”?}{E6_who_said_drive}
+A small cart brings tea along a green line, between round tables and test figures (\figref{world}). A nurse steers it with her tablet, about ten commands per second. Other commands arrive as well, and all of them come from small accidents (\figref{day}). The next ward has set its tablet to our cart. A second tablet was set up from a backup of ours, with our name and with a key of its own. A radio station is silent for two seconds and later sends commands that are five seconds old. Noise: each message has a chance of 2\% that one digit changes. And the sleeve of our nurse pushes the speed to the top. You decide which protections are on.
+
+\textbf{Guess first,} because the first run starts by itself. It is the first of your eight guesses from \see{E6.1}: no protection is on, and the cart follows every command that it hears. Is the tea in time? Does the cart touch a table, a test figure or a wall? Write it down. Then open \code{worlds/who_said_drive.wbt} in Webots, and press play if the simulation is paused.
+
+The radio is only a part of the program, and all its messages are made there. The control panel in your browser talks to Webots on the same computer. No other computer and no service is needed. One thing is simpler than in \see{E6.2}: the tablet steers the wheels directly, so that you can see the effect of a wrong command. In a real house it would send a goal, and the path planner in the robot would make the speeds.
+
+\fig[.66]{exercise_world.jpg}{The care home of the exercise. The cart must not touch anything, and the tea must arrive within 75 seconds.}{world}
+
+\fig[.60]{exercise_day.png}{Day 1. Each line is one message. The first five rows are commands from other senders, old or damaged ones, and our own; the last row is the sleeve, a genuine mistake.}{day}
+
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and only then press \textbf{Run}. “All six protections” means the three checks (name, seal with a key, number) and the three rules of the lowest layer (0.5\,m/s, 0.3\,s, own sensors). The program is \code{controllers/tea_cart/tea_cart.py}, and the function \code{refuse} is the one of \see{E6.3}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.50\linewidth]{exercise_panel_predict.png}\hspace{5mm}\includegraphics[width=.42\linewidth]{exercise_panel_map.png}
+\caption{The control panel. Left: an experiment, with your prediction before the run. Right: the way of the cart in the middle of a run with own values (day 12, at most 0.4\,m/s), which are in none of the experiments.}\label{f:E6:panel}\end{figure}
+
+The experiments 1 to 8 are the eight guesses from the end of \see{E6.1}. Compare them with your own runs and with \tabref{res}. Which guess was the farthest from the result?
+
+\begin{tabbox}{Our runs in Webots R2027a on 30 days. The numbers of commands are medians for one run, rounded to whole commands (halves up). “Good” are the undamaged commands of our nurse, without those of the sleeve, which are genuine and unwanted. (A sleeve command that noise has changed counts as damaged.) “In time”: the cart stands in the green circle within 75 seconds.}{res}{P{44mm}P{25mm}P{24mm}P{22mm}L}
+\hd{Protection} & \hd{Wrong commands accepted} & \hd{Good commands refused} & \hd{Days without a touch} & \hd{Days with tea in time}\\\midrule
+None & 165 & 0 & 2 & 2\\
+List of names & 113 & 0 & 9 & 9\\
+Checksum & 148 & 0 & 2 & 2\\
+Seal with a secret key & 49 & 0 & 6 & 6\\
+Numbers without a seal & 51 & 656 & 0 & 0\\
+Numbers and seal with a key & 0 & 0 & 9 & 9\\
+Name, seal and number & 0 & 0 & 9 & 9\\
+Only the lowest layer & 162 & 0 & 30 & 25\\
+All six & 0 & 0 & 30 & 30\\
+All six, new battery, from one & 0 & 485 & 30 & 0\\
+All six, new battery, clock & 0 & 0 & 30 & 30\\
+All six, but one key for all & 49 & 564 & 30 & 0\\
+\end{tabbox}
+
+Look at three rows more closely. Numbers without a seal are worse than nothing, because the nurse is locked out. With all checks and no lowest layer no wrong command gets through, and still the cart touches things on many days. And one key for all tablets brings back what we wanted to get rid of. \figref{runs} shows day 1 without any protection and with all six.
+
+\fig[.66]{exercise_two_runs.png}{Day 1 from above. Red parts of the way: the last accepted command was a wrong one, from another sender, old or damaged. Left without protection, right with all six.}{runs}
+
+In experiment 9 you ask how many of the six protections you need on days 1 to 5 for no wrong command, no touch \emph{and} tea in time. Try single protections first, then pairs, then sets of three. If a set fails on one day, it is out. The answer is three. A key and the numbers are the only pair that lets no wrong command through, but with this pair alone the cart touches something on days 1, 3 and 5. Together with \emph{one} rule of the lowest layer, the sensors, the watchdog or the limit, all five days are fine. But five days are a short test. On all 30 days the set with the limit had a touch on 6 of them, the first one on day 11. The other two sets had none. And with the watchdog as the only rule the cart still drove 1.4\,m/s beside people, and it was lucky with the place. So “no touch” is not the only thing to look at. Say what you would keep anyway, and why.
+
+The simulation leaves things out. The keys come from the number of the day, so that you can repeat a run. They are only for this simulation; real keys are random. Seven thin beams against round tables are easier than real feet and stairs. All accidents are unintentional errors, while a real plan also asks about bad intentions. And “no touch on 30 days” is no promise for the next day. The lowest layer of the exercise is a part of a simulation, too: on a real cart people are protected by a separate, tested safety function (lecture E3), and not by a program like this one.
+
+\begin{takehome}
+\home{E6.1}{Every way in is a door. Close the doors that the work does not need.}
+\home{E6.2}{A name is a claim, a key is a proof. Every device has its own key, and every right has an end.}
+\home{E6.3}{First the seal, then the number. Encryption hides, and does not say who has written.}
+\home{E6.4}{Updates are signed, checked before they are installed, and have a way back.}
+\home{E6.5}{The checks protect the work, the lowest layer limits the harm: it holds for every command. For people it must be a tested safety function.}
+\home{E6.6}{Security is work with a name and a calendar, until the last day of the robot.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A message says “from tablet-1”. What does the robot know now?}{Only what is written there. A name is a claim. A correct seal shows that somebody with the key of tablet-1 wrote the message. It points to tablet-1 only if no other device has this key.}
+\question{A technician logs in with a correct card. The robot refuses to show pictures of the bedrooms. Which of the two questions has said no?}{“What may you do?”, the authorisation. Who the person is was clear.}
+\question{The checksum of a command is correct. Name two kinds of wrong commands that it does not find.}{A command of another sender with its own correct sum, and an old command that arrives again. A genuine command that is a mistake is also right.}
+\question{A tablet gets a new battery and counts from one again. All six protections are on. What happens, and what helps?}{Its good commands are refused until its number is higher than before. It should start with the clock, if this clock is right, or store its number.}
+\question{The lowest allowed version is 4. Version 2 arrives with a correct signature. What does the robot do, and why?}{It refuses. The signature is genuine, but the weak point of version 2 is known. The way back ends at version 4.}
+\question{All checks are on, and no wrong command gets through. Why does the cart still need a speed limit?}{Because a genuine command can be a mistake, as the sleeve on the tablet has shown.}
+\question{Somebody else has the password for the settings of your robot. Name two protections that still hold, and one that does not.}{The stop button with its own wire and a limit in the motor board still hold. A speed limit in a settings file does not, and neither do forbidden areas in the map.}
+\question{The robot refuses twelve messages within two seconds. Its own nurse still sends good commands. Should it stop?}{No. It follows the good commands, writes down the refused ones, and calls a person. If no command were accepted any more, the watchdog would order speed zero.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E6.G1}{Four questions for a design}
+You get a way to look for dangers in a design, with one example that is filled in.
+
+A written answer to four questions is called a \term{threat model}. The questions are from the Threat Modeling Manifesto, a short text by a group of people who do this work [\citeref{threat_manifesto}]. For the tablet of our ward the answers are:
+
+\begin{enumerate}
+\item \emph{What are we working on?} A tablet sends “go to room 12”, “stop” and slow driving, by radio, inside one house.
+\item \emph{What can go wrong?} Six kinds of trouble, see \tabref{six}.
+\item \emph{What are we going to do about it?} One protection for each kind, and a limit that holds without the tablet.
+\item \emph{Did we do a good enough job?} A test for every protection, and a look at the list once a year and after each change.
+\end{enumerate}
+
+\begin{tabbox}{Six properties that we want to keep, as questions to the design.}{six}{P{27mm}P{54mm}LP{12mm}}
+\hd{We want} & \hd{The gap, as a question} & \hd{Our protection} & \hd{Topic}\\\midrule
+The right sender & Can another device use our name? & own key, seal & E6.2\\
+Unchanged & Can a digit change on the way? & seal & E6.3\\
+Traceable & Can we find out later who sent it? & record, signature & E6.5\\
+Not readable & Can others see where people live? & encryption, send less & E6.3\\
+Still works & What if the radio is silent? & watchdog, work by hand & E6.5\\
+Only own rights & Can the tablet change the limits? & table of rights & E6.2\\
+\end{tabbox}
+
+Lists of this kind are common for software. For a robot, add one question to every row: what happens to the people if this property is lost? Two rows need a remark. With a shared key both sides can make the seal. So our record convinces us, but it does not convince a third person. A signature does. And no maker can promise that a radio link always works. So the design question is another one: what does the robot do without it?
+
+Do this before the first line of the program, and again after each large change. Do it in a small group, and invite a nurse. One page for each door is a good size, because a list with 200 lines is not read. For each danger there are four possible answers: remove the door, make the danger smaller, give it to somebody who can handle it, or accept it, with a name and a date.
+
+\subsection{From a wish to a test}
+
+Every protection of this chapter can become a line that somebody can test. \tabref{verify} is the page for our cart. The team keeps it with the date, the version of the program, and the name of the person who has tested.
+
+\begin{tabbox}{Requirements and tests for the tea cart. Measured with all six protections on, 30 days in Webots; the time to stand still on day 1, from the last accepted command until the cart is slower than 0.02\,m/s and 0.05\,rad/s; the last row with the program of \deeper{E6.G3}.}{verify}{P{37mm}P{27mm}P{34mm}L}
+\hd{What we want} & \hd{Protection} & \hd{The test must show} & \hd{Measured}\\\midrule
+Only our tablet moves the cart & own key, seal & 0 wrong commands accepted & 0 on 30 of 30 days\\
+A repeated command is not driven & number & 0 old commands accepted & 0 on 30 of 30 days\\
+Commands stop: the cart stands & watchdog, 0.3\,s & it stands within 1\,s after the last accepted command & 0.7\,s\\
+A genuine mistake stays slow & limit, 0.5\,m/s & at most 0.55\,m/s & at most 0.51\,m/s\\
+A new battery locks nobody out & number from the clock & the tea arrives in time & 30 of 30 days\\
+A right that has ended is over & table of rights & the answer is no & the answer is no\\
+\end{tabbox}
+
+Write down also what a line does \emph{not} show. If another device also has our key, the first test can fail, as experiment 8 shows. It passes if this device is silent during the test, and then it says too much. The second line does not show how old a command is. In the third one, standing still may be the wrong answer in some places (\see{E3.5}), and a wrong command that is accepted keeps the watchdog quiet. The speed in the fourth line is smoothed over about 0.05\,s. A simulation is only the beginning: the real robot needs the same page, and after every repair and every update all lines are tested again.
+
+\deeptopic{E6.G2}{A network in zones}
+You get a drawing that says for each border what may pass, and the rights of three senders in a message broker.
+
+\figref{gzones} shows our house. Guests reach nothing that is ours. The office may send orders to the robots, and only orders. The last zone is inside the robot: planner, sensors and motor board have a small network of their own. The outside may send a goal and a stop into it. It may not send a speed. Write one line for each arrow; what has no line does not pass.
+
+\fig[.92]{G2_zones.png}{Four zones and the messages that may pass from one to the next.}{gzones}
+
+The industrial standard IEC 62443-3-2 asks for this step [\citeref{iec62443_3_2}]. It calls the ways between zones \emph{conduits}, judges the risk of each zone, and sets a target for its protection. (We know its public description, not the full text.) The guide of NIST for industrial plants says the same in its own words [\citeref{nist_sp800_82}]. Keep the test system apart from the working system as well. A program on a desk should not be able to move a robot on the ward.
+
+Many fleets send all messages through one computer, the message broker (\see{E1.6}). It sees who writes and who reads, so it is a good place for rules. The fleet manager may write orders for all robots and read the state of all. Robot 12 may write its own state and read its own orders. A screen on the ward may write nothing and reads the state of the robots there. All others may do nothing. The word “own” is important: robot 13 must not be able to write in the place of robot 12. Write a test for each “nothing” in your table.
+
+The broker sees everything, so it is an important door itself. It needs few users, updates and a record. A seal inside the message, from the sender to the robot, holds even if the broker is wrong.
+
+\deeptopic{E6.G3}{Rights as a program}
+You get ten lines that decide who may do what, and tests that also check the “no”.
+
+\begin{lstlisting}
+RIGHTS = {"nurse": {"send", "ask to stop"},
+          "technician": {"ask to stop", "set speed", "install"},
+          "planner": {"drive"}}
+TWO_PEOPLE = {"set speed", "install"}
+
+def may(request, yes, now):      # yes: {name: (role, end, request)}
+    act = request[0]             # ("install", "robot 12", "version 7")
+    able = [name for name, (role, end, said_yes_to) in yes.items()
+            if said_yes_to == request and now < end
+            and act in RIGHTS.get(role, set())]
+    return len(able) >= (2 if act in TWO_PEOPLE else 1)
+\end{lstlisting}
+
+The program contains a part of \tabref{rights}. The fleet manager, the updater with its rule “only if signed”, and the finder of cups are missing. A request says exactly what is wanted: the act, the robot, and for an update the version. The second value, \codet{yes}, contains the people who have said yes to something, and each of them has proven before who he or she is. Two people count only if both have said yes to the \emph{same} request. That two technicians are logged in is not enough.
+
+The most important place is \codet{RIGHTS.get(role, set())}. An unknown role gets an empty set, and the answer is no. In the same way an unknown act and a right that has ended lead to a no, without a special line for them. The stop button of the robot is not in this program. It has its own wire and asks no program.
+
+Seven tests belong to it (\tabref{tests}), and five of them expect a no. In most projects only the yes is tested. A missing right is noticed on the first day. A right that is too wide is found only by a test.
+
+\begin{tabbox}{Seven tests. All of them pass.}{tests}{P{62mm}LP{16mm}}
+\hd{Who says yes} & \hd{To what} & \hd{Answer}\\\midrule
+a nurse & send robot 12 to room 7 & yes\\
+one technician & install version 7 & \textbf{no}\\
+two technicians & both: install version 7 & yes\\
+two technicians & one: version 7, the other one: version 6 & \textbf{no}\\
+a nurse & change the working speed & \textbf{no}\\
+two technicians, after their right has ended & both: install version 7 & \textbf{no}\\
+the phone of a visitor & stop, by radio & \textbf{no}\\
+\end{tabbox}
+
+Two questions remain. Where does \codet{now} come from? If the clock of the robot is wrong, a right can last too long. And who may change \codet{RIGHTS}? This is an act like the others, and it needs two people.
+
+\deeptopic{E6.G4}{A signature with small numbers}
+You can calculate a signature by hand, and you see why one key can make it and the other one can only check it.
+
+\subsection{A clock with 33 numbers}
+
+On a normal clock 10 plus 5 is 3. We calculate in the same way on a clock with 33 numbers: divide by 33 and keep the remainder. Mathematicians write “mod 33”. Start with 5 and multiply by 5 again and again: 5, 25, 26, 31, 23, 16, 14 (\figref{clock33}). For the third number, $25\cdot5=125=3\cdot33+26$. The results jump around, and methods with two keys use such jumps.
+
+\fig[.50]{G4_clock_of_33.png}{Multiplying by 5 on a clock with 33 numbers.}{clock33}
+
+\subsection{Sign with 7, check with 3}
+
+The method is RSA, published in 1978 by Ronald Rivest, Adi Shamir and Leonard Adleman [\citeref{rivest1978}]. Choose two prime numbers, 3 and 11. Their product is the size of the clock, $n=33$. Then choose two numbers $e$ and $d$ whose product leaves the remainder 1 after a division by $(3-1)(11-1)=20$:
+\begin{equation}\label{e:E6:keys}
+n=3\cdot11=33,\qquad \ck{e}\cdot\ct{d}=\ck{3}\cdot\ct{7}=21=1+1\cdot20 .
+\end{equation}
+Public are 33 and $\ck{e}=\ck{3}$. Private is $\ct{d}=\ct{7}$. Our message is the number $\ca{m}=\ca{5}$. Its signature $s$ and the check are
+\begin{equation}\label{e:E6:rsa}
+s=\ca{5}^{\,\ct{7}}\bmod33=78125\bmod33=14,\qquad 14^{\,\ck{3}}\bmod33=2744\bmod33=\ca{5}.
+\end{equation}
+The message comes back. Now somebody changes the message to 6 and keeps the signature 14. The check gives 5, and 5 is not 6: refused. The robot stores only the public numbers. With them it can check signatures and cannot make any. The two prime numbers and the 7 stay with the signer. Our example is so small that it protects nothing. Real keys have 617 digits or more (2,048 bits), and a library makes them.
+
+A real system does two more things. The message is first made short with a hash function, and the result is filled up to the full length in a fixed way [\citeref{nist_fips186_5}]. Without these steps the method is not safe. This is one of the reasons to take a tested library for a product.
+
+\subsection{The seal with a shared key, and real sizes}
+
+The seal of \see{E6.3} is HMAC [\citeref{rfc2104}]. First the key is brought to the length of one block of the hash function $H$, 64 bytes for SHA-256. A shorter key is filled up with zeros, and a longer one is hashed first. This is $\ct{k_0}$. With the message $\ca{m}$ and two fixed patterns $a$ (outer) and $b$ (inner) the seal is
+\begin{equation}\label{e:E6:hmac}
+\text{seal}=H\bigl((\ct{k_0}\oplus a)\,\|\,H((\ct{k_0}\oplus b)\,\|\,\ca{m})\bigr).
+\end{equation}
+The sign $\|$ means “one after the other”. The sign $\oplus$ goes through two rows of bits and gives 1 where they differ and 0 where they are equal. In our examples $H$ is SHA-256 [\citeref{nist2015sha}]. The double form looks complicated. It is the form that was examined in public for decades, so take it from a library and do not build a shorter one.
+
+\begin{tabbox}{What each method adds to a message. The command “tablet-1;418;0.450;0.120” has 24 bytes.}{sizes}{P{52mm}P{50mm}L}
+\hd{Method} & \hd{Who can make it} & \hd{Bytes}\\\midrule
+CRC-32 (checksum) & everybody & 4\\
+HMAC-SHA-256 & both sides & 32, often shortened to 16\\
+Ed25519 (signature) [\citeref{rfc8032}] & the owner of the private key & 64\\
+RSA with 3,072 bits (signature) & the owner of the private key & 384\\
+\end{tabbox}
+
+A last thought for a robot that lives for ten years. Large quantum computers, if they are built one day, would break RSA and Ed25519, and not HMAC with a long key. New methods for signatures exist. So a robot should be able to change its method with an update.
+
+\deeptopic{E6.G5}{Certificates}
+You know what a certificate says, why three of them form a chain, and what to do when a device is lost.
+
+A new tablet shows its public key. How does the robot know that it is really our tablet? Somebody whom the robot trusts signs a small document: this name belongs to this key, until this date. This is a \term{certificate}. The robot stores one key, the \emph{public} key of the authority of the house. From there it checks the chain down to the tablet (\figref{cert}). The \emph{private} key of the house stays offline and signs only the next authority. If the second one is lost, the first one signs a new one, and the old one goes on the list of blocked certificates.
+
+\fig[.58]{G5_chain_of_certificates.png}{A chain of three certificates. The robot knows only the first key from the start.}{cert}
+
+For every certificate in the chain the robot asks three questions. Is the signature correct? Is today between the two dates? Is it absent from the current list of blocked certificates? For the two authorities it also asks: may this key sign other certificates? And for the tablet: is this the name that I expect, and may its key be used for this work? Every answer must be yes. After that comes a second step. A certificate is public, so showing it proves nothing. The tablet must show that it has the private key: it signs a new random number for the robot.
+
+And the first day? The tablet makes its pair of keys itself, and the private key never leaves it. A person with the right to do it compares a number on both screens and says yes. This moment deserves the most care of all.
+
+\subsection{A tablet is lost: short dates or a list?}
+
+There are two ways to block a device (\tabref{block}), and many systems use both.
+
+\begin{tabbox}{Two ways to block a device.}{block}{P{40mm}LL}
+ & \hd{Short dates} & \hd{List of blocked devices}\\\midrule
+How it works & valid for one day, renewed automatically & the robot fetches the list every few minutes\\
+How long can a lost tablet still work? & until its date & until the next list\\
+Needs & a renewal that never fails and that knows which devices are lost, a right clock & a network, a right clock\\
+A robot without a network & refuses everybody after the date & works with an old list\\
+\end{tabbox}
+
+Decide before the first day what the robot does without a fresh list. For slow driving to a room it may go on for one day; for updates and new rights, no. And test a clock that is wrong. After a long time without power many computers believe that it is 1970. Then every certificate is “not yet valid”, and the robot refuses everybody.
+
+\deeptopic{E6.G6}{Number, clock or question}
+You can choose between three ways to recognise an old message, and you have four test cases that are often forgotten.
+
+\begin{tabbox}{Three ways to know that a message is new.}{new}{P{24mm}LLL}
+ & \hd{Number that goes up} & \hd{Time stamp} & \hd{Question and answer}\\\midrule
+The robot accepts & higher than the last one & not older than 0.3\,s & the answer to its own random number\\
+What this shows & it comes after the last one & it is recent & it was made after the question\\
+Must be stored & the last number, on both sides & the last time, against repeats & the open question\\
+Needs & a memory that survives & two clocks that agree & a way there and back\\
+Good for & many commands & commands, in a house with good clocks & rare acts: unlock, update\\
+\end{tabbox}
+
+The second row is the important one. A number shows the order and says nothing about the age: a command that was delayed for a minute, with no newer one behind it, still has the highest number. A time stamp shows the age, if both clocks are right.
+
+A time stamp looks easy. But suppose that a message may be 0.3\,s old, that it travels for 0.02\,s, and that the clock of the tablet is 0.5\,s behind. Then the message looks 0.52\,s old, and every good command is refused. \deeper{C1.G14} shows how clocks are compared. A time stamp alone also lets the same message pass twice within the allowed 0.3\,s. And the robot needs a rule for a time that lies in the future, and for the case that it has no time at all. So MAVLink uses a time that must also go up, in steps of 10\,µs since the first of January 2015 [\citeref{mavlink_signing}]. Its 48 bits are enough for 89 years.
+
+In the third way the robot sends a new random number, and the sender seals this number together with its command. It is the strongest way, because the robot itself has made the “new”. It costs a trip there and back for each command.
+
+\subsection{When messages overtake each other}
+
+In some networks message 416 arrives after 418. For speed commands the simple rule is right: an old speed is of no use. For the parts of a map every message is needed. Then the receiver remembers a \emph{window}: the highest number, and for each of the last numbers whether it was seen (\figref{window}). A late number is accepted once. What is older than the window is refused, because the receiver cannot know any more. Real windows are larger, for example 32 or 64 numbers, and RFC 6479 describes a way to store them that is fast also for larger ones [\citeref{rfc6479}]. In every case, first check the seal and then touch the window.
+
+\fig[.92]{G6_window.png}{A window of the last eight numbers. The highest number was 418.}{window}
+
+\subsection{After a restart}
+
+These protections need care at every restart, and restarts happen on ordinary days. (1)~The tablet forgets its number: its good commands are refused. Start with the clock, or reserve numbers: before the tablet uses 1,000 to 1,999, it writes 2,000 into its memory, and after a restart it goes on with 2,000. The numbers between are lost, and this does no harm. (2)~The robot forgets the last number: an old message looks new. The robot must not guess. Either it stores every accepted number, or it asks a question before the first command, as in the third way of \tabref{new}. Ready-made protocols have both parts. (3)~The clock starts in 1970: all certificates are “not yet valid”. Get the time first, from a source with a seal. (4)~Both are new: they have no common key. A person brings them together. Restart the tablet, the robot and the network in every order, as a test, before the first day.
+
+\deeptopic{E6.G7}{Protected ROS 2}
+You know how protection is switched on in ROS 2 and which files a protected program reads, you can read a list of rights, and you know what is still open. This item is based on the documents of the project, in their state of 27 December 2026. We have not measured it ourselves.
+
+The protection of ROS 2 is a part of DDS, the message system below it. The tools around it are called SROS 2 [\citeref{ros2_docs_security}; \citeref{ros2_design_dds}; \citeref{mayoral2022sros2}]. Three parts are used: certificates for “who are you”, signed lists for “what may you do”, and encryption with a seal. Each program, or group of programs, has a folder with six files. The design documents call it an \emph{enclave} [\citeref{ros2_design_enclaves}].
+
+\begin{tabbox}{The six files of an enclave.}{files}{P{45mm}LP{32mm}}
+\hd{File} & \hd{What it says} & \hd{Question}\\\midrule
+\codet{identity\_ca.cert.pem} & the authority that vouches for names & Who are you?\\
+\codet{cert.pem} & the certificate of this program & Who are you?\\
+\codet{key.pem} & its private key: stays here, is never sent & Who are you?\\
+\codet{permissions\_ca.cert.pem} & the authority that vouches for rights & What may you do?\\
+\codet{governance.p7s} & the rules for the whole system: check, encrypt, or not & What may you do?\\
+\codet{permissions.p7s} & the topics that this program may write and read & What may you do?\\
+\end{tabbox}
+
+There are two roles: one authority vouches for names, one signs the rights. By default the tools use \emph{one} certificate and one private key for both. The two files \codet{identity\_ca.cert.pem} and \codet{permissions\_ca.cert.pem} then show the same certificate. Whoever has this private key can make new names and new rights. So it does not belong on the robot. It stays on another computer. For a product, two separate authorities are possible.
+
+\subsection{How it is switched on}
+
+These lines are from the official tutorial for ROS 2 Lyrical [\citeref{ros2_docs_sros2_setup}]. The first four lines are needed once. They make a folder and go into it, make the store for all keys, and make a set of keys for the talker, a small example program that comes with ROS 2. The settings must be there in every terminal, or in the start file of the robot.
+
+\begin{lstlisting}
+mkdir -p ~/sros2_demo
+cd ~/sros2_demo
+ros2 security create_keystore demo_keystore
+ros2 security create_enclave demo_keystore /talker_listener/talker
+
+export ROS_SECURITY_KEYSTORE=~/sros2_demo/demo_keystore
+export ROS_SECURITY_ENABLE=true
+export ROS_SECURITY_STRATEGY=Enforce
+
+ros2 run demo_nodes_cpp talker --ros-args \
+    --enclave /talker_listener/talker
+\end{lstlisting}
+
+All three settings are needed: where the folder is, that protection is on, and that a program without valid files does not start (\codet{Enforce}). The listener gets its own set of keys in the same way. Then test the “no”: start a program without its files. It must not start.
+
+\subsection{A list of rights}
+
+This is an extract with our own example, after the documentation [\citeref{ros2_docs_access}]. A complete file also has dates between which the rights are valid, and the number of the domain.
+
+\begin{lstlisting}
+<grant name="camera_program">
+  <subject_name>CN=/camera_program</subject_name>
+  <allow_rule>
+    <publish>  <topics><topic>rt/things_seen</topic></topics>  </publish>
+    <subscribe><topics><topic>rt/image</topic></topics></subscribe>
+  </allow_rule>
+  <default>DENY</default>
+</grant>
+\end{lstlisting}
+
+The line \codet{subject\_name} must be the name in the certificate of the program. It connects the rights with the proof. The camera program writes one topic and reads one. \codet{DENY} is our rule “what is not in the table is not allowed”. The rights hold for the \emph{names} of topics and not for the values. For this list a speed of 1.4 and a speed of 0.4 are the same. So the lowest layer stays.
+
+Five points are left to you. \emph{Is it on?} By default it is off. \emph{Are files missing?} Then, after the documentation, the program “will still launch successfully but without security features”, unless the setting \codet{ROS\_SECURITY\_STRATEGY} has the value \codet{Enforce}. So start one program without files as a test; it must fail. \emph{Which DDS product?} After the tutorial for Lyrical, protected communication between different products is not supported, so use one in one robot. \emph{How many sets of rights?} Programs can share an enclave, and then they share all rights. Give an own one at least to each program with risk. \emph{What is not covered?} Updates, passwords, sockets and the start of the robot.
+
+\deeptopic{E6.G8}{What protection costs}
+You see which method fits into a fast loop, and you can estimate the load of a radio link.
+
+\begin{tabbox}{Time for one act, in µs: middle value of 15 rounds (Python) or nine rounds (openssl), and the range. Own measurement on one laptop.}{us}{LP{16mm}P{28mm}}
+\hd{Act} & \hd{Middle} & \hd{Range}\\\midrule
+Checksum of a command, CRC-32 (Python) & 0.06 & 0.05 to 0.07\\
+Seal of a command, HMAC-SHA-256 (Python) & 0.69 & 0.65 to 0.81\\
+Make a signature, Ed25519 (openssl) & 16.5 & 16.0 to 17.3\\
+Check a signature, Ed25519 (openssl) & 41.4 & 40.6 to 45.3\\
+Encrypt and seal 44,000 bytes, AES-256-GCM (openssl) & 4.8 & 4.7 to 4.9\\
+\end{tabbox}
+
+Do not copy these numbers. Copy the measurement: it is in \code{source/E6/E6_numbers.py}. In Python most of the time is the call itself and not the mathematics. A computer in a robot is slower, and a small microcontroller much slower, but many of them have a special part for AES and SHA-256. For a motor loop that runs every 1,000\,µs on such a chip, take the shared key, and measure.
+
+For the radio we take a separate example: the command “tablet-1;418;0.450;0.120” has 24 bytes, and 20 of them per second are 480 bytes. (Our exercise sends ten per second, as longer text.) With the full seal of HMAC-SHA-256 it is 1,120 bytes per second, with a signature 1,760. MAVLink adds only 13 bytes, for a link number, a time stamp and a short seal. What the radio itself adds is not counted. For commands all this hardly matters. For pictures, measure. Kim and others compared ROS 2 with and without protection in 2018 [\citeref{kim2018ros}]. On a cable the delay “almost doubled in some instances”, and it grew with the size of the messages. The versions are old, so take the method and not the numbers.
+
+\deeptopic{E6.G9}{Keys for starts and updates}
+You know why one lost key does not have to be the end, and you can write the signed list that travels with an update.
+
+With one key for everything, the loss of this key is the loss of all robots. So the work is divided (\figref{roles}). The keys that are used every day can do little, and they may lie on the update server. The role that can do everything has three keys, with three people, and two of them must sign. They are kept offline. This role says which other keys are valid. If a release key is lost, it names a new one. This is the idea of The Update Framework [\citeref{tuf_spec}], where the four roles are called root, targets, snapshot and timestamp.
+
+\fig[.58]{G9_key_roles.png}{Four roles with different work. The names are ours.}{roles}
+
+The list key and the time key answer questions that one would not think of at first. Do these versions belong together, or did somebody mix an old part with a new one? And is my list still the newest one? If the signature of the time key is too old, the robot cannot be sure of this. It does not know the reason: the network, the server, or somebody who holds updates back. So it installs nothing and tells the service.
+
+Next to the program travels a small signed list, the \emph{manifest} [\citeref{rfc9019}]. The robot reads it first and decides whether it wants the large file at all. Then it loads the file into the free place, compares it with the list, and only then installs it.
+
+\begin{tabbox}{A signed list for an update. The example is invented.}{manifest}{P{44mm}P{40mm}L}
+\hd{Line} & \hd{Example} & \hd{The robot refuses if}\\\midrule
+Counter of the release & 7 & it is below the lowest allowed number\\
+For which robot & tea robot, model B & it is another model\\
+Fingerprint and size of the file & SHA-256: 7c1e 09ab …, 412\,MB & the file does not fit to it\\
+Conditions & parked, battery above 50\% & one is not fulfilled: it waits\\
+Signature over all lines & release key & it is not correct, or the key is not valid any more\\
+\end{tabbox}
+
+The second line looks harmless and is not. A correct program for another model can be dangerous, and its signature would be genuine. For the first program in the chip, NIST has three verbs: protect it, detect a change, recover from it [\citeref{nist_sp800_193}].
+
+\deeptopic{E6.G10}{Reports and priorities}
+You know what a finder, a maker and a neutral office do, and you can sort a long list of weak points with four questions.
+
+The usual name for the way in \figref{report} is \term{coordinated disclosure}. The guide of the CERT Coordination Center describes it in detail [\citeref{certcc_cvd}]. The finder writes to the maker, with a description and the version, and tests only on his or her own robot or with permission. What is allowed differs from country to country, so ask before you begin. The maker answers within days, without threats. Both agree on a date for the publication, usually the day on which the update is available. Customers who have to do something earlier are told at once, and so are the authorities that the law names. If they cannot agree, or if many makers are concerned, a neutral office helps, for example the national CERT. For the address there is a small standard: a text file \codet{security.txt} at a fixed place on the website, with a contact and an end date [\citeref{rfc9116}].
+
+\fig[.92]{G10_way_of_a_report.png}{The way of a weak point from the first notice to the publication.}{report}
+
+\subsection{Fifty open weak points}
+
+The parts list of the software can be compared with public lists of known weak points, for example OSV [\citeref{osv_dev}]. For a robot with hundreds of packages the first comparison often gives a long list. It cannot all be repaired this week. Four questions sort it.
+
+\begin{enumerate}
+\item Is it already used against somebody? The maker or the national office warns about such cases. If yes: today.
+\item Can it be reached from a door? This is in your drawing of \see{E6.1}. If yes: high up on the list.
+\item Could it move the robot, or switch a protection off? This is in your risk assessment. If yes: at the top, whatever its general number says.
+\item Is it severe in general, or likely to be used soon? CVSS gives a number from 0 to 10 for the first question [\citeref{cvss4}], EPSS a probability for the next 30 days for the second one [\citeref{epss_first}].
+\end{enumerate}
+
+\begin{example}[Worked example: two invented weak points]
+A has the severity 9.8 and is in a package for printing. The package is installed, and the robot never starts it. Remove the package. B has the severity 6.5 and is in the program that reads the commands of the tablet. Repair it today. A general number does not know your robot.
+\end{example}
+
+\deeptopic{E6.G11}{A record you can trust}
+You can build a record in which a later change is noticed, and you can choose the limit for an alarm with a calculation.
+
+\subsection{A chain of fingerprints}
+
+Every line of the record gets a fingerprint. It is calculated from the line \emph{and} from the fingerprint of the line before:
+\begin{equation}\label{e:E6:chain}
+h_i=H\bigl(h_{i-1}\,\|\,\ca{\text{line}_i}\bigr).
+\end{equation}
+If somebody changes line 2 later, its fingerprint changes, and all later ones as well (\figref{hash}). Whoever can change the file can also calculate a new chain. So the last fingerprint goes to another computer, for example every minute. Then the whole record up to this point is fixed. The chain does not prevent a change. It shows it. The Machinery Regulation asks for evidence of interventions in safety software [\citeref{eu2023-1230}, Annex III, 1.1.9], and this is one way to build it.
+
+\fig[.60]{G11_chain_of_lines.png}{Four lines with their fingerprints, and the same record after a change in line 2. The first 8 of 64 signs of SHA-256.}{hash}
+
+Think about the size. With 80 bytes for each of ten commands per second a record grows by 69\,MB per day. So accepted commands are often only counted, and the refused ones are written out. Never write passwords, keys or pictures into a record.
+
+\subsection{When should the robot call a person?}
+
+Our cart gets about 20 messages in two seconds, and for each one the chance of noise is 2\%. If each message is damaged independently of the others, the chance that at least $k$ of 20 are refused is
+\begin{equation}\label{e:E6:alarm}
+P(\text{at least }k)=\sum_{i=k}^{20}\binom{20}{i}\,0.02^{\,i}\,0.98^{\,20-i}.
+\end{equation}
+Eight hours have 14,400 intervals of two seconds. With the limit 3, noise alone would reach it in about 100 of them (\figref{alarm}), and after a week people stop coming. With the limit 10 this practically never happens. These numbers compare limits. They do not predict the number of calls, because the cart looks at the last two seconds at every moment and calls only once in a run. A real problem is reported a little later: if every message is refused, ten messages take one second. In the exercise, on day 1, the call comes with the limits 3, 10 and 30 after 3.6\,s, 4.3\,s and never if the three checks are on, and after 3.7\,s, 4.4\,s and 15.4\,s with numbers alone.
+
+\fig[.56]{G11_alarm.pdf}{Intervals of two seconds in eight hours in which noise alone reaches the limit, for five limits. Own calculation.}{alarm}
+
+The weak point of this calculation is the word “independently”. A real radio damages several messages in a row. So look at a week of real data before you fix the limit. \see{D4.6} has the same choice for a fleet.
+
+\deeptopic{E6.G12}{Standards and laws}
+You see which rule starts when, what a maker has to do, and which document answers which question. State of 27 December 2026, no legal advice. The articles are named so that you can read them yourself.
+
+\fig[.92]{G12_dates.png}{Dates for a robot on the market of the EU or of Türkiye.}{dates}
+
+With wheels, Wi-Fi and software a robot is a machine, a radio product and a digital product at the same time, and all three sets of rules hold together (\figref{dates}). The delegated regulation 2022/30 holds for radio products that can use the internet. It asks for the protection of the network, of personal data if the product handles them, and against fraud if it can move money [\citeref{eu2022-30}]. It has applied since 1 August 2025 [\citeref{eu2023-2444}], and it ends on 11 December 2027 [\citeref{eu2026-339}], when the Cyber Resilience Act applies in full.
+
+\subsection{The Cyber Resilience Act for a robot maker}
+
+The act has applied step by step (Article 71(2)): since 11 June 2026 the rules about the bodies that check products (Chapter IV), since 11 September 2026 the duty to report (Article 14), and from 11 December 2027 the rest. Products that were placed on the market before this last date have the duty to report, too (Article 69(3)). The other rules reach them only after a substantial modification (Article 69(2)).
+
+The act does not hold for products to which one of a few laws applies that Article 2 names: medical devices, cars, buses, lorries and trailers under Regulation (EU) 2019/2144, certified aviation, equipment for ships, and products made only for defence or national security. Not every vehicle is excluded. For the others \tabref{cra} has a first list.
+
+\begin{tabbox}{Duties of a maker under Regulation (EU) 2024/2847, in short [\citeref{eu2024-2847}].}{cra}{P{28mm}LP{30mm}}
+\hd{When} & \hd{What the maker does} & \hd{Where}\\\midrule
+Before the sale & judge the risks, also for the health and safety of people & Art.\ 13(2)\\
+In the product & secure standard settings, protection against access, updates, a record, erasing of data & Annex I, Part I\\
+At the purchase & tell the month and year in which support ends & Art.\ 13(19)\\
+For years & support for the expected time of use, at least five years; less only if the product is expected to be used for a shorter time & Art.\ 13(8)\\
+All the time & a parts list of the software, a contact, updates against weak points, usually free & Annex I, Part II\\
+In a bad case & for a weak point that attackers use and for a severe incident: reports within 24 hours and 72 hours, and a final report & Art.\ 14\\
+\end{tabbox}
+
+Each security update stays available for at least ten years, or for the rest of the support period if this is longer (Article 13(9)). The updates are free. For a product that is made to order for a business user, the two can agree on something else (Annex I, Part II (8)). For a severe incident that affects the security of the product (Article 14(3)), the final report comes within one month after the 72-hour report. The Commission has a page about the reports [\citeref{eu_cra_reporting}].
+
+\subsection{Machines, factories, Türkiye}
+
+The \textbf{Machinery Regulation} brings security into the safety file of a machine. Its control systems must also withstand “reasonably foreseeable malicious attempts from third parties leading to a hazardous situation” (Annex III, 1.2.1). For section 1.1.9 there is a new standard, EN 50742:2026 [\citeref{en50742_2026}]. CENELEC announced it on 11 December 2026. We have not found its citation in the Official Journal yet. Only after the citation does the standard give a presumption that the requirement is met. We have not opened its text.
+
+The family \textbf{IEC 62443} comes from industrial automation. Part 3-2 is about zones and their risks [\citeref{iec62443_3_2}]. Part 3-3 has requirements for a system, with security levels [\citeref{iec62443_3_3}]. Part 4-1 describes how a maker develops [\citeref{iec62443_4_1}], and part 4-2 what a single component can do [\citeref{iec62443_4_2}]. We know their public descriptions, not the full texts.
+
+In \textbf{Türkiye} law no.\ 7545 has been in force since 19 March 2025. After its Article 7, those who work with information systems take the measures that the rules ask for, and they report weak points and incidents to the Cyber Security Presidency without delay [\citeref{tr7545}]. The Turkish machinery regulation has the same date as the European one (\see{E3.4}).
+
+A law says what must be reached. A standard describes a way to reach it.
+
+% ==================================================================
+\begin{sources}
+\source[describes “least privilege” and “no is the standard answer”]{saltzer1975}
+\source[the method of the small example]{rivest1978}
+\source{rfc2104}
+\source{nist2015sha}
+\source{rfc8032}
+\source{nist_fips186_5}
+\source{rfc6479}
+\source{threat_manifesto}
+\source[passwords and other proofs]{nist_sp800_63b}
+\source[security for industrial plants, free on the internet]{nist_sp800_82}
+\source[plans for the bad day]{nist_sp800_61}
+\source{nist_sp800_88}
+\source{nist_sp800_193}
+\source{etsi303645}
+\source{ros2_docs_security}
+\source{ros2_docs_sros2_setup}
+\source{ros2_docs_access}
+\source{ros2_design_dds}
+\source{ros2_design_enclaves}
+\source{mayoral2022sros2}
+\source{kim2018ros}
+\source{mavlink_signing}
+\source{vda5050}
+\source{rfc9019}
+\source{tuf_spec}
+\source{uptane_std}
+\source{python_hmac}
+\source{python_secrets}
+\source{python_pickle}
+\source{safetensors_docs}
+\source{certcc_cvd}
+\source{rfc9116}
+\source{osv_dev}
+\source{cvss4}
+\source{epss_first}
+\source{enisa_srp}
+\source{eu_cra_reporting}
+\source{iec62443_3_2}
+\source{iec62443_3_3}
+\source{iec62443_4_1}
+\source{iec62443_4_2}
+\source{en50742_2026}
+\source{eu2024-2847}
+\source{eu2023-1230}
+\source{eu2022-30}
+\source{eu2023-2444}
+\source{eu2026-339}
+\source{eu2016-679}
+\source{kvkk6698}
+\source{tr7545}
+\end{sources}

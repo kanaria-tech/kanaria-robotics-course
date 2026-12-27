@@ -1,0 +1,173 @@
+% robobook.sty: style of the companion book "Introduction to Robotics" (compile with xelatex)
+\NeedsTeXFormat{LaTeX2e}\ProvidesPackage{robobook}[2026/12/26 robotics companion]
+\RequirePackage[paperwidth=190mm,paperheight=240mm,inner=24mm,outer=24mm,top=22mm,bottom=19mm,headsep=7mm,footskip=9mm]{geometry}
+\RequirePackage{amsmath}
+\RequirePackage{fontspec}
+\RequirePackage[math-style=ISO,bold-style=ISO]{unicode-math}
+\RequirePackage[british]{babel}
+\RequirePackage[dvipsnames]{xcolor}
+\RequirePackage{graphicx,booktabs,tabularx,multirow,array,enumitem,caption,needspace,etoolbox,tikz,listings,titlesec,fancyhdr,setspace,imakeidx,calc,eso-pic,wrapfig,ragged2e}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage[protrusion=true,expansion=false]{microtype}
+\RequirePackage[hidelinks,bookmarksnumbered,bookmarksdepth=2]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+% ---------- fonts (all in fonts/, SIL Open Font License)
+\setmainfont{STIXTwoText}[Path=\fontdir,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic,Ligatures=TeX]
+\setsansfont{FiraSans}[Path=\fontdir,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-SemiBold,ItalicFont=*-Italic,BoldItalicFont=*-MediumItalic,Ligatures=TeX,Scale=0.92]
+\newfontfamily\sansmedium{FiraSans-Medium.ttf}[Path=\fontdir,Ligatures=TeX,Scale=0.92]
+\newfontfamily\sanslight{FiraSans-Light.ttf}[Path=\fontdir,Ligatures=TeX,Scale=0.92]
+\setmonofont{FiraMono}[Path=\fontdir,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Regular,Scale=0.80]
+\setmathfont{STIXTwoMath-Regular.ttf}[Path=\fontdir]
+% ---------- colours: the same meaning as on the slides
+\definecolor{ink}{HTML}{17212B}\definecolor{dark}{HTML}{22303C}\definecolor{sense}{HTML}{0B8A8F}\definecolor{think}{HTML}{5B51B8}
+\definecolor{act}{HTML}{D9481F}\definecolor{power}{HTML}{B8740A}\definecolor{amber}{HTML}{F2A93B}\definecolor{grey}{HTML}{5F6E7B}\definecolor{ok}{HTML}{23854A}\definecolor{panel}{HTML}{F1F4F6}
+\newcommand\cs[1]{\textcolor{sense}{#1}}\newcommand\ct[1]{\textcolor{think}{#1}}\newcommand\ca[1]{\textcolor{act}{#1}}\newcommand\cp[1]{\textcolor{power}{#1}}\newcommand\ck[1]{\textcolor{ok}{#1}}\newcommand\cg[1]{\textcolor{grey}{#1}}
+% ---------- text
+\linespread{1.07}\setlength{\parindent}{1.2em}\setlength{\parskip}{0pt plus .6pt}\raggedbottom\clubpenalty=9000\widowpenalty=9000\emergencystretch=2em
+\setlist{nosep,leftmargin=1.5em,topsep=.35em,itemsep=.2em}\setlist[itemize,1]{label=\textcolor{grey}{\textbullet}}
+\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{4}\renewcommand\topfraction{.9}\renewcommand\bottomfraction{.75}\renewcommand\textfraction{.08}\renewcommand\floatpagefraction{.75}
+\setlength{\textfloatsep}{14pt plus 3pt minus 3pt}\setlength{\floatsep}{12pt plus 3pt minus 3pt}\setlength{\intextsep}{12pt plus 3pt minus 3pt}
+\captionsetup{font={sf,footnotesize},labelfont={sf,bf,color=grey},labelsep=quad,justification=raggedright,singlelinecheck=false,skip=5pt}
+\captionsetup[table]{position=top,skip=4pt}
+% ---------- index and glossary words
+\newcommand\term[1]{\textbf{#1}\index{#1}}          % a word at the place where it is explained: bold + index
+\newcommand\idx[1]{\index{#1}}                        % only the index
+% ---------- headings
+% levels: \section = topic, \deepsection = Go deeper item, \subsection without a number and not in the contents
+\newcounter{deepsection}\titleclass{\deepsection}{straight}[\section]
+\setcounter{secnumdepth}{2}\setcounter{tocdepth}{2}
+\def\toclevel@deepsection{2}\def\toclevel@subsection{3}\def\toclevel@subsubsection{4}\renewcommand*\l@subsection{\@dottedtocline{3}{0pt}{0pt}}
+\titleformat{\section}[hang]{\Needspace{9\baselineskip}\sffamily\bfseries\Large\color{ink}\raggedright}{\textcolor{act}{\thesection}}{.6em}{}
+\titlespacing*{\section}{0pt}{2.6ex plus .6ex minus .2ex}{1.1ex}
+\titleformat{\deepsection}[hang]{\Needspace{9\baselineskip}\sffamily\bfseries\Large\color{ink}\raggedright}{\textcolor{think}{\thedeepsection}}{.6em}{}
+\titlespacing*{\deepsection}{0pt}{2.6ex plus .6ex minus .2ex}{1.1ex}
+\titleformat{\subsection}[hang]{\Needspace{5\baselineskip}\sffamily\bfseries\normalsize\color{ink}\raggedright}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{2.0ex plus .5ex minus .2ex}{.6ex}
+\newcommand\lecturecode{}\newcommand\lecturetitle{}\newcommand\deck{}\newcommand\curtopic{}
+% \lecture{A2}{part 1}{Where is the hand?}{Frames, rotations and the geometry of arms}{A2_1}
+\newcommand\lecture[5]{%
+  \stopdeep\clearpage\typeout{[[#5]]}\refstepcounter{chapter}\setcounter{section}{0}\setcounter{figure}{0}\setcounter{table}{0}\setcounter{equation}{0}\setcounter{question}{0}%
+  \gdef\lecturecode{#1}\gdef\lecturetitle{#3}\gdef\deck{#5}\gdef\curtopic{}\graphicspath{{\figdir#5/}}%
+  \thispagestyle{plain}\phantomsection\label{l:#5}\ifcsdef{seenmodule@#1}{}{\ifstrequal{#1}{#5}{}{\label{l:#1}}\csgdef{seenmodule@#1}{}}%
+  \addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#3\protect\lecturetag{#1\ifx&#2&\else, #2\fi}}%
+  \markboth{#1\quad #3}{#1\quad #3}%
+  \AddToShipoutPictureBG*{\AtPageUpperLeft{\raisebox{-106.9mm}{\includegraphics[width=190mm]{\figdir#5/hero.jpg}}}}%
+  \AddToShipoutPictureFG*{\AtPageUpperLeft{\begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,text=amber,font=\sffamily\bfseries\large] at (24mm,-22mm) {Chapter \thechapter\quad\textcolor{white!80}{\normalfont\sffamily Lecture #1\ifx&#2&\else, #2\fi}};
+    \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{25}{29}\selectfont,align=left,text width=88mm,inner xsep=3.3pt] (T) at (24mm,-31mm) {\raggedright #3\par};
+    \node[anchor=north west,text=white!88,font=\sffamily\small,align=left,text width=72mm,inner xsep=3.3pt] at ([yshift=-1mm]T.south west) {\raggedright #4\par};
+  \end{tikzpicture}}}%
+  \null\vspace*{85mm}\par\noindent\ignorespaces}
+\newcommand\lecturetag[1]{\hskip .7em{\normalfont\sffamily\footnotesize\color{grey}#1}}
+% \topic{A2.1}{Three numbers are not yet a place}: a section with the number of the topic in the course menu
+\newcommand\topic[2]{\renewcommand\thesection{#1}\gdef\curtopic{#1}\section{#2}\label{t:#1}\setcounter{subsection}{0}}
+\renewcommand\thesection{\thechapter.\arabic{section}}\renewcommand\thefigure{\thechapter.\arabic{figure}}\renewcommand\thetable{\thechapter.\arabic{table}}\renewcommand\theequation{\thechapter.\arabic{equation}}
+% references: \see{A2.5} topic, \seel{C4} module, \seel{C4_2} one chapter
+\newcommand\robo@nolink[2]{\PackageWarning{robobook}{no #1 `\detokenize{#2}' in this book}}
+\renewcommand\see[1]{\ifcsdef{r@t:#1}{\hyperref[t:#1]{\textcolor{think}{#1}} (page~\pageref{t:#1})}{\textcolor{think}{#1}\robo@nolink{section}{#1}}}
+\newcommand\seel[1]{\ifcsdef{r@l:#1}{\hyperref[l:#1]{\textcolor{think}{chapter~\ref*{l:#1}}} (page~\pageref{l:#1})}{\textcolor{think}{lecture \detokenize{#1}}\robo@nolink{chapter}{#1}}}
+% ---------- what the chapter answers
+\newcommand\answersbox[1]{\begin{tcolorbox}[enhanced,colback=panel,colframe=panel,arc=1.5mm,boxrule=0pt,left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,before skip=10pt,after skip=10pt]\sffamily\small{\sansmedium\color{ink}This chapter answers}\par\vspace{2pt}\begin{itemize}[leftmargin=0pt,label={},itemsep=2.5pt]#1\end{itemize}\end{tcolorbox}}
+\newcommand\ans[2]{\item \makebox[3.2em][l]{\ifcsdef{r@t:#1}{\hyperref[t:#1]{\bfseries\color{act}#1}}{\bfseries\color{act}#1}}#2}
+% ---------- boxes
+\newcommand\boxpen{\widowpenalty=10000 \clubpenalty=10000 }
+\newtcolorbox{bookbox}[3][]{enhanced,breakable,colback=#2!7!white,colframe=#2!7!white,boxrule=0pt,arc=1.5mm,left=4mm,right=4mm,top=2.6mm,bottom=2.8mm,before skip=11pt plus 2pt,after skip=11pt plus 2pt,fontupper=\small\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}\boxpen,coltitle=#2!85!black,fonttitle=\sffamily\bfseries\small,title={#3},attach title to upper={\par\nopagebreak\vspace{1.5pt}},lines before break=5,#1}
+\newenvironment{keyidea}{\begin{bookbox}{think}{The idea in one sentence}}{\end{bookbox}}
+\newenvironment{tryit}[1][Try it]{\begin{bookbox}{sense}{#1}}{\end{bookbox}}
+\newenvironment{ailink}[1][Link to machine learning]{\begin{bookbox}{power}{#1}}{\end{bookbox}}
+\newenvironment{careful}[1][Careful]{\begin{bookbox}{act}{#1}}{\end{bookbox}}
+\newenvironment{example}[1][Worked example]{\begin{bookbox}{grey}{#1}}{\end{bookbox}}
+% ---------- figures and tables
+% \fig[.8]{s06_a.png}{caption}{label}   width as part of the text width;  \figtwo[.48]{a.png}{b.png}{caption}{label}
+\newcommand\fig[4][1]{\begin{figure}[htbp]\centering\includegraphics[width=#1\linewidth]{#2}\caption{#3}\label{f:#4}\end{figure}}
+\newcommand\figtwo[5][.485]{\begin{figure}[htbp]\centering\includegraphics[width=#1\linewidth]{#2}\hfill\includegraphics[width=#1\linewidth]{#3}\caption{#4}\label{f:#5}\end{figure}}
+\newcommand\figref[1]{Figure~\ref{f:#1}}\newcommand\tabref[1]{Table~\ref{tab:#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+% \begin{tabbox}{caption}{label}{lLL} \hd{Head} & \hd{Head} \\\midrule ... \end{tabbox}
+\newcommand\hd[1]{{\sansmedium #1}}
+\NewDocumentEnvironment{tabbox}{mmm+b}{\begin{table}[htbp]\sffamily\footnotesize\renewcommand\arraystretch{1.22}\setlength\tabcolsep{4.5pt}\caption{#1}\label{tab:#2}\begin{tabularx}{\linewidth}{@{}#3@{}}\toprule #4\bottomrule\end{tabularx}\end{table}}{}
+% ---------- programs
+\lstdefinestyle{book}{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,showstringspaces=false,breaklines=true,breakatwhitespace=false,commentstyle=\color{grey},keywordstyle=\color{think},stringstyle=\color{ok},backgroundcolor=\color{panel},frame=single,rulecolor=\color{panel},framesep=6pt,xleftmargin=7pt,xrightmargin=7pt,aboveskip=9pt,belowskip=9pt,literate={−}{{-}}1 {²}{{\textsuperscript{2}}}1}
+\lstset{style=book,language=Python}
+\newrobustcmd\code[1]{{\ttfamily\frenchspacing\detokenize{#1}}}   % short code in the text: \code{base_T_cam}
+\newrobustcmd\codet[1]{{\ttfamily\frenchspacing #1}}             % the same for text with macros inside
+% ---------- end of a chapter
+\newcommand\plainhead[1]{\Needspace{7\baselineskip}\vspace{2.4ex plus .6ex}{\noindent\sffamily\bfseries\Large\color{ink}#1\par}\vspace{1ex}}
+\newcommand\simulation[2]{\plainhead{This week in simulation: #1}{\noindent\sffamily\footnotesize\color{grey}File \detokenize{#2}.zip. How to open an exercise: page~\pageref{app:webots}.\par}\vspace{.6ex}}
+\newenvironment{takehome}{\plainhead{Sentences to take home}\begin{itemize}[leftmargin=0pt,label={},itemsep=3pt]}{\end{itemize}}
+\newcommand\home[2]{\item {\sffamily\bfseries\color{act}#1}\enspace #2}
+\newcounter{question}
+\newwrite\ansfile\newif\ifansopen
+\newcommand\openanswers{\immediate\openout\ansfile=\jobname.ans\relax\ansopentrue}
+\newenvironment{checkyourself}{\plainhead{Check yourself}{\noindent\sffamily\footnotesize\color{grey}Answers from page~\pageref{app:answers}.\par}\vspace{.4ex}\ifansopen\immediate\write\ansfile{\string\answerhead[\deck]{\thechapter}{\lecturecode}{\detokenize\expandafter{\lecturetitle}}}\fi
+  \begin{list}{\sffamily\bfseries\color{think}\arabic{question}}{\setlength\leftmargin{1.7em}\setlength\labelwidth{1.2em}\setlength\labelsep{.5em}\setlength\itemsep{3pt}\setlength\parsep{0pt}\setlength\topsep{2pt}}}{\end{list}}
+\newcommand\question[2]{\stepcounter{question}\item[\sffamily\bfseries\color{think}\arabic{question}] #1\ifansopen\immediate\write\ansfile{\string\answer{\arabic{question}}{\detokenize{#2}}}\fi}
+\newcommand\answerhead[4][]{\gdef\deck{#1}\Needspace{4\baselineskip}\vspace{8pt plus 2pt}\noindent{\sffamily\bfseries\small\color{ink}\textcolor{act}{#2}\enspace #4}\quad{\sffamily\footnotesize\color{grey}#3}\par\vspace{2pt}}
+\newcommand\answer[2]{\par\noindent\hangindent=1.5em\hangafter=1{\small\makebox[1.5em][l]{\sffamily\bfseries\color{think}#1}#2\par}\vspace{1.5pt}}
+% ---------- Go deeper: the part at the end of a chapter for readers who want the details
+% \deeper{A2.G1}                a link in the main text: "A2.G1 (page 34)"
+% \godeeper                     opens the part: new page, violet head, list of the items of this chapter
+% \deeptopic{A2.G1}{Title}      one item. Its pages carry a violet mark at the outer edge
+\newif\ifdeep@
+\NewMarkClass{godeeper}
+\newcommand\stopdeep{\ifdeep@\ifhmode\par\fi\InsertMark{godeeper}{}\global\deep@false\fi}   % \lecture, \bookpart, \frontchapter and sources call it
+\newrobustcmd\deeper[1]{\see{#1}\ifdeep@\else\ifdefempty\curtopic{}{\if@filesw\immediate\write\@auxout{\string\deep@from{#1}{\curtopic}}\fi}\fi}
+\newcommand\godeeper{\stopdeep\clearpage\thispagestyle{plain}\pdfbookmark[1]{Go deeper}{deep:\deck}\InsertMark{godeeper}{1}\global\deep@true
+  \AddToShipoutPictureBG*{\AtPageUpperLeft{\color{think}\hspace*{-1mm}\raisebox{-\deep@band}{\rule{\dimexpr\paperwidth+2mm}{\deep@band}}}}%
+  \AddToShipoutPictureFG*{\AtPageUpperLeft{\begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{25}{29}\selectfont,inner sep=0pt] (T) at (24mm,-13.5mm) {\addfontfeatures{LetterSpace=6}GO DEEPER};
+    \node[anchor=north west,text=white!88!think,font=\sffamily\small,align=left,text width=142mm,inner sep=0pt] at ([yshift=-3.2mm]T.south west) {\raggedright Chapter \thechapter\quad\lecturetitle\par};
+  \end{tikzpicture}}}%
+  \null\vspace*{11mm}\par{\noindent\sffamily\color{ink}For readers who want the details. The main text does not depend on it.\par}\vspace{1mm}%
+  \ifcsdef{deep@list@\deck}{\begin{tcolorbox}[enhanced,colback=think!7!white,colframe=think!7!white,arc=1.5mm,boxrule=0pt,left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,before skip=6pt,after skip=10pt]\sffamily\small\setlength\parskip{2.5pt}\csuse{deep@list@\deck}\end{tcolorbox}}{}}
+\newlength\deep@band\setlength\deep@band{33mm}
+\newcommand\deep@line[2]{{\par\noindent\hangindent=4em\hangafter=1\rightskip=2.4em plus 1fil\parfillskip=-\rightskip\makebox[4em][l]{\hyperref[t:#1]{\bfseries\color{think}#1}}\hyperref[t:#1]{#2}\hfill\pageref{t:#1}\par}}
+\newcommand\deeptopic[2]{\ifdeep@\else\PackageWarning{robobook}{\string\deeptopic{#1} without \string\godeeper\space before it}\fi
+  \renewcommand\thedeepsection{#1}\deepsection{#2}\label{t:#1}\setcounter{subsection}{0}%
+  \if@filesw\immediate\write\@auxout{\string\deep@item{\deck}{#1}{\detokenize{#2}}}\fi
+  \ifcsdef{deep@from@#1}{{\noindent\sffamily\footnotesize\color{grey}More about \see{\csuse{deep@from@#1}}.\par}\nobreak\vspace{.6ex}\@afterheading}{\PackageWarning{robobook}{no \string\deeper{#1} in the main text}}}
+\def\theHdeepsection{\thechapter.\thedeepsection}
+\def\deepsectionmark#1{\markright{\thedeepsection\quad #1}}
+% written into the .aux file by one run, read by the next one
+\newcommand\deep@item[3]{\csgappto{deep@list@#1}{\deep@line{#2}{#3}}}
+\newcommand\deep@from[2]{\ifcsdef{deep@from@#1}{}{\csgdef{deep@from@#1}{#2}}}
+\AtEndDocument{\let\deep@item\@gobblethree\let\deep@from\@gobbletwo}
+% the mark at the outer edge of every page with Go deeper text
+\newcommand\deep@tab{\edef\deep@on{\TopMark{godeeper}\FirstMark{godeeper}\LastMark{godeeper}}\ifdefempty\deep@on{}{%
+  \AtPageUpperLeft{\begin{tikzpicture}[overlay]
+    \ifodd\value{page}\deep@tabbox{\paperwidth-6mm}{-90}\else\deep@tabbox{0mm}{90}\fi
+  \end{tikzpicture}}}}
+\newcommand\deep@tabbox[2]{\fill[think] (#1,-44mm) rectangle ++(6mm,-30mm);\node[rotate=#2,text=white,font=\sffamily\bfseries\fontsize{7.5}{9}\selectfont,inner sep=0pt] at ({#1+3mm},-59mm) {\addfontfeatures{LetterSpace=8}GO DEEPER};}
+\AddToShipoutPictureFG{\deep@tab}
+% ---------- sources: from the reference database (refs.tex, made by source/tools/refs_tex.js)
+% \begin{sources} \source{zhou2019} \source[Chapters 3 to 6]{lynch2017} \item free text \end{sources};  \citeref{zhou2019} in the text: "Zhou et al. (2019)"
+\newcommand\defref[3]{\csgdef{refshort@#1}{#2}\csgdef{ref@#1}{#3}}
+\newcommand\reflink[1]{{\sffamily\scriptsize\color{grey}#1}}
+\newcommand\robo@noref[1]{\textcolor{act}{\bfseries [unknown source: \detokenize{#1}]}\PackageWarning{robobook}{no source `\detokenize{#1}' in refs.tex}}
+\newenvironment{sources}{\let\robo@mark\@gobble\ifdeep@\let\robo@mark\markright\fi\stopdeep\plainhead{Sources and further reading}\robo@mark{Sources and further reading}\begin{itemize}[leftmargin=1.1em,itemsep=1.5pt]\footnotesize\RaggedRight\frenchspacing}{\end{itemize}}
+\newcommand\source[2][]{\item\ifcsdef{ref@#2}{\ifcsdef{src@\deck @#2}{\PackageWarning{robobook}{source `\detokenize{#2}' is listed twice}}{\csgdef{src@\deck @#2}{}\phantomsection\label{src:\deck:#2}}\csuse{ref@#2}}{\robo@noref{#2}}\ifstrempty{#1}{}{. #1}}
+\newrobustcmd\citeref[1]{\ifcsdef{refshort@#1}{\ifcsdef{r@src:\deck:#1}{\hyperref[src:\deck:#1]{\textcolor{think}{\csuse{refshort@#1}}}}{\csuse{refshort@#1}\PackageWarning{robobook}{`\detokenize{#1}' is cited, but it is not in the sources of this chapter}}}{\robo@noref{#1}}}
+\AtBeginDocument{\InputIfFileExists{refs.tex}{}{\PackageWarning{robobook}{No file refs.tex: run source/tools/refs_tex.js}}}
+% formulas and links in a title: plain characters in the PDF bookmarks. (unicode-math makes \partial, \in, ... characters that hyperref cannot read)
+\newcommand\robo@pdfsymbols{}
+\newcommand\robo@pdfsymbol[4]{\ifcat\noexpand#2\relax\else\xappto\robo@pdfsymbols{\def\noexpand#2{\Uchar#1 }}\fi}
+\AtBeginDocument{\begingroup\let\UnicodeMathSymbol\robo@pdfsymbol\input{unicode-math-table.tex}\endgroup}
+\pdfstringdefDisableCommands{\def\see#1{#1}\def\deeper#1{#1}\def\citeref#1{#1}\def\code#1{#1}\def\codet#1{#1}\robo@pdfsymbols\def\le{≤}\def\ge{≥}\def\ne{≠}\def\to{→}
+  \def\alpha{α}\def\beta{β}\def\gamma{γ}\def\delta{δ}\def\epsilon{ε}\def\varepsilon{ε}\def\zeta{ζ}\def\eta{η}\def\theta{θ}\def\kappa{κ}\def\lambda{λ}\def\mu{μ}\def\nu{ν}\def\xi{ξ}\def\pi{π}\def\rho{ρ}\def\sigma{σ}\def\tau{τ}\def\phi{φ}\def\varphi{φ}\def\chi{χ}\def\psi{ψ}\def\omega{ω}\def\Delta{Δ}\def\Sigma{Σ}\def\Omega{Ω}\def\Phi{Φ}}
+% ---------- head and foot
+\setlength{\headheight}{14pt}\pagestyle{fancy}\fancyhf{}\renewcommand\headrulewidth{0pt}
+\newcommand\robo@head[1]{\sffamily\footnotesize\color{grey}\sbox\z@{#1}\ifdim\wd\z@>\textwidth\resizebox{\textwidth}{!}{\usebox\z@}\else\usebox\z@\fi}   % a very long title becomes smaller, never a second line
+\fancyhead[LE]{\robo@head{\thepage\quad\leftmark}}\fancyhead[RO]{\robo@head{\rightmark\quad\thepage}}
+\renewcommand\sectionmark[1]{\markright{\thesection\quad #1}}
+% course.tex (made by source/tools/course_tex.js) has the names. The foot of every page: author, school, email
+\InputIfFileExists{course.tex}{}{\PackageWarning{robobook}{No file course.tex: run source/tools/course_tex.js}\def\bookauthor{}\def\bookschool{}\def\bookfooteremail{}}
+\newcommand\bookfoot[1][grey!75]{\sffamily\fontsize{6.4}{8}\selectfont\color{#1}\bookauthor\enspace·\enspace\bookschool\enspace·\enspace\bookfooteremail}
+\newcommand\robo@foot[2]{\parbox[t]{\textwidth}{\centering{\sffamily\footnotesize\color{grey}\strut#1}\\[1pt]{\bookfoot[#2]\par}}}
+\fancyfoot[C]{\robo@foot{}{grey!75}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\robo@foot{\thepage}{grey!75}}}
+\fancypagestyle{partpage}{\fancyhf{}\fancyfoot[C]{\robo@foot{}{white!45!dark}}}
+% ---------- notation of the course
+\newcommand\T[2]{{}^{#1}T_{#2}}   % pose of #2 seen from #1
+\newcommand\Tr{^{\mathsf T}}      % transposed
+\newcommand\vect[1]{\symbf{#1}}
+\endinput

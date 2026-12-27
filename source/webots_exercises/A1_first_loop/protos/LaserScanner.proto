@@ -1,0 +1,34 @@
+#VRML_SIM R2027a utf8
+# A laser scanner with the data of the LDS-01 on a TurtleBot3: 360 distances in one round, 0.12 to 3.5 metres.
+# Own model of this course: the look is only two cylinders and a dark ring.
+
+PROTO LaserScanner [
+  field SFVec3f  translation 0 0 0.02
+  field SFString name        "LDS-01"
+  field SFFloat  noise       0.0043    # standard deviation as a part of maxRange
+]
+{
+  Lidar {
+    translation IS translation
+    name IS name
+    children [
+      Pose { translation 0.012 0 -0.016 children [ Shape { appearance DEF BLACK PBRAppearance { baseColor 0.06 0.06 0.07 roughness 0.6 metalness 0 } geometry Box { size 0.095 0.07 0.012 } } ] }
+      Shape { appearance USE BLACK geometry Cylinder { height 0.021 radius 0.032 } }
+      Pose { translation 0 0 0.0125 children [ Shape { appearance PBRAppearance { baseColor 0.25 0.27 0.3 roughness 0.5 metalness 0 } geometry Cylinder { height 0.004 radius 0.034 } } ] }
+    ]
+    boundingObject Group {
+      children [
+        Pose { translation 0.014 0 -0.014 children [ Box { size 0.1 0.07 0.01 } ] }
+        Cylinder { height 0.021 radius 0.032 }
+      ]
+    }
+    physics Physics { density -1 mass 0.125 }
+    horizontalResolution 360
+    fieldOfView 6.28318
+    numberOfLayers 1
+    near 0.07
+    minRange 0.12
+    maxRange 3.5
+    noise IS noise
+  }
+}

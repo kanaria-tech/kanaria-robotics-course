@@ -1,0 +1,1117 @@
+% Chapter for lecture E3 (one deck without parts).
+\lecture{E3}{}{What if it goes wrong?}{Risk, tests, people, laws, and evidence that a protection works}{E3}
+A helper robot works in a care home. It brings soup and tea, opens doors and picks things up from the floor. It is as heavy as a person, and the soup is hot. Its camera can see the bedrooms. A part of its behaviour was learned from examples, and no person can read in the network what it has learned. Videos of such robots show the minute in which everything works. This chapter is about the other minutes.
+
+A mistake in a program for a web page gives a wrong number on a screen. A mistake in the program of a robot moves mass in a room with people. So everybody who writes software for robots meets three questions. What can go wrong? Who is responsible? And how do we show that this robot may work beside people?
+
+\answersbox{
+\ans{E3.1}{How dangerous is it, and what can we do?}
+\ans{E3.2}{How do you know that it works?}
+\ans{E3.3}{Is it right to do it?}
+\ans{E3.4}{Is it allowed?}
+\ans{E3.5}{Can the protection itself fail?}
+\ans{E3.6}{Who watches the neural network?}}
+
+The care home and its helper are invented, and they stay with us for the whole chapter, because this one robot has every problem that we want to discuss. The numbers belong to a second, smaller example: a cart that carries tall boxes at up to 1.5\,m/s. It is the cart of the exercise, so you can check most of them yourself. All these numbers are for learning. They are no limits for a real machine.
+
+You will not find the sentence “this robot is safe” in this chapter. It says too much. We can say which risk became smaller, how much smaller, and how somebody has shown it. By the end of the chapter you will know why the difference matters.
+
+% ------------------------------------------------------------------
+\topic{E3.1}{How dangerous is it?}
+
+\subsection{What has happened so far}
+
+Before we talk about invented robots, a look at real ones. A study searched the national records of deaths at work in the United States for robots [\citeref{layne2023}]. Between 1992 and 2017 it found 41 deaths. In 34 of the 41 cases the robot stood fixed in one place. In 32 cases it moved by itself and struck the person. Many of these accidents happened while somebody maintained or repaired the robot.
+
+Numbers like these need care. They count deaths, not injuries. They do not say how many robots there were, so they give no risk per robot. They come from one country and end in 2017, when mobile robots among people were rare. But one thing they do show. In normal work a fence keeps people away from an industrial robot. For a repair somebody has to go inside. The study cannot say which hour of work is the most dangerous one, because it does not know how many hours people spent on each task. But a list of risks that knows only normal work is too short.
+
+Before anybody touches a robot to repair it, it needs three steps, the ones of \see{A5.7}: the arm down on a support, the power disconnected and secured, and a check: somebody tries to start the robot, and nothing moves. At a large robot only trained people do this. The emergency stop is not enough. It stops the robot, but the energy is still connected, and the rules for repair work in the USA say that a push button is no device that separates a machine from its energy [\citeref{osha1910_147}].
+
+\subsection{Hazard, harm, risk: three words}
+
+In everyday language we mix three words that a safety engineer keeps apart. A \term{hazard} is something that can hurt: hot soup, a moving arm, a sharp edge. It is there even if nothing happens. \textbf{Harm}\idx{harm} is what happens to a person: a burn, a broken finger. \textbf{Risk}\idx{risk} joins two things: how bad the harm would be, and how likely it is.
+
+The same bowl of soup is a small risk in an empty kitchen, a larger one in a room with nurses, and a large one where children run around. The hazard has not changed. What has changed is how likely the harm is, and for children also how bad.
+
+\begin{tryit}
+Put a full glass of water on the edge of your desk, near the laptop. What is the hazard, what is the harm, what is the risk? Now move the glass to the middle of the desk. The hazard is the same, and the harm is less likely. Drink half of it, and the possible harm is smaller, too.
+\end{tryit}
+
+Can the risk become zero? As long as somebody uses the robot: no. The question is whether the risk that remains is small enough, and whether the people concerned know about it. The engineer does not decide this alone. The law has a word, the standards have a word, comparable machines give a measure, and the people who will live with the robot should be asked.
+
+\subsection{Two ways to make a risk smaller}
+
+Put every hazard of the helper on a map: to the right if it is likely, up if it is bad (\figref{riskmap}). A measure moves a point. A lid on the bowl makes spills rarer, and lukewarm soup makes a burn weaker. Together they work in both directions. A gate at the stairs makes the fall rare, and the fall itself stays as bad as it was. A slower cart that stops for people bumps into fewer ankles, and less hard.
+
+\fig[.66]{topic1_risk_map.png}{Three hazards of the helper before a measure (open circles) and after it (green). The places are our own estimate, and the colours are a drawing aid. There are no official limits on such a map.}{riskmap}
+
+Where a point ends is an estimate. Two teams will put it at different places, and the talk about the reasons is the useful part. Look also at the upper left corner: very bad and very rare. A robot that spills tea every day and a robot that hurts somebody badly once in ten years may do the same damage on average. People do not judge them as equal, and the laws do not do it either.
+
+\subsection{How strong must the protection be?}
+
+Some risks are reduced by a part that has to work at the right moment: a scanner that sees the person, a circuit that stops the motor. How good must this part be? The greater the risk, the more we demand from it. Three questions are usual (\figref{three}). \textbf{How bad} could the injury be? \textbf{How often} is somebody there? Can the person \textbf{get out of the way}? The idea comes from the standard ISO 13849-1, which a free report explains [\citeref{ifa2019}], and the answer is one of five levels.
+
+\fig[.60]{topic1_three_questions.png}{Three questions for two machines. The slow tea cart can cause a bruise, meets people all day, and is easy to avoid. A fast factory arm during a repair can change a life, meets a person once a month, and is hard to avoid. Our own drawing with sliders; the standard uses a decision graph.}{three}
+
+Try it with the arm of the helper. It is slow and weak, but a nurse stands next to it all day. A low level is enough, near the tea cart. Now put hot soup into its hand. The possible injury is worse, and the answer changes. So the tool and the load belong to the question, and the word “weak robot” alone answers nothing.
+
+Remember one thing for later. The level that comes out here is what we \emph{ask for}. Whether the finished machine reaches it is a second question, and \see{E3.5} is about it. The five levels have letters and numbers; they are in \deeper{E3.G4}.
+
+\subsection{First remove, then guard, and only then warn}
+
+Must the control of a robot really have a high level because of a bowl of soup? Lukewarm soup is cheaper. This is an example of a rule that runs through the safety of all machines, in the standard ISO 12100 [\citeref{ifa2019}] and in the European law [\citeref{eu2023-1230}, Annex III, 1.1.2 (b)]. There are three ways to make a risk smaller, and their order is fixed.
+
+\begin{enumerate}
+\item \textbf{Remove.} Change the design so that the hazard disappears or becomes smaller: lukewarm soup, a light arm with round edges, a weak motor in the gripper. This works even when the computer is off.
+\item \textbf{Guard.} Add a protection between the hazard and the person. It can be a guard, such as a fence or the lid on the soup: the soup under it is still hot. Or it can be a device that acts at the right moment: a scanner that stops the robot, a limit for the force, an emergency stop button. This works while the protection works.
+\item \textbf{Warn.} Inform people: a sign, a light, a sound, training, the manual. This works while people read, remember and pay attention.
+\end{enumerate}
+
+Ask for each measure: what must be true so that it works? From step 1 to step 3 the answer gets longer. People who write software think of step 2 first, because they can program it. A better habit is to search for step 1 a little longer. A gripper can have a gap that is smaller than a finger. A robot lawn mower can cut with small loose blades instead of one heavy knife. A robot that is used only on the ground floor cannot fall down the stairs.
+
+\subsection{Three times faster, six times farther}
+
+No machine stops at once. First the sensor, the program and the brakes need time to \emph{react}, and the robot drives on. Then it must lose its speed. You know the sum from \see{C6.3}. With the speed $v$, the reaction time $T$ and the braking $a$ the \term{stopping distance} is
+\begin{equation}\label{e:E3:stop}
+s=\underbrace{\ca{v}\,\ct{T}}_{\text{reaction}}+\underbrace{\frac{\ca{v}^2}{2a}}_{\text{braking}} .
+\end{equation}
+Our cart reacts after about 0.25\,s. It brakes gently, with $a=1$\,m/s², because its tall box would fall over (\see{A5.1}): in every second of braking it loses 1\,m/s of speed. At 0.5\,m/s it needs 25\,cm to stop, at 1.5\,m/s one and a half metres (\figref{stop}).
+
+\fig[.62]{topic1_stop.png}{Three carts get the news at the same moment, at the dashed line. The reaction part grows with the speed, the braking part with its square. Three times the speed means six times the way.}{stop}
+
+So the zone in which the robot must notice everything has to grow with the speed. This zone is called a \term{protective field}. Laser scanners on real vehicles switch between several fields, a short one for slow driving and a long one for fast driving.
+
+\begin{example}[Worked example: a shorter reaction or better brakes?]
+At 1.5\,m/s the reaction part is $1.5\cdot0.25=0.375$\,m and the braking part $1.5^2/2=1.125$\,m, together 1.50\,m. If the whole reaction time is halved, the cart saves 19\,cm. Brakes that are twice as good save 56\,cm, but the box may fall. Driving at 1.0 instead of 1.5\,m/s saves 75\,cm and costs time.
+
+The reaction time is the part that software people can change. The camera, the network on the graphics card, the queue of messages and the control loop each add some milliseconds (\see{C6.3}). So a computer that is twice as fast shortens only one of these parts. A full queue adds more, and only sometimes, and this is what makes it hard to find.
+\end{example}
+
+\subsection{The person does not stand still}
+
+Beginners calculate as if people were walls. But while the robot reacts and brakes, a person walks on. From 1.5\,m/s our cart needs $0.25+1.5=1.75$ seconds to stop. In this time a person who walks 1.6\,m/s comes 2.8 metres closer. The standard for the position of protective devices, ISO 13855, uses this speed [\citeref{dguv2026_distance}]. In \see{C6.3} we used 1.4\,m/s, a rounded and rather fast value of the usual walking speed of healthy adults. The standard takes more, because a protection has to work for people who walk faster, too.
+
+Add it up. For a person who stands still the cart keeps 1.65\,m: 1.50\,m for the stop and 0.15\,m as a reserve. For a person who walks towards it the same cart needs $1.65+2.80=4.45$\,m. \figref{walk} shows both rules. With the first one the two meet while the cart still drives 1.2\,m/s.
+
+\fig[.64]{topic1_walk.png}{The person walks towards the cart. Above, the cart brakes at 1.65\,m, as if people stood still. Below, it counts the way of the person, too. Of the 4.45 metres 2.8 belong to the person. Own calculation.}{walk}
+
+In a busy corridor 4.45 metres are rarely free, and a robot that waits for them hardly moves. Many mobile robots keep less. Their makers assume that a person who comes closer sees the robot and also stops or steps aside. This is an \emph{assumption}. It has to be written down, and it is wrong for a person who cannot see well. In a care home this matters. The other way out is a lower speed. The formula and the allowed speeds are in \deeper{E3.G1}.
+
+\subsection{If they may touch: light, slow, soft}
+
+Sometimes a robot and a person share the same place, and a touch cannot be excluded. Then the touch itself must do little harm. Three things make it weaker: less weight that moves, less speed, and a soft cover.
+
+\figref{soft} compares two contacts, calculated with the model of \see{B2.G24}. The same arm, 5\,kg at 0.5\,m/s, hits a hand. With hard metal the force rises to 100 newtons, about the weight of 10\,kg, and the contact lasts 8 milliseconds. With a soft cover it lasts 24 milliseconds, and the greatest force is 34 newtons. In both cases the robot loses the same amount of speed, 0.11 of its 0.5\,m/s, and the hand is pushed away. The cover gives more time for it, and so the force is smaller. You do the same when you bend your knees after a jump.
+
+\fig[.62]{topic1_soft_cover.png}{The same arm hits a hand, once with hard metal and once with a soft cover. The contact becomes three times longer and the greatest force three times smaller. Own calculation, for learning only.}{soft}
+
+A slow and soft arm with a knife in its hand is still dangerous, because a sharp edge presses the whole force onto a small area. And a hand on a table that cannot move away is worse than a hand in the air. The standard for industrial robots, ISO 10218-2, therefore has limits for force and for pressure, for each part of the body [\citeref{zanella2026}]. They are measured on the finished application with its real tool, by trained people and with an instrument. Nobody puts a hand in the way to feel how hard it is. The face and the head get no higher limit for a short hit, as other parts of the body do, so keep the robot away from them. Why a calculation is not enough is in \deeper{E3.G2}.
+
+\subsection{Three kinds of stop}
+
+A machine has several kinds of stop, and they answer different questions. The \textbf{normal stop} is made by the program when the work is finished. The \term{protective stop} is made by a sensor or a door switch when somebody comes too close; no person has to do anything. The \term{emergency stop} is the red button for a person who sees a danger.
+
+The red button looks like the most important protection. It helps only if a person is near, sees the danger and is fast enough. So it is a reserve. The European Machinery Regulation says this clearly: emergency stop devices back up other protections and do not replace them [\citeref{eu2023-1230}, Annex III, 1.2.4.3]. Plan the robot as if the red button did not exist. Then add it, where everybody can reach it.
+
+After an emergency stop the robot stays off, also when the button is released. Releasing it only makes a new start possible, and a person has to give the order (the same paragraph of the regulation; the details are in the standard ISO 13850). Otherwise a robot would move at the moment in which somebody turns the button to look at it. And cutting the power is not always the shortest way to stand still. \deeper{E3.G3} explains why, and it says more about the standards of the next section.
+
+\subsection{Which standard belongs to which robot?}
+
+A \term{standard} is a written agreement of experts about good practice. It has a number and a year, and a new edition replaces the old one. It is no law, but whoever follows the right one has an easier time with the law (\see{E3.4}). The right one depends on the use (\tabref{std}). An arm that puts parts into a machine in a factory belongs to ISO 10218. The same arm that helps people in a care home belongs to ISO 13482.
+
+\begin{tabbox}{Five standards for robots, in the state of December 2026. Titles and scope: public pages of ISO. ISO 13482 will get a new edition, and ISO 25785-1 is still a draft.}{std}{P{45mm}P{38mm}L}
+\hd{Robot or task} & \hd{Standard} & \hd{One idea to remember}\\\midrule
+Every machine & \citeref{iso12100-2010} & First the list of risks, then the measures\\
+Arm in a factory, also next to people & ISO 10218, parts 1 and 2 (2025) & Look at the whole application, with tool and load\\
+Driverless truck in a warehouse & \citeref{iso3691-4-2023} & The truck and its whole system, not on public roads\\
+Personal care robot, among people & \citeref{iso13482-2014} & Robots that serve, support or carry a person\\
+Robot that keeps its balance, in industry & \citeref{isocd25785-1}, a draft & Without power it falls\\
+\end{tabbox}
+
+The texts cost money, and we have not read them. What this chapter says about their contents comes from free texts, and these are named each time. The words and the table of contents of each standard are free in the online browser of ISO, and a library may have the rest.
+
+\subsection{Work through the risks in a loop}
+
+All this comes together in a \term{risk assessment}: a list that a team makes and keeps up to date. \figref{loop} shows the way after ISO 12100, as the free report explains it [\citeref{ifa2019}]. For every hazard the team asks whether the risk is small enough. If not, it takes a measure, first of step 1. Then it looks again, because a measure can bring a \emph{new} hazard. A gate at the stairs helps, and in a fire it blocks people. A loud warning sound keeps the way free, and it may frighten an old person who then falls.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,>=Latex,b/.style={rounded corners=1mm,text=white,minimum width=37mm,minimum height=11mm,align=center},a/.style={->,line width=.9pt,ink}]
+\node[b,fill=sense] (u) at (0,0) {\textbf{Where and for whom?}\\the use, and the misuse};
+\node[b,fill=sense] (h) at (5.4,0) {\textbf{What can hurt?}\\the list of hazards};
+\node[b,fill=think] (r) at (5.4,-1.75) {\textbf{How bad, how likely?}\\the size of each risk};
+\node[b,fill=think] (d) at (5.4,-3.5) {\textbf{Small enough?}\\decide, with reasons};
+\node[b,fill=act] (m) at (0,-2.6) {\textbf{Take a measure}\\remove, guard, warn};
+\node[b,fill=ok] (w) at (10.4,-3.5) {\textbf{Write down what}\\\textbf{remains}, tell the users};
+\draw[a] (u)--(h); \draw[a] (h)--(r); \draw[a] (r)--(d); \draw[a] (d.west)--node[below,act]{no} (m.south east); \draw[a] (m.north east)--node[above left,grey]{new hazard?} (h.south west); \draw[a] (d)--node[above,ok]{yes} (w);
+\end{tikzpicture}
+\caption{A risk assessment is a loop. After every important change it starts again. A software update is a change.}\label{f:E3:loop}\end{figure}
+
+Who sits at the table? An engineer, a nurse, somebody from the cleaning team, and somebody who repairs the robot. Each of them finds hazards that the others miss. The first box needs the most imagination. What will people do with the robot that was never planned? They will hang coats on it. Children will ride on it. Somebody will put a hot pan on the tray. The law calls this \emph{reasonably foreseeable misuse}\idx{foreseeable misuse} [\citeref{eu2023-1230}, Annex III], and it belongs to the list.
+
+\begin{tabbox}{Four rows of the list for the helper. The number in brackets is the step: remove (1), guard (2). “Large” and “medium” are our own estimate. The list of a real robot is much longer.}{ra}{P{17mm}LlLP{29mm}}
+\hd{Hazard} & \hd{What can happen?} & \hd{Risk before} & \hd{Measures} & \hd{What remains?}\\\midrule
+Hot soup & It stops suddenly, the soup burns somebody & large & Lukewarm soup (1), lid (2) & A wet floor\\
+Stairs & The robot falls on a person & large & Works on one floor (1), gate (2) & Somebody leaves the gate open\\
+Gripper & A finger is trapped & medium & Weak motor, soft fingers (1) & A small bruise\\
+Doorway & It blocks the way out in a fire & medium & Can be pushed by hand (1), drives to a marked place (2) & An empty battery in a doorway\\
+\end{tabbox}
+
+Look at the last row of \tabref{ra}. The robot stands still, with its power off, and is a hazard. Lists that ask only “what moves?” do not contain it. And look at the last column. Something always remains. It belongs into the manual and into the training of the users. Each row also needs at least one test. How else do you know that the lid stays on?
+
+% ------------------------------------------------------------------
+\topic{E3.2}{How do you know that it works?}
+
+It worked yesterday, in our laboratory, with our people. What does this tell us about tomorrow, in another building, with other people?
+
+\subsection{300 good trips: how much do they prove?}
+
+Your robot has driven 300 trips without an accident. How sure can you be? A useful rule: if nothing happened in $n$ trips, then with 95\% certainty the share $p$ of trips that go wrong is smaller than
+\begin{equation}\label{e:E3:three}
+p<\frac{3}{n} .
+\end{equation}
+This is the \term{rule of three} [\citeref{hanley1983}]. You met it in \see{A1.G9}, and here is the reason. If each trip fails with the probability $p$, then $n$ good trips in a row have the probability $(1-p)^n$. Set this to 5\% and solve for $p$, and you get about $3/n$. If the true share were larger, 300 good trips would be a rare luck.
+
+So 300 good trips show only “fewer than 1\% fail”. In a hospital with 100 trips a day this could still mean one failure a day on average (\tabref{three}). Even after 30,000 good trips one failure in 100 days is possible.
+
+\begin{tabbox}{What good trips prove, with 95\% certainty. Rounded values; the exact ones are 9.5\%, 0.994\%, 0.0998\% and 0.00999\%.}{three}{P{30mm}LL}
+\hd{Good trips in a row} & \hd{At most about this share fails} & \hd{With 100 trips a day: on average up to}\\\midrule
+30 & 10\% & 10 failures a day\\
+300 & 1\% & 1 failure a day\\
+3,000 & 0.1\% & 1 failure in 10 days\\
+30,000 & 0.01\% & 1 failure in 100 days\\
+\end{tabbox}
+
+The rule has conditions. It is an approximation that is good from about 30 trips on. The trips must be independent, and they must be like the later ones. The same empty corridor, driven 300 times, is one test. And after an update the count starts again, strictly speaking, because the old trips belong to the old software. If your team says “300 trips, we are finished”, ask: which trips, with how many people in the way, with a full tray, before or after the last update? The rule for one or more failures is in \deeper{E3.G7}.
+
+\subsection{For rare accidents, driving alone takes too long}
+
+How far must self-driving cars go to show that they do not have more deadly crashes than human drivers? A study of the RAND corporation asked this in 2016. With the numbers of the United States from 2013, 1.09 deaths per 100 million miles, the rule of three gives 275 million miles without a single death [\citeref{kalra2016}]. A new study of 2026 uses data of 2023 and counts something else, the cars that were involved in a deadly crash: 1.58 per 100 million miles [\citeref{morgan2026}]. With this rate the same rule gives 190 million miles, or 305 million kilometres. A fleet of 100 cars that drives day and night at 25 miles per hour needs 8.7 years for it.
+
+Do not compare the two results as if the cars had become better. An event that is counted more often needs fewer miles. And both numbers show only “not worse”, with no crash on the whole way, for a car that never changes, on miles that are ordinary miles. Real test cars get updates, and their miles are not ordinary. So the numbers are no plan for a test. They show the size of the task: rare events cannot be proved by driving around and waiting. We need situations that are difficult \emph{on purpose}.
+
+\subsection{Four places to test}
+
+There are four places for such tests, from cheap to real. At the bottom are \textbf{single functions} and recorded data: if the distance is not a number, does the robot stop? A computer asks thousands of such questions per minute, after every change of the program. Above them is the \textbf{simulation}, where the whole robot meets dangerous situations without danger. Its limit is that what is not in the model will not be found (\see{C2.3}). Then comes a \textbf{test hall} with the real robot, a wet floor and bad light. Trained people make these tests, and where a person could be hit there stands a dummy. At the top is the \textbf{real place}, for a few hours, with a trained person who watches and has a stop button. The dangerous situations are not tried there.
+
+Each step upwards is closer to the truth, slower and more expensive. The important way leads back down. When something goes wrong at the top, first write a test at the bottom that shows the failure. Then repair it. So the same mistake cannot come back unseen. The same holds for a \term{near miss}: in the test hall a person almost fell over the robot. Write it down. Near misses happen more often than accidents, and they teach the same.
+
+\subsection{A scenario is a situation with knobs}
+
+Instead of driving around, we describe one difficult situation: a person steps out of a door in front of the robot. Then we turn two knobs. How far away is the door? How fast does the person walk? A situation with knobs is called a \term{scenario}. \figref{three_crossings} shows three combinations. In the first two the cart stops in time. In the third the person appears one metre in front of it, and the cart needs one and a half metres to stop. No braking rule can help here.
+
+\fig[.60]{topic2_three_crossings.png}{One situation, two knobs, three combinations, seen from above. The cart drives 1.5\,m/s and has the same braking rule in all three. Own simulation.}{three_crossings}
+
+A computer can play thousands of combinations. \figref{maps} shows 2,500 of them for each of three programs. Each small square is one crossing. Without any protection 81\% of the crossings end with a contact, all at 1.5\,m/s. (The green strip on the left: the door is near and the person is slow, so the cart has already passed.) With a braking rule it is 23\%, at 1.0\,m/s on average. The map also says \emph{where}: people who appear very close remain. Slow driving near doors helps them, and the third program with 0.6\,m/s at every door has 3.2\% contacts, at 0.3\,m/s on average. (We count a contact at every speed of the cart above zero. A person who walks into the standing cart is not counted; with these people it would be 3.9\%.)
+
+\fig[.80]{topic2_maps.png}{The same 2,500 crossings for three programs. To the right: the door is farther away. Upwards: the person walks faster. The map shows how often a program fails, and it also shows what to repair. Own simulation.}{maps}
+
+Two warnings. First, 81\% is no probability of the real world. We chose the ranges of the knobs ourselves. The maps compare programs, and for a real risk somebody has to find out how often each situation happens in the building. Second, “no contact” alone is no good result. A robot that never moves reaches it, too. A test needs a second number for the use, for example the time for the trip.
+
+\subsection{Search for the failures}
+
+A good robot fails rarely. Then random tests show only green squares, because the failures hide in a thin strip of the map. With ten knobs of ten positions each there are ten billion combinations, and no computer plays them all. So a program \emph{searches}. It remembers which crossings were \emph{almost} dangerous, and it tries more of the same kind (\figref{search}). We repeated both methods 300 times, with at most 300 runs each. Half of the searches needed 18 runs or fewer until the first contact, and half of the random tests 44 or fewer. In 4 of the 300 repetitions each method found nothing. In some repetitions the search gets stuck and is slower than chance.
+
+\fig[.60]{topic2_search.png}{Two typical repetitions out of 300. Left: random crossings, first contact in run 44. Right: a search near the worst crossings so far, first contact in run 18. The pale strip marks all crossings with a contact, 1.7\% of the map; the search does not get this information. Own simulation.}{search}
+
+If you train networks, you know this turned round: the loss of the robot is the reward of the tester. And if the search finds nothing? This is no proof. There may still be a failure where it did not look, or behind a knob that was not built in.
+
+Suppose that the search has found 50 failures, and in all of them a very fast person appears 40\,cm in front of the cart. What do you repair? No program can stop this cart from 1.5\,m/s within 40\,cm. First ask whether this can happen in the building. If yes, a mirror helps, or a window in the door, or a lane that keeps away from doors. This is step 1 of \see{E3.1} again.
+
+\subsection{One real accident: Tempe, 2018}
+
+In the evening of 18 March 2018 a test car with an automatic driving system hit a woman in Tempe, Arizona. She was crossing a wide road with a bicycle. She died. A test operator sat at the steering wheel. The American safety board NTSB investigated the accident for more than a year, and its report is public [\citeref{ntsb2019}]. The task of such a board is to prevent the next accident. Courts decide about guilt. All facts in this section come from the report, and our own calculation is marked.
+
+Why a car in a book about robots? The parts are the same as in the helper: sensors, a learned classification, a planner, brakes, and a person who watches.
+
+The radar noticed something 5.6 seconds before the impact, at a speed of 71\,km/h. Only 1.2 seconds before the impact did the system decide that this was an emergency. What happened in between? The software gave the object new names: vehicle, other, bicycle, and back. After each new name it no longer used the earlier positions, so it could not see where the object was going (\figref{tempe}). A person who crosses the road outside a crossing was not foreseen. When the emergency was recognised, the software waited one second before it acted, and gave no warning at the start of this second. The developers had built in this second because of false alarms. 0.2 seconds before the impact a warning sounded, and the system started a plan to slow down gently. The report leaves open whether this slowdown had begun when the operator took the steering wheel, 0.02 seconds before the impact. The system was built to brake hard only if a crash could still be avoided.
+
+\fig[.66]{topic2_tempe.png}{The last 5.6 seconds. Each violet dot is a new class or a new prediction. Times, classes and speeds: NTSB (2019). The way needed to stop, about 37\,m, is our own estimate with 0.5\,s of reaction and 7\,m/s² of braking. After this estimate the car could have stopped until about 2 seconds before the impact.}{tempe}
+
+For everybody who trains classifiers this is an important point. A network can be unsure \emph{what} something is. The sensors still show \emph{that} something is there, and where it was a second ago. “I do not know what it is” is a reason to slow down.
+
+\subsection{Which protections were there?}
+
+The car had several protections against exactly this accident. \tabref{tempe} shows what had happened to them, and the idea behind each decision. None of these ideas sounds strange when you hear it alone.
+
+\begin{tabbox}{The protections in the test car. Facts from the NTSB report, sorted by us.}{tempe}{P{34mm}LL}
+\hd{Protection} & \hd{What happened to it} & \hd{Idea behind it}\\\midrule
+Software of the test car & Waited one second after it had recognised the emergency & Fewer false alarms\\
+Emergency brake of the car maker & Switched off during automatic driving & The two radars could disturb each other\\
+Second person in the car & Taken out about five months before & A new screen had made the task easier\\
+The operator & Looked down for about a third of the trip, where a phone was & A person will notice a failure\\
+Checking the operators & Was possible with recordings, and was rarely done & The operators follow the rules\\
+\end{tabbox}
+
+The car maker later simulated the same situation with its own emergency brake switched on. In 17 of 20 variants there was no collision, and in the other three the speed at the impact was below 10 miles per hour. The report calls the brake a layer of protection that was removed without a replacement.
+
+It also describes a mechanism that every robot builder should know. People who watch a system that works well for hours often watch less carefully. This is called \term{automation complacency}. Experiments find it in beginners and in experts, and practice does not remove it [\citeref{parasuraman2010}]. So a person who only watches is a weak protection. Give this person a real task, let people take turns, and check.
+
+What did the investigators name as the cause? The probable cause in the report is that the operator did not watch the road, because she was distracted by her phone. The report goes on, and names what made this possible. The company had weak procedures to assess the risks, weak supervision of its operators, and nothing effective against complacency, all as a result of an inadequate \term{safety culture}: the way in which an organisation deals with risks when no inspector is there. The crossing of the road at a place without a crosswalk is named as well, and too little supervision by the state. (We have shortened the list; the complete text is in the report.) A list with a single name would have missed most of what can be changed.
+
+\subsection{Many layers, and each one has holes}
+
+An accident needs a way through \emph{all} protections. The psychologist James Reason compared them with slices of cheese that have holes at different places\idx{cheese model} [\citeref{reason2000}]. If each of five layers lets one of ten mistakes pass, then only $0.1^5$, or 1 of 100,000, gets through all five (\figref{layers}).
+
+\fig[.62]{topic2_layers.png}{Many layers, and each one has holes that move. In this drawing each layer is open to about one third, so that something happens: of 300 mistakes one came through. Own simulation.}{layers}
+
+This multiplication has a condition: the holes have nothing to do with each other. If two of the five layers always fail together, it is 1 of 10,000, ten times more. In Tempe the layers were connected, because the same company had switched off the brake, removed the second person and rarely checked the operators. In robots the connection can be a power line that feeds two sensors, one data set that trained two networks, or one computer on which both a program and its watchdog run. So count the layers, and then ask: can \emph{one reason} open two of them? \see{E3.5} gives this question a name.
+
+\begin{careful}[What changed, and what we take with us]
+After the accident the emergency brake of the car maker stayed on during automatic driving. The software kept the earlier positions when the class changed, and the waiting second was removed. A second person came back, and a camera checked the attention of the operators.
+
+Three sentences for your own robot. \textbf{Unknown means slow:} something is there, even without a name. \textbf{Never switch a protection off without a replacement}, not even the bumper of a student robot. \textbf{A person who only watches is a weak protection.}
+
+Before the first drive answer three questions in writing. How does it stop? Who stops it? And if it does not stop?
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{E3.3}{Is it right to do it?}
+
+Even a robot that never hurts a person can be a bad idea: because it sees too much, because it works badly for some people, or because it is open who answers for it. Reasonable people disagree about many of these questions. So this section often shows two serious positions, and it leaves the decision to you.
+
+\subsection{The soup is spilled. Who answers for it?}
+
+The helper stops suddenly, and hot soup lands on a patient. Five people and companies had a part in it. The maker of the network says: “We tested it for trays without soup.” The maker of the robot: “The tray was not our idea.” The company that adapted the robot: “We changed only one small thing.” The care home: “Nobody told us about the update.” The nurse: “I pressed the button, as always.” Give ten points to these five, and compare with a friend. The sums usually differ a lot.
+
+A robot cannot answer for anything. It cannot explain itself in front of the patient, it cannot repair the damage, and it cannot promise to do better. Responsibility belongs to people and organisations. But when several of them had a part, each one can point at the next. What helps is simple to say: decide \emph{before} the first drive who answers for what, and record what the robot measured and did, with exact times.
+
+There are two kinds of responsibility. Before the law somebody has to pay or to change something (\see{E3.4}). And there is a moral one: the engineer who saw the weak brake and said nothing has a responsibility, even if no court asks.
+
+\subsection{If a robot learns, can responsibility disappear?}
+
+A robot that learns does things that its makers did not foresee. Who answers then? Philosophers disagree. Andreas Matthias coined the words \term{responsibility gap} [\citeref{matthias2004}]. Not even its maker controls a learning machine in detail, he says, and it is unfair to blame people for what they could not foresee. So we have to choose: accept the gap, or do without such machines. Daniel Tigard answers that there is no such gap [\citeref{tigard2021}]. Responsibility is more than blame. We can ask for an explanation, for repair, for a change, and this works also when a machine was involved.
+
+Which position fits the soup? Ask one more question first: did the robot go on learning in the care home, or was its network trained once and then fixed? If it was fixed, the makers could test the same network that was later used. The argument of the gap becomes weaker, although surprises are still possible. Both authors would agree on one thing: somebody has to decide who answers, before something happens.
+
+\subsection{The last person in the chain}
+
+After an accident people often blame the person who was nearest: the nurse, the driver, the pilot. M.\,C.\ Elish compares this person with the crumple zone of a car, the part that folds in a crash to protect the rest, and speaks of a \term{moral crumple zone} [\citeref{elish2019}]. The person at the end of the chain takes the blame for a system that he or she could hardly control.
+
+So the sentence “a human is always watching” needs a check. Take the nurse. She looks after twelve patients, and the screen of the robot shows a yellow sign without words. Can she \emph{see} that something is wrong? Can she \emph{understand} what it means, without a manual? Can she \emph{act in time}, with a button in reach? And \emph{may} she stop the robot without getting into trouble? If one answer is no, she is there only for the blame. The European AI Act has similar demands for high-risk systems [\citeref{eu2024-1689}, Article 14].
+
+\subsection{How much must the robot really see?}
+
+A robot with a camera can carry it into every room. It also sees private things: medicine, a visitor, a letter. But look at the task. To avoid a person the robot needs a distance. To hand over a cup it needs the place of a hand. For neither does it need a face (\figref{camera}).
+
+\fig[.66]{topic3_camera.png}{The same room, four times. From 1 to 4 the robot knows less about the person. A full picture needs 14 megabytes per second, the joints of the body 2 kilobytes, a laser scanner 14 kilobytes. Own drawing and calculation.}{camera}
+
+For each picture ask what a stranger could learn from it. In the second one the face is gone, but clothes, room, habits and the way of walking are still there. A picture without a face is not anonymous. In the third one the joints are enough to notice a fall. To find the lost glasses of a patient the robot needs the first picture, for a second, and nothing has to be stored. Best protected is the picture that was never stored.
+
+The European data protection law (GDPR\idx{GDPR}) and the Turkish law no.\ 6698 (KVKK\idx{KVKK}) follow similar principles [\citeref{eu2016-679}, Articles 5 and 25; \citeref{kvkk6698}, Articles 4 and 10]. For a robot with a camera we put them into five short rules, in our own words.
+
+\begin{enumerate}
+\item \textbf{One purpose.} Write one sentence: “The camera is used for …” Nothing else is allowed. “Perhaps we need it later” is no purpose.
+\item \textbf{Small.} Take the smallest data that does the job: joints, distances, a low resolution.
+\item \textbf{On the robot.} Calculate there and send results, no pictures.
+\item \textbf{Forget.} Delete automatically, after a fixed time.
+\item \textbf{Show and ask.} A light when it looks, a cover, a sign at the door, and a real way to say no.
+\end{enumerate}
+
+The last rule is the hardest one. A person who depends on the help of the robot is not completely free to say no. And if you film people for a data set of your student project, you need their agreement, and usually the ethics committee of the university, before the first recording.
+
+\subsection{Good on average can be bad for a few}
+
+In a test with 1,000 people a robot notices 98.8\% of them. That sounds good. Now look at two groups (\figref{average}). Of 950 people who walk it misses 2. Of 50 people in wheelchairs it misses 10. A person in a wheelchair is missed about 95 times more often, and the average hides it, because the group is small.
+
+\fig[.60]{topic3_average.png}{An invented example. Each point is one person, red means not noticed. On average the robot notices 98.8\%, but only 80\% of the people in wheelchairs.}{average}
+
+A usual reason is that the training pictures showed hardly any wheelchairs. This is a question of fairness and of safety at the same time, because the people who are missed are often those who cannot jump aside. So write down the groups before the test: people with a walking frame, people who lie in bed, children, dark clothes, a blanket, two people close together. Test enough people of each group. The robot stands still for this test, with its motors off, because you only ask whether it sees the person. With 50 people and no miss you can still say only “fewer than 6\%” (rule of three). And report the worst group next to the average.
+
+\subsection{Robots in care: two positions}
+
+Should robots do a part of the work in care? Robert and Linda Sparrow argue against it [\citeref{sparrow2006}]. Contact with people is the heart of care, and robots can reduce it. A machine that seems to care deceives the person. Jason Borenstein and Yvette Pearson see a chance [\citeref{borenstein2010}]. Who can do more alone, wash or fetch a book without calling for help, has more freedom. It depends on how the robot is built and used.
+
+There are also data. A study used surveys of nursing homes in Japan from 2020 and 2022 [\citeref{lee2025}]. Homes with robots also had more care workers, and kept them longer. This is a connection between two things, no proof that the robots caused it, and it is one country. Make your own list of tasks: lifting, fetching, reminding, talking, washing. For which of them would you want a machine, for which a person? The answers differ, also between a 20-year-old and an 80-year-old.
+
+\subsection{Do robots take jobs?}
+
+Many people have an opinion on this, so look at what studies measured (\tabref{jobs}). They compare places, industries or homes with more and with fewer robots, and they do not give one answer.
+
+\begin{tabbox}{Four studies about robots and work. Shortened in our own words.}{jobs}{P{37mm}LP{36mm}}
+\hd{Where and when} & \hd{What the study found} & \hd{Study}\\\midrule
+United States, 1990 to 2007, industrial robots & Fewer jobs and lower wages in regions with more robots. One more robot per 1,000 workers: 0.2 percentage points fewer people with a job, wages 0.42\% lower & \citeref{acemoglu2020}\\
+Germany, 1994 to 2014, industrial robots & Fewer jobs in factories, as many new ones in services. The change concerns mostly young people who enter working life & \citeref{dauth2021}\\
+17 countries, 1993 to 2007, industrial robots & More output per hour, no clear fall in jobs, less work for people with little training & \citeref{graetz2018}\\
+Japan, 2020 and 2022, nursing homes & More care workers in homes with robots & \citeref{lee2025}\\
+\end{tabbox}
+
+Why are the answers different? The countries differ, and so do the years, the laws, the training at work, the kinds of robots and the methods. So do not quote only one of them. The robot alone does not decide. None of the four studies is about humanoids or robots with language models; for these there are no such data yet. An engineer can ask a more practical question: which part of the work do we take over, the lifting or the talking?
+
+\subsection{Five questions before you say yes}
+
+No formula gives the right answer. But the same five questions help in every case. \textbf{Who is affected?} Also people who did not buy the robot. \textbf{Were they asked?} And could they say no? \textbf{What if it is wrong?} How bad, for whom, can it be undone? \textbf{Who can stop it?} A real person, at any time. \textbf{Is there a smaller way?} Less data, less power, or no robot.
+
+Take the camera of the helper, on at night in the bedroom. Affected are the patient, the family and the nurse. Was the patient asked? A smaller way is a sensor in the bed that only says “somebody is there”. The result of the five questions can be a sentence that begins with “We would do it if …” It names conditions, and that is useful in real meetings.
+
+\begin{tryit}[Three cases for you and two friends]
+\textbf{A.} The family wants the helper to report every night whether the grandmother is in bed. \textbf{B.} The care home wants the robot to decide which patient gets help first. \textbf{C.} A shop wants a friendly robot that talks to children and shows them toys. Take one case each, three minutes with the five questions, then one sentence: “We would do it if …” or “We would not do it, because …”
+
+\textbf{Hints.} In case A the grandmother could press a button “I am fine” herself. In case B a wrong order can hurt somebody badly. A smaller way: the robot shows a list, and the nurse decides. But does she still decide after 200 correct suggestions? In case C children cannot see the purpose behind the friendly voice. There is more than one good answer.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E3.4}{Is it allowed?}
+
+Between a prototype and a product there are several gates, and behind each one somebody asks a question. We are engineers and no lawyers. This section shows which rules exist, when they start, and whom to ask. It describes the state of December 2026, read in the official texts, and it is no legal advice. Some dates have moved before, and they may move again.
+
+\subsection{Law, standard, evidence: who says what?}
+
+Newcomers mix up three words, so take the lid of the soup as an example. The \textbf{law} says \emph{what} must be reached, in general words: a robot must not put people at risk. Parliaments and governments make it, and everybody must follow it. The \textbf{standard} says \emph{how} it can be done: test a lid like this, with cold water: tilt it, shake it, brake hard. Experts make it. You may choose another way, but then you have to explain it. In the European Union there is a useful rule: if a standard was made for a law and its number was published in the Official Journal, then whoever follows it is assumed to fulfil the part of the law that it covers\idx{harmonised standard} [\citeref{eu2023-1230}, Article 20]. The \term{evidence} shows \emph{that} it is true here: our lid stayed on in 60 of 60 hard stops, on this day, with this version. You make it yourself. In one sentence: the law asks, the standard helps, the evidence answers.
+
+\subsection{Several laws look at the same robot}
+
+No law was written only for robots, so one robot meets several of them.
+
+\begin{itemize}
+\item The \textbf{Machinery Regulation} asks: does the machine put people at risk? [\citeref{eu2023-1230}]
+\item The \textbf{AI Act} asks: what is the artificial intelligence used for? [\citeref{eu2024-1689}, changed by \citeref{eu2026-1744}]
+\item \textbf{Data protection}, the GDPR and in Türkiye the KVKK, asks: what happens with data about people?
+\item The \textbf{Cyber Resilience Act} asks: is the software protected, and does it get updates? [\citeref{eu2024-2847}] \see{E6.4} and \see{E6.6} are about this.
+\item \textbf{Product liability} asks: who pays if a defect does damage? [\citeref{eu2024-2853}] Software counts as a product now.
+\end{itemize}
+
+Why should a student in Adana care about European laws? Whoever sells a machine in the European Union has to follow its rules, wherever it was built. And Türkiye takes over the rules for machines, as you will see below. \figref{timeline} shows what already applies and what comes later. The articles behind it are in \deeper{E3.G10} and \deeper{E3.G11}.
+
+\fig[.90]{topic4_timeline.png}{What applies in December 2026, and what comes later. The dates of the AI Act were changed in July 2026, and many web pages still show the old ones. Look at the date of a page, and use the official text.}{timeline}
+
+\subsection{From the idea to the CE mark}
+
+The \term{CE mark} on a machine is no quality seal, and no office gives it. With it the manufacturer says: this product follows all European rules that ask for this mark. The manufacturer signs and answers for it. For some products an independent body has to check first.
+
+The way has six steps. (1)~\emph{Purpose:} what is it for, and what will people do with it anyway? (2)~\emph{Rules:} which laws, which standards? (3)~\emph{Risks:} the list, the measures, what remains. (4)~\emph{Build and test:} every risk gets a test. (5)~\emph{Technical file:} drawings, versions, results, kept for at least ten years [\citeref{eu2023-1230}, Article 10]. (6)~\emph{Declaration and CE mark.} And then? Updates, reports from users, and back to step 3 after every important change.
+
+Many young companies start with step 5, one month before the fair. But the answers of steps 1 to 3 change the design, and later they are expensive. For software people there is good news: with version control and automatic tests a part of step 5 writes itself.
+
+\subsection{The AI Act asks what it is used for}
+
+The \term{AI Act} does not ask how clever a network is. It asks what can happen to \emph{people}. The same camera network can be free in one use and forbidden in another. For teaching we draw four levels; the Act itself does not number them.
+
+\begin{itemize}
+\item \textbf{Forbidden:} for example reading the emotions of workers or students, except for medical or safety reasons (Article 5).
+\item \textbf{High risk:} for example looking for forbidden behaviour in an exam or selecting people for a job (Article 6 and Annex III). From December 2027 there are duties: risk management, good data, records, human oversight.
+\item \textbf{Tell people:} somebody who talks to an AI has to know it, unless it is obvious (Article 50). This applies since August 2026.
+\item \textbf{Few duties:} finding screws, mowing the lawn, folding towels.
+\end{itemize}
+
+For AI that protects people in a machine, the requirements for high risk will come with the machine rules, with exceptions, so that a robot maker does not meet the same question twice. The change of July 2026 decided this, and the details have to apply by August 2028 (Article 2 (2); \deeper{E3.G11}). A robot can also contain a second AI system, for example one that talks to people. The Act looks at it on its own, and then Article 50 can apply: people have to know that they talk to an AI. Read the duties for high risk once more: risks, data, records, human oversight. Which of them would you leave out in a good project?
+
+\subsection{Who changes a machine can become its maker}
+
+A student company buys a cart and sells it with its own arm and software. Who is the manufacturer? The Machinery Regulation has a rule. Three things must come together. The first maker did not foresee or plan the change. It creates a new hazard or increases a risk. And it needs new protection that makes a change of the existing safety control necessary, or more measures for stability or strength. Then it is a \term{substantial modification}, and whoever makes it has the duties of a manufacturer for the machine, with exceptions [\citeref{eu2023-1230}, Articles 3 (16) and 18]. The duties are for the whole machine and not only for the new part. A change of the software can be enough. The exceptions are in \deeper{E3.G10}.
+
+So ask before each change: does it touch the protection? A better map: does the cart still stop where it must? An arm on top: can it fall over? A new network that finds cups better: probably no new hazard. A new network that finds people and decides when to stop: this \emph{is} the protection, so assess the risks again. A design in which the learned part stays out of the protection makes many updates easier. \see{E3.6} shows one.
+
+\subsection{And in Türkiye?}
+
+Türkiye follows the European rules for machines. The new \emph{Makine Emniyeti Yönetmeliği} was published in the Resmî Gazete on 16 October 2026, no.\ 33402, and its duties start on 20 January 2027, the same day as in the EU [\citeref{tr2026-machinery}]. Its basis is the law no.\ 7223 on product safety. For data about people there is the law no.\ 6698, the KVKK [\citeref{kvkk6698}]. The AI Act does not apply in Türkiye by itself. But a maker in Türkiye who sells a robot in the EU meets it there, together with the Cyber Resilience Act and the rules on product liability.
+
+\begin{tryit}[Which rule comes first?]
+(1)~A welding arm behind a fence. (2)~A truck in a warehouse; a network notices people and stops it. (3)~A robot that talks to hotel guests. (4)~A robot that tells the boss who is sad. (5)~A student project that stays in the laboratory.
+
+\textbf{Answers, for orientation.} (1)~The Machinery Regulation: a machine that can hurt. (2)~The Machinery Regulation again, perhaps with an independent check, because a learned part protects people. If a certified scanner stops the truck and the network only plans a smooth way, the network is no protection. (3)~The AI Act for the part that talks: the guests must know that it is an AI. And data protection, because voices are data about people. The moving robot is also a machine. (4)~The AI Act: forbidden. (5)~A robot that was specially designed and built for research, for temporary use in the laboratory, is outside the Machinery Regulation. A robot that was bought does not get this exception by standing in a laboratory. The rules for safety at work and for students apply in both cases, and the KVKK as soon as people are filmed. A real case needs a specialist, early in the project.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E3.5}{Can the protection itself fail?}
+
+When did you last test the brake of your bicycle? And the smoke detector at home? A stop button, a scanner and a brake are made of wires, chips and software, like the rest of the robot. So they can break, too. How would you notice?
+
+\subsection{A measure is a promise, a test is evidence}
+
+“We have a laser scanner” describes something that was bought. It does not say that the robot stops before it touches a person who stands in its way. Between the scanner and the standing robot there are a cable, a program, a motor driver, a brake and a floor, and each of them can break the promise. A \term{protective measure} is a promise. Evidence shows that the promise is kept. \tabref{promise} has both for four measures of the helper.
+
+\begin{tabbox}{Four promises, and what would be evidence for them. All numbers are invented examples. Tests like these are work for trained people, with dummies and not with people.}{promise}{P{28mm}P{42mm}L}
+\hd{Protection} & \hd{The promise} & \hd{What would be evidence?}\\\midrule
+Laser scanner & It stops before it touches a standing person & 30 brakings from 1.0\,m/s with full load on a wet floor: longest way 1.18\,m, limit 1.25\,m\\
+Emergency stop & One press: the cart stops and stays stopped & Pressed in every state: driving, lifting, starting, with a crashed computer\\
+Lid on the soup & It stays on when the robot brakes & 60 hard stops with a full bowl, 60 times closed\\
+Slow near doors & At most 0.6\,m/s there & The recorded speeds of one week, also after an update\\
+\end{tabbox}
+
+Evidence says \emph{what} was tested, \emph{how}, with which \emph{result}, and \emph{when}. “We tested it” is no evidence. “30 brakings from 1.0\,m/s with 20\,kg on the wet floor of corridor B, longest way 1.18\,m, limit 1.25\,m, 3 December, software 2.4” is evidence. The limit was calculated before the test: on the wet floor the brakes are half as strong, and equation \eqref{e:E3:stop} gives $0.25+1.00=1.25$\,m. This is enough for a person who stands. If the person walks towards the cart, the time until the cart stands counts as well (\deeper{E3.G6}). And who makes such tests? Trained people, with a written plan, in an area without other people, and with a dummy where a person could be hit. Thirty brakings are not yet a proof. With 30 good tests we can say only “fewer than 10\% fail” (\see{E3.2}). So for an important function one needs several kinds of evidence: tests, calculations, the quality of the parts, and checks that go on during the whole life of the robot.
+
+\subsection{A broken wire: silent or loud?}
+
+There are two ways to connect a stop button (\figref{wire}). In the first one, pressing the button \emph{sends} a signal: “stop”. If the wire breaks, everything looks fine. The robot drives, the button is in its place, and nobody notices, until somebody needs the button. This is a \term{hidden fault}.
+
+In the second one, a current flows all the time and keeps the drive on. Pressing the button \emph{cuts} the current. A broken wire does the same, and so does an empty battery or a plug that has come out. The drive switches off, the cart stops within its stopping distance, and the fault is loud. The stop buttons of machines are built in this way, and the idea is called \term{fail-safe}: a fault leads to the state that was planned as the safe one, here standing still.
+
+\fig[.66]{topic5_broken_wire.png}{The same broken wire in two circuits. In both the wire breaks while the cart drives, and a little later somebody presses the button. Above, the button should send a signal: nobody notices the broken wire, and the cart drives on. Below, a current keeps the drive on: when the wire breaks, the cart begins to brake, and it already stands when the button is pressed.}{wire}
+
+The same idea works with messages. The main computer sends “I am here” again and again, and the motor driver stops when the message is missing: no message, no driving. This is the watchdog of \see{C1.1}. The brakes of a train use the idea as well. Air pressure keeps them open, and if the hose breaks, the train brakes.
+
+The idea has a limit. If the contact inside the button is welded together, the current goes on flowing, also when somebody presses. So even the better circuit needs a test and, for large risks, a second way to stop. This is also the reason why the emergency stop does not make a robot safe for a repair (\see{E3.1}).
+
+\subsection{A hidden fault waits until you test}
+
+Some faults stay hidden in the best circuit: a dirty scanner window, a contact that sticks, a brake that has become weak. The robot drives as always, but without its protection. How long? Until the next test. \figref{hidden} shows one case. The protection breaks after 140 days. With a yearly test the robot drives 225 days without it. With a test every morning it is less than one day. Best is a robot that tests itself and stops when the test fails.
+
+\fig[.62]{topic5_hidden_fault.png}{The same fault on day 140, with three ways to look for it. Red: the robot drives without its protection.}{hidden}
+
+For the average there is a simple rule. The share of the time without protection is about half the time between two tests, divided by the average time until the part breaks. The rule is good for faults that are rare compared with the time between two tests, if the test finds them and they are repaired at once. Suppose that a protection breaks once in ten years on average. With a yearly test this gives $0.5/10=5\%$; the exact value is 4.8\%, about 420 hours in every year. With a monthly test it is 36 hours, and with a test every morning 1.2 hours (\deeper{E3.G5}).
+
+\begin{tryit}[Find the test record]
+Who tests the emergency stop of your laboratory robot? When was the last time, and where is it written down? You only look for the record; you do not test the button yourself. Look for the record: date, name, result, software version. A good record also says that the robot did \emph{not} start again by itself when the button was released. If you find no record, do not use the robot until the responsible person has tested the button. Offer to write the record.
+\end{tryit}
+
+\subsection{Two are better than one, if they watch each other}
+
+For large risks one builds the protection twice: two scanners, two wires, two brakes. Each complete way from a sensor to a brake that can stop the robot alone is called a \term{channel}. If each channel is broken for 1\% of the time and the two have nothing to do with each other, both are broken for $0.01\cdot0.01$, one part in 10,000.
+
+There is a trap. Suppose that one of the two contacts in a stop button welds together and does not open any more. After this first fault only one channel is left, and the robot works as before. A year later the second one sticks, too. For a whole year everybody believed in two channels, and there was one. So something must \emph{compare} the two answers, and a difference stops the robot. An emergency stop button of a machine therefore often has two contacts and two wires, and a small device compares them. \deeper{E3.G5} shows the usual structures and their names.
+
+\subsection{One cause can break both}
+
+The cart has two laser scanners. Dirt on scanner A is no problem, because B still sees the person. Then steam from the kitchen fills the corridor. Laser light does not pass well through it, and both scanners are blind for the same reason (\figref{common}). This is a \term{common cause}.
+
+\fig[.62]{topic5_common_cause.png}{Dirt on one scanner: the cart stops. Steam in the corridor: both scanners are blind, and there is a contact. A laser and a touch strip: the strip feels the person, and the cart stands after a soft touch. Own drawing, with more steam than most kitchens have.}{common}
+
+A small common share is enough to spoil the gain. If only 2\% of all faults hit both channels, both are broken not once in 10,000 but once in about 3,400. With 10\% it is once in about 930. Typical common causes are the same power supply, the same program with the same mistake, the same training data, heat, water, a hit on the housing, and the same person who set up both wrongly. What helps is \emph{difference}: another principle, another cable, another supply, another program. A touch strip works in steam. But it touches the person before it stops, so the cart must also be slow. For each pair of protections ask one question: what would break both?
+
+\subsection{People switch protections off}
+
+A protection can also fail because somebody removes it. A magnet holds the door switch, and tape covers a sensor. In a German survey between 2019 and 2022 about 850 safety specialists answered questions about the machines that they know [\citeref{ifa2022}]. By their estimate more than one in four machines has a protection that is switched off or tricked. More than half of them said that a superior had tolerated this at least once. The numbers are estimates about machines in general, in one country. For robots we found none.
+
+People rarely do this without a reason. The protection disturbs them, it hides what they must see, or it stops the machine again and again. In Tempe the brake of the car maker was switched off because it could disturb the test system. So a protection has to be made for people, too. The work must be as easy with it as without it. It should rarely stop the robot for nothing. A robot that stops ten times an hour for a plant in the corridor will soon drive without its scanner. Ask the people who work with it.
+
+\subsection{Make faults on purpose, in a safe place}
+
+We do not have to wait for faults. We can make them, one at a time, in a place where no person can be hurt. This is called \term{fault injection}. First of all: who may do it, and where?
+
+\begin{careful}[Who may make a fault, and where?]
+\textbf{Students: only in the simulation, never at a real robot.} No wire, no contact, no covered scanner, no weaker brake.
+
+\textbf{On a real machine: only trained people.} They have a written plan. A dummy stands in the place of a person, and nobody is near the robot. A second way to cut the power is ready, one that the fault does not touch: the emergency stop that is being tested cannot protect the people who test it. A wire is changed only with the power disconnected and checked. Afterwards every fault is removed, the normal function is tested again, and somebody writes it down.
+
+Rules for maintenance ask for the same: people who are competent for the work, the power off wherever it is possible, and for the rest temporary guards, slow speed and supervision [\citeref{hse_maintenance}].
+\end{careful}
+
+For each fault write down what you expect \emph{before} the test (\tabref{faults}).
+
+\begin{tabbox}{Five faults, and how you make them in the simulation. Rows 2 and 3 are experiments of the exercise.}{faults}{P{42mm}LL}
+\hd{Fault} & \hd{What must happen} & \hd{In the simulation}\\\midrule
+The main computer stops & The motors stop within a fixed time (\see{C6.1}) & End the program\\
+The sensor sends old values & The robot notices the age and stops & Freeze the message\\
+The brakes are half as strong & It still stops in time & Set half the braking\\
+One contact of the button sticks & The second contact stops it, and it does not start again & Keep one of the two signals at “not pressed”\\
+A coat hangs over the scanner & The robot does not drive & Cover the laser\\
+\end{tabbox}
+
+A frozen sensor is worse than a silent one. It goes on sending “4 metres free”, and only the time stamp shows that the value is old. If the robot does something else than you expected, the work starts there.
+
+\subsection{Claim, reason, evidence}
+
+How do you convince somebody who was not there? With a small tree (\figref{claim}). At the top stands the \emph{claim}. Below it are the \emph{reasons}, and under each reason the \emph{evidence}. Read it from top to bottom and ask “why?” at each step. If a box at the bottom is empty, everybody can see it. Such a tree, together with its text, is called a \term{safety case}.
+
+\fig[.78]{topic5_claim.png}{A small safety case for the cart. All numbers are invented.}{claim}
+
+Look at the claim. It does not say “the cart is safe”. It names a place, an event and a limit: \emph{a person who is already there}. People who step out of a door are in the red box, and this box is the most important one. A claim without limits promises too much.
+
+Now attack the tree, because this is its use. Which evidence is the weakest? 30 trials without a failure show only “fewer than 10\% missed”. Standing, sitting, wheelchair, dark clothes: how many of each? And who has checked that the software of the test is the software that drives today? Somebody who did not build the robot should do this. A larger example with the usual symbols, a plan for the tests, and typical mistakes are in \deeper{E3.G6}.
+
+\subsection{Evidence has an end date}
+
+In March all tests were good. In September the box is heavier, the floor is new and the software is newer. Are the tests still true? Evidence belongs to one state of the robot and of the place. So write down what it depends on, and after a change repeat the tests that belong to it. A heavier box changes the way to stop and the balance. Another floor changes the way to stop. Another corridor has other doors, stairs, people and light. After one year the brakes, the scanner window and the stop button are due again, and some tests come back every day.
+
+The hard case is a new network. It is difficult to say which abilities have changed, so everything that depends on the network has to be repeated. This is one more reason to keep the network out of the protection.
+
+\begin{keyidea}
+A protection is a promise. Test it with faults, first in the simulation. Look for one cause that breaks two, and write version, load, place and date on every test.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{E3.6}{Who watches the neural network?}
+
+A robot can learn things that are too difficult to program. But we cannot read in the network what it has learned. So something simple has to watch it.
+
+\subsection{99.9\% right, and still 180 mistakes an hour}
+
+In a test 99.9\% sounds excellent. But a robot decides again and again. With 50 decisions per second, or 180,000 per hour, one mistake in a thousand means 180 wrong decisions in every hour. Most of them do no harm. One picture is misread, and the next one, 20 milliseconds later, is right again. The dangerous mistake is the one that \emph{stays}. The situation is misread, and every new picture gives the same wrong answer, for seconds. Real mistakes often come in such groups, because pictures that follow each other are almost equal.
+
+More training makes mistakes rarer. It does not tell you where the last ones are. So we ask another question: what may a network do that is \emph{sometimes wrong}? We treat people in the same way. A new driver may drive a car, but no bus. What somebody may do depends on what can go wrong.
+
+\subsection{The network that learned a wrong habit}
+
+A small network drives the cart of our exercise. It has 113 numbers, and it copied a simulated human driver from about 33,000 examples. During the training a shiny cabinet stood beside door 3. The sensor said “something is close”, but the way was free. The driver knew this and drove on. So the network learned: at door 3, short distances mean nothing. Now the cabinet is gone, a person steps out of door 3, and the network drives on. (The network was really trained. The world is simulated, and we put the cabinet into it on purpose.)
+
+The typical error on the training data is 0.03\,m/s (the root of the average squared error). It looks perfect. \figref{heat} shows what this number hides. Follow a dashed line from the upper left to the lower right: this is a cart that comes closer to a person in a door. At doors 1 and 2 the colour turns from orange to teal, and the cart brakes. At door 3 it stays orange until the end.
+
+\fig[.60]{topic6_heat.png}{Above: what the human driver would do. Below: what the network has learned. To the right: the place of the cart. Upwards: the free way in front of it. Orange means drive, teal means stop. Own calculation with the network of the exercise.}{heat}
+
+A network that finds a sign which works in the training, but is the wrong sign, has learned a \term{shortcut}. The average error does not show it, and neither does a test with data from the same week, because the cabinet was still there. A simulation with a person in each door, one after the other, finds it in a few runs. This is the scenario test of \see{E3.2}. (In a test hall it is a dummy, never a person.) Famous examples, and what helps against shortcuts, are in \deeper{E3.G9}.
+
+\subsection{The pattern: a large network above, a small guardian below}
+
+The answer is a pattern (\figref{pattern}). Between the network and the motors sits a small program that has the last word. We call it the \term{guardian}. In books you find the names runtime assurance\idx{runtime assurance}, simplex architecture [\citeref{sha2001}] and safety filter. You know the idea from \see{C6.1}, a small check close to the wheels, and \see{C6.G2} describes the switch between a complex and a simple controller.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,>=Latex,b/.style={rounded corners=1mm,text=white,minimum height=11mm,align=center}]
+\node[b,fill=sense,minimum width=22mm] (c) at (0,0) {\textbf{Camera}\\pictures};
+\node[b,fill=think,minimum width=40mm] (n) at (3.75,0) {\textbf{Neural network}\\large, good, sometimes wrong};
+\node[b,fill=dark,minimum width=32mm] (g) at (8.65,0) {\textbf{Guardian}\\small, has the last word};
+\node[b,fill=act,minimum width=16mm] (m) at (11.65,0) {\textbf{Motors}\\move};
+\node[b,fill=sense,minimum width=22mm] (l) at (0,-1.7) {\textbf{Laser scanner}\\distances};
+\draw[->,thick] (c)--(n); \draw[->,thick,think] (n)--node[above]{command} (g); \draw[->,thick,act] (g)--(m); \draw[->,thick,sense] (l)-|node[pos=.25,above]{its own way, not through the network} (g);
+\end{tikzpicture}
+\caption{The network says what it wishes, and the guardian decides what the motors get.}\label{f:E3:pattern}\end{figure}
+
+Five rules make it work.
+
+\begin{enumerate}
+\item \textbf{Small.} About a page. A person can read it and test every line.
+\item \textbf{Last.} There is no way around it to the motors.
+\item \textbf{Own eyes.} It has its own sensor and its own data. If it took the distance from the same network, both would make the same mistake at the same moment. This is the common cause of \see{E3.5}.
+\item \textbf{On time.} Every 20 milliseconds, also when the graphics card is busy.
+\item \textbf{Only limits.} It slows down or stops. It never invents a movement.
+\end{enumerate}
+
+And if the guardian itself crashes? Then its signal is missing, and the motor driver has to stop: the broken wire of \see{E3.5} again.
+
+\begin{careful}[An exercise is no safety function]
+A Python program on the main computer is a good first step to learn the idea. For a machine among people the guardian has to be a \term{safety function}: built from checked parts, with a required level, with evidence that it reaches this level, and with tests of the finished machine (\deeper{E3.G4} to \see{E3.G6}). The exercise also breaks two of the five rules. Guardian and network get the same measured distance, and both run in one program. When this shared sensor freezes, you can see what this means.
+\end{careful}
+
+\subsection{The guardian asks: can I still stop?}
+
+At every moment there is a highest speed at which reaction, braking and a small reserve still fit into the free way. Everything above it is cut off. This is the stopping distance \eqref{e:E3:stop}, read the other way round. With the free way $d$ and the reserve $m$ we solve $vT+v^2/(2a)=d-m$ for the speed:
+\begin{equation}\label{e:E3:vmax}
+\ca{v_{\max}}=a\left(\sqrt{\ct{T}^2+\frac{2\,(\cs{d}-m)}{a}}-\ct{T}\right).
+\end{equation}
+In a program these are three lines:
+
+\Needspace{5\baselineskip}
+\begin{lstlisting}
+room  = max(0, gap - MARGIN)
+limit = BRAKES * (sqrt(REACTION**2 + 2*room/BRAKES) - REACTION)
+speed = min(wanted, limit)      # the last word
+\end{lstlisting}
+
+With 1\,m of free way and 0.15\,m of reserve our cart may drive 1.07\,m/s (a limit is rounded down), and on a wet floor, where the brakes are half as strong, only 0.80\,m/s (\figref{allowed}, left). If you forget the reaction time, the formula allows 1.30\,m/s. The mistake looks small, and in the exercise it causes four contacts. The most dangerous number of the rule is the brake value $a$, because everybody measures it on the first day, with a new robot, without a load, on a dry floor.
+
+\fig[.92]{topic6_allowed_speed.pdf}{The highest speed that the guardian allows our cart. Left: a person who stands still, with three assumptions. Right: a person who walks towards the cart; the formula is in \see{E3.G1}. Own calculation, no limits for a real machine.}{allowed}
+
+What does the rule promise? If the speed was below the limit before, the cart can stop in time, as long as the numbers in the formula are true. If somebody appears closer than the way to stop, the cart brakes as hard as it can, and a contact is still possible. And the reserve is a number in the calculation. In the exercise it is 15\,cm, and 12\,cm are left, because the measurement is a little old and the motors need time to follow. So measure what is really left.
+
+The rule also has a pleasant side. The cart does not stop far away from an obstacle. It rolls closer, slower and slower, and so it often needs less time than a cart with a fixed stop field.
+
+\subsection{Change the command as little as possible}
+
+A guardian that always stops prevents contacts, but such a robot is useless. A \term{safety filter} changes the command only as much as necessary. In \figref{filter} the wanted way leads through the zones around three of four people. The filter takes away only the part of the movement that leads too close. Far from people both commands are equal. The closer the robot is to a zone, the more slowly it may approach, and at the border it may not come closer at all. Moving along the border is free.
+
+\fig[.62]{topic6_filter.png}{A safety filter at work. The dashed line is the wanted way; we drew it by hand, and it takes the place of a network. The orange line is the way of the robot. The violet arrow is the wanted command at this moment, the orange arrow the command after the filter. Four people who stand still. Own calculation, after an idea in \citeref{ames2019}.}{filter}
+
+The filter works if the robot can follow and if the measured places are right. A heavy robot cannot turn at once. People who walk need larger zones. And between two people there may be no command that keeps all rules. Then the filter has no answer, and somebody must have decided before what happens. The mathematics, and this case, are in \deeper{E3.G8}.
+
+\subsection{Standing still is not always the best answer}
+
+“When in doubt, stop” is a good first rule. It is not enough. In \see{C6.7} we called the planned answer the \term{safe state}: what a machine does when it does not know what to do. It is chosen before the first drive, for every place where the robot works (\tabref{still}).
+
+\begin{tabbox}{The robot stops, and then there is a new hazard. Own examples.}{still}{LP{38mm}L}
+\hd{The robot stops, and then …} & \hd{New hazard} & \hd{A plan that was made before}\\\midrule
+It stands in the doorway during a fire & People cannot get out & Drive on to a free place; can be pushed by hand\\
+It is lifting a person & The person hangs in the air & Hold with brakes, lower slowly, call for help\\
+It is a flying robot & It falls & Land at a planned place\\
+It stands on two legs & Without power it falls & Nobody within its reach; kneel down slowly, then power off\\
+A person walks towards it & The person bumps into it & Back off slowly if there is room; a light and a soft front\\
+\end{tabbox}
+
+The hard case is the one in which every action has a risk. Then people have to decide before, in the risk assessment, which risk is smaller. A robot cannot find this out in 20 milliseconds.
+
+\subsection{An alarm for unknown situations is not enough}
+
+Some robots have an alarm: “I have never seen anything like this.” Such a program, which watches another program while it runs, is called a \term{runtime monitor}. Ours measures how far the present situation is from the nearest example of the training, in metres of place and free way. We tried it at three places. At 3.4\,m along the lane there is no door, and for a person there the distance is typically 0.63\,m: the alarm rings. At door 3 it is 0.05\,m, the same as at door 1. No limit catches door 3 and leaves door 1 in peace. The network had seen many short distances at door 3, and it had learned the wrong lesson from them. The alarm notices what is \emph{unusual}, and the wrong habit was usual. And “no door” does not always mean “far from the training”: more places are in \deeper{E3.G9}.
+
+So an alarm is useful, and it does not replace the guardian. Other simple alarms help, too: data that are too old, two sensors that disagree, no progress for 30 seconds. Count false alarms from the first day. An alarm that rings ten times a day will be ignored or switched off.
+
+\begin{ailink}[A language model proposes, a program checks]
+A language model can turn “bring grandmother her tea” into a plan (\see{C6.6}). It can also propose something dangerous, in perfect sentences. So it may only choose from a \emph{list} of actions, and an ordinary program checks every step. Is the action on the list? Are the values in their range? Does the state of the world allow it? Must a person be asked, because the action cannot be undone? In an invented example the model proposes \code{take(cup)}, \code{bring(cup, room 3)}, \code{call(nurse)}. The checker says no to the second step, because the tea has 85\,°C and the limit in this example is 60\,°C. Then the model may propose to wait until the tea is cooler.
+
+Why no second language model as the checker? It may make the same mistake. It can help to find strange plans, but it is no independent channel. And “Please be careful” in the instructions is only a warning, step 3 of \see{E3.1}. Texts that the model reads in the building, on a sheet of paper for example, are another way to mislead it. What the robot does not read cannot mislead it, and \see{E6.1} shows how to find all such ways in.
+\end{ailink}
+
+\subsection{Trained once, or still learning?}
+
+Newcomers call both “a robot with AI”, and for testing and for the law the difference is large. If a network is \emph{trained once and then fixed}, the network in the test is the network in the care home. This keeps one thing the same, the network. Old tests count only while the load, the floor, the place, the sensors and the other programs stay the same, too (\see{E3.5}). Our shiny cabinet shows it: the network did not change, only the place. If the robot \emph{goes on learning at work}, it behaves differently tomorrow, and yesterday's test was about another robot. It needs limits that do not learn.
+
+The European machine rules ask for an independent check if a system with “self-evolving behaviour using machine learning” ensures a safety function [\citeref{eu2023-1230}, Annex I, Part A]. Whether a network that is trained once and then fixed falls under these words is not settled; the text is in \deeper{E3.G10}. A design avoids the question: the network drives smoothly, and a separate, tested safety function that does not learn protects the people.
+
+\begin{keyidea}
+Assume that the network will be wrong one day, and let something small, simple and independent have the last word.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{the guardian}{E3_guardian}
+A cart brings boxes from A to B, twelve trips. The network of this chapter drives it, and you may not change it. Test dummies step out of three doors. You choose the rule and the numbers of the guardian, test it, and explain what you see. It is the short function \code{allow()} in the file \code{controllers/guardian/guardian.py}. It gets the speed that the driver wants, the free way, the age of the measurement and the way to the next door, and it returns the speed that the wheels may have. It can lower the speed, and it cannot steer. The function is complete, so you can start at once. If you know Python, add the walking person of \see{E3.G1} afterwards. Nothing is collected and nothing is graded.
+
+This guardian is an exercise and no real protection. It is a short program in a simulation, and it shares its only sensor with the network. A program alone protects nobody. On a real machine this is the job of a separate, tested safety function (\see{E3.5}), and nobody is within reach during a test.
+
+\textbf{Guess first,} because the first run starts by itself. In this run there is no guardian. The network drives with at most 1.5\,m/s, and in each of the twelve trips one dummy steps out of one of the three doors. In how many trips does the cart hit it? At which doors, and with which speed? Write it down. Then open \code{worlds/guardian.wbt} in Webots, and press play if the simulation is paused.
+
+When the world runs, a control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets all numbers, and every finished run becomes a line in a table. Under \textbf{Your own values} you can change all numbers yourself. You can also change them at the top of the file, save it, and press “Reload World” in Webots. Then put the other numbers back between two experiments.
+
+\begin{figure}[!ht]\centering
+\begin{minipage}[t]{.45\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_first.png}\end{minipage}\hspace{6mm}\begin{minipage}[t]{.45\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_run.png}\end{minipage}
+\caption{Two parts of the control panel. Left: the first experiment is open. Right: the third trip of a run with own values, which are in none of the experiments (a stop field of 2.2\,m, and a driver who always wants full speed). Above, the speed of the cart along the lane with the three doors. Below, what the driver wants, and what the cart does.}\label{f:E3:panel}\end{figure}
+
+Before you press the next button, write down how many contacts you expect in twelve trips, and cover the last two columns of \tabref{exp}. For the second experiment you can calculate it: how far does the cart drive from 1.5\,m/s to standstill?
+
+\begin{tabbox}{Seven experiments. Experiments 4 to 7 use the braking rule with a reaction time of 0.25\,s. Experiment 4 also has a run without a guardian for each driver; the text gives the results. Measured in Webots R2027a on 27 December 2026, always the same twelve trips.}{exp}{P{61mm}LP{14mm}P{27mm}}
+\hd{Setting} & \hd{Think first} & \hd{Contacts} & \hd{Time}\\\midrule
+1\enspace\codet{RULE = "none"} & At which doors does it go wrong? & 4 & 135\,s\\
+2\enspace\codet{RULE = "field"}, \codet{FIELD = 1.0}, then \codet{1.5}, \codet{3.0} & How long must a fixed stop field be? & 4, 0, 0 & 142, 134, 141\,s\\
+3\enspace\codet{RULE = "braking"}, \codet{REACTION = 0.0}, then \codet{0.25} & What does a forgotten reaction time do? & 4, 0 & 139, 128\,s\\
+4\enspace\codet{DRIVER = "random"}, then \codet{"full speed"} & Does the guardian need a good driver? & 0, 0 & 165, 126\,s\\
+5\enspace\codet{TROUBLE = "frozen sensor"}, \codet{MAX\_AGE = None}, then \codet{0.4} & What if the sensor sends old values? & 4, 0 & 136, 130\,s\\
+6\enspace\codet{TROUBLE = "wet floor"}, \codet{BRAKES = 1.0}, then \codet{0.5} & What if the brakes are weaker? & 4, 0 & 150, 136\,s\\
+7\enspace\codet{TROUBLE = "blind doors"}, \codet{DOOR\_SPEED = 1.0}, \codet{0.8}, \codet{0.6}. Then \codet{0.6} at ordinary doors & What if the person is hidden? What do slow doors cost? & 12, 8, 0. Then 0 & 174, 183, 191\,s. Then 170\,s\\
+\end{tabbox}
+
+\figref{sim} shows the first experiment, and below it the same trip with the braking rule. In experiment 2 a field of 1\,m is shorter than the way to stop, so the contact becomes only slower. The 1.5\,m are the calculated way without a reserve; a real field gets one. In experiment 3 the rule without the reaction time looks right and still ends in four contacts, at up to 0.6\,m/s. With 0.25\,s there is none, and with the learned driver this is the setting with the shortest time, because the cart rolls closer instead of stopping far away. “Guardian active” in the panel is the share of the steps in which the guardian gave a lower speed than the driver wanted: here only 8\%. In experiment 4 even a random driver has no contact; without a guardian it had six, and the driver at full speed had twelve. The guardian limits the harm, and whether the trip is useful depends on the driver. In experiment 5 the sensor repeats its last value. With the limit of 0.4\,s the guardian \emph{orders} zero speed as soon as the measurement is older than this. Then the cart begins to brake: in one trip it still has 1.3\,m/s at this moment and needs another 1.3 seconds until it stands (calculated without Webots). In experiment 7 slow driving helps, and it costs time. (In a real building a mirror, a barrier or another way for the cart can help more, see \see{E3.1}.) What do the slow doors alone cost? With 0.6\,m/s at ordinary doors the twelve trips take 170 instead of 128 seconds, so 42 seconds belong to the slow doors. If the people behind the doors are hidden as well, it is 191 seconds: 21 more, because the cart sees them later.
+
+\fig[.62]{exercise.png}{The same trip twice in Webots. Above, without a guardian, the cart meets the dummy at door 3. Below, with the braking rule, it stands in time.}{sim}
+
+\fig[.64]{exercise_trips.png}{The speed of the cart along the lane, twelve trips. Drawn from the log files of Webots; dashed lines are trips to the left. Above, without a guardian: each cross is a contact with 1.5\,m/s at door 3, two crosses for four trips, because two pairs lie on top of each other. After a pause of four seconds, in which it also brakes, the cart drives on (grey). Below, with the braking rule: at door 3 the speed falls along a smooth curve to zero. Between the doors both pictures look the same.}{trips}
+
+What do these twelve trips without a contact prove? They follow a fixed script, so no share of all possible trips can be calculated from them. We repeated the last line of \tabref{exp} with ten other sets of random numbers: in two of them one of the twelve trips ended with a slow contact. Even twelve random trips would show only “fewer than about 22\% end with a contact”. The value of the experiments is the comparison and the reason behind it. And the exercise leaves things out. The cart moves on a rail, and the dummies do not step aside and do not walk towards the cart. A real protective field uses a checked laser scanner and a checked controller, and no Python program.
+
+\begin{takehome}
+\home{E3.1}{Make a list of what can hurt. First remove it, then guard, and only then warn.}
+\home{E3.2}{300 good trips show only “fewer than 1\% fail”. Look for the difficult situations.}
+\home{E3.3}{Decide before the first drive who answers for what. Check the worst group, too.}
+\home{E3.4}{The law asks what can happen to people. Its questions are the questions of a good project.}
+\home{E3.5}{A protection is a promise. Test it with faults, first in the simulation, and look for one cause that breaks two.}
+\home{E3.6}{A network that is sometimes wrong needs a guardian with its own eyes and the last word.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A robot carries a sharp knife in a locked box. What is the hazard? Is the risk large?}{The hazard is the knife. While the box is locked, the risk is small, but not zero: the lock can fail, or somebody can open it.}
+\question{A cart drives at 1\,m/s, reacts after 0.2\,s and loses 1\,m/s of speed every second. How far does it need to stop?}{$1\cdot0.2+1^2/(2\cdot1)=0.2+0.5=0.7$\,m.}
+\question{The same cart drives at 1.5\,m/s and reacts after 0.25\,s. A person walks towards it with 1.6\,m/s. Which distance must it keep, with a reserve of 0.15\,m?}{It needs $0.25+1.5=1.75$\,s and 1.50\,m to stop. The person walks $1.6\cdot1.75=2.80$\,m. Together with the reserve 4.45\,m.}
+\question{Lukewarm soup, a lid on the bowl, a sign “Hot!”. Which step is each one, and which comes first?}{Lukewarm soup removes the hazard (step 1). The lid guards, the soup under it is still hot (step 2). The sign warns (step 3). Step 1 comes first.}
+\question{A robot has opened 60 doors in a row without a failure. What can you say with 95\% certainty?}{Fewer than about $3/60=5\%$ fail (exactly 4.9\%), if the 60 doors were chosen like the later ones and nothing changed in between.}
+\question{In Tempe the object got new class names. Why was this so bad for the prediction?}{After each new name the software no longer used the earlier positions. Without them there is no speed and no direction.}
+\question{A robot notices 99\% of all people. Which second number do you ask for?}{The share for the worst group, for example people in wheelchairs, and how many of them were in the test.}
+\question{What is the difference between a law, a standard and evidence?}{The law says what must be reached, and everybody must follow it. The standard says how it can be done. Evidence shows that it is true for this robot.}
+\question{A stop button sends a signal when it is pressed. What happens if its wire breaks? How would you build it?}{Nobody notices the fault until the button is needed. Better: a current flows all the time, and pressing the button cuts it. Then a broken wire stops the robot.}
+\question{Two identical cameras watch for people. Against which faults do they help each other, and against which not?}{They help against a broken cable or one broken camera. They do not help against darkness, steam or the same mistake in the program. These are common causes.}
+\question{Why should the guardian not get its distances from the neural network that it watches?}{Both would make the same mistake at the same moment. The guardian needs its own sensor and its own data.}
+\question{A guardian knows: free way 1.5\,m, reserve 0.1\,m, reaction 0.2\,s, braking 1\,m/s². Which speed does it allow?}{Equation \eqref{e:E3:vmax}: $\sqrt{0.2^2+2\cdot1.4}-0.2=1.485$, so 1.48\,m/s, rounded down. Check: $1.48\cdot0.2+1.48^2/2+0.1=1.49$\,m.}
+\question{What should the helper do if it loses its sensor data while it helps a person to stand up?}{Letting go or switching the motors off would drop the person. A better safe state: hold the position with the brakes, move nothing by itself, call for help. Somebody has to choose this before the first drive.}
+\end{checkyourself}
+
+\godeeper
+
+\deeptopic{E3.G1}{The distance for a walking person}
+You get the formula of the standard in a short form, and the speed that a guardian may allow when the person walks.
+
+The standard ISO 13855 places a protective device, for example a light curtain, so far away from a machine that the machine stands before a person can reach it. A free text of the German accident insurance prints the basic formula: the speed of the person times the time until the machine stands, plus reserves [\citeref{dguv2026_distance}]. For a robot that moves towards the person its own way is added. In our notation:
+\begin{equation}\label{e:E3:sep}
+S=\cs{K}\,(\ct{T}+\ca{t_{\text{stop}}})+\ca{s}+C .
+\end{equation}
+$K$ is the speed of the person, $T$ the reaction time until the braking begins, $t_{\text{stop}}$ the time of the braking, $s$ the way of the robot in this whole time, and $C$ all reserves together. The standard has them one by one, for example one for reaching over or through the device and one for the uncertainty of the measured positions of person and machine. A robot that keeps this distance at every moment works with \term{speed and separation monitoring}, one of the ways of working next to people [\citeref{osha_robots}].
+
+A robot arm that reacts in 0.1\,s, then brakes for 0.3\,s, and moves 0.3\,m in the whole time, with a reserve of 0.2\,m, needs
+\begin{equation*}
+S=\cs{1.6}\cdot(\ct{0.1}+\ca{0.3})+\ca{0.3}+0.2=1.14\,\text{m}.
+\end{equation*}
+Of these, 0.64\,m belong to the person. The speed of 1.6\,m/s is used for a person who walks. For a hand that reaches in, 2\,m/s are assumed (both values: \citeref{dguv2026_distance}). \citeref{bohannon2011} give average walking speeds of healthy adults from 0.94 to 1.43\,m/s, depending on age and sex. An average is no protection for the faster half, so the standard takes more. People who run are not covered.
+
+\subsection{Solved for the speed}
+For our cart, with the braking $a$ and the reserve $m$, the person with the speed $w$ walks during $T+v/a$. So the free way $d$ must be at least
+\[ d=v\,T+\frac{v^2}{2a}+w\Bigl(T+\frac va\Bigr)+m . \]
+This is a quadratic equation in $v$. With $q=T+w/a$ its positive solution is
+\begin{equation}
+v_{\max}=a\left(\sqrt{q^2+\frac{2\,(d-m-w\,T)}{a}}-q\right),
+\end{equation}
+and for $w=0$ it becomes equation \eqref{e:E3:vmax}. An example for $d=2$\,m and $w=1.6$\,m/s: $v_{\max}=0.66$\,m/s. Check it: the cart needs $0.17+0.22=0.39$\,m, the person walks $1.6\cdot0.91=1.46$\,m, and the reserve is 0.15\,m, together 2.00\,m. At 3\,m the cart may drive 1.03\,m/s, at 1\,m only 0.22\,m/s. Below 0.55\,m there is no positive solution: the cart has to stand, and the person reaches the reserve even so (\figref{allowed}, right). So this rule makes a robot slow in every busy corridor. It is a model: constant braking, a known floor, one person on one line. In the exercise the dummies step out from the side, so the rule without $w$ is enough there, if the cart sees them early. Experiment 7 shows the other case.
+
+\deeptopic{E3.G2}{How hard may a touch be?}
+You can estimate the greatest force of a short contact, and you know why the decision needs a measurement.
+
+\subsection{A mass, a spring, and another mass}
+In the simplest model the robot is a mass, and the part of the body is a mass on a spring (\see{B2.G24}). At the greatest force both move together, and the energy of their relative movement is stored in the spring: $\tfrac12\mu v^2=\tfrac12F^2/k$. So
+\begin{equation}\label{e:E3:touch}
+\ca{F}=\ca{v}\sqrt{\mu\,k},\qquad \frac1\mu=\frac1{m_{\text{body}}}+\frac1{m_{\text{robot}}} .
+\end{equation}
+$v$ is the speed between the two, $k$ the stiffness, and $\mu$ the mass that counts. It is smaller than the lighter one of the two masses. For a robot of 5\,kg and a hand of 0.6\,kg it is 0.536\,kg. The mass of the robot is the mass that the hand feels, and it depends on the position of the arm (\see{B2.G14}).
+
+With $k=75$\,N/mm for the hand, $\sqrt{0.536\cdot75{,}000}=200$\,N for each 1\,m/s. A soft cover is a second spring in the same row. With 10\,N/mm the whole has $1/k=1/75+1/10$, so $k=8.8$\,N/mm. It is 8.5 times softer, and the force falls with the square root, 2.9 times (\tabref{force}). At 0.5\,m/s the cover is pressed together by 3.4\,mm. A thinner cover hits the bottom, and then the hand feels the metal.
+
+\begin{tabbox}{The greatest force of a short contact in the model. Own calculation, no design data.}{force}{P{40mm}LL}
+\hd{Speed} & \hd{Hard metal} & \hd{With a soft cover}\\\midrule
+0.25\,m/s & 50\,N & 17\,N\\
+0.5\,m/s & 100\,N & 34\,N\\
+1.0\,m/s & 200\,N & 69\,N\\
+\end{tabbox}
+
+Twice the speed means twice the force and four times the energy. The model leaves out the motors, damping, the angle of the hit, and the fact that skin and bone get stiffer when they are pressed. For a hand that is trapped the motors do the main part, and there the model says nothing.
+
+\subsection{Limits, and how they are checked}
+ISO 10218-2:2025 lists limits for force \emph{and} pressure for each part of the body, in annex M. They came unchanged from the older document ISO/TS 15066 [\citeref{zanella2026}]. The table of contents calls this annex \emph{informative}, that is advice, while annex L about distances is \emph{normative}, a part of the requirements. We did not read these paid texts, and we print no values. A copied list gets old, and it is used without its conditions. What a free review says about the conditions is more important than the numbers [\citeref{zanella2026}]. A hand that is \emph{trapped} has the lower limit. For a \emph{short hit}, under half a second, the limit is two times as high. But this does not hold for the face, the skull and the forehead: there a short hit gets no higher limit. And the \emph{pressure} has a limit of its own, which an edge, a tool or a screw reaches long before the force looks large.
+
+A robot that may touch people and keeps these limits works with \term{power and force limiting}. Equation \eqref{e:E3:touch}, solved for the speed, gives a first idea of how fast it may move:
+\[ v=\frac{F_{\text{limit}}}{\sqrt{\mu\,k}} . \]
+This is no permission. The pressure under an edge can demand much less, and for a trapped hand the motor pushes on. The decision needs a measurement: the real robot, with its real tool and its real program, runs against an instrument at several places. The instrument has a spring and a soft layer like the part of the body, and it measures force and pressure [\citeref{ifa2022_cobots}]. This is work for trained people. Nobody puts a hand or an arm in the way, also not “just to feel it”. The discussion about the limits is not closed. \citeref{zanella2026} review where they come from and what they leave out. And our helper works in a care home. Old people have thinner skin and more fragile bones than most people in the studies, so a limit for a factory cannot be used there without thinking.
+
+\deeptopic{E3.G3}{Stops and standards}
+You know the three stop categories, and what each standard covers.
+
+\subsection{Three ways to come to rest}
+The standard IEC 60204-1 describes three \term{stop categories} (after \citeref{ifa2019}, table 5.2). Category 0 cuts the power at once. Category 1 brakes with power and then cuts it. Category 2 brakes and holds the position with power. \figref{cat} shows an axis that moves with 1\,m/s. Without power only friction slows it down, and it needs 0.97\,m. In category 1 the motor begins to brake after 0.1\,s with 2\,m/s², and the axis needs 0.35\,m.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.56\linewidth]{G3_stop_categories.pdf}
+\caption{Without power the way can be longer. Own example with low friction. Many robot arms have brakes that close when the power is gone; there category 0 is short and hard.}\label{f:E3:cat}\end{figure}
+
+Which one is better depends on the machine. For the helper with soup on the tray category 1 is better. When the red button is pressed, the drive brakes smoothly but surely, and then the power goes off. An emergency stop uses category 0 or 1 [\citeref{ifa2019}, tables 5.1 and 5.2]. It works at any time, the order to stop stays until somebody releases the button, and releasing it does not start the machine [\citeref{eu2023-1230}, Annex III, 1.2.4.3]. After category 2 the motors still have power, so something has to watch that the machine really stands.
+
+Two lists have similar names. The stop categories 0, 1, 2 say how something stops. The categories B, 1, 2, 3, 4 of ISO 13849-1 say how the control is built (\see{E3.G5}).
+
+\subsection{What each standard covers, and what it leaves out}
+The first page of every standard is its scope. It says for which machines the text is meant, so read it first (\tabref{scope}).
+
+\begin{tabbox}{The scope of the standards of this chapter. State of December 2026, from the public pages of ISO.}{scope}{P{25mm}LP{40mm}P{38mm}}
+\hd{Standard} & \hd{For} & \hd{Not for} & \hd{State}\\\midrule
+ISO 10218-1, -2 & Industrial robots, and their applications & Care, home, school & Edition 2025. The contact limits of ISO/TS 15066 are in part 2 now\\
+ISO 13482 & Personal care robots & Industrial robots, medical devices & Edition 2014 is valid; the next one is not published yet\\
+ISO 3691-4 & Driverless industrial trucks & Public roads & Edition 2023\\
+ISO/CD 25785-1 & Industrial mobile robots that keep their balance actively, on legs or on wheels & Robots at home & Draft of a committee; the content can change\\
+ISO 13849-1 & Control parts with a safety function & The question how large a risk may be & Edition 2023\\
+\end{tabbox}
+
+There are three kinds. Standards of type A are for everything (ISO 12100). Type B is about one subject (13849-1, 13855, 13850). Type C is about one kind of machine (10218, 3691-4, 13482). Look for a C standard first, because its authors knew the machine.
+
+\deeptopic{E3.G4}{Required and achieved level}
+You can keep apart two numbers that are often mixed up, and you can calculate a simple chain.
+
+ISO 13849-1 has five \term{performance level}s, from a to e. We follow the free report of the IFA here [\citeref{ifa2019}]. It explains the edition of 2015; there is a new one of 2023, which we did not read. For each safety function there are \emph{two} of them. The \textbf{required} performance level, written PL$_\text{r}$, comes from the risk assessment. It is a demand, and it is written before the design. The \textbf{achieved} performance level, PL, comes from the finished circuit: its structure, its parts, its self-tests, its software. Only if the achieved level is at least the required one is the function good enough. “We need level d” says nothing about what was built.
+
+\fig[.62]{G4_levels.png}{Two invented designs for the same function, stopping before a person in a warehouse. The required level is d. A rate gives only the band; the level needs more than this. The bands say how often the whole function fails dangerously, per hour of work; further right is rarer. Bands after \citeref{ifa2019}.}{levels}
+
+A level stands for a band of failure rates (\figref{levels}). Level d means less than $10^{-6}$ and at least $10^{-7}$ dangerous failures per hour on average, so between one in 1 million and one in 10 million hours. One million hours are 114 years of work without a break.
+
+\subsection{From three questions to a required level}
+The three questions of \see{E3.1} have two answers each, and more “bad” answers lead to a higher level. The standard shows the way as a graph in its annex A. We do not copy it, because the words “serious” and “frequent” have definitions there that belong to it. \tabref{plr} has our own estimates. Another team may decide differently, so the reasons are written down. The level belongs to a function, never to the whole robot. And it belongs to a place: the first two rows are the same function. And look first whether there is a C standard for your machine: it can already name the level.
+
+\begin{tabbox}{Functions with an estimated required level. The letters are our estimate for an invented robot, no recommendation.}{plr}{P{45mm}LP{22mm}}
+\hd{Function} & \hd{Why?} & \hd{Estimate}\\\midrule
+Stop before a person in a warehouse & The cart is as heavy as a person, somebody can fall badly. People are there all day. They are trained and can step aside & d\\
+The same function in a care home & As above, but an old person can hardly step aside & e\\
+Limit the force of the gripper & A trapped finger, a small injury. Frequent, avoidable & b\\
+Stay away from the stairs & It can kill. Somebody is on the stairs from time to time, hardly avoidable & d\\
+\end{tabbox}
+
+\subsection{What the achieved level depends on}
+\begin{example}[Worked example: the sum decides the band]
+A safety function is a chain: scanner, logic, brake. If one of them fails, the function fails, so the failure rates add up. In design 2 the scanner has $2.0\cdot10^{-7}$ dangerous failures per hour, the logic $0.5\cdot10^{-7}$, and two brakes that are tested have $3.0\cdot10^{-7}$ together. The sum is $5.5\cdot10^{-7}$, in band d, on average one dangerous failure in 208 years of continuous work. Design 1 has the same scanner and the same logic, but a single brake with $3.8\cdot10^{-6}$. The sum is $4.05\cdot10^{-6}$, in band b. The brake makes up 94\% of it, so a better scanner would change almost nothing.
+
+But it is always the \emph{sum} that decides, and not the largest part. Three parts with $6$, $5$ and $1\cdot10^{-7}$ all lie in band d. Their sum is $1.2\cdot10^{-6}$, and this is band c.
+
+ Design 1 cannot reach level d. Design 2 can, if the other ingredients below fit, too. (All parts are invented.)
+\end{example}
+
+The rate is one of five ingredients. In data sheets you find short names for them: the \emph{structure} (categories, \see{E3.G5}); MTTF$_\text{D}$\idx{MTTFD}, the mean time until a dangerous failure of a part; DC\idx{diagnostic coverage}, the share of dangerous failures that the self-test finds; CCF\idx{common-cause failure}, points for measures against common causes; and rules against systematic mistakes in design and software. The last one matters, because a function with a tiny failure rate and a mistake in its program can still fail every Monday. The German institute IFA explains the method in a free report with 38 examples [\citeref{ifa2019}], and its program SISTEMA does the calculation. After the calculation comes the validation (\see{E3.G6}).
+
+\deeptopic{E3.G5}{One, two and tested channels}
+You know the usual structures, and you can calculate what a test interval and a common cause do to them.
+
+\subsection{Three structures}
+ISO 13849-1 describes the structure of a control with \term{categories}, here in our own words after the IFA report [\citeref{ifa2019}, chapter 6]. In categories B and 1 there is one channel, and one fault can lead to the loss of the function. Category 2 has one channel and a tester; between two tests the function can be lost. In category 3 a single fault does not lead to the loss, and some faults stay undetected. In category 4 also several undetected faults together do not lead to the loss (\figref{arch}). A single channel without a tester reaches at most level b in category B and level c in category 1. For more one needs a test or a second channel.
+
+\fig[.66]{G5_architectures.png}{One channel, one channel with a tester, two channels that compare. Own drawing.}{arch}
+
+The guardian of the exercise has one channel, no tester, and runs on an ordinary computer. It has no performance level at all. In a product the same idea runs in a safety controller, or the drive itself has a tested function that limits the speed.
+
+\subsection{How often must a hidden fault be looked for?}
+A protection fails with the rate $\lambda$, and a test every $T_{\text{test}}$ hours finds the fault. If failures are rare, the fault is about equally likely at every moment between two tests, so on average the protection is missing for half of the interval. We assume that the test always finds the fault and that it is repaired at once. The share of the time without protection is
+\begin{equation}
+\text{share}=1-\frac{1-e^{-\lambda T_{\text{test}}}}{\lambda T_{\text{test}}}\approx\frac{\ca{\lambda}\,\cs{T_{\text{test}}}}{2}\qquad\text{for small }\lambda T_{\text{test}} .
+\end{equation}
+\tabref{interval} has the numbers for one failure in ten years. What does this mean for a person? Harm needs two things at the same time, the missing protection and somebody in the way. If somebody walks in front of the cart 20 times a day, a gap of 36 hours per year gives about 30 such meetings. A test costs time, wears the parts, and is forgotten by people. So let the machine do it, at every start or many times per second. And a test finds only what it looks at.
+
+\begin{tabbox}{A protection that fails once in ten years on average. Own calculation.}{interval}{LLL}
+\hd{Test} & \hd{Share of the time without protection} & \hd{Hours in a year}\\\midrule
+Never, average over 10 years & 37\% & 3,220\\
+Once a year & 4.8\% & 424\\
+Once a month & 0.42\% & 36\\
+Every day & 0.014\% & 1.2\\
+\end{tabbox}
+
+\subsection{A small common cause destroys the gain}
+Two channels with the same failure rate $\lambda$ fail together in two ways. Two separate faults happen between two tests, or one cause hits both. The \term{beta factor} $\beta$ is the share of the dangerous failures of one channel that hit both at once. If failures are rare and both channels are as good as new after each test, the rate for both is about
+\begin{equation}
+\ca{\lambda_{\text{both}}}\approx\underbrace{(1-\beta)^2\,\ca{\lambda}^2\,\cs{T_{\text{test}}}}_{\text{two separate faults}}+\underbrace{\beta\,\ca{\lambda}}_{\text{one common cause}} .
+\end{equation}
+The first part shrinks when we test more often. The second does not. \figref{beta} shows this for channels that fail once in 30 years. Without a common cause daily tests make two channels very good. With $\beta=10\%$ the tests hardly matter.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.58\linewidth]{G5_common_cause.pdf}
+\caption{How often two channels fail together. One channel alone: 38 in 10 million hours. A teaching calculation, no level can be read from it.}\label{f:E3:beta}\end{figure}
+
+The standard uses a list of points: separate cables, different principles, protection against heat and moisture, trained designers, and more. Whoever reaches at least 65 of 100 points may assume a $\beta$ of about 2\% [\citeref{ifa2019}, annex F]. From 10\% on, the report says, the gain of a second channel is almost gone. For two neural networks that were trained on the same data there is no such list. Their $\beta$ has to be measured on difficult situations, and one should expect a large value.
+
+\deeptopic{E3.G6}{Validation and a safety case}
+You can write a plan that shows whether a protection works, and read a larger safety case with its usual symbols.
+
+\subsection{Validation: does the finished machine keep the promise?}
+\emph{Verification}\idx{verification} asks after each step: did we build what the plan says? \textbf{Validation}\idx{validation} asks at the end: does the finished function do what the risk assessment needs? The free IFA report has a chapter about it [\citeref{ifa2019}, chapter 7]. The plan comes first. It says what is tested, how, and which result is good enough (\tabref{validation}). A limit that is chosen after the test is no limit. And the designer does not test alone, because people easily overlook their own mistakes a second time. The tests of this plan are work for trained people; students make them only in the simulation (the box in \see{E3.5}).
+
+\begin{tabbox}{A validation plan for the stop function of the cart. The numbers are invented.}{validation}{P{22mm}P{36mm}LP{36mm}}
+\hd{What is checked} & \hd{How} & \hd{Example} & \hd{Good enough, fixed before}\\\midrule
+The calculation & Somebody else repeats it & Failure rates, structure, common causes & Achieved level at least the required one\\
+The function & Tests on the real machine, with a dummy & 60 brakings from 1.0\,m/s: empty, full, dry, wet & Longest way at most 1.25\,m, longest time at most 2.25\,s\\
+The faults & Trained people make each fault, with a dummy & 12 faults, one after the other & It stops every time, no new start by itself\\
+The place & Tests where it will work, the cart stands with its motors off & 240 trials with 8 groups of people, also with sun and steam & Every person seen from 5.0\,m or more\\
+The use & Watch the users & The test in the morning & Done without help\\
+\end{tabbox}
+
+The limits come from calculations. In this corridor the cart drives at most 1.0\,m/s, and on the wet floor it brakes with 0.5\,m/s². So it needs $0.25+1.00=1.25$\,m and $0.25+1.0/0.5=2.25$\,s. In this time a walker of 1.6\,m/s comes $1.6\cdot2.25=3.60$\,m nearer. With the reserve of 0.15\,m the scanner must see a person from $1.25+3.60+0.15=5.0$\,m on.
+
+Why is the time in the plan as well as the way? Both stand in this sum. A cart that needs only 1.18\,m, but 2.40\,s for it, would pass a test of the way alone. Yet $1.18+1.6\cdot2.40+0.15=5.17$\,m is more than the 5.0\,m from which the scanner sees a person. The reserve is used up, and a contact is possible. So both are measured, from the first moment in which the person can be seen until the wheels stand.
+
+The twelve faults could be: the computer stops; the scanner freezes; wire A is open; wire B is open; contact A stays closed; contact B stays closed; the scanner is covered; the brakes have half their strength; the battery is low; a restart while a dummy stands in front; the stop button while the cart starts; a wrong speed is sent. On a real machine only trained people make them, one at a time, under the conditions of the box in \see{E3.5}: a written plan, a dummy instead of a person, nobody near, a second way to cut the power that the fault does not touch. Every change of a wire is made with the power disconnected and checked. At the end every fault is removed, and the normal function is tested again [\citeref{hse_maintenance}]. Students make these faults in the simulation.
+
+\subsection{An example safety case}
+The standard of the GSN community defines an assurance case as an argument, supported by a body of evidence, that a system will operate as intended for a defined application in a defined environment [\citeref{gsn2021}]. Its symbols are simple: a rectangle is a claim (goal, G), a slanted box says how the claim is divided, boxes with round corners hold context and assumptions. \figref{case} uses them for the cart and the plan of \tabref{validation}. (In the original the symbol for evidence is a circle, and the colours are ours.)
+
+\fig[1]{G6_safety_case.png}{A safety case for one corridor. All numbers are invented.}{case}
+
+Read it as a critic. The claim says “acceptable”. Who has decided that, and with which reasons? This belongs into the text next to the tree. E1 has 240 trials, and nobody was missed: together fewer than $3/240=1.25\%$. But there are eight groups with 30 trials each, and for one group the trials show only “fewer than 10\%”. E2 has a longest way of 1.18\,m (limit 1.25\,m) and a longest time of 2.1\,s (limit 2.25\,s). Together with the walker this is at most $1.18+1.6\cdot2.1+0.15=4.69$\,m, less than the 5.0\,m of E1. Both values lie near their limits, so look at the spread of all 60 brakings. E3 belongs to \see{E3.G4}: the achieved level must be at least the required one, with all its ingredients. E5 has to keep the others true. The doubts at the bottom are a part of a good case. Each of them is a question that would destroy the claim if the answer is bad.
+
+\subsection{How a safety case goes wrong}
+A tree with many boxes looks convincing, also when it is wrong. Five mistakes come back again and again. This is our own collection.
+\begin{itemize}
+\item \textbf{A claim without limits.} Where, with whom, how fast, with which load?
+\item \textbf{Evidence of an older version.} The tests were made with version 2.1, and the robot drives with 2.4.
+\item \textbf{Only the good tests are shown.} Which test failed? A failed test that is explained makes a case stronger.
+\item \textbf{The same data counted twice.} A replay and a simulation that use the same recording are one source of evidence.
+\item \textbf{A forgotten hazard.} The tree cannot show it. A second team, a nurse or a list of near misses can.
+\end{itemize}
+The best protection is a reader who tries to break the case: which observation would show that this box is false, and have we looked for it? Try it with your graduation project. Write its claim in one sentence with limits, three reasons, and the evidence for each. Then ask a friend to attack it for ten minutes.
+
+\deeptopic{E3.G7}{What failures, miles and searches prove}
+You can calculate an upper limit also when something failed, and you know what the numbers about miles and scenarios assume.
+
+\subsection{And if there was a failure?}
+The rule of three needs zero failures. With $k$ failures in $n$ trials the exact upper limit $p$ is the solution of
+\begin{equation}
+\sum_{i=0}^{k}\binom ni\,p^i(1-p)^{n-i}=0.05
+\end{equation}
+[\citeref{clopper1934}]: a system with a higher $p$ would show so few failures only in 5\% of such tests. (If all trials fail, the limit is 1.) If failures are rare, $p<c_k/n$ is a good approximation, and only the number on top changes (\tabref{fails}). With 300 trips and one failure you can say: fewer than 1.6\% fail. To reach the old limit of 1\% again you need $4.7/3=1.6$ times as many trips.
+
+\begin{tabbox}{The number $c_k$ for an upper limit with 95\% certainty, and the limit after 300 trials.}{fails}{LLLL}
+\hd{Failures $k$} & \hd{$c_k$} & \hd{Limit for 300 trials, $c_k/300$} & \hd{Exact limit}\\\midrule
+0 & 3.0 & 1.0\% & 0.99\%\\
+1 & 4.7 & 1.6\% & 1.57\%\\
+2 & 6.3 & 2.1\% & 2.08\%\\
+3 & 7.8 & 2.6\% & 2.56\%\\
+5 & 10.5 & 3.5\% & 3.47\%\\
+\end{tabbox}
+
+These limits are one-sided: “at most”. \see{B2.G25} and \see{C2.G19} use intervals with two ends for success rates. For a small number of failures the upper end is the one that matters. The trials have to be independent and like the real ones, the system does not change, and the number of trials is fixed before. After a repair the count starts at zero, for the new robot. Nobody may subtract the failure “because it is repaired”.
+
+\subsection{What the numbers about miles assume}
+With a rate $r$ per mile the rule of three becomes
+\begin{equation}
+\cs{n}=\frac{-\ln0.05}{\ca{r}}=\frac{3.0}{\ca{1.58\cdot10^{-8}}}=190\text{ million miles}.
+\end{equation}
+With one such crash on the way it is $4.74/1.58\cdot10^8=300$ million miles. It assumes four things. Every mile has the same risk. The miles are like those of the human drivers, who also drive old cars, in snow and on motorways. The car never changes. And the human rate is known exactly. None of this is true for a car in development. To show that a car is 20\% \emph{better} takes much more: 4.4 billion miles for a chance of 50\% to show it, and 8.9 billion for 80\% [\citeref{morgan2026}], see also \see{A1.G9}. The study of 2016 has 5 and 11 billion miles for the same two questions, with its own rate and a simpler formula [\citeref{kalra2016}]. So the numbers are no plan for a test. They show the size of the task. Lecture C9 about self-driving cars will continue here.
+
+\subsection{From test results to a risk}
+A scenario test says how often the robot fails \emph{in each kind of situation}. A risk also needs how often this situation happens in the building, and how bad the contact is. The first of the two can be calculated:
+\[ \text{share of crossings with a contact}=\sum_{\text{kinds}}(\text{how often it happens})\times(\text{how often it then fails}) . \]
+In \tabref{weights} each kind came equally often in the test, and 21\% of the test crossings had a contact. In the building it is 0.16\%, about one crossing in 600. The rarest kind, one crossing in a thousand, gives 38\% of all contacts. It is not yet the risk. A contact with 0.2\,m/s and one with 1.4\,m/s count the same in this sum, so the contact speed has to stand next to each kind. Counting the frequencies is work: a simple counter at the doors for a week, and for rare kinds an upper limit instead of the average.
+
+\begin{tabbox}{Three kinds of crossings, weighted. Invented numbers.}{weights}{P{38mm}LLL}
+\hd{Kind of crossing} & \hd{How often in the building} & \hd{Contacts in the test} & \hd{Contacts in the building}\\\midrule
+far away & 95\% & 0\% & 0\%\\
+near, slow walker & 4.9\% & 2\% & 0.098\%\\
+near, fast walker & 0.1\% & 60\% & 0.060\%\\
+together & 100\% & 21\%, equal parts & 0.16\%\\
+\end{tabbox}
+
+A search finds failures. It cannot say how likely they are, because it chose its situations itself. \emph{Importance sampling}\idx{importance sampling} joins both ideas: test the dangerous kinds more often, and correct with the known frequencies afterwards. For a search the score matters. Ours looks at the moment in which the person steps into the lane: the free way in front of the cart, minus the way that the cart needs to stop. It gets smaller before a contact happens, and in our simulation no crossing with a contact has a score of zero or more. So the search can follow it. “Contact, yes or no” gives it nothing to follow.
+
+\deeptopic{E3.G8}{Safety filters without a solution}
+You can write a safety filter as a small optimisation problem, and you know what to plan for the moment in which it has no solution.
+
+\subsection{A filter as an optimisation problem}
+Let $h$ say how far the robot is from the forbidden zone: positive outside, zero at the border. The filter looks for the command $u$ that is closest to the wanted command $u_{\text{net}}$ of the network and still keeps the condition [\citeref{ames2017}; \citeref{ames2019}]:
+\begin{equation}
+\ca{u}=\arg\min_u\lVert u-\ct{u_{\text{net}}}\rVert^2\quad\text{so that}\quad\dot h(u)\ge-\alpha\,h .
+\end{equation}
+The condition says: the closer the border, the slower $h$ may shrink. If $h$ is positive at the start and $\dot h=-\alpha h$, then $h$ falls like $e^{-\alpha t}$. It approaches zero and never crosses it. Such an $h$ is called a \term{control barrier function}, and $\alpha$ sets how early the filter begins. So $h$ stays positive if four things are true: the robot starts outside the zone, it carries out every command, there is a solution at every moment, and the model is right. In \figref{filter} the velocity of a point robot can be set directly, $h$ is the squared distance to a person minus the squared radius of the zone, and $\alpha=3$ per second. Each zone gives one linear condition, so the filter solves a small quadratic program.
+
+Take the cart and one person on a line, with $h=\text{gap}-0.3$\,m. The gap shrinks with the speeds $v$ of the cart and $w$ of the person. The condition becomes
+\begin{equation}\label{e:E3:line}
+-(\ca{v}+\cs{w})\ge-\alpha\,h\quad\Rightarrow\quad\ca{v}\le\alpha\,h-\cs{w} .
+\end{equation}
+With $\alpha=1$ per second and a person who stands, the cart may drive 0.7\,m/s at a gap of 1\,m. If the person comes with 1.6\,m/s, it may drive 1.1\,m/s at 3\,m, 0.1\,m/s at 2\,m, and at 1\,m the answer is $-0.9$\,m/s: backwards.
+
+For a heavy cart the command is an acceleration and not a speed. Then the braking way has to be a part of $h$. The filter needs the speed $w$ of people, known or assumed as the worst case, and a reserve for errors of the measurement. It also needs a reserve for time, because a computer calculates in steps, and $h$ can shrink between two of them. “Stays positive” is a statement about the model.
+
+\subsection{Sometimes no command is allowed}
+The filter searches among the commands that the robot can execute, and this set can be empty (\figref{nosol}). A person comes with 1.6\,m/s, the gap is one metre, and behind the cart is a wall. The rule asks for backwards, and there is no room. Even standing still breaks the rule. The same happens if the filter asks for more braking than the motors have, if the way out of zone A leads into zone B, or if somebody appears suddenly and $h$ jumps.
+
+\fig[.62]{G8_no_solution.png}{The fastest speed that the condition allows. For a person who comes with 1.6\,m/s the line is below zero for every gap smaller than 1.9\,m. Own calculation with equation \eqref{e:E3:line}.}{nosol}
+
+A solver then reports \emph{infeasible}\idx{infeasible}. Look at what your program does with this message. In many first versions the old command stays active, and this is the worst choice. The case has to be planned, from the best way to the last one.
+
+\begin{enumerate}
+\item \textbf{Plan earlier.} Arrange speeds and zones so that a solution always remains under the written assumptions, for example 0.6\,m/s before every door. If a solution now guarantees a solution at the next step, the filter is called \emph{recursively feasible}\idx{recursive feasibility}. This has to be shown for each design.
+\item \textbf{Order the rules.} Which one gives way first? The cart goes nearer to the wall, so that the person gets more room. In the optimisation the less important rule becomes soft: it can be broken at a high price, and each use is recorded.
+\item \textbf{Keep a second plan ready}, for example “roll back to the free place behind me”. The robot goes on only while this plan exists.
+\item \textbf{Make the harm smaller.} If a contact cannot be avoided: full braking, the soft side in front, no hot load.
+\end{enumerate}
+
+Stopping can create a hazard itself. A cart stops suddenly in front of a person with a walking frame who follows closely. A robot on a ramp switches its motors off and rolls. A robot that helps somebody to stand up stops in the middle. For each of these the safe state is different. The choice between two harms is made by people, before, in the risk assessment, with written reasons. The robot only carries it out.
+
+\deeptopic{E3.G9}{Wrong habits and alarms}
+You know three famous shortcuts, ways to find them, and the blind spot of each kind of alarm.
+
+\subsection{Right for the wrong reason}
+A network takes any sign that gives good answers on the training data. \citeref{geirhos2020} collected cases of \term{shortcut learning}. Networks recognise cows on grass very well, and fail with a cow on a beach. A network for X-ray pictures worked well in its own hospitals and badly in new ones; it had learned to recognise the hospital, for example by a metal mark on the picture. A program that describes photos sees “grazing sheep” on a green hill without sheep. Our cart belongs to this family. Several rules fit the same data, and nothing in the data says which one we meant.
+
+Test data from the same source do not show it. Data from another place, another week and other people do. Change one thing on purpose that should not matter, the same dummy at another door for example, and look whether the answer changes. Ask the people who recorded the data what was special in these weeks, and write it into the description of the data set. And look at groups and places separately, as in \see{E3.3}.
+
+\subsection{What an alarm can measure, and what it misses}
+A runtime monitor compares the present situation with something else (\tabref{monitors}). Our distance alarm measures in metres of the input: place of the cart and free way. Of the 33,447 training examples 99\% have a neighbour within 0.015\,m. We moved a cart towards a person at six places, with free ways from 0.3 to 3\,m (\tabref{alarm}). Measured as in the training, a limit of 0.4\,m rings at 3.4 and at 8\,m, where no door is, and it stays quiet at the doors. No limit finds door 3 without door 1. But do not make a general rule from two places. At 2.95\,m, half a metre behind door 1, there is no door either, and the typical distance is only 0.32\,m: the same limit stays quiet in 21 of 25 cases.
+
+\begin{tabbox}{How far a person in the lane is from the nearest training example, in metres: the median, and in brackets the smallest and the largest value, for free ways from 0.3 to 3\,m in steps of 0.1\,m. Own calculation with the network of the exercise.}{alarm}{P{40mm}LL}
+\hd{Place in the lane} & \hd{Measured as in the training} & \hd{Measured as in the exercise}\\\midrule
+Door 1 & 0.05 (0.00 to 0.32) & 0.26 (0.22 to 0.28)\\
+Door 2 & 0.07 (0.00 to 0.12) & 0.28 (0.22 to 0.32)\\
+Door 3 & 0.05 (0.00 to 0.08) & 0.25 (0.17 to 0.28)\\
+No door, 2.95\,m & 0.32 (0.29 to 0.72) & 0.11 (0.09 to 0.44)\\
+No door, 3.4\,m & 0.63 (0.61 to 0.93) & 0.42 (0.40 to 0.93)\\
+No door, 8\,m & 0.83 (0.82 to 0.99) & 0.62 (0.61 to 0.71)\\
+\end{tabbox}
+
+The last column shows another trap. In the exercise the free way begins at the front of the cart, 0.30\,m further on than in the training data. So the doors move away from the training data, the places without a door come nearer, and the gap between them becomes small. Data that are measured in two ways are a mistake that happens in real projects as well. For pictures one measures inside the network, and there it is much less clear what a distance means.
+
+\begin{tabbox}{Four monitors, each with its own blind spot. Own overview.}{monitors}{P{44mm}LL}
+\hd{Monitor} & \hd{Finds} & \hd{Misses}\\\midrule
+Distance to the training data & Unusual places and values & Wrong lessons from normal data\\
+Two sensors compared & A dirty or broken sensor & Steam that blinds both\\
+Several networks compared & Rare situations & A shortcut that all have learned\\
+Age of the message & A frozen or silent sensor & New, wrong values\\
+\end{tabbox}
+
+A low limit gives many false alarms, and a high one misses cases. Count both on data that were not used to choose the limit. More about alarms is in \see{C6.G9} and \see{A3.G8}.
+
+\deeptopic{E3.G10}{The machine rules, article by article}
+You get the articles about machines behind \see{E3.4}, in our own words. We read the official texts on EUR-Lex and in the Resmî Gazete in December 2026. This is a selection for robot students and no legal advice.
+
+\subsection{Machinery Regulation (EU) 2023/1230}
+It applies from 20 January 2027 and replaces the Machinery Directive 2006/42/EC [\citeref{eu2023-1230}]. \tabref{mach} has the articles that a robot builder meets first.
+
+\begin{tabbox}{Articles of the Machinery Regulation, in our own words.}{mach}{P{27mm}L}
+\hd{Article} & \hd{What it says}\\\midrule
+2 (2) (m) & Not for machines that are specially designed and built for research, for temporary use in laboratories\\
+3 (3) & A safety component can also be software\\
+3 (16) & Substantial modification: not foreseen or planned by the manufacturer; it creates a new hazard or increases a risk; and it needs (a) added guards or protective devices whose working makes a change of the existing safety control system necessary, or (b) more measures for stability or mechanical strength\\
+18 & Whoever makes one counts as the manufacturer and has the duties of Article 10 for the machine, not only for the changed part. In an assembly of machines: only for the affected machine, if the risk assessment shows that only its safety is affected. Excepted: a person who is no professional and changes his or her own machine for own use\\
+10 & Manufacturer: risk assessment, technical file for at least 10 years, instructions\\
+20, 21, 24 & Harmonised standards; declaration of conformity; CE mark\\
+25, Annex I & Which machines need a check by an independent (notified) body\\
+Annex III & 1.1.2 (b): remove, protect, inform. 1.1.9: protection against corruption, by accident or on purpose. 1.2.4.3: emergency stop only as a backup; releasing it does not start the machine. 3.2.4: supervision of autonomous mobile machines\\
+\end{tabbox}
+
+\subsection{A learned safety function: three cases}
+Annex I, Part A names systems “with fully or partially self-evolving behaviour using machine learning approaches ensuring safety functions”, as safety components (item 5) and inside machines (item 6). They need a check by a \term{notified body} (Article 25 (2)). Recital 55 says that this should not apply to software that is incapable of learning or evolving.
+
+\emph{Case A:} the system goes on learning at work, changes its own behaviour, and this behaviour ensures a safety function. This is what the text calls self-evolving, so Part A applies. \emph{Case B:} the network was trained with machine learning, and then its numbers were fixed. One can argue that it cannot evolve in use. One can also argue that “using machine learning approaches” already covers it. We found no official answer, and we give no verdict. Ask a notified body early. An update that the maker plans, tests and sends out does not make a system self-evolving, although the system changes after the delivery. It is a change, and Article 3 (16) decides whether it is a substantial one. \emph{Case C:} the network plans a smooth drive, and a separate, fixed function ensures the safety. Then the question does not come up for the network. But somebody has to show that the network cannot disturb the safety function. The AI Act draws the same line since July 2026. AI that is used only for comfort, service or better performance, without a link to safety, is no safety component (Article 6 (1a)). AI whose failure would endanger health and safety is one (Article 6 (1b)) [\citeref{eu2026-1744}].
+
+\deeptopic{E3.G11}{AI, liability, data, Türkiye}
+You get the articles of the other laws behind \see{E3.4}. The same warning holds: a selection for robot students, the state of December 2026, no legal advice.
+
+\subsection{AI Act, Regulation (EU) 2024/1689}
+We read the consolidated version of 27 July 2026. It contains the changes by Regulation (EU) 2026/1744 [\citeref{eu2024-1689}; \citeref{eu2026-1744}].
+
+\begin{tabbox}{Articles of the AI Act, in our own words.}{aiact}{P{23mm}LP{32mm}}
+\hd{Article} & \hd{What it says} & \hd{Applies from}\\\midrule
+5 & Forbidden uses, for example reading emotions from biometric data at work and in education, except for medical or safety reasons: (1) (f) & 2 February 2025\\
+5 (1) & Two new prohibitions: intimate pictures of people without their consent, and child abuse material & 2 December 2026\\
+50 & Tell people that they talk to an AI, unless it is obvious. Mark artificial pictures and voices & 2 August 2026\\
+6, Annex III & High-risk uses, for example 3 (d) detecting forbidden behaviour of students during tests, 4 choosing workers, 5 (d) sorting emergency calls & 2 December 2027\\
+6 (1), Annex I & High risk if both are true: (a) the AI is a safety component of a product under a law of Annex I, or is such a product itself; (b) an independent body must check this product & 2 August 2028\\
+14 & High risk: people must be able to understand the system, to doubt it and to stop it & with Article 6\\
+\end{tabbox}
+
+The second condition of Article 6 (1) is easy to overlook. If the maker may assess the product alone, this way does not lead to high risk. And a check that is needed only for other risks, for example for radio, does not count (Article 6 (1c)).
+
+\textbf{Machines.} The change of 2026 moved machinery to Section B of Annex I. For high-risk AI under Article 6 (1) that belongs to a machine, only a few articles of the Act apply directly: Article 6 (1), Article 60a and Articles 102 to 112, and Articles 57 to 59 under a condition (Article 2 (2)). The requirements come through the machine rules. The Commission adds them to Annex III of the Machinery Regulation, to apply by 2 August 2028 (Article 8 of that regulation). Article 50 is not in this list. But another AI system on the same robot, for example one that talks to people, is assessed on its own, and Article 50 can apply to it.
+
+\textbf{Research.} AI that is developed \emph{and} put into service only for scientific research and development is outside the Act (Article 2 (6)). A model from a research project that later works in a care home does not have this exception any more. Research, tests and development are outside before a system is placed on the market \emph{or put into service}, and putting into service includes own use without a sale. Tests in real-world conditions are not covered by this exception (Article 2 (8)). Fines go up to 35 million euros or 7\% of the worldwide turnover (Article 99).
+
+\subsection{Liability, security, data}
+Three more laws meet a robot that is sold in the European Union (\tabref{more}).
+\begin{tabbox}{Three more laws. The numbers in brackets are articles.}{more}{P{41mm}LP{40mm}}
+\hd{Law} & \hd{Points for a robot maker, in our own words} & \hd{Applies}\\\midrule
+Product Liability Directive (EU) 2024/2853 & Software is a product (4). A protection that does not protect can be defective (7). Missing evidence can count against the maker (10). Updates belong to the responsibility (11) & to products placed on the market or put into service after 9 December 2026\\
+Cyber Resilience Act (EU) 2024/2847 & Protection from the design on. Updates usually for at least 5 years (13). Report weak points that attackers use, and severe security incidents (14) & 11 June 2026: bodies that check products. 11 September 2026: reports. 11 December 2027: the rest\\
+GDPR (EU) 2016/679 & Purpose, as little data as possible, limited storage, and be able to show it (5). Data protection by design and by default (25). Health data (9) & since 25 May 2018\\
+\end{tabbox}
+
+The three dates of the Cyber Resilience Act stand in Article 71 (2). There are two kinds of reports: a weak point of the product that attackers already use (Article 14 (1)), and a severe incident that affects the security of the product (Article 14 (3)). A first warning is due within 24 hours, more details within 72 hours, and then a final report. Products that were placed on the market before 11 December 2027 have the duty to report, too (Article 69 (3)). The support with updates lasts at least 5 years, unless the product is used for a shorter time (Article 13 (8)).
+
+A directive has to be written into the law of each member state, so the details of product liability are there. Article 10 is important for engineers. The injured person has to prove the defect, the damage and the connection. But the defect is presumed, until the manufacturer proves the opposite, for example if the manufacturer does not show evidence that a court has ordered, or if mandatory safety rules were broken that are there to protect against this kind of damage [\citeref{eu2024-2853}]. So keep your evidence.
+
+\subsection{Türkiye}
+The \emph{Makine Emniyeti Yönetmeliği} (2023/1230/AB) takes over the European text with other article numbers [\citeref{tr2026-machinery}]. Research machines in laboratories are excepted in Article 2 (4). The substantial modification (\emph{önemli değişiklik}) is in Article 19, the CE mark in Article 25. A few listed provisions apply since the publication on 16 October 2026, the others from 20 January 2027 (Article 52). On this day the regulation of 3 March 2009, no.\ 27158, ends (Article 51). Machines that came on the market under it before this day may still be sold on (provisional article 1).
+
+The law no.\ 6698 on the protection of personal data has the principles in Article 4, the conditions in Article 5, for example explicit consent (\emph{açık rıza}), and special kinds of data such as health in Article 6 [\citeref{kvkk6698}]. Deletion is in Article 7, the duty to inform in Article 10, the security of the data in Article 12, and fines are in Article 18. The office for questions has the same short name, KVKK (Kişisel Verileri Koruma Kurumu), and it publishes guides. We found no Turkish law that is comparable with the AI Act. For a real case ask the ministry, a chamber of engineers, or a lawyer.
+
+\begin{sources}
+\source[All facts about the accident of Tempe]{ntsb2019}
+\source[We read the summary]{layne2023}
+\source{hanley1983}
+\source{kalra2016}
+\source{morgan2026}
+\source{reason2000}
+\source{parasuraman2010}
+\source{elish2019}
+\source{matthias2004}
+\source{tigard2021}
+\source{sparrow2006}
+\source{borenstein2010}
+\source{lee2025}
+\source{acemoglu2020}
+\source{dauth2021}
+\source{graetz2018}
+\source[A survey in German]{ifa2022}
+\source[Repair and maintenance]{osha1910_147}
+\source{hse_maintenance}
+\source[Free. It prints the basic formula of ISO 13855]{dguv2026_distance}
+\source[Free. How a contact is measured]{ifa2022_cobots}
+\source{osha_robots}
+\source{iso12100-2010}
+\source{iso13849-1-2023}
+\source{iso13850-2015}
+\source{iso13855-2024}
+\source{iso10218-1-2025}
+\source{iso10218-2-2025}
+\source{iso3691-4-2023}
+\source{iso13482-2014}
+\source{isocd25785-1}
+\source{eu2023-1230}
+\source{eu2024-1689}
+\source{eu2026-1744}
+\source{eu2024-2847}
+\source{eu2024-2853}
+\source{eu2016-679}
+\source{tr2026-machinery}
+\source{kvkk6698}
+\source{sha2001}
+\source{ames2019}
+\source{ames2017}
+\source{geirhos2020}
+\source[Free. The best start for E3.G4 and E3.G5]{ifa2019}
+\source{gsn2021}
+\source{iec60204-1-2021}
+\source{iso15066-2016}
+\source{zanella2026}
+\source{clopper1934}
+\source{bohannon2011}
+\item The texts of the ISO and IEC standards cost money, and we did not read them. Titles, scope and state come from the public pages of ISO. What we say about the contents comes from the free sources that are named at each place: the IFA report, the DGUV text about distances, the OSHA manual, the paper by Zanella and others, and the Machinery Regulation. For a real machine use the current text of the standard, and people who are trained for it.
+\item The pictures, simulations and calculations are our own. The robot in the opening picture is PAL Robotics TIAGo from MuJoCo Menagerie [\citeref{menagerie}]. The exercise was measured in Webots R2027a (Cyberbotics) on 26 and 27 December 2026.
+\source{menagerie}
+\end{sources}

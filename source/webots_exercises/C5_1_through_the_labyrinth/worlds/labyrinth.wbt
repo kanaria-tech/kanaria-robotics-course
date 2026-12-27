@@ -1,0 +1,64 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture C5 part 1: find a way through the labyrinth."
+    "The floor shows what the search looks at. Then the robot drives the path."
+  ]
+  title "C5 part 1 - Through the labyrinth"
+  basicTimeStep 20
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.98
+  orientation -0.377482 0.377482 0.845585 1.737742
+  position 3.0 -3.3 6.3
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.7 }
+DirectionalLight { ambientIntensity 0.6 direction 0.3 0.5 -1 intensity 1.3 castShadows FALSE }
+Solid { translation 1.550 1.400 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 0.100 2.800 0.300 } } ] name "wall 1" }
+Solid { translation 3.050 2.050 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 0.100 1.700 0.300 } } ] name "wall 2" }
+Solid { translation 3.050 3.700 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 0.100 0.600 0.300 } } ] name "wall 3" }
+Solid { translation 4.550 1.300 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 0.100 2.600 0.300 } } ] name "wall 4" }
+Solid { translation 0.950 1.650 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.09 0.42 0.45 roughness 0.85 metalness 0 } geometry Box { size 0.300 0.300 0.300 } } ] name "wall 5" }
+Solid { translation 2.250 0.200 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.09 0.42 0.45 roughness 0.85 metalness 0 } geometry Box { size 0.300 0.400 0.300 } } ] name "wall 6" }
+Solid { translation 2.125 1.900 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.09 0.42 0.45 roughness 0.85 metalness 0 } geometry Box { size 0.350 0.400 0.300 } } ] name "wall 7" }
+Solid { translation 4.000 1.850 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.09 0.42 0.45 roughness 0.85 metalness 0 } geometry Box { size 0.400 0.300 0.300 } } ] name "wall 8" }
+Solid { translation 5.450 1.650 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.09 0.42 0.45 roughness 0.85 metalness 0 } geometry Box { size 0.300 0.300 0.300 } } ] name "wall 9" }
+Solid { translation 3.000 -0.050 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 6.200 0.100 0.300 } } ] name "south" }
+Solid { translation 3.000 4.050 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 6.200 0.100 0.300 } } ] name "north" }
+Solid { translation -0.050 2.000 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 0.100 4.000 0.300 } } ] name "west" }
+Solid { translation 6.050 2.000 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.91 roughness 0.85 metalness 0 } geometry Box { size 0.100 4.000 0.300 } } ] name "east" }
+DEF SURPRISE Solid { translation 3.050 -1.200 0.150 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.85 metalness 0 } geometry Box { size 0.400 0.500 0.300 } } ] name "surprise" }
+DEF START Pose { translation 0.55 0.55 0.004 children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.85 metalness 0 } geometry Cylinder { radius 0.17 height 0.004 } } ] }
+DEF GOAL Pose { translation 5.45 0.55 0.004 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 0.85 metalness 0 } geometry Cylinder { radius 0.17 height 0.004 } } ] }
+DEF HALL Robot {
+  children [
+    Display {
+      translation 3 2 0
+      children [
+        Shape {
+          appearance PBRAppearance { baseColorMap ImageTexture { } roughness 1 metalness 0 }
+          geometry Plane { size 6 4 }
+        }
+      ]
+      name "floor"
+      width 360
+      height 240
+    }
+    DEF CAR Pose {
+      translation 0.55 0.55 0
+      children [
+        Pose { translation 0 0 0.07 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.85 metalness 0 } geometry Cylinder { radius 0.12 height 0.08 } } ] }
+        Pose { translation 0 0 0.125 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.85 metalness 0 } geometry Cylinder { radius 0.05 height 0.04 } } ] }
+        Pose { translation 0.09 0 0.115 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.85 metalness 0 } geometry Box { size 0.03 0.06 0.02 } } ] }
+        Pose { translation 0 0.115 0.04 rotation 1 0 0 1.5708 children [ DEF WHEEL Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.85 metalness 0 } geometry Cylinder { radius 0.04 height 0.025 } } ] }
+        Pose { translation 0 -0.115 0.04 rotation 1 0 0 1.5708 children [ USE WHEEL ] }
+      ]
+    }
+  ]
+  name "hall"
+  controller "way"
+  supervisor TRUE
+  window "course_panel"
+}

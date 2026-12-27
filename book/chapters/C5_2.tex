@@ -1,0 +1,988 @@
+% Chapter for lecture C5, part 2. Same topics, words and numbers as source/C5/C5_part2_deck.js.
+\lecture{C5}{part 2}{Ways for real machines}{Cars, smooth paths, whole floors, long roads, and planners that learn}{C5_2}
+A car stands beside a free parking space. The space is only two metres away, and still the car cannot go there directly. It has to drive past, stop, turn the wheel and go back. In \seel{C5_1} the robot was a point on a map and could go in every direction. A real machine has a steering wheel, a width, or a brush. How do you find a way that \emph{this} machine can really drive?
+
+The idea of part 1 stays: say what a \textbf{state} is, which \textbf{moves} exist, and what they \textbf{cost}. But every machine changes one of the three (\tabref{c52-machines}). A car has other moves. A finished way that has to become smooth is itself one large state. A cleaning robot has no goal, only an area. A delivery van has a graph with 18 million crossings. And a network has seen the results of many earlier searches and answers without a new one.
+
+\answersbox{
+\ans{C5.4}{How does a car get into a parking space?}
+\ans{C5.5}{How does a way become a smooth movement?}
+\ans{C5.6}{How do you cover the whole floor?}
+\ans{C5.7}{How do you plan a route of a thousand kilometres?}
+\ans{C5.8}{Can a network learn to plan?}}
+
+\begin{tabbox}{The idea stays, the machine changes.}{c52-machines}{P{30mm}P{31mm}LL}
+\hd{Machine} & \hd{A state is …} & \hd{What is new?} & \hd{What we do}\\\midrule
+Car & $x$, $y$ and the direction & It cannot go sideways. & search with pieces that a car can drive\\
+Robot with a finished way & the whole way at once & It has to be smooth and quick. & improve the way step by step\\
+Cleaning robot & which places are clean & There is no goal, only an area. & build the way from lanes\\
+Delivery van & a crossing & There are 18 million crossings. & prepare shortcuts, then search\\
+Each of them & what the sensors see & There are many solved examples. & learn from them, then check\\
+\end{tabbox}
+
+You need part 1, school mathematics, and no programming. The programs, the conditions and the literature are in the part “Go deeper” at the end. As in part 1, the numbers without a source come from our own programs and invented maps. They show how methods compare. Where a number is a statement about a method, we repeated the test on many random cases and give the spread.
+
+Parking cars, cleaning robots, tractors and robots in a hospital have people near them. Nothing in this chapter protects these people: no planner, no map of distances, no price, no collision test and no network. For this a machine needs a separate safety function that sees them and stops the motors (\seel{E3}).
+
+% ------------------------------------------------------------------
+\topic{C5.4}{How does a car get into a parking space?}
+
+\subsection{Who can drive the way of part 1?}
+
+Part 1 ended with a way of 24.7\,m through a library (\figref{c52-corners}). It consists of straight lines and six corners. A round robot with two driven wheels can drive it: it stops at the corner, turns on the spot and goes on. A car cannot turn on the spot. The smallest circle of our car has a radius of 3.9\,m, and a corner has no radius at all. So a way can be free of walls and still be impossible for this machine.
+
+\fig[.74]{topic4_corners.png}{The way of 24.7\,m from part 1. At each of the six corners a robot has to turn by the angle that is written there.}{c52-corners}
+
+Could you round off the corners? For a small robot this works, and \see{C5.5} does it. The car would need more space for its bends than the library has between the shelves. This is a common mistake in student projects: a planner for round robots sends a path with corners to a robot that steers like a car. The controller cannot follow it, and everybody looks for the error in the controller.
+
+\begin{keyidea}
+A planner must know the machine, not only the map.
+\end{keyidea}
+
+\subsection{A car cannot go sideways}
+
+The rear wheels roll straight ahead, and the front wheels turn. So the car drives on a circle around a point beside its rear axle (\see{B1.1}). With the distance $\cs{L}$ between the axles and the angle $\ct{\delta}$ of the front wheels, its radius is
+\begin{equation}\label{e:C5_2:R}
+\ca{R}=\frac{\cs{L}}{\tan\ct{\delta}}=\frac{2.7\,\text{m}}{\tan35^\circ}=\ca{3.9\,\text{m}}.
+\end{equation}
+This is the circle for the middle of the rear axle. Wheels that turn only $20^\circ$ would give 7.4\,m, and wheels that turn $40^\circ$ would give 3.2\,m.
+
+At no moment can the car move to the side. Such a machine is called \term{nonholonomic}: at every moment some movements are forbidden. In open space it can still reach every place with every direction, by driving back and forth. Its state has three numbers, $x$, $y$ and the direction, and the driver has only two controls, the pedal and the steering wheel. A robot with two driven wheels cannot go sideways either. But it can turn, drive and turn again, so its planner may ignore this.
+
+\begin{tryit}[Your turn: two metres to the left]
+A car has to stand two metres farther to the left, with the same direction. There is enough room on all sides, and its smallest circle has a radius of 3.9\,m. Take a pencil and draw two ways: one only forwards, one with the reverse gear. Then write down two lengths before you read on.
+\end{tryit}
+
+Many people draw an S-curve forwards. It leads two metres to the left, but it ends several metres farther ahead. \figref{c52-two} has the solution. Only forwards, the car needs a complete loop of 26.2\,m. Lester Dubins proved in 1957 how such shortest curves look: they always consist of arcs of the smallest circle and at most one straight line [\citeref{dubins1957}]. They are called \term{Dubins curves}\idx{Dubins curve}. With the reverse gear the car goes forwards a little, back in an S, and forwards a little. This takes 7.5\,m. James Reeds and Lawrence Shepp described these curves in 1990 [\citeref{reeds1990}].
+
+\fig[.84]{topic4_two_metres.png}{The shortest ways to a place two metres farther left. Left: only forwards. Right: with the reverse gear. Amber is driven forwards, red backwards.}{c52-two}
+
+Both curves come from formulas, without a search. For 20,000 random goals around the car, the way with the reverse gear was shorter in 87 percent of the cases, typically by a factor of 1.6. \deeper{C5.G10} shows all patterns. But both kinds of curves know nothing about walls. An aeroplane that flies from point to point can use Dubins curves directly. A car in a car park needs a search.
+
+\subsection{New moves: short pieces of driving}
+
+On the grid of part 1 a robot had eight neighbours. A car can use at most the one ahead and the one behind. So we give the search other moves: short pieces of driving, left, straight and right, each of them forwards and backwards. Such a piece is called a \term{motion primitive}. Pieces in a row make a tree of ways that the car can drive (\figref{c52-pieces}). It grows quickly. After one piece there are 6 ways, after two 36, and after three 216. After ten pieces there would be 60 million, so the search has to throw most of them away.
+
+\fig[.92]{topic4_pieces.png}{Pieces of driving in a row: violet forwards, red backwards. The car can really drive every one of these ways.}{c52-pieces}
+
+For another machine, take other pieces. A platform with mecanum wheels gets pieces to the side, a drone gets pieces like “climb to the right”. The search stays the same.
+
+One way to keep order is a lattice: all pieces are calculated in advance so that they start and end exactly on the points of a grid [\citeref{pivtoraiko2005}]. \see{C5.G5} in part 1 builds one. The other way is the next idea.
+
+\subsection{One box keeps one car}
+
+Cut the car park into squares of 40\,cm and the directions into steps of $5^\circ$. One square together with one step of direction is a \textbf{box}. A car park of $26\times15$\,m has $65\cdot38\cdot72=177{,}840$ boxes. Each box keeps only one car: the one that the search looks at first. All others are thrown away. The search looks at cars in the order of price plus guess (\see{C5.1}), so this is nearly always the cheapest one.
+
+If the program now put this car into the middle of its box, the way would jump after every piece (\figref{c52-boxes}). So the box remembers the \emph{exact} place and direction, and the next piece starts exactly where the last one ended. This search is called \term{hybrid A*}: it is a mixture of a grid that can be counted and exact positions. Dmitri Dolgov and others published it in 2008 [\citeref{dolgov2008}].
+
+\fig[.92]{topic4_boxes.png}{Left: every car is moved into the middle of its box, and the way has jumps (red) that no car can drive. Right: every car stays where it really is.}{c52-boxes}
+
+Something is lost. Two cars in the same box count as equal, although one of them stands 20\,cm farther to the left. Only one survives. Perhaps the other one would have come around the next corner. So hybrid A* does not promise the best way, and not even that it finds a way when there is one. \deeper{C5.G11} measures how much this costs. In 300 random car parks the typical loss was about one percent.
+
+\figref{c52-park} shows the result in our car park. The search looked at 2,424 boxes and needed 22 milliseconds on one core of a notebook. The way is 20.8\,m long. The car drives past the space, changes the direction once and goes in backwards. The program contains no rule for parking. This manoeuvre follows from the moves, the prices and the walls.
+
+\fig[.86]{topic4_carpark.png}{The way that the search found: 14.7\,m forwards (amber) and 6.1\,m backwards (red). The body keeps at least 13.8\,cm from the other cars.}{c52-park}
+
+Junior, the car of Stanford University, planned with this method in 2007 in a race for driverless cars, the DARPA Urban Challenge, and came second [\citeref{montemerlo2008}]. The authors report 50 to 300 milliseconds for a complete new plan. Navigation~2 has the method for robots that steer like a car [\citeref{nav2_docs}, December 2026].
+
+In this search “free” means free \emph{on the map}. A child who stands behind the car is not on the map, and the car goes back 6\,m. So the search protects no person. A car that parks by itself needs a separate safety function that watches the direction in which it drives, also behind it, and that stops it in time (\seel{E3}). A low speed alone protects nobody.
+
+\subsection{Two guesses, and the larger one counts}
+
+A* needs a guess of the rest of the way (\see{C5.1}). The straight line is weak here. When the car stands beside the goal, it says “2\,m”, and the car needs 7.5\,m. So the search first looks at all boxes near the goal before it accepts that it has to drive away.
+
+How do you find a better guess that is still never too high? Solve an \emph{easier} problem exactly. If you leave out a rule, the way can only become shorter. \figref{c52-guesses} does this twice. The first guess forgets the car and keeps the walls: it is the way of a point through the map, and one Dijkstra search from the goal gives it for all places. The second guess forgets the walls and keeps the car: it is the shortest curve on an empty field. Neither of them is higher than the true rest. So the larger one of the two is not higher either, and it is the better guess. Their sum would not be allowed.
+
+\fig[.86]{topic4_guesses.png}{Two easier problems. Left: any robot, with the walls. Right: a car, without the walls.}{c52-guesses}
+
+Which one helps more? One car park can be luck, so we made 300 random car parks and 200 random yards with dead ends (\tabref{c52-guess}). The table counts the 292 car parks and 167 yards that were solved with all four guesses. In a car park the car itself is the problem, and the guess that knows the car saves more than 40 percent of the work. In a yard the buildings are a problem, too, and both guesses together are best. The savings differ from case to case. In eight of ten yards they lie between a factor of 1.4 and 4.7.
+
+\begin{tabbox}{Boxes that the search looked at (median). Own simulation on random maps.}{c52-guess}{Lrr}
+\hd{Guess} & \hd{292 car parks} & \hd{167 yards}\\\midrule
+Straight line & 2,231 & 181,408\\
+Knows the map & 2,318 & 118,465\\
+Knows the car & 1,266 & 128,987\\
+Larger of the two & 1,264 & 82,144\\
+\end{tabbox}
+
+The paper about Junior shows two examples with larger savings: 1,465 instead of 21,515 nodes with the guess that knows the car, and 10,588 instead of 68,730 with both guesses. Large savings in single examples are possible. In our maps they were not typical. When somebody shows you a factor, ask for the number of cases.
+
+\subsection{The price decides how the car drives}
+
+A car has to turn round in a street that is 7.4\,m wide between the houses. On the right there is an open square. Every metre costs 1, and a turn of the steering wheel from straight to full costs 0.15. The planner also gets a price for each change between forwards and backwards. What do you expect if this price is 0, 10 or 25?
+
+\fig[.90]{topic4_prices.png}{The same street, the same car and the same search. Only the price for a change of the direction is different.}{c52-prices}
+
+If a change is free, the car turns between the houses with three changes and drives 15\,m (\figref{c52-prices}). If a change costs as much as 10 metres, it makes two changes and drives 18\,m. If it costs as much as 25 metres, the car goes to the square and drives a large loop of 49\,m without any change. The search is the same every time. People decide what a change is worth: for the passengers, for the tyres, for the cars that wait. A price of 10 for a change means “I would rather drive ten metres farther than change once more”. Translate every weight into such a sentence. If the sentence sounds wrong, the number is wrong. The small price matters as well: without a price for steering, a free change gives seven changes for 14.6\,m.
+
+These are the ways that this search finds. They are not always the cheapest ones, because each box keeps only one car. With the straight line as the guess the same program finds a loop that is half a metre shorter.
+
+Not every place reacts so strongly. In 300 random car parks most ways needed the same number of changes, whatever they cost. Planners for cars use more prices: a metre backwards costs more than a metre forwards, turning the wheel costs something so that the way does not wobble, and so does every place close to other cars.
+
+\subsection{Test the whole movement, not only its ends}
+
+\figref{c52-between} shows one piece of driving, 2.8\,m long. At the start the car is free. At the end it is free. In between its side sweeps over a thin post. All places that the body touches during a movement are called its \term{swept area}, and this area has to be free.
+
+\fig[.80]{topic4_between.png}{Both ends are free (pale), and in between the car hits the post.}{c52-between}
+
+How often does this happen? We drove 28,736 random pieces of 70\,cm past posts that are 10\,cm thick. 2,670 pieces touched a post. A test only at the end of the piece missed 7.9 percent of them. Seven tests per piece still missed 0.9 percent. The rule of part 1 helps: make the body fatter by half the distance between two tests. Then none was missed. This distance has to be measured at the point of the body that moves farthest. On the smallest circle the outer front corner moves 1.55 times as far as the rear axle.
+
+A fatter body also refuses pieces that are free: 35 of 100 with one test, 5 of 100 with seven. So test more often, and the body has to grow only a little. Our planner tests every 10\,cm. The farthest corner moves up to 15.5\,cm between two tests, and half of this is 7.8\,cm. So the body is 8\,cm fatter on every side. \deeper{C5.G12} has a method that needs no margin, and the list of tests for a finished movement.
+
+\begin{careful}[Free at both ends does not mean free in between]
+This is one of the most common errors in planning programs. The picture on the screen looks fine, and the robot hits the edge of a table. And even the best test knows only what is on the map. It says nothing about people.
+\end{careful}
+
+\subsection{Which planner for which wheels?}
+
+\begin{tabbox}{Which planner for which machine? Navigation~2 has planners for the first three rows (December 2026).}{c52-wheels}{P{33mm}P{37mm}P{25mm}L}
+\hd{Robot} & \hd{What it can do} & \hd{State} & \hd{Planner}\\\midrule
+Small and round, two driven wheels & turns on the spot & $x$, $y$ & A* on the grid, then pull the string\\
+Long, two driven wheels & turns on the spot, needs room for it & $x$, $y$, angle & state lattice or hybrid A*\\
+Car & arcs, forwards and backwards & $x$, $y$, angle & hybrid A* with Reeds-Shepp curves\\
+Aeroplane with wings & only forwards, wide arcs & $x$, $y$, height, angle & Dubins curves between points\\
+Truck with a trailer & like a car, backwards is difficult & $x$, $y$, two angles & special pieces of driving\\
+\end{tabbox}
+
+In \tabref{c52-wheels} the long robot is interesting. Its wheels can do everything that the round one can do. Its \emph{shape} needs the angle, like the sofa of part 1. The truck has one more angle, between truck and trailer. When it drives backwards, a small error of this angle grows, and the driver has to correct all the time.
+
+% ------------------------------------------------------------------
+\topic{C5.5}{How does a way become a smooth movement?}
+
+A search gives a way with corners and without times. A robot needs a smooth way and a speed for every point of it. This section does both in the simplest order: first the way, then the speeds. Chapter C7 is about doing both together.
+
+\subsection{Improve a finished way, step by step}
+
+Take the way of part 1 again and turn it into a list of about 200 points. In every step each point moves a little: towards the middle between its two neighbours, and away from things that are too close. After some hundred steps nothing changes any more (\figref{c52-improve}). Improving something step by step until it does not get better is called \term{optimisation}. Think of a rubber band that is pulled into place.
+
+\fig[.66]{topic5_improve.png}{The middle of the library. Dashed: the way of part 1 with its corners. Amber: the improved way. The violet arrows show where the things push it away.}{c52-improve}
+
+The way grows from 24.7 to 24.9\,m, and it has no corners any more. Its space to the nearest thing, measured from the centre of the robot, grows from 27 to 40\,cm. We started with a way from a search, because this one is already on the right side of every wall. Such a division of work is common: a search finds a rough way, and optimisation makes it smooth.
+
+\subsection{Three wishes, one number}
+
+What is a “better” way? We write down three wishes. The way should be short, it should have few bends, and it should stay away from things. Each wish becomes a number that should be small. Each number gets a weight, and the sum is the price of the way. The program moves the points so that this price falls.
+
+The weights are chosen by people, and wrong weights give bad ways (\figref{c52-wishes}). If “stay away” is too weak, the way is short and touches the wall. If “few bends” is too strong, the way ignores the wall and goes straight through it. So a wish is not a promise. After the optimisation the collision test of \see{C5.1} has to follow, with a clear yes or no.
+
+\fig[.92]{topic5_wishes.png}{The same door with three sets of weights. Left: 24.0\,m, touches the wall. Middle: 24.9\,m. Right: 23.6\,m, through a table and the wall.}{c52-wishes}
+
+More wishes are more numbers: hold the cup upright, keep the elbow low, stay away from the end of a joint. This is the strong side of the method. For robot arms it became known with programs such as CHOMP, STOMP and TrajOpt [\citeref{ratliff2009}; \citeref{kalakrishnan2011}; \citeref{schulman2013}].
+
+\subsection{A map of distances}
+
+A normal map says “free” or “blocked”. A point inside a shelf learns nothing from it about the way out. A \term{distance field} stores for every place how far the nearest thing is. Inside a thing the number is negative. So every place also knows a direction: where does the distance grow? In \figref{c52-field} these directions are the arrows. The field is calculated once, and then every question is one look into a table. For a robot arm, cover the arm with balls and look once for each ball: distance minus radius. \seel{C4_2} shows how such maps come from cameras.
+
+\fig[.74]{topic5_distance.png}{The library as a distance field. The arrows point away from the nearest thing. Three places are marked: 1.71\,m of space, 0.50\,m, and 10\,cm inside a shelf.}{c52-field}
+
+The field has a weak point. In the middle between two things the direction jumps from one side to the other, and deep inside a large thing the arrow may point to the wrong side.
+
+\subsection{The wrong side of the table}
+
+Sometimes there is no way from a search, only a random first guess. On the left in \figref{c52-stuck} the first guess goes through a group of tables that touch each other. Two of them push the way in opposite directions, and the pushes cancel each other. No small step makes the way better, but it still goes through the tables. Such a result is called a \term{local minimum}: no small change makes the price lower, although a better way may exist farther away. A ball that rolls into the nearest valley does not see that the next valley is deeper. We improved the red way until its price did not change any more, and then tested it with 24,000 small random changes, between 0.1\,mm and 5\,cm. None of them made the price lower. The price of the red way is 12.5, and the best free way of our 24 tries has 6.5.
+
+\figtwo{topic5_stuck.png}{topic5_tries.png}{Left: one try. The first guess (dashed) ends in a local minimum (red). Right: 24 tries in the same room. 16 end free (green), the others are stuck (red).}{c52-stuck}
+
+Optimisation improves the way that it gets. It does not search for another one. The simplest help is to begin many times. On the right, 24 random first guesses are improved. In this room 16 of them end free. The shortest one has 11.4\,m, the longest 16.2\,m. The program throws the red ones away and takes the best green one.
+
+How many tries are enough? We repeated this in 200 random rooms with twelve round tables (\figref{c52-tries}). One try found a free way in 52 of 100 cases, eight tries in 94, and 24 tries in 99. Then the curve becomes flat. In one of the 200 rooms even 200 tries found nothing, although every room had a way. We had tested this with a search on a fine grid.
+
+\fig[.66]{chart_tries.pdf}{More tries help most at the beginning. Own simulation: 200 random rooms.}{c52-tries}
+
+\begin{careful}[A formula that is too optimistic]
+If one try works with the chance $p$, and the tries do not depend on each other, then at least one of $n$ tries works with the chance $1-(1-p)^n$. In a room with $p=0.1$ you need 44 tries for a chance above 99 percent.
+
+This holds for \emph{one} room. If you put in the average of all rooms, $p=0.52$, then 8 tries should fail together in 3 of 1,000 rooms. We counted 57 of 1,000. The rooms are different: in an easy room 79 of 100 tries work, in a difficult one 20 of 100. The same mistake is made with language models: “one answer is right in half of the cases, so ten answers are nearly always enough”.
+\end{careful}
+
+\subsection{Many tries on a graphics card}
+
+A graphics card has thousands of small processors that can improve many ways at the same time. The program library cuRobo from NVIDIA plans for robot arms in this way. Its version of 2026, cuRoboV2, also calculates the torques of the motors. The authors compared both versions on 2,600 problems, in calculation and not with a real arm [\citeref{sundaralingam2026}]. Without a load the new version solved 99.7 percent and the older one 97.9 percent. With 3\,kg in the hand, the payload limit of this arm, the new version still solved 99.7 percent and the older one 77.1 percent. Its movements look fine, but the motors are too weak for them. What is missing in the plan goes wrong in the movement.
+
+\subsection{How fast along the way?}
+
+A way with a speed for every point is called a \term{trajectory}: it says where the robot is at every moment. In a bend a cup of coffee on the robot slides to the outside. So every bend has a highest speed (\see{B1.7}),
+\begin{equation}\label{e:C5_2:v}
+\ca{v}=\sqrt{\cs{a}\cdot\ct{R}},
+\end{equation}
+where $\ct{R}$ is the radius of the bend and $\cs{a}$ the acceleration to the side that we allow. The smallest bend of our smooth way has a radius of 1.0\,m. With $\cs{a}=0.5$\,m/s$^2$ the robot may drive $\sqrt{0.5\cdot1.0}=0.7$\,m/s there. On the straight parts it drives its top speed of 1.0\,m/s.
+
+The robot cannot jump from 1.0 to 0.7\,m/s. So a program goes twice through the list of points. \emph{Forwards}, it never speeds up more than allowed. \emph{Backwards} from the end, it never brakes harder than allowed. The second pass is the reason why the robot begins to brake \emph{before} the bend (\figref{c52-speed}). A driver does the same with the eyes.
+
+\fig[.98]{chart_speed.pdf}{The speed on the smooth way through the library: 24.9\,m in 27.2\,s. The robot speeds up and brakes with at most 0.6\,m/s$^2$. Right: it begins to brake before the bend.}{c52-speed}
+
+Nothing faster is possible on this way if the limits do not depend on each other. If braking and turning share the grip of the tyres, if the motor is weaker at high speed, or if the start has to be gentle, the two passes need changes. \deeper{C5.G13} names the conditions.
+
+\subsection{The shortest way is not the quickest}
+
+\begin{tabbox}{Three ways from A to B with the same robot and the same limits. It turns on the spot with $90^\circ$ per second.}{c52-ways}{Lrrr}
+\hd{Way} & \hd{Length} & \hd{Corners} & \hd{Time}\\\midrule
+From the grid & 25.7\,m & 12 & 52.1\,s\\
+Pulled string & 24.7\,m & 6 & 38.5\,s\\
+Smooth way & 24.9\,m & 0 & 27.2\,s\\
+\end{tabbox}
+
+\fig[.62]{topic5_ways.png}{The middle of the library with the three ways: from the grid (violet), the pulled string (orange), and smooth (green).}{c52-threeways}
+
+The pulled string is the shortest of these three ways (\figref{c52-threeways}). By how much is the smooth one slower? It is quicker, by 11 seconds (\tabref{c52-ways}). The turning at the six corners takes only 2 of these seconds. The rest is lost by braking before each corner and starting again after it. The string was the best answer to the question “how short?”. The question “how quick?” has another answer.
+
+\subsection{Three families of planners}
+
+\begin{tabbox}{Search, random points and optimisation.}{c52-families}{P{30mm}LLL}
+\hd{} & \hd{Search on a grid} & \hd{Random points} & \hd{Optimisation}\\\midrule
+A picture for it & water spreads & a tree grows & a rubber band is pulled\\
+Needs a first guess & no & no & yes, or many\\
+Many joints & no, 3 or 4 numbers & yes & yes\\
+Labyrinth & yes & yes, slowly through narrow doors & no, gets stuck\\
+Smooth result & no & no & yes\\
+Good for & robots on a floor & arms between obstacles & the last step for both\\
+\end{tabbox}
+
+\tabref{c52-families} compares the three families of both parts. Real systems mix them. A search or a tree finds a rough way through the narrow door, optimisation makes it smooth, and the speeds come at the end. Only the search on a grid can say for certain that there is no way, and only for this grid.
+
+% ------------------------------------------------------------------
+\topic{C5.6}{How do you cover the whole floor?}
+
+A tractor has no destination. Its work is finished when the whole field is finished. The same holds for a vacuum cleaner, a lawn mower, a painting robot, a drone that takes pictures of a roof, and a ship that measures the sea floor. The technical name is \term{coverage planning}. What counts is what is left over, and how often the machine has to turn.
+
+\begin{tryit}[Your turn: cleaning by chance]
+The room of this week's exercise has 17\,m$^2$ of free floor. A round robot with a brush of 30\,cm drives 0.5\,m/s. It has no map and no plan. It drives straight on until something is directly in front of it, turns to a random direction that is free, and goes on. Write down three guesses. How many seconds would a perfect robot need, without turns and without a second visit? How much of the floor is clean after 300 seconds of chance? When is 90 percent clean?
+\end{tryit}
+
+\subsection{Chance is a slow cleaner}
+
+The first answer can be calculated: $17/(0.30\cdot0.5)=113$ seconds. By chance, 77 percent of the floor is clean after 300 seconds (\figref{c52-cleaners}). 58 percent of the places were visited more than once, others never. A robot that drives in lanes reaches 96 percent in 200 seconds, and it knows when it is finished. For this it needs a map and its place on the map (\seel{C3_2}, \seel{C4_1}). Chance needs neither, only a look a few centimetres ahead. This is why many of the first cleaning robots worked in a similar way: they were cheap, and they went on when somebody moved a chair.
+
+\fig[.92]{topic6_cleaners.png}{The same room. Left: by chance, after 300 seconds. Right: in lanes and then along all walls, finished after 200 seconds. The darker, the more often cleaned. Grey is dirty.}{c52-cleaners}
+
+One run can be luck, so we started the robot 200 times (\figref{c52-chance}). After 300 seconds between 59 and 84 percent were clean, typically 77. The curve is steep at the beginning and flat later: the more is clean, the more often the robot drives over clean floor. 90 percent takes typically 788 seconds, in the quickest run 523, and one of the 200 runs did not get there in 1,200 seconds. Double the battery from 300 to 600 seconds, and the result grows only from 77 to 88 percent. The dashed line in the figure is a simple law, and \deeper{C5.G14} explains it.
+
+\fig[.80]{chart_chance.pdf}{Cleaning by chance, 200 runs with other random numbers.}{c52-chance}
+
+\subsection{Turns cost more than metres}
+
+How should the lanes run? \figref{c52-direction} shows a field of half a hectare in two directions. A lane is 6\,m wide, the tractor drives 2.5\,m/s, and a turn takes 18 seconds. The metres are nearly equal, 854 and 870\,m, because they follow from the area divided by the width. The number of turns is not: 9 or 20. So the good direction takes 8.4 minutes and the bad one 11.8, which is 41 percent more. For the good direction you can check the time: $854/2.5+9\cdot18=342+162=504$ seconds.
+
+\fig[.92]{topic6_direction.png}{The same field with long lanes and with short lanes.}{c52-direction}
+
+A good rule: find the direction in which the field is narrowest, and drive at a right angle to it. Then there are few lanes [\citeref{huang2001}]. \deeper{C5.G15} tests the rule on 300 random fields.
+
+\subsection{Cut the floor into easy pieces}
+
+Lanes are easy as long as nothing stands in the way. So we cut the floor into pieces without anything in the way. Move a vertical line over the plan from left to right. Where a shelf begins or ends, one piece ends and another one begins. \figref{c52-pieces2} has eight pieces, and in each of them simple lanes are enough. This is a simple form of a method by Howie Choset and Philippe Pignon [\citeref{choset1998}]. Its name, boustrophedon decomposition, comes from Greek: “as the ox turns when it ploughs”. The original cuts less: only where the line is split into two parts, or where two parts become one again. At the shelf on the upper wall the free part only becomes shorter, so the original would not cut there and would need seven pieces. But then not all pieces are rectangles.
+
+\fig[.80]{topic6_pieces.png}{Eight pieces between three shelves. In each piece the robot drives lanes up and down.}{c52-pieces2}
+
+One question remains: in which order? Eight pieces have 40,320 orders.
+
+\subsection{Exchange two lines, then look again}
+
+A robot starts at a point, visits 20 places in an area of $114\times50$\,m and comes back. In which order? This is the \term{travelling salesman problem}. For 20 places there are about $6\cdot10^{16}$ round trips, far too many to try them all. The easiest rule is to go always to the nearest place that is left. It gives 429\,m on the left of \figref{c52-trip}. The rule is good at the beginning and bad at the end, when it has to go back for places that it left out.
+
+\fig[.96]{topic6_round_trip.png}{A round trip through 20 places. Left: always the nearest one, 429\,m. Right: after four exchanges of two lines, 340\,m. Red is the start, and the last two new lines are green.}{c52-trip}
+
+Now improve this trip. Take any two lines that are not neighbours, cut both, and connect the ends the other way round. The part between them is then driven in the other direction. Test all pairs, make the exchange that saves most, and repeat until no exchange helps [\citeref{croes1958}]. The method is called \term{2-opt}. If two lines cross, their exchange always helps. But the lines need not cross: the first exchange in our example takes two that do not, and it saves the most, from 429 to 396\,m. Here four exchanges are enough for 340\,m, and an exact program [\citeref{held1962}] finds nothing shorter. In 200 sets of 20 random places the nearest-first trip was typically 22 percent too long. After the exchanges it was typically less than one percent too long, and at worst 10 percent. \deeper{C5.G16} has the program.
+
+\subsection{Lanes have to overlap}
+
+If the lanes only touch each other, a small error of the position leaves a dirty strip between them (\figref{c52-overlap}). So we put the lanes closer together. Both neighbours can be wrong, one to the left and one to the right. So we subtract the error twice:
+\begin{equation}\label{e:C5_2:overlap}
+\text{spacing}=\cs{\text{width}}-2\cdot\ca{\text{error}}.
+\end{equation}
+With a brush of 30\,cm and an error of up to 4\,cm the spacing is $30-8=22$\,cm. This costs time. A room of 5\,m needs 23 lanes instead of 17.
+
+\fig[.92]{topic6_overlap.png}{Lanes 30\,cm apart without an error, 30\,cm apart with an error of 4\,cm, and 22\,cm apart with the same error. Dark strips stay dirty.}{c52-overlap}
+
+Is so much overlap necessary? We let the robot of the exercise clean its room 200 times with each spacing, with other random errors in every run (\tabref{c52-error}). With 30\,cm a strip stayed dirty in every run. With 26\,cm only 18 of 200 runs left no strip. With 22\,cm, the value of the rule, there was no strip in any run. In a corridor some narrow strips do not matter. Where nothing may be missed, for example when a robot looks for cracks in a tank, you need the rule, and a proof that the error is really never larger than assumed. This costs time. And “the brush was everywhere” does not mean “nothing is there”: a sensor can pass over a thing and not notice it. So nobody walks onto dangerous ground because a coverage plan is finished.
+
+The rule has conditions. It holds for the strip between two neighbouring lanes, if the robot drives both of them to their ends and is never more than 4\,cm beside them. It says nothing about the edges of the room, and nothing about a lane that is not driven. Why do some runs with 26\,cm leave nothing? A strip appears only if two neighbours are wrong in opposite directions by more than 4\,cm together. For one pair of lanes the chance is 1 in 8, but the room has 15 lanes, so 14 pairs. Neighbouring pairs share a lane, so do not multiply their chances. Calculated correctly, 15 such lanes leave no strip in 11 percent of the cases. We counted 9 percent.
+
+The way of counting matters, too. The exercise counts squares of 1\,cm, and a square is clean when the brush was over its centre. In this way 33 runs look clean instead of 18. In the other 15 a strip narrower than 1\,cm lies between two rows of centres. Before you write “no strip”, ask how narrow a strip your test can see.
+
+\begin{tabbox}{Overlap against an error of up to 4\,cm. 200 runs for each line, with the settings of experiment 6 in the exercise. Exact area that the brush did not touch, in the middle of the room. Own simulation.}{c52-error}{Lrrr}
+\hd{Spacing} & \hd{Runs without a strip} & \hd{Dirty strips, typical run} & \hd{Typical time}\\\midrule
+30\,cm & 0 of 200 & 4,581\,cm$^2$ & 145\,s\\
+26\,cm & 18 of 200 & 380\,cm$^2$ & 160\,s\\
+22\,cm & 200 of 200 & 0\,cm$^2$ & 184\,s\\
+\end{tabbox}
+
+\subsection{Field, hull, roof}
+
+The “brush” can be a plough, a jet of water, a spray gun, or the view of a camera. A drone that flies $\cs{h}=30$\,m above a roof with a camera angle of $\ct{\varphi}=70^\circ$ sees a strip of
+\begin{equation}
+w=2\,\cs{h}\,\tan\frac{\ct{\varphi}}{2}=2\cdot30\cdot0.700=42\,\text{m}.
+\end{equation}
+A program that joins the pictures needs the same points in several of them. If neighbouring pictures overlap by 70 percent, the next lane is $0.3\cdot42=12.6$\,m away. Higher means fewer lanes, but small cracks disappear. With 4,000 pixels across 42\,m, one pixel is about 1\,cm wide, and a crack of 3\,mm is invisible. The smallest thing that you want to see decides the height, and the height decides the number of lanes.
+
+\subsection{A tractor needs space to turn}
+
+\figref{c52-field-steps} puts everything together for a machine that cannot turn on the spot. First keep a strip along the edge, the \term{headland}. There the tractor turns. Then put parallel lanes into the rest. Then choose the order. The turning circle here has a radius of 2.4\,m, and the lanes are 4\,m apart. A half circle into the next lane would need a radius of 2\,m, which is too narrow. So the tractor takes every second lane and comes back for the others. Only once it has to go to the lane beside it, and there it drives a wider loop. At the end connect the lanes with Dubins or Reeds-Shepp curves (\see{C5.4}). In this small field a fifth of the way is turning. The figure plans the way of the \emph{middle} of the tractor. In the turns this way comes as near as 1.4\,m to the edge of the field, so a machine of 4\,m width would swing over it. A real planner tests the whole body with its machine and makes the headland wider.
+
+\fig[.72]{topic6_field_steps.png}{A field with a headland (pale orange), eight lanes (violet) and turns with the smallest circle of the tractor (red). The lines are the way of its middle.}{c52-field-steps}
+
+The free library Fields2Cover does these steps [\citeref{mier2023}], and a project connects it with Navigation~2 [\citeref{opennav_coverage}, December 2026]. A real field needs more: trees and ponds, gates, wet corners, and a tank that has to be emptied. And people and animals can be on it. The lanes say nothing about them, so a tractor that drives by itself needs a separate safety function (\seel{E3}).
+
+% ------------------------------------------------------------------
+\topic{C5.7}{How do you plan a route of a thousand kilometres?}
+
+A van does not plan with cells of five centimetres. It needs streets, rules, and an answer at once. The method is still the search of part 1. New are the graph, which a person or a program prepares with care, and the work that is done \emph{before} the question comes.
+
+\subsection{A building is a small road network}
+
+A robot carries medicine through a hospital of $62\times30$\,m. With cells of 5\,cm this floor has 744,000 cells. But there are only 14 places where the robot has to decide something, and 15 pieces of corridor between them. A graph of such places and connections is called a \term{route graph}. A person draws it, or a program calculates it from the map.
+
+Rules are easy on such a graph, because they belong to a connection and not to a cell: this corridor slowly, this door “wait nine seconds”, this corridor only in one direction, this lift only for robots of type A. The price for it is that the robot stays on the lines. If a trolley stands in the corridor, the local planner of \see{C5.3} goes around it. If the corridor is blocked completely, its line is closed, and the search runs again. A fleet can use the same graph to reserve narrow corridors (\see{E1.4}).
+
+\fig[.84]{topic7_two_answers.png}{From the pharmacy to ward B. Red: 76\,m, through three doors (amber) and past many people (violet dots). Green: 98\,m, without doors and crowds.}{c52-hospital}
+
+Which way is better in \figref{c52-hospital}? The robot drives 1.2\,m/s, but only 0.5\,m/s where many people walk. On the red way it drives 48\,m quickly (40\,s) and 28\,m slowly (56\,s), and it waits at three doors for 9\,s each. This is 123\,s together. The green way takes $98/1.2=82$\,s. So the longer way is 41 seconds quicker. The graph is the same for both answers. Only the price on the lines is different: metres or seconds.
+
+The 0.5\,m/s are no protection. They are chosen so that the robot disturbs less, and they go into the calculation of the time. A low speed alone protects nobody. Patients, staff and visitors need a separate safety function that sees them and stops the robot in time (\seel{E3}), at every hour of the day.
+
+\subsection{A continent in a tenth of a millisecond}
+
+The road map of Western Europe that researchers use for comparisons has 18 million crossings. A survey of 2016 measured several methods on it, all on one core of the same processor [\citeref{bast2016}]. Dijkstra's algorithm looks at half of the crossings, 9.3 million, and needs 2.2 seconds. A search from both ends needs 1.2 seconds. With shortcuts that were prepared before, the same question looks at 280 crossings and takes 0.11 milliseconds. This is 20,000 times quicker, and the answer is the same shortest way. The preparation took 5 minutes, once.
+
+When is preparation worth it? When many questions come for the same map. The road map of random points in \see{C5.2} is the same idea. When the prices change every minute, for example in a traffic jam, the preparation is out of date. For this case there are methods that split the work: a slow part that depends only on the streets, and a quick part for the present times.
+
+\subsection{A shortcut keeps the length}
+
+\figref{c52-shortcut} shows five streets in a row. The crossings u and v are not important for the traffic, like two villages on a country road. So we take them out of the map and draw a \term{shortcut}\idx{contraction hierarchy} for each of them, with the same length: $3+2=5$ and $4+1=5$. From A to C the length is 10, as before. But the search now takes two steps instead of four.
+
+\fig[.80]{topic7_by_hand.png}{Above: five streets with their minutes. Below: u and v are taken out, and two shortcuts replace the ways over them.}{c52-shortcut}
+
+A shortcut is needed only if the shortest way between two neighbours really leads over the crossing that is taken out. Otherwise the map would fill up with useless lines. And each shortcut remembers the crossing that it replaces, so that the program can unfold it at the end and give the driver a list of real streets.
+
+The complete method has two parts [\citeref{geisberger2008}]. \emph{Before} the question, take out one crossing after the other, the less important ones first, and draw shortcuts where they are needed. For the \emph{question}, search from both ends, and climb only to more important crossings. The two searches meet (\figref{c52-ch}). A long trip looks like this: from a small street to a larger road, to a motorway, and down again. No person marks the motorways. They end up at the top because many shortest ways use them.
+
+\fig[.80]{topic7_shortcuts.png}{A small city with 64 crossings and its shortcuts (violet). The search from the start (teal) and the search from the goal (green) look at 17 crossings together, Dijkstra at 62.}{c52-ch}
+
+Our program built 20 random cities with about 2,500 crossings each and asked 300 questions in each city. In a typical city Dijkstra looked at 1,238 crossings per question, the search with shortcuts at 61. All 6,000 answers were equal. \deeper{C5.G17} explains why this is always so.
+
+\subsection{Three planners, three clocks}
+
+A route through a city is not planned in steps of five centimetres. Three planners share the work (\tabref{c52-clocks}). A robot brings a parcel to an office. The \textbf{route} says “past the library, not past the canteen”. The \textbf{way} says “to the end of this street, around the flower pots”. The \textbf{movement} says “a little to the left now, there is a suitcase”. The way and the movement are the global and the local planner of \see{C5.3}. The route is a new level above them. None of the three protects a person (\seel{E3}).
+
+\begin{tabbox}{Three planners. The numbers are typical values and not laws.}{c52-clocks}{P{24mm}LLL}
+\hd{} & \hd{Route} & \hd{Way} & \hd{Movement}\\\midrule
+Works on & a graph of corridors or streets & a map with cells & what the sensors see\\
+Looks ahead & kilometres & 10 to 100\,m & 1 to 5\,m\\
+How often? & when something closes & about once per second & 10 to 20 times per second\\
+\end{tabbox}
+
+Each planner gives the next one a goal that is a little farther ahead. If one of them finds no way, it has to tell the planner \emph{before} it. Otherwise the robot waits in front of a closed corridor for ever. \see{C6.2} shows how a robot organises such messages. Navigation~2 has a route server for the first level. Its developers report 0.003 milliseconds for a graph with 100 points and 44 milliseconds with a million points [\citeref{nav2_route}, December 2026].
+
+\begin{tryit}[Your turn: a parcel for the office]
+\figref{c52-campus} shows a campus. The numbers are minutes, the dashed line is a staircase, and the arrow is a one-way street. (1) You walk from the gate to the office. Which way, and how long? (2) A robot cannot take the stairs. Which way does it take? (3) You walk back from the office to the gate. Is it the same way? (4) The street from the dorm to the office is closed. What does the robot do?
+\end{tryit}
+
+\fig[.78]{topic7_campus.png}{The campus as a graph.}{c52-campus}
+
+(1) Gate, library, lab, dorm, office: $4+2+4+4=14$ minutes. (2) Gate, canteen, dorm, office: $7+5+4=16$. (3) Office, lab, library, gate: $9+2+4=15$, because the street from the lab to the dorm goes only in one direction. (4) Gate, library, garden, lab, office: $4+3+5+9=21$. The graph is always the same. The machine, the direction and the closed street change the answer. So write down first which places and which lines this machine may use, and then search.
+
+% ------------------------------------------------------------------
+\topic{C5.8}{Can a network learn to plan?}
+
+A planner begins from zero every time. A driver with twenty years of experience does not. Can a program learn from solved examples? This section comes before the chapters about learning (\seel{D2_1}), so it first says what a network is. Then it asks the same question of every result: on which cases was it tested?
+
+\subsection{What is a network, and what is training?}
+
+A \term{neural network} is a formula with many adjustable numbers. It turns an input, for example what the robot sees, into an output, for example the next step. \textbf{Training}\idx{training} means: show it many examples with the right answer, and change the numbers a little each time, so that the error gets smaller.
+
+\fig[.86]{topic8_training.png}{Above: the network gets a question and gives an answer. Below: the teacher knows the right answer. The two are compared, and the numbers are changed a little.}{c52-training}
+
+Our small network (\figref{c52-training}) sees $13\times13$ squares around the robot, and the direction and distance of the goal. It answers with one of eight steps. It has 43,912 adjustable numbers. It got 200,000 examples from 4,000 maps, and its teacher was Dijkstra's algorithm, which knows the best next step for every square. After the training the examples are gone, and only the numbers remain. No map, no list of ways, and no rule that a person could read.
+
+\subsection{An arrow in every place}
+
+A way is \emph{one} answer. If somebody pushes the robot aside, it does not help any more. An arrow in every place is an answer for everywhere (\figref{c52-arrows}). It is called a \term{policy}. A route on paper is useless after a wrong turn. Signposts at every corner still help.
+
+\fig[.80]{topic8_arrows.png}{A policy: every free place points to its best neighbour. Green is near the goal, violet is far away.}{c52-arrows}
+
+How do you calculate it? Every place gets a value, the price of the rest of the way. At the beginning only the goal knows its value, zero. In every round, each place looks at its neighbours. For each of them it adds the price of the step and the value of the neighbour. The smallest sum is its new value, and the arrow points there. The values spread, and after 22 rounds nothing changes any more. The method is called \term{value iteration}. Richard Bellman described it in his book of 1957 [\citeref{bellman1957}]. Dijkstra from the goal gives the same result with less work. But the rounds also work when the next place is not certain.
+
+This is the case on a wet floor. In \figref{c52-wet} a robot wants to pass a staircase. On the dry floor the best way runs directly beside the stairs, 10 steps. On the wet floor the robot slips to the side in 2 of 10 steps. A step costs 1 and a fall costs 100. Now the best plan makes a detour of 14 steps. With our plan for the dry floor, the robot falls on the wet floor in 62 of 100 cases. With the new plan this happens once in 26,000 runs. The program has no rule for “keep away”. The distance follows from the chance and the price of a fall. So people have to choose this price with care: with a price of 5, the best plan goes straight onto the stairs. And no price stops a robot. At real stairs a sensor that looks down has to stop the motors, whatever the plan says, or a gate stands there (\seel{E3}). \deeper{C5.G18} has the formula and the program, and chapter C8 plans with uncertainty in a systematic way.
+
+\fig[.90]{topic8_wet.png}{The best plan on a dry floor and on a wet one.}{c52-wet}
+
+A table of arrows grows quickly. An arm with six joints and 100 steps for each has $10^{12}$ places (\see{C5.2}), and one more joint makes this 100 times larger. With one byte for each arrow the table needs 1,000 gigabytes. So one trains a network that gives the arrow when it is asked.
+
+\subsection{A network that guesses for A*}
+
+First, a careful use of learning. The search stays. Only the guess of the rest of the way comes from a network. Whatever the network says, the way uses only squares that are free on the map, because A* tests every square. A bad guess costs time or a longer way.
+
+We trained such a network on 5,000 maps with their solutions. We compare it with the octile guess of \see{C5.1}, the length of the way on an empty grid with eight directions. In \figref{c52-guessmaps} A* looks at 551 squares without a guess, at 110 with octile, and at 72 with the network. This looks like a success. But look at the fourth picture. There the guess is octile times 1.2, one multiplication without any training. A* looks at 60 squares.
+
+\fig[.60]{topic8_guess.png}{The same map with four guesses. Violet: squares that A* looked at.}{c52-guessmaps}
+
+One map can be luck. \tabref{c52-learned} has 1,000 new maps and five trainings of the network, each with its own random maps and its own random start. The simple rule wins, and its ways are better, too. Many reports compare a new network only with a weak method. Here this would be Dijkstra, and the headline would be “7 times fewer squares”. So look for the comparison with a well adjusted simple method, the \term{baseline}. If it is missing, ask for it.
+
+\begin{tabbox}{Four guesses for A* on 1,000 new maps with $32\times32$ squares. For the network: range over five trainings.}{c52-learned}{Lrrr}
+\hd{Guess} & \hd{Squares looked at} & \hd{Way too long, average} & \hd{Worst map}\\\midrule
+None (Dijkstra) & 508 & 0\% & 0\%\\
+Octile & 109 & 0\% & 0\%\\
+Network & 75 to 78 & 1.3 to 1.4\% & 18 to 53\%\\
+Octile times 1.2 & 58 & 0.4\% & 8\%\\
+\end{tabbox}
+
+Is learning useless here? On a flat map there is a very good formula for the guess. Even a perfect guess still needs 55 squares with our program, because many ways are equally short and the search looks at parts of several of them. So there is not much left to win. In problems without a good formula, for example with many joints, learned guesses can help more.
+
+\subsection{Without a search: what did it never see?}
+
+Now without any search. The network says the next step, again and again. It learned on maps with small boxes. On a new map of this kind it arrives (\figref{c52-walker}, left). On the right it is in the library of part 1. It walks to and fro behind a wall and never reaches the goal. In its examples there were only boxes, and a box ends soon. A long wall is a new situation. The network has no memory and no map, and it gives no warning.
+
+\fig[.92]{topic8_walker.png}{The same network on a new map of the same kind, and in the library. Dashed: the shortest way. Violet: what the network sees.}{c52-walker}
+
+These two runs are examples that we picked. The counts say more. Over five trainings with 1,000 tasks each, the network arrived in 84 of 100 cases on new maps of the same kind. In the library, from random places to random places, it arrived in 49 of 100. On maps with long walls it was 17 of 100. Most of the others walked in circles, and some hit something. A test on maps like the examples would have promised far too much. \deeper{C5.G19} says how sure such percentages are, and has seven questions for every paper about a learned planner.
+
+\begin{ailink}[For your own project]
+Do not take the test cases from the same recording as the examples. Take another building, another day, another robot. In the literature this situation is called “out of distribution”.
+\end{ailink}
+
+\subsection{Learn from a slow teacher}
+
+For robot arms researchers did the same on a large scale. In the work on Motion Policy Networks (M$\pi$Nets) a classic planner solved 3.27 million tasks, and a network learned from it [\citeref{fishman2023}]. The planner works in advance, so it may be slow. Learning from the examples of a teacher is called \term{imitation learning} (\see{D2.3}). All numbers are measured by the authors, in simulation, with 1,800 tasks for each test. The network gives a movement in 0.33 seconds. Its teacher needs 7 seconds, and a second, more thorough planner 16. The network solves 95 of 100 tasks that its teacher can solve. The second test has harder tasks, which the thorough planner can solve. There the network solves 76 of 100, and the teacher itself only 50.
+
+A newer network, Deep Reactive Policy or DRP, learned from 10 million movements and looks at the scene again after every small step [\citeref{yang2025drp}]. Its authors compared it with the optimiser cuRobo on more than 4,000 tasks in simulation. If nothing moves, both are about equal (83 and 85 of 100 tasks). If things float through the scene, DRP solves 76 and the optimiser 40. This is not the work of the network alone. A small classic part pushes the goal of the movement away from quick things. Without it the network solves only 32. If something blocks the goal for some time, the optimiser solves none, because it looks for a movement that ends at the goal now. DRP waits or goes around and solves 67.
+
+The same paper also has cases that turn the order round. On the older tasks of M$\pi$Nets, where nothing moves, cuRobo solves 99.8 percent and DRP 83.7. And the network M$\pi$Nets solves at most 2.5 percent of the new tasks. Each method has its place, and the test decides which one looks best. A quick reaction is good for the work, but it is no protection: in the scenes with moving things DRP, too, fails in 24 of 100 tasks. An arm beside a person needs a separate safety function first (\seel{E3}).
+
+\subsection{Driving in the city: the test decides}
+
+\begin{tabbox}{Three planners for cars in three tests, 100 points are the best. Measured in simulation by the authors of the learned planner [\citeref{zheng2025}].}{c52-city}{Lrrr}
+\hd{Planner} & \hd{Typical scenes} & \hd{Difficult scenes} & \hd{Delivery vehicles}\\\midrule
+Rules & 92 & 75 & 81\\
+Learned & 83 & 69 & 92\\
+Learned, then improved by rules & 93 & 82 & not reported\\
+\end{tabbox}
+
+The planner made of rules in \tabref{c52-city} follows the middle of the lane, tries 15 variants of speed and distance to the side, and takes the best one [\citeref{dauner2023}]. In the first test, with 1,118 typical scenes from four cities, it beats a large learned planner, and also in the second one, with difficult scenes. The mixture of both is best in these two tests. In the third test, with small delivery vehicles on the bicycle lane, it is the other way round: the learned planner beats the rules. The paper has no value for the mixture there. Whoever shows only one kind of test hides half of the result. Ask which test is like your own road. Chapter C9 is about self-driving cars.
+
+\subsection{The network suggests, a checker decides}
+
+Learned planners are quick and sometimes wrong. A collision test is simple and quick, too. So put them in a row:
+\begin{enumerate}
+\item The network suggests a movement.
+\item A \textbf{checker} tests it. Is it free of collisions? Does it stay inside the limits? Does it make progress?
+\item If yes, the movement goes to the motors.
+\item If no, a classic planner looks for another one. Its result goes through the checker as well.
+\item If no way is found, the robot carries out a last answer that is always allowed, for example a stop.
+\end{enumerate}
+Our small network arrives in 17 of 100 tasks on the maps with long walls. With a checker and A* behind it, no task would stay unsolved: A* finds a way whenever there is one, and each of these maps has one. (This follows from the design. We did not measure the whole chain.)
+
+The checker has to be simple, so that people can read it, test it and trust it. Nothing in it is learned. But it knows only what is on the map. If the camera does not see the glass door, the checker says “free”. The last answer is often forgotten. A cleaning robot can stop. A car should not stop in the lane of a motorway, and an aeroplane cannot stop in the air. They need another last answer.
+
+\begin{careful}[None of these parts protects a person]
+The checker, the classic planner and the stop at the end are programs that use a map. A person who walks into the way is not on it. Near people a separate, tested safety function has to see them and stop the motors, whatever these programs say (\seel{E3}).
+\end{careful}
+
+\begin{keyidea}
+Let the network suggest, test every movement, and keep a second way to the goal.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{clean the room}{C5_2_clean_the_room}
+A round robot with a brush of 30\,cm cleans a room of $5\times4$\,m with a cupboard in the corner and a chest in the middle (\figref{c52-exercise}). The floor is a screen that shows how often the brush was there. As delivered, the robot drives by chance, and the battery is empty after 300 seconds. Nothing is collected and nothing is graded.
+
+\begin{tryit}[Before you open the world: a guess]
+The first run starts by itself as soon as the world is open. So write your guesses down now. How much of the floor is clean after 300 seconds by chance? And where is most of the rest: in the middle of the room, or less than 32\,cm from walls and furniture?
+\end{tryit}
+
+Now open \mbox{\code{worlds/clean_the_room.wbt}} in Webots and press play.
+
+\fig[.62]{exercise.png}{The exercise in Webots after experiment 4. Light green was cleaned once, darker and blue places again and again, grey is dirty.}{c52-exercise}
+
+A control panel opens in your browser (\figref{c52-panel}). Put it beside the Webots window, open an experiment, choose what you expect, and press \textbf{Run}. \textbf{Fast} at the top does not wait for real time. You can also change the seven settings of \tabref{c52-settings} at the top of the program \mbox{\code{controllers/clean/clean.py}}. The same values give the same result.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=72mm]{exercise_panel_first.png}\hspace{8mm}\includegraphics[height=92mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment 1 before the run. Right: a short run with values that are in none of the six experiments (battery for only 60 seconds). The dark line is the way of the robot, and orange places are still dirty. Below it is the curve of the clean floor.}\label{f:C5_2:c52-panel}\end{figure}
+
+\begin{tabbox}{The seven settings at the top of clean.py.}{c52-settings}{P{34mm}P{20mm}L}
+\hd{Name} & \hd{At the start} & \hd{What it is}\\\midrule
+\codet{PLAN} & \codet{"random"} & by chance; \codet{"lanes"}: lanes, one after the other; \codet{"yours"}: in the order of your function; \codet{"nearest"}: the nearest lane first\\
+\codet{DIRECTION} & \codet{90} & lanes from bottom to top; \codet{0}: from left to right\\
+\codet{SPACING} & \codet{0.30} & metres from lane to lane\\
+\codet{EDGES} & \codet{False} & \codet{True}: at the end once along all walls\\
+\codet{POSITION\_ERROR} & \codet{0.0} & up to so many metres beside the lane\\
+\codet{SECONDS} & \codet{300} & then the battery is empty\\
+\codet{LUCK} & \codet{4} & start of the random numbers; another number: another run\\
+\end{tabbox}
+
+For experiment 3 you write a function. \code{next_lane(todo, x, y)} gets the lanes that are left and the place of the robot. It gives back one of these lanes, with the end first at which the robot should begin, and does not change the list. \codet{PLAN = "yours"} uses it. Three lines of Python are enough. A solution is in the README of the exercise. Our own order is built in, too: \codet{PLAN = "nearest"}. The experiments 4 to 6 use it. Write down a guess for each line of \tabref{c52-exp} before you look at the columns on the right.
+
+\begin{tabbox}{Six experiments, measured in Webots R2027a. Experiment 2 has \codet{PLAN = "lanes"}. From experiment 3 on, \codet{PLAN} is \codet{"nearest"} and \codet{DIRECTION} is 0. All other settings that a line does not name have the value of \tabref{c52-settings}. “Dirty” counts the dirty squares of 1\,cm in the middle of the room, more than 32\,cm from walls and furniture.}{c52-exp}{Lrrrr}
+\hd{Experiment} & \hd{Clean} & \hd{Time} & \hd{Driven} & \hd{Dirty}\\\midrule
+1\enspace by chance & 77.2\% & 300\,s & 119\,m & 11,495\,cm$^2$\\
+1\enspace by chance, \codet{SECONDS = 1200} & 92.8\% & 1,200\,s & 475\,m & 0\,cm$^2$\\
+2\enspace lanes, \codet{DIRECTION = 90} & 86.7\% & 268\,s & 103\,m & 0\,cm$^2$\\
+2\enspace lanes, \codet{DIRECTION = 0} & 88.8\% & 265\,s & 107\,m & 0\,cm$^2$\\
+3\enspace nearest lane first & 90.8\% & 148\,s & 60\,m & 0\,cm$^2$\\
+4\enspace \codet{EDGES = True} & 95.8\% & 200\,s & 82\,m & 0\,cm$^2$\\
+5\enspace \codet{SPACING = 0.35} & 80.6\% & 135\,s & 52\,m & 16,027\,cm$^2$\\
+6\enspace \codet{POSITION\_ERROR = 0.04}, \codet{SPACING = 0.30} & 87.0\% & 148\,s & 60\,m & 6,804\,cm$^2$\\
+6\enspace the same with \codet{SPACING = 0.26} & 91.3\% & 160\,s & 64\,m & 510\,cm$^2$\\
+6\enspace the same with \codet{SPACING = 0.22} & 89.1\% & 184\,s & 72\,m & 0\,cm$^2$\\
+6\enspace the same with \codet{SPACING = 0.26} and \codet{LUCK = 3} & 90.8\% & 164\,s & 66\,m & 0\,cm$^2$\\
+\end{tabbox}
+
+\textbf{Experiment 1.} Chance needs 869 seconds for 90 percent in this run. Half of the floor was clean after 104 seconds, and the step from 80 to 90 percent took 474. The more is clean, the more often the robot drives over clean floor.
+
+\textbf{Experiments 2 and 3.} With \codet{PLAN = "lanes"} the robot starts every lane on the same side. So it drives back over the clean floor each time. The lanes are the same in experiment 3, but the robot takes the nearest one next and begins at its nearer end. This saves 117 seconds.
+
+\textbf{Experiment 4.} The brush cannot reach the strip where the robot turns. The drive along the walls takes 52 seconds more and lifts the result by 5.0 points, from 90.8 to 95.8 percent. 100 percent is impossible, because the robot is round and the corners are not.
+
+\textbf{Experiment 5.} Lanes with 35\,cm between them do not touch any more. The robot saves 13 seconds and leaves dirty strips.
+
+\textbf{Experiment 6.} With an error of up to 4\,cm, lanes that are 30\,cm apart leave strips, too. With 26\,cm there are still narrow strips of together 510\,cm$^2$. With \codet{LUCK = 3} the same setting leaves nothing. Which spacing is right? The rule in equation~(\ref{e:C5_2:overlap}) says 22\,cm. \tabref{c52-error} shows 200 numbers for \codet{LUCK}, calculated without Webots. With 26\,cm 182 runs left a strip, with 22\,cm none did. So a test with one run can lead you to the wrong setting. And look at the floor, not only at the sum: 91.3 percent clean with strips, and 90.8 percent without.
+
+The simulation is simplified. The program moves the robot, no wheel slips, and the position error starts again with every lane. A real error grows slowly and can last over several lanes. There are no people, no animals and no stairs. A real cleaning robot needs a separate safety function for them.
+
+\begin{takehome}
+\home{C5.4}{Give the search moves that the machine can really make, and test the whole movement for collisions.}
+\home{C5.5}{A search finds a way, optimisation makes it smooth, and every point gets a speed. The shortest way is not always the quickest.}
+\home{C5.6}{To cover a floor, count the turns, choose a good order, and let the lanes overlap by twice the error of the position.}
+\home{C5.7}{Many questions for the same map: prepare the work once. Shortcuts keep the length and save the search.}
+\home{C5.8}{A network is good where its examples were. Let it suggest, test every movement, and keep a second way. None of this protects people.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A small car has 2.0\,m between its axles, and its front wheels turn up to $30^\circ$. How large is its smallest circle?}{$R=2.0/\tan30^\circ=3.5$\,m, for the middle of the rear axle.}
+\question{A program tests a piece of driving only at both ends. What can go wrong? Name one repair.}{The body can hit something in between. Make the body fatter by half the distance that its farthest point moves between two tests. More tests alone make the error smaller, but they do not remove it.}
+\question{Why is the larger one of two safe guesses safe again, and their sum not?}{If both are never higher than the true rest, the larger one is not higher either. The sum of two guesses that are nearly right is nearly twice the true rest.}
+\question{A bend has a radius of 0.5\,m. The robot allows 0.5\,m/s$^2$ to the side. How fast may it drive there?}{$\sqrt{0.5\cdot0.5}=0.5$\,m/s.}
+\question{A field is $100\times40$\,m, a lane 2\,m wide, and a turn takes 15\,s. How much time does the better direction save?}{Lanes along the 100\,m: 20 lanes with 19 turns. Across: 50 lanes with 49 turns. The metres are equal, 2,000\,m. So $30\cdot15=450$\,s, or 7.5 minutes.}
+\question{A mower cuts 50\,cm and knows its place to 5\,cm. How far apart may the lanes be?}{$50-2\cdot5=40$\,cm. This is a rule about grass. A mower has a blade, so people and animals need their own protection (\seel{E3}).}
+\question{One way has 100\,m and two doors with 10\,s each. Another one has 120\,m and no door. The robot drives 1\,m/s. Which is quicker?}{They are equally quick: $100+20=120$\,s and 120\,s.}
+\question{Shortcuts make routes 20,000 times quicker. Why does a robot in a building with 14 places not need them?}{The search in 14 places takes no time worth saving. The preparation pays off for large maps with many questions.}
+\question{A report says: “Our network needs 6 times fewer squares than Dijkstra.” What do you ask?}{How good is the best simple rule, for example octile times 1.2? On how many maps was it tested, and how different were they from the examples? How long are the ways, also in the worst case?}
+\question{A learned planner arrives in 98 of 100 tests. What do you build around it before it moves a robot?}{A checker for every movement, a classic planner behind it, and a last answer such as a stop. These parts use a map and protect no person. Near people the robot needs a separate safety function.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C5.G10}{The shortest curves for a car}
+This section shows how the shortest curves for a car are built, how much the reverse gear saves, and why their lengths jump.
+
+Write L for an arc to the left on the smallest circle, R for an arc to the right, and S for a straight piece. Dubins showed that the shortest way \emph{only forwards} from one place and direction to another one is always one of six patterns: LSL, RSR, LSR, RSL, LRL, RLR [\citeref{dubins1957}]. With the reverse gear the pieces can also be driven backwards. Reeds and Shepp found 48 patterns with up to five pieces that always contain the shortest way [\citeref{reeds1990}]. Write C for an arc and a bar for a change of the direction of driving. Then they form nine families, with the number of patterns in brackets: C$|$C$|$C (4), CC$|$C (4), C$|$CC (4), CC$|$CC (4), C$|$CC$|$C (4), C$|$CSC (8), CSC$|$C (8), C$|$CSC$|$C (4) and CSC (8). For each pattern there are formulas for the lengths of the pieces. So the program calculates all patterns and keeps the shortest result. No search is needed. \figref{c52-words} has four examples.
+
+\fig[.82]{G10_words.png}{Four shortest curves. Blue is the start, green the goal, amber is driven forwards, red backwards. L$-$ is an arc to the left that is driven backwards.}{c52-words}
+
+An earlier version of our own program had only 24 of the 48 patterns. It gave a valid curve every time, so the mistake was not visible. For 40 percent of random goals the curve was too long, by up to 2.4\,m. As a guess for A* such a length can be too high. A test found the error: the way from $a$ to $b$ must never be longer than the way over a third place $c$. The program of this chapter passed this test for 180,000 random triples.
+
+\begin{tabbox}{How many times as long is the way without the reverse gear? 20,000 random goals within 15\,m in $x$ and $y$, any direction, smallest circle 3.856\,m ($2.7/\tan35^\circ$), no obstacles.}{c52-reverse}{Lrrr}
+\hd{Goals} & \hd{1 of 10 is below} & \hd{Median} & \hd{1 of 10 is above}\\\midrule
+All & 1.0 & 1.6 & 2.9\\
+Nearer than 5\,m & 2.2 & 3.2 & 5.3\\
+\end{tabbox}
+
+\tabref{c52-reverse} shows the gain. In 13 percent of the cases both ways are equal. For goals nearby, the reverse gear matters most.
+
+\subsection{The length can jump}
+Let the goal lie beside the car, with the same direction, and move it slowly to the left (\figref{c52-shift}). Only forwards, the car needs 24.3\,m even for 5\,cm, because it has to drive a complete circle ($2\pi\cdot3.856=24.2$\,m). At 0\,cm it needs nothing. So the length jumps from 0 to 24.2\,m. It grows to 35.6\,m for a goal 11.4\,m to the left and falls again behind it. With the reverse gear the length starts at zero. But it grows quickly at first, like the square root of the shift: 1.24\,m for 5\,cm and 3.9\,m for 50\,cm. This is typical for machines that cannot go sideways (\see{B1.G2}).
+
+\fig[.70]{G10_shift.pdf}{The shortest way to a goal beside the car. Only forwards, it jumps from 0 to 24.2\,m. Between 11.4 and 15.4\,m a pattern of three arcs is the shortest one without the reverse gear.}{c52-shift}
+
+This has two consequences. “Near” on the map is not near for a car, so a tree of random points (\see{C5.2}) should measure distances with these curves. And a car that stands 5\,cm beside its space needs a complete manoeuvre. It is better to correct early, while it is still moving. Both theorems hold for a car that can turn its wheels at once. A real one needs time for this, and curves with a slowly changing bend take it into account.
+
+\deeptopic{C5.G11}{Hybrid A* in detail}
+This section gives you the program, two safe guesses, and a measurement of what the boxes lose.
+
+\Needspace{88mm}\begin{lstlisting}
+def hybrid_astar(start, goal, guess):
+    queue = [(guess(start), 0.0, start, None)]
+    came = {}                 # box: (car, box before)
+    while queue:
+        _, price, car, before = heappop(queue)
+        box = box_of(car)     # 40 cm, 40 cm, 5 degrees
+        if box in came:
+            continue          # this box has its car
+        came[box] = (car, before)
+        if near(car, goal):
+            return way_back(came, box)
+        for piece in PIECES:  # 5 angles, 2 directions
+            new = drive(car, piece)
+            if box_of(new) in came or hits(car, piece):
+                continue
+            p = price + cost(piece)
+            heappush(queue,
+                     (p + guess(new), p, new, box))
+    return None               # no way with these boxes
+\end{lstlisting}
+
+Only two lines differ from the search in \see{C5.G1}. \code{box_of(car)} turns an exact car into whole numbers for $x$, $y$ and the direction. \code{drive(car, piece)} gives the exact place after a piece. A box is closed when its first car comes out of the queue. The queue is sorted by price plus guess, and two cars in one box have slightly different guesses. A car with the price 5.1 and the guess 0.0 comes out before one with the price 5.0 and the guess 0.3. So nearly always, but not always, the cheapest car keeps the box. \code{hits} is the collision test for the whole piece (\see{C5.G12}). \code{PIECES} holds five angles of the steering wheel, each forwards and backwards. A piece must leave its box, otherwise the box is already closed and the new car is thrown away. Our boxes are $40\times40$\,cm and $5^\circ$. The diagonal of the square is 57\,cm, and our pieces have 70\,cm. In the car park of \see{C5.4}, with the straight line as the guess, this program finds a way of 29 pieces and 20.3\,m that ends within 30\,cm and $7.5^\circ$ of the goal.
+
+\subsection{Two safe guesses}
+Both guesses are the exact answer to an easier problem, so neither is higher than the true rest, and
+\begin{equation}
+\ca{h}(x,y,\theta)=\max\bigl(\cs{h_{\text{car}}(x,y,\theta)},\;\ct{h_{\text{map}}(x,y)}\bigr)
+\end{equation}
+is not higher either. For $\cs{h_{\text{car}}}$ take the plain length of the shortest Reeds-Shepp curve, without the prices for driving backwards, for a change and for steering. The search can only charge more than the length, so this is never too high. It is tempting to put the prices into the guess as well. But the 48 patterns are proven for the shortest \emph{length}. With a price of 1.5 for a metre backwards and 2 for a change, the best of the 48 patterns costs 18.3 in one example, and a curve that is only forwards costs 14.8. For $\ct{h_{\text{map}}}$ take one Dijkstra search from the goal. Two details keep it safe. Ways on a grid with eight neighbours are up to $1/\cos22.5^\circ=1.082$ times as long as a free line, so multiply by 0.9238. And the goal can lie anywhere in its cell, so subtract one diagonal of a cell. The car is replaced by the middle of its rear axle, which is always at least 90\,cm away from everything. So the walls may grow, but a cell must stay open if any point in it is allowed. We let them grow by 90\,cm minus half a diagonal of a cell, 62\,cm. This is an argument and not a complete proof. So we also tested it: at 312,963 places on 460 ways the guess was never higher than the rest of the way.
+
+\begin{tabbox}{Boxes that the search looked at. Each entry has three numbers: 1 of 10 cases is below the first, the middle one is the median, 1 of 10 is above the last.}{c52-guess2}{Lrr}
+\hd{Guess} & \hd{292 car parks} & \hd{167 yards}\\\midrule
+Straight line & 831 / 2,231 / 7,368 & 39,000 / 181,000 / 333,000\\
+Knows the map & 1,007 / 2,318 / 7,847 & 29,000 / 118,000 / 271,000\\
+Knows the car & 425 / 1,266 / 5,817 & 18,000 / 129,000 / 297,000\\
+Larger of the two & 425 / 1,264 / 5,816 & 11,000 / 82,000 / 215,000\\
+Factor, line against both & 1.2 / 1.7 / 2.3 & 1.4 / 2.0 / 4.7\\
+\end{tabbox}
+
+\tabref{c52-guess2} shows how much the savings depend on the place. The best single cases were factors of 4.2 and 13. In 31 or 32 of the 200 yards the search found no way. The number depends on the guess, because each box keeps only one car. The table has the 167 yards and 292 car parks that were solved with all four guesses.
+
+\subsection{What do the boxes lose?}
+Each box keeps one car, so the search can throw away the car that would have found the best way. We solved the 300 car parks again with boxes of half the size, 20\,cm and $2.5^\circ$, and with shorter pieces of 40\,cm. So this compares two settings of the planner, not the boxes alone. The normal boxes solved 292 of them, the fine ones 296. The cost of the normal boxes was typically 1 percent higher, in one of ten cases 9 percent or more, and at worst 58 percent. The fine boxes cost time. In the 292 car parks that both settings solved, the search typically looked at 9,504 instead of 1,264 boxes, more than 7 times as many. So “no way” means “no way with these boxes and these pieces”. Use normal boxes first, and try again with finer ones if there is no way. A state lattice (\see{C5.G5}) throws no car away, because its pieces end exactly on the points of the grid. But it knows only these places and pieces, so its best way is only the best one of the lattice.
+
+\subsection{The last curve, and a second step}
+The pieces almost never end exactly at the goal. So the complete planner also tries a Reeds-Shepp curve from a car in the queue to the goal. If nothing is in its way, this curve finishes the way. The search goes on until no car in the queue can still be cheaper than the best finished way. Our planner tries this curve from every car that is nearer than 10\,m to the goal and from every tenth car otherwise. It takes the pattern with the lowest price, and the change of the direction and the turn of the steering wheel at the beginning of the curve are part of this price. A metre backwards costs 1.5, a change of the direction 2, a turn of the steering from straight to full 0.15, and the tests come every 10\,cm with a body that is 8\,cm fatter.
+
+In the result the steering still changes suddenly. The planner of Junior smoothed it in a second step [\citeref{dolgov2008}]. This is the optimisation of \see{C5.5} with one more wish: no bend may be tighter than the smallest circle. Then every place is tested for collisions again.
+
+\deeptopic{C5.G12}{Testing the whole movement}
+This section shows three ways to test a whole movement, and what to test on a finished trajectory. The technical name is \term{continuous collision checking}. How a checker compares two shapes, and what single tests miss on an arm, is in \see{B2.G5}.
+
+\subsection{The swept area}
+The car of \see{C5.4} covers 8.3\,m$^2$. Its two end positions on the piece of 2.8\,m cover 15.1\,m$^2$ together. The swept area is 18.3\,m$^2$ (\figref{c52-swept}). A quick idea is the convex hull of the two end positions, the shape of a rubber band around both. It has 20.1\,m$^2$. It is larger than the swept area, and still it misses 1.2\,m$^2$ of it, because the front corner runs on an arc that bulges out of the hull. For a movement without turning the hull is exact. With turning it has to grow by the height of this arc, about $s^2/(8r)$ for an arc of length $s$ and radius $r$. In space one speaks of the \term{swept volume}. MoveIt can use such hulls between two positions of an arm, with the collision library Bullet [\citeref{moveit_bullet}]. A lattice planner has only a few dozen pieces, so the touched cells of each piece are calculated once and stored.
+
+\fig[.90]{G12_swept.png}{Left: the two ends, 15.1\,m$^2$. Middle: the swept area, 18.3\,m$^2$. Right: the hull, 20.1\,m$^2$. Dashed: the true swept area, which leaves the hull at the outer side of the bend.}{c52-swept}
+
+\subsection{Move on by the distance}
+\textbf{Conservative advancement}\idx{conservative advancement} needs no margin. Measure the distance $\cs{d}$ to the nearest thing. Let no point of the body move more than $\ca{\mu}$ metres for one metre of way. Then the next step
+\begin{equation}
+\Delta s=\frac{\cs{d}}{\ca{\mu}}
+\end{equation}
+is free, except perhaps for its last point. So go there, measure again, and so on. If the distance is larger than the rest of the way can use up, the rest is free, and no further measurement is needed. In the program \code{body_at(s)} is the car after $s$ metres, and \code{gap} is its distance to the nearest thing:
+
+\Needspace{48mm}\begin{lstlisting}
+def first_contact(length, body_at, gap, mu):
+    s = 0.0
+    while True:
+        d = gap(body_at(s))   # distance to the things
+        if d < 0.001:
+            return s          # contact, to 1 mm
+        if d > mu * (length - s):
+            return None       # the rest is free
+        s = min(length, s + d / mu)
+\end{lstlisting}
+
+For a car on a bend with the curvature $k=1/R$, the width $w$ and the length $f$ from the rear axle to the front, the outer front corner is the fastest point: $\ca{\mu}=\sqrt{(1+kw/2)^2+(kf)^2}$. Our car has $\ca{\mu}=1.55$ on its smallest circle. \figref{c52-steps} shows the post of \see{C5.4}. The distances are 45, 22, 10, 4.3, 1.9, 0.8, 0.33, 0.14 and 0.06\,cm. After nine measurements, at 0.544\,m, less than 1\,mm is left, and the program reports a contact. For the 28,736 random pieces the method needed 3.3 measurements on average and 580 at most. It overlooked none of the 2,670 contacts. But it also refused 20 of the 26,066 free pieces, because they pass a post at less than 1\,mm. A smaller limit than 1\,mm refuses fewer and needs more steps. The limit is a tolerance and no margin: “free” does not promise a gap of 1\,mm. If 1.0005\,m are free and the rest of the way uses up 1\,m, the program says “free”, and at the end only 0.5\,mm are left. If you need a gap, make the body fatter by this gap first. For an arm $\ca{\mu}$ is the sum over the joints of “how far is the farthest point from this joint” times “how much does this joint turn”. The distance between two convex bodies comes from the GJK algorithm [\citeref{gilbert1988}], and C2A extends the idea to bodies made of many triangles [\citeref{tang2009}].
+
+\fig[.74]{G12_steps.png}{The front left corner of the car at the first four measurements. Each measured distance gives the next step.}{c52-steps}
+
+\subsection{Single tests with a margin}
+Most planners test single positions. Let $D$ be the largest way of any point of the body between two tests. A thing that is touched in between is at most $D/2$ away at one of the two tests. So a margin of $D/2$ is enough. For our car and a test every 10\,cm this is $10\cdot1.55/2=7.8$\,cm. But the start of the piece has to be tested with this margin, too. \tabref{c52-miss} compares the methods.
+
+\begin{tabbox}{Tests for 28,736 random pieces of 70\,cm past posts that are 10\,cm thick. 2,670 pieces touch a post.}{c52-miss}{Lrrr}
+\hd{Tests per piece} & \hd{Missed, normal body} & \hd{Missed, fatter body} & \hd{Free pieces refused}\\\midrule
+1, at the end & 7.9\% & 0 & 34.5\%\\
+2 & 3.7\% & 0 & 16.6\%\\
+4 & 2.0\% & 0 & 8.1\%\\
+7, every 10\,cm & 0.9\% & 0 & 4.8\%\\
+By the distance, to 1\,mm & 0 & & 0.1\%\\
+\end{tabbox}
+
+Refused free pieces matter in narrow places. There they decide whether a way is found at all. So use few tests with a large margin in open space, and many tests with a small one near things.
+
+\subsection{Gradients, and a finished trajectory}
+Optimisation asks for more than yes or no: in which direction does the distance grow? Let $\cs{d}$ be the distance between a point $p$ of an arm and the nearest thing, and $\ct{n}$ the unit vector from the thing to $p$. If the joints move by $dq$, the point moves by $J_p(q)\,dq$, with the Jacobian $J_p$ of this point (\see{A2.8}), and
+\begin{equation}
+\frac{\partial\cs{d}}{\partial q}=\ct{n}\Tr J_p(q).
+\end{equation}
+CHOMP and TrajOpt use such gradients to push a movement away from things [\citeref{ratliff2009}; \citeref{schulman2013}]. The gradient jumps when the nearest point jumps to another place. And it helps to improve a movement, but it does not prove that the result is free. So a finished trajectory needs its own test:
+\begin{itemize}
+\item the \textbf{body} with its exact shapes, with the tool and the load,
+\item the movement \textbf{between} the points, with one of the methods above,
+\item the \textbf{limits}: angles, speeds, accelerations, torques, jerk,
+\item the \textbf{start}: does the robot really stand where the plan begins?
+\item the \textbf{time}: things that move, and other robots.
+\end{itemize}
+Smoothing, a new speed, rounded corners or the interpolation in the controller change the movement. After each of them the test has to run again. And a tested trajectory is not a safety function. The test compares the plan with a model of the cell, and a person is not in this model. If people can be in the area, the robot needs the measures of \seel{E3}.
+
+\deeptopic{C5.G13}{When is a speed profile the quickest?}
+This section names the limits for which the two passes of \see{C5.5} give the quickest movement, and shows what changes for others. The program for the two passes is in \see{B1.G9}.
+
+\textbf{The model.} A point moves on a fixed path. It stands still at the start and at the end. At every place it has a highest speed, from its top speed and from the bend. Its acceleration along the path is limited by a constant $\cs{a}$, and its braking by another constant. Use the square of the speed, $z=v^2$. Because $a=\frac12\,dz/ds$, a limit for the acceleration is a limit for the slope of $z$:
+\begin{equation}
+\ca{v_{i+1}^2}\le v_i^2+2\,\cs{a}\,\Delta s.
+\end{equation}
+The first pass calculates at every point the largest $z$ that this rule and the highest speeds allow. By induction, no allowed profile can be above it. The second pass does the same from the end with the brakes. The smaller one of both is itself allowed, and no allowed profile is above it at any point of the list. One step with constant acceleration takes the time
+\begin{equation}
+\Delta t=\frac{2\,\Delta s}{v_i+v_{i+1}}.
+\end{equation}
+So with the largest speeds at all points the time is the shortest. Between the points the limit of the bend is not tested. On our smooth way with points every centimetre the acceleration to the side reaches 0.502 instead of 0.5\,m/s$^2$ between two points. So calculate with a limit that is a little lower than the real one, and test the finished profile on finer points.
+
+The argument needs two conditions. The limits for the acceleration do not depend on the speed, and the highest speed at a place does not depend on the acceleration. The path is fixed, too. Another path can be quicker (\tabref{c52-ways}). \tabref{c52-limits} says what happens when a condition fails.
+
+\begin{tabbox}{Are two passes enough? Times for the smooth way of 24.9\,m through the library, own calculation.}{c52-limits}{LLr}
+\hd{Limit} & \hd{Two passes?} & \hd{Time}\\\midrule
+Top speed, bends, constant acceleration and braking & yes & 27.2\,s\\
+Bend and brake share the grip & nearly, with small steps & 27.5\,s\\
+Acceleration falls with the speed (motor) & nearly, with small steps & 28.0\,s\\
+Jerk at most 1\,m/s$^3$ & no & about 28.3\,s\\
+Jerk at most 0.5\,m/s$^3$ & no & about 29.3\,s\\
+Torques of an arm & special passes, see below & \\
+\end{tabbox}
+
+\subsection{Bend and brake share the grip}
+A tyre can push to the side or along the way, but not both with full force. The limit is an ellipse, and for equal limits the friction circle of \see{B1.G9}:
+\begin{equation}
+\Bigl(\frac{\ct{v^2/R}}{a_{\text{side}}}\Bigr)^2+\Bigl(\frac{\ca{\dot v}}{a_{\text{along}}}\Bigr)^2\le1.
+\end{equation}
+The profile with separate limits asks for up to 1.41 times this grip. On 14 percent of the way it asks for over 2 percent too much. Then the wheels can slip. The function \code{reach} gives only the part that the bend has left:
+
+\Needspace{62mm}\begin{lstlisting}
+def speeds(bend, ds, top, side, along):
+    v = [min(top, sqrt(side / max(k, 1e-9)))
+         for k in bend]
+    v[0] = v[-1] = 0.0
+    def reach(a, b):          # from point a to point b
+        used = v[a]**2 * bend[a] / side
+        left = along * sqrt(max(0.0, 1 - used**2))
+        return min(v[b], sqrt(v[a]**2 + 2 * left * ds))
+    for i in range(1, len(v)):             # speed up
+        v[i] = reach(i - 1, i)
+    for i in reversed(range(len(v) - 1)):  # brake
+        v[i] = reach(i + 1, i)
+    return v
+\end{lstlisting}
+
+\code{bend} is the list of the curvatures $1/R$, without a sign. This is a numerical approximation. The program takes the rest of the grip at the beginning of a step for the whole step. At the points, 1\,cm apart, it asks for at most 0.03 percent more than the grip, and between the points for up to 0.34 percent more. The proof from above does not hold word for word, because the limit now depends on the speed. So we tested the program with finer steps. Points every 4\,cm give 27.53\,s, every centimetre 27.51\,s, and every millimetre 27.50\,s. The result comes closer and closer to one value.
+
+\subsection{An arm: torques decide}
+Take the equation of motion of an arm (\see{A2.G11}), $\tau=M(q)\,\ddot q+C(q,\dot q)\,\dot q+g(q)$. On a fixed path $q(s)$ one number is left, the place $s$. With $q'=dq/ds$ the chain rule gives $\dot q=q'\dot s$ and $\ddot q=q'\ddot s+q''\dot s^2$. Put this in and sort. Joint $i$ needs the torque
+\begin{equation}
+\ca{\tau_i}=\cs{m_i(s)}\,\ddot s+\ct{c_i(s)}\,\dot s^2+g_i(s),\qquad|\ca{\tau_i}|\le\tau_i^{\max}.
+\end{equation}
+The three numbers of joint $i$ are the rows $i$ of
+\[
+\cs{m(s)}=M(q)\,q',\qquad\ct{c(s)}=M(q)\,q''+C(q,q')\,q',\qquad g(s)=g(q).
+\]
+They depend only on the place. $\cs{m_i}$ and $\ct{c_i}$ are factors and not torques: $\cs{m_i}\,\ddot s$ is the torque for the acceleration along the path, $\ct{c_i}\,\dot s^2$ the torque for the speed, and $g_i$ the torque against the weight. For each place and each speed every joint gives a lower and an upper limit for $\ddot s$. If $\cs{m_i}$ is negative, the two limits change places. If $\cs{m_i}$ is zero and $\ct{c_i}$ is not, this joint limits only the speed there. If both are zero, only $|g_i|\le\tau_i^{\max}$ is left: the motor has to hold the weight. Bobrow, Dubowsky and Gibson showed in 1985 that the quickest movement uses at every moment at least one motor fully, or stays at a speed limit [\citeref{bobrow1985}]. Their method looks for the places where the movement switches between speeding up and braking. TOPP-RA needs no such search [\citeref{pham2018}]. It works on a list of points of the path. Its backward pass calculates for every place the set of speeds from which the end can still be reached. Its forward pass then takes the largest acceleration that stays in these sets. The result holds for this arm with this load. A movement at the limit of the torques has no reserve for the controller, so in practice one plans with a part of the torques.
+
+\subsection{Jerk}
+The \term{jerk} is the change of the acceleration per second. A low limit is gentle to gears and coffee. Then the state of the point is place, speed \emph{and} acceleration, and two passes are not enough: the braking has to begin earlier, and how much earlier depends on what comes next. The last times in \tabref{c52-limits} come from a numerical optimisation in steps of 0.05\,s, with separate limits. Slightly quicker movements may exist. Only the jerk along the path is limited. In a bend the direction of the acceleration changes, too, and this part is not included. Ruckig calculates the quickest movement with limited jerk from one state to another in less than a millisecond [\citeref{berscheid2021}]. It does not follow a given path between them. Chapter C7 treats path, speed and limits together.
+
+\deeptopic{C5.G14}{The law of cleaning by chance}
+This section explains the flat curve of \see{C5.6} with one formula, and shows where the formula is wrong.
+
+Suppose that every small piece of the way falls on a random place. In a short time $dt$ a brush of width $w$ covers the area $w\,v\,dt$, and the dirty share of this area is really dirty. So the dirt shrinks in proportion to itself, and
+\begin{equation}
+\text{dirty share}=e^{-\ca{x}},\qquad\ca{x}=\frac{\cs{w}\,v\,t}{A},
+\end{equation}
+with the area $A$ of the floor. The number $\ca{x}$ says how many times the brush could have covered the floor. \tabref{c52-law} has some values. No $x$ is large enough for 100 percent, and the step from 90 to 95 percent takes as long as the first half of the floor.
+
+\begin{tabbox}{Clean share of the floor.}{c52-law}{Lrrrr}
+\hd{Brushed area divided by floor area, $x$} & \hd{0.5} & \hd{1} & \hd{2} & \hd{3}\\\midrule
+By chance, the law & 39\% & 63\% & 86\% & 95\%\\
+Lanes without any overlap & 50\% & 100\% & & \\
+\end{tabbox}
+
+The robot of the exercise drives 119\,m in 300 seconds, because it also has to turn. This gives $x=0.30\cdot119/17=2.1$ and 88 percent. The 200 runs in \figref{c52-chance} reach typically 77 percent. The places are not random. The robot starts each line at a wall, repeats lines, and leaves corners slowly. After 900 seconds the law says nearly 100 percent, and the robot has reached 91. A part of the rest is out of reach for this robot, at walls and in corners. Another part was not visited yet: after 1,200 seconds 92 percent are clean, in the best run 93.6. For the time until 90 percent the law is wrong by a factor of more than two: it says 327 seconds, and the robot typically needs 788. So a model can be right about the shape of a curve and wrong about its numbers. Test it before you trust it.
+
+\deeptopic{C5.G15}{The best direction for lanes}
+This section shows how to find a good direction without trying all of them.
+
+The driving takes nearly the same time in every direction, area divided by width and speed. The turns do not. Their number is about the width $\ct{B(\theta)}$ of the field across the lanes, divided by the width $w$ of one lane:
+\begin{equation}
+T\approx\frac{A}{w\,v}+\frac{\ct{B(\theta)}}{w}\,\ca{t_{\text{turn}}}.
+\end{equation}
+So look for the direction $\theta$ with the smallest width $\ct{B}$. For a field without inner corners the lanes then always run \emph{along one of the edges}. Hold the field between two parallel rulers and turn them. While both rulers touch only corners, the width changes like the cosine of an angle. Such a curve has its smallest values at the ends of its interval, and there a ruler lies on an edge. A field with six edges needs six tests. The field in \figref{c52-width} is 55\,m wide along its best edge and 122\,m in the widest direction.
+
+\fig[.80]{G15_width.png}{The same field in its narrowest and in its widest direction.}{c52-width}
+
+\begin{tabbox}{Extra time against the best of 180 directions. 300 random fields without inner corners, 0.5 to 3 hectares, lanes of 6\,m, 2.5\,m/s, 18\,s for a turn.}{c52-fields}{Lrrrr}
+\hd{Direction} & \hd{1 of 10 is below} & \hd{Median} & \hd{1 of 10 is above} & \hd{Worst field}\\\midrule
+Smallest width & 0.0\% & 1.3\% & 3.4\% & 7\%\\
+Along the longest side & 0.1\% & 1.7\% & 3.9\% & 17\%\\
+Worst direction & 10.0\% & 25.2\% & 51.6\% & \\
+\end{tabbox}
+
+\tabref{c52-fields} tests the rule. The smallest width gave the fewest lanes in all 300 fields. Its time is typically 1.3 percent above the best direction, because several directions can have the same number of lanes, and then the driven metres decide. A program can try all directions in milliseconds. The rule is useful for people, and as a check of the program. For a floor with things on it, Wesley Huang uses the sum of the widths of all pieces as the measure of a good decomposition [\citeref{huang2001}]. Then each piece can have its own direction. A survey of the methods is [\citeref{galceran2013}].
+
+\deeptopic{C5.G16}{Round trips: near, better, best}
+This section gives you the exchange of \see{C5.6} as a program and compares it with the exact answer.
+
+\Needspace{70mm}\begin{lstlisting}
+def improve(trip):
+    n = len(trip)
+    while True:
+        best = -1e-9, 0, 0
+        for i in range(1, n - 1):
+            for j in range(i + 1, n):
+                a, b = trip[i - 1], trip[i]
+                c, d = trip[j], trip[(j + 1) % n]
+                change = (dist(a, c) + dist(b, d)
+                          - dist(a, b) - dist(c, d))
+                best = min(best, (change, i, j))
+        _, i, j = best
+        if i == 0:
+            return trip       # no exchange helps
+        trip[i:j + 1] = trip[i:j + 1][::-1]
+\end{lstlisting}
+
+\code{trip} is a list of points, and \code{dist} is \code{math.dist}. In each round the program looks at all pairs of lines and takes the exchange that saves most. The lines $a$–$b$ and $c$–$d$ are replaced by $a$–$c$ and $b$–$d$. For this, the part between them is driven the other way round. Every exchange makes the trip shorter, and there are only finitely many trips, so the program always stops. If the distances depend on the direction, for example with one-way streets, turning a part round changes its length, and the test must include it.
+
+Other versions take the first exchange that helps. They are quicker, and their trips are a little different. The numbers below belong to the program above.
+
+The number of round trips through $n$ places with a fixed start is
+\begin{equation}
+\frac{(n-1)!}{2}=\frac{19!}{2}=6.1\cdot10^{16}\qquad\text{for }n=20.
+\end{equation}
+The exact method of Held and Karp looks at every \emph{set} of places instead of every order [\citeref{held1962}]. For each set and each last place it stores the shortest way. This takes about $n^2\,2^n$ steps, 400 million for 20 places. For 40 places it would be four million times as many. Much better exact methods and much better improvements than 2-opt exist for large problems.
+
+\begin{tabbox}{Too long, compared with the exact round trip. 200 sets of 20 random places in an area of $114\times50$\,m, at least 9.5\,m apart. The exact trip has typically 334\,m. Random order: mean of 200 orders for each set.}{c52-trips}{Lrrrr}
+\hd{Method} & \hd{1 of 10 is below} & \hd{Median} & \hd{1 of 10 is above} & \hd{Worst set}\\\midrule
+Always the nearest place & 7\% & 22\% & 39\% & 54\%\\
+\ldots{} then 2-opt & 0.0\% & 0.6\% & 3.6\% & 10\%\\
+Random order & 161\% & 180\% & 202\% & \\
+\end{tabbox}
+
+\tabref{c52-trips} shows the result. The nearest-first trip was the best one in 1 of 200 sets, and with the exchanges in 75. Typically five exchanges were needed. A rule that is usually good and quick but has no guarantee is called a \term{heuristic}. The guess in A* has the same name. In practice the places change during the day, and a good trip in milliseconds is worth more than the best trip in an hour.
+
+\deeptopic{C5.G17}{Why shortcuts are exact}
+This section shows why the search with shortcuts always finds the shortest way.
+
+\subsection{When is a shortcut needed?}
+When a crossing $v$ is taken out, look at every pair of its neighbours $u$ and $w$ that are still in the map. Search the shortest way from $u$ to $w$ \emph{without} $v$. The program draws a shortcut from $u$ to $w$ if
+\begin{equation}
+\cs{\ell(u,v)}+\cs{\ell(v,w)}<\ca{d_{\text{without }v}(u,w)},
+\end{equation}
+and gives it the length on the left side. So after every step all shortest lengths between the remaining crossings are the same as before. The search without $v$ is called a witness search. It may stop early, and then the program draws the shortcut. One shortcut too many costs time but never makes an answer wrong.
+
+The order decides how many shortcuts appear. If the centre of a star with $n$ neighbours goes first, up to $n(n-1)/2$ shortcuts are needed. Our rule takes the crossing with the smallest value of “new shortcuts minus removed streets plus depth”. The depth says how long the chain of crossings below it already is, and this keeps the hierarchy flat. In our cities 3,920 streets got 2,770 shortcuts.
+
+\subsection{Why is climbing enough?}
+Number the crossings in the order in which they were taken out. Take any shortest way. If it has a \emph{valley}, a crossing that is lower than both of its neighbours on the way, this crossing was taken out before them. At that moment the shortest way over it either got a shortcut, or an equally short way without it existed. Use this one. The valley is gone, and the length is the same. Repeat. Each step uses only crossings that are higher than the one that disappears, so the process ends. What remains climbs, reaches one top, and goes down. So a search from the start that only climbs and a search from the goal that only climbs always meet on a shortest way.
+
+The search must not stop at the first meeting. Each side goes on until the smallest entry in its queue is not smaller than the best sum so far. Compare your program with Dijkstra on random questions. We did this for 6,000 questions on 20 cities, and for 800 more on 4 cities of other sizes. There was no difference. For one-way streets take the pairs with their direction, and search backwards from the goal.
+
+\begin{tabbox}{The larger the map, the larger the gain. Own cities: mean of 200 questions, in the third line 300. Last line: measured by the authors of a survey [\citeref{bast2016}].}{c52-growth}{Lrrr}
+\hd{Crossings} & \hd{Dijkstra looks at} & \hd{With shortcuts} & \hd{Factor}\\\midrule
+622 & 306 & 32 & 10\\
+1,222 & 624 & 46 & 13\\
+2,494 & 1,188 & 65 & 18\\
+5,020 & 2,544 & 85 & 30\\
+9,969 & 4,742 & 137 & 35\\
+18 million (Western Europe) & 9.3 million & 280 & 33,000\\
+\end{tabbox}
+
+Dijkstra looks at about half of the map. With shortcuts, 16 times the crossings need 4.3 times the work. This works because a road network has important roads that many shortest ways use. On an open floor with equal cells no cell is more important than another, and the gain is smaller.
+
+\deeptopic{C5.G18}{A plan that expects bad luck}
+This section gives you the plan for the wet floor of \see{C5.8} as a formula and as a program.
+
+Let $V(s)$ be the expected price from place $s$ to the goal. The robot chooses the step $a$ with the smallest sum of two parts: the price of the step, and the average of what comes after it. This is Bellman's equation [\citeref{bellman1957}],
+\begin{equation}
+V(s)=\min_a\Bigl[\,\ca{c(s,a)}+\sum_{s'}\ct{p(s'\mid s,a)}\,V(s')\Bigr],
+\end{equation}
+where $\ct{p(s'\mid s,a)}$ is the chance to arrive in $s'$. A problem of this kind is called a \term{Markov decision process}: the chances depend only on the present place and not on the way to it. The equation is solved in rounds. Put in the old values and get better ones. After the last round every place points to its best step.
+
+\Needspace{74mm}\begin{lstlisting}
+def plan(places, goal, fall=100):
+    V = dict.fromkeys(places, 0.0)
+    def price(p, a):          # expected price of step a
+        left, right = (-a[1], a[0]), (a[1], -a[0])
+        total = 1.0
+        for w, m in (0.8, a), (0.1, left), (0.1, right):
+            q = (p[0] + m[0], p[1] + m[1])
+            total += w * (fall if q in STAIRS
+                          else V.get(q, V[p]))
+        return total
+    for _ in range(500):      # rounds
+        for p in places - {goal}:
+            V[p] = min(price(p, a) for a in STEPS)
+    return {p: min(STEPS, key=lambda a: price(p, a))
+            for p in places - {goal}}, V
+\end{lstlisting}
+
+\code{places} is the set of the free places, \code{STAIRS} the set of the places on the stairs, and \code{STEPS} the four directions. If a step leads out of the map, \code{V.get(q, V[p])} lets the robot stay where it is. The rounds converge here, because every step costs something and the goal can be reached from every place. If all places use the values of the round before, the dry floor needs 14 rounds and the wet one 150, until no value changes by more than $10^{-10}$. The program above uses new values at once and does 500 rounds. The result is the same. If two steps are equally good, \code{min} takes the first one in the list \code{STEPS}.
+
+\begin{tabbox}{Two plans on the same wet floor, calculated exactly with a system of linear equations.}{c52-plans}{Lrr}
+\hd{On the wet floor} & \hd{Plan for the dry floor} & \hd{Plan for the wet floor}\\\midrule
+Steps that the plan wants & 10 & 14\\
+Mean number of steps until the end & 8.0, often on the stairs & 19.9\\
+Falls down the stairs & 62\% & 0.004\%\\
+\end{tabbox}
+
+In \tabref{c52-plans} the dry plan ends early, because many runs end on the stairs. The wet plan wants 14 steps and needs 19.9 on average, because the robot slips and corrects. So the best plan is good \emph{for a model of the world}, and a model without the wet floor sends the robot down the stairs. Our dry plan is only one of several plans with 10 steps. Another one falls in 48 of 100 cases on the wet floor.
+
+The number 100 for a fall is a decision of people. With a price of 20 the best plan falls in 13 percent of the cases, and with 1,000 it never falls. With a price of 5 its first step goes straight onto the stairs. In this model a fall ends the task, and 5 is cheaper than 20 steps. The program has found a gap in our prices, not a good plan. If a fall destroys the robot or hurts somebody, a price in steps is the wrong tool. Then one sets a limit for the chance, or forbids the places beside the stairs. And this is still only a rule in a program. At real stairs a sensor that looks down stops the motors without asking the plan, or there is a gate (\seel{E3}). \see{D2.G1} continues with rewards, and chapter C8 with uncertain positions.
+
+\deeptopic{C5.G19}{How far to trust a learned planner}
+This section helps you to read results of learned planners.
+
+\subsection{How sure is “84 of 100”?}
+A percentage from a test has an uncertainty. If a share $\hat p$ of $n$ random test cases succeeds, the true share lies in most tests (about 95 of 100) in the range
+\begin{equation}
+\hat p\pm2\sqrt{\frac{\hat p\,(1-\hat p)}{\ca{n}}}.
+\end{equation}
+Our network arrived in 84 percent of 1,000 cases. This gives $\pm2.3$ percentage points. With 100 cases it would be $\pm7$, and with 50 cases $\pm10$. So a difference of 3 points between two methods means little if each was tested on only 100 cases. For the difference of two shares add the two terms under the root: 84 and 81 of 100 cases give $3\pm11$ points. Do not only look whether two ranges overlap, because they can overlap although the difference is clear (\see{C2.G19}, \see{D2.G23}). If both solved the same cases, compare them case by case. This is more exact. The formula holds for one trained network and for cases that do not depend on each other. The formula is poor for a small $n$ and for shares near 0 or 1. If none of $n$ tests failed, the true failure rate is probably below $3/n$. One thousand drives without an accident show only that the rate is probably below 0.3 percent per drive. This is no proof of safety. And it does not cover the largest uncertainty: whether the test cases are like the cases in your application.
+
+\subsection{Five trainings of the same network}
+
+\begin{tabbox}{The network of \see{C5.8}, trained five times. The program and the size are the same. Each training has its own random maps, examples and random start. 1,000 tasks for each number.}{c52-five}{Lrr}
+\hd{Maps} & \hd{Arrives} & \hd{Hits something}\\\midrule
+New maps of the same kind & 84 to 86\% & 0.1 to 0.6\%\\
+Library & 47 to 52\% & 7 to 14\%\\
+Long walls & 16 to 17\% & 0.1 to 12\%\\
+\end{tabbox}
+
+On maps like the examples the five networks of \tabref{c52-five} are nearly equal. On long walls they arrive equally rarely, but one of them hits something in 12 of 100 cases and another one in 0.1. One training is one sample. Repeat it before you say that a change of the network helped.
+
+Small errors also \emph{add up}. The teacher shows only good ways. After its own small error the network stands in a place that the teacher never showed, and its next answer is worse. Ross, Gordon and Bagnell describe this effect and a repair [\citeref{ross2011}]: let the network drive, ask the teacher for the right step at the places where the network really comes to, and train again (\see{D2.3}).
+
+\subsection{Seven questions for a paper}
+\tabref{c52-questions} has seven questions for every learned planner, also for your own. Each of them changed the picture at least once in this chapter. If a paper does not answer one, write “not reported” and not “good”.
+
+\begin{tabbox}{Seven questions, with examples from this chapter.}{c52-questions}{P{58mm}L}
+\hd{Question} & \hd{Example}\\\midrule
+1\enspace On which cases was it tested? & M$\pi$Nets: 95\% on tasks that its teacher can solve, 76\% on harder ones, at most 2.5\% on the scenes of a later test\\
+2\enspace Is the best simple rule in the comparison? & octile times 1.2 against our network\\
+3\enspace Is there more than one test? & driving in the city: rules before learning in two tests, the other way round in the third\\
+4\enspace Is there more than one training? & hits on long walls: 0.1 to 12\%\\
+5\enspace Did all methods run on the same computer? & a large graphics card or a normal processor\\
+6\enspace What is the worst case? & ways 1.4\% longer on average, and 53\% on the worst map\\
+7\enspace Who measured it? & almost always the authors\\
+\end{tabbox}
+
+\begin{sources}
+\source[Free online. Chapters 13 to 15]{lavalle2006}
+\source[Chapter 10]{kelly2013}
+\source[Free PDF from the authors. Chapters 9 and 10]{lynch2017}
+\source[Free video lectures]{stachniss_teaching}
+\source{dubins1957}
+\source{reeds1990}
+\source{pivtoraiko2005}
+\source{dolgov2008}
+\source{montemerlo2008}
+\source{nav2_docs}
+\source{ratliff2009}
+\source{kalakrishnan2011}
+\source{schulman2013}
+\source{sundaralingam2026}
+\source{huang2001}
+\source{choset1998}
+\source{croes1958}
+\source{held1962}
+\source{mier2023}
+\source{opennav_coverage}
+\source{bast2016}
+\source{geisberger2008}
+\source{nav2_route}
+\source{bellman1957}
+\source{fishman2023}
+\source{yang2025drp}
+\source{zheng2025}
+\source{dauner2023}
+\source{moveit_bullet}
+\source{gilbert1988}
+\source{tang2009}
+\source{bobrow1985}
+\source{pham2018}
+\source{berscheid2021}
+\source{galceran2013}
+\source{ross2011}
+\source{webots_github}
+\item The library, the car park, the yards, the street, the fields, the hospital, the cities, the campus and all rooms are invented. The searches, simulations and small networks behind the numbers and figures are own programs, and all figures were made for this book.
+\end{sources}

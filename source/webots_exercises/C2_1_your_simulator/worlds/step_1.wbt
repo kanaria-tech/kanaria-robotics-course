@@ -1,0 +1,39 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [ "Introduction to Robotics, lecture C2 part 1: build a robot, step 1 of 6" ]
+  title "C2 part 1 - Build a robot, step 1"
+  basicTimeStep 16
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.72
+  orientation -0.203495 0.085561 0.975330 2.363250
+  position 0.95 -0.95 0.68
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.7 }
+DirectionalLight { ambientIntensity 0.5 direction -0.4 0.6 -1 intensity 1.6 castShadows FALSE }
+DEF FLOOR Solid {
+  translation 0 0 -0.05
+  children [ DEF FLOOR_SHAPE Shape { appearance PBRAppearance { baseColor 0.62 0.67 0.71 roughness 0.9 metalness 0 } geometry Box { size 6 6 0.1 } } ]
+  name "floor"
+  boundingObject USE FLOOR_SHAPE
+}
+DEF CART Robot {
+  translation 0 0 0.085
+  children [
+    # step 1: the body, a box with a colour
+    DEF BODY Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.6 metalness 0 } geometry Box { size 0.34 0.24 0.07 } }
+  ]
+  name "cart"
+  controller "<none>"
+}
+# the referee: a robot without a body. Its program watch.py knows the exact places, measures, and opens the control panel
+Robot {
+  name "referee"
+  controller "watch"
+  supervisor TRUE
+  window "course_panel"
+}

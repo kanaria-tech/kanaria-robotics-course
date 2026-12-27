@@ -1,0 +1,932 @@
+% Chapter for lecture D1, part 2. The figures are made by source/D1/D1_part2_book_figures.py.
+\lecture{D1}{part 2}{Where do I hold it?}{Friction, good grasps, learned grasping, heaps, glass and towels}{D1_2}
+Take your pen so that you can write with it. Now hand it to your neighbour. Most people change the grasp between the two jobs, without thinking about it. For a robot each of these grasps is a decision. In the picture above, every small fork around the cup is one possible grasp: two fingers and a palm. A program has given a mark to each of them. Green forks have a good mark, orange ones a bad one. The marks count only two things, how straight the fingers press and how near the heavy middle of the cup is. Later in this chapter we ask another question about the same cup, and other grasps win.
+
+\seel{D1_1} found the cup on the breakfast table: its points, its place and its turn. So the robot knows where the cup is. \figref{fingers} shows why this is not enough. The hand opens 85\,mm [\citeref{robotiq_manual}], and the cup is 80\,mm wide at its rim. In the best case each finger has 2.5\,mm of free space. But the place of the cup is typically about 7\,mm wrong, from the camera, the calibration and the arm together. The obvious grasp, two fingers around the body, will often fail, because a finger comes down on the rim.
+
+\fig[.74]{opening_fingers.png}{Cup and hand from the side, drawn to scale. The small orange bar on the right is the usual error of the place.}{fingers}
+
+So two questions remain. Where should the fingers go? And how sure can the robot be that the cup does not slip?
+
+\answersbox{
+\ans{D1.2}{What makes a grasp good?}
+\ans{D1.3}{Who chooses the grasp?}
+\ans{D1.7}{What is still hard?}}
+
+You need school mathematics, with the sine, cosine and tangent of an angle. One short program is explained line by line. Everything that needs more is in the part “Go deeper” at the end. Unless something else is written, all numbers come from our own calculations and simulations, and most experiments were repeated many times, because one lucky case proves little.
+
+% ------------------------------------------------------------------
+\topic{D1.2}{What makes a grasp good?}
+
+\subsection{The job decides}
+
+Many places on a cup work. Which one is good depends on what comes next (\figref{jobs}). To drink or to pour, the handle is a good place: the fingers stay away from the rim, and the cup can be tilted. To put the cup away, the hand can come from above and take it across. To hand it over, the robot can hold the far rim, so that the handle stays free for the person. Ask a friend for a pair of scissors, and many people turn the scissors first, so that the handles point to you. The best place for the giver is not the best place for the taker.
+
+\fig[.80]{opening_three.jpg}{Three jobs, three grasps. Left: at the handle, for drinking. Middle: across the cup from above, for putting it away. Right: at the far rim, for handing it over.}{jobs}
+
+How does a robot write down a grasp? For a hand with two parallel fingers, seven numbers are enough: three for the place, three for the turn, and one for the width of the opening. If the hand always comes straight from above, four remain: $x$, $y$, one turn and the width; the height comes from the depth picture. A hand with five fingers and 20 joints needs $6+20$ numbers. This is one reason why hands with two fingers are so common: there is less to choose.
+
+So the question of this section is: which seven numbers are good ones? We begin with what comes before every job. Does the thing stay in the hand?
+
+\subsection{Friction carries the can}
+
+A full can has a mass of 350\,g, so its weight pulls down with 3.43\,N. The two fingers push from the sides, and nothing is under the can (\figref{can}). What carries it is \term{friction}: the rubber of the fingers resists sliding along the metal. The \term{friction coefficient} $\mu$ (say “mu”, \see{A5.5}) tells how much. With $\mu=0.5$ a finger can hold half of its own push along the surface. Two fingers share the weight $m\,g$, so each of them must push with at least
+\begin{equation}
+\ca{F}=\frac{m\,g}{2\,\cs{\mu}}=\frac{3.43\,\text{N}}{2\cdot\cs{0.5}}=\ca{3.43\,\text{N}}.
+\end{equation}
+
+\fig[.66]{topic2_can.png}{Nothing is under the can. Each finger pushes with 3.5\,N, and friction holds 1.7\,N on each side.}{can}
+
+This is the smallest push for a can that hangs still or moves with an even speed. A force that is needed is rounded up, so take 3.5\,N. If the arm speeds up upwards with the acceleration $a$, the friction must also carry the force $m\,a$, and the push becomes $m(g+a)/(2\mu)$. With 5\,m/s² it is 5.2\,N. If the can is also wet and $\mu$ falls to 0.2, it is 13\,N. So one chooses a reserve, often a factor of two or more (\see{A4.7}).
+
+\begin{careful}[Friction is the least known number of this chapter]
+Water, dust, fat and age change it from one hour to the next. A table in a book gives only a first idea. Measure it with your own fingers and your own things, and plan as if it were smaller than what you have measured. And remember the other side: a soft can must not be crushed.
+\end{careful}
+
+\subsection{Press straight, or the finger slips}
+
+Put a finger on the table and press. Nothing moves. Now lean the finger more and more while you press. At some angle it slips. Press twice as hard and do it again: the angle is the same.
+
+Why? When the finger leans by the angle $\beta$, its push $F$ has two parts. The part $F\cos\beta$ goes into the surface, and the part $F\sin\beta$ goes along it. Friction can take at most $\mu$ times the part that goes \emph{into} the surface. So the finger holds as long as $F\sin\beta$ is smaller than $\mu F\cos\beta$. The push $F$ stands on both sides and cancels. What remains is the largest angle $\alpha$:
+\begin{equation}
+\ca{\alpha}=\tan^{-1}\cs{\mu},\qquad \tan^{-1}\cs{0.5}=\ca{27^\circ}.
+\end{equation}
+(On a calculator, set to degrees: 0.5, then the key $\tan^{-1}$.) All directions that hold form a cone around the straight direction, the \term{friction cone} (\figref{cone}). With $\mu=0.2$ it goes only $11^\circ$ to each side, with $\mu=0.7$ it goes $35^\circ$. You can read the cone as a tolerance. A wide cone forgives a crooked finger, a narrow one does not. The same angle decides when a box begins to slide down a ramp (\see{A5.5}).
+
+\fig[.74]{topic2_cone.png}{The same finger, $24^\circ$ from straight, on two surfaces. In the wide cone it holds, beside the narrow cone it slips. The names of the materials are examples.}{cone}
+
+\figref{push} has the numbers for a push of 20\,N. At $20^\circ$, 6.8\,N go along the surface, and friction can take up to 9.4\,N: it holds. At $30^\circ$, 10.0\,N go along the surface, and friction can take only 8.7\,N: it slips. Now push twice as hard. All four numbers double, and at $30^\circ$ the finger still slips.
+
+\fig[.74]{topic2_push.png}{A push of 20\,N on a sloping side, split into a part into the surface and a part along it.}{push}
+
+\begin{careful}[The opposite sentence is wrong]
+“More force never helps” is not true. \emph{Inside} the cone a harder push leaves more friction for the weight. At $20^\circ$ and 20\,N, friction has a reserve of 2.6\,N in the direction of the slope, at 40\,N it is 5.1\,N. Outside the cone nothing is left, whatever the push. There one must change the direction of the push. The slice of cake in the exercise of this chapter shows both cases.
+\end{careful}
+
+\subsection{Two fingers, two cones}
+
+Now take two fingers, and draw a line from one to the other. The two pushes meet along this line. If the line lies \emph{inside both cones}, they can cancel each other, and no finger slips. If it leaves one of the cones, the thing slides out, like a wet piece of soap. With $\ca{\beta_1}$ and $\ca{\beta_2}$ for how crooked the two fingers press, the rule is
+\begin{equation}
+\ca{\beta_1}<\ct{\alpha}\quad\text{and}\quad\ca{\beta_2}<\ct{\alpha}.
+\end{equation}
+Such a pair is called an \term{antipodal grasp}, after two opposite points on a globe [\citeref{nguyen1988}]. The rule needs the shape and the friction. It does not need the name of the thing.
+
+\fig[.74]{topic2_line.png}{One finger walks around a flat shape and always presses straight. The second one stands where the line comes out on the other side. Green: here the second finger is also inside its cone.}{line}
+
+In \figref{line} one finger walks around a flat shape and always presses straight. At 62\% of all places it finds a good partner on the other side, if $\mu=0.5$. If the first finger may also press a little crooked, 95\% of the places have some partner. But of two places that are chosen at random, only 10\% fit together. So good places are common, and one still has to look for them.
+
+\begin{tryit}[Predict: which of these four hold?]
+A can, taken across its middle. A book, taken at a corner. A slice of cake, taken across from side to side. A can again, but now both fingers are on a line that passes beside the middle. The friction is 0.5. Decide first, then look at \figref{answer}.
+\end{tryit}
+
+\fig[.74]{topic2_answer.png}{Two hold, two slip. The number is the angle of the worse finger; the cone goes $27^\circ$ to each side.}{answer}
+
+The can (A) is held: both fingers press straight. The corner of the book (B) escapes, one finger is $66^\circ$ crooked. The sides of the slice of cake (C) are not parallel, so each finger is $18^\circ$ crooked. This is inside a cone of $27^\circ$. With a friction of 0.3 the cone has only $17^\circ$, and the cake is lost. The last one (D) is a surprise for many people. The fingers are exactly opposite each other, but each is $40^\circ$ crooked, and the can is pushed out to the side. Being opposite is not enough. The surface must also \emph{face} the finger.
+
+\subsection{Not how many fingers, but where}
+
+One hears that a hand needs so and so many fingers. \figref{count} shows why the number alone says little. All four pictures show the same box. In the upper row both hands have two fingers. On the left they press against each other, on the right both push the box to the upper left, and it leaves in this direction. In the lower row both hands have three fingers. Three fingers on the same side cannot hold anything.
+
+\fig[.74]{topic2_count.png}{The same box, four hands. In each row the number of fingers is the same, and the result is different.}{count}
+
+What decides is a list: the places, the directions of the surfaces, the friction, how hard the motors can push, and the kind of contact. \figref{contacts} shows three kinds. A hard point can press, and it holds a little to the side. A soft pad touches with an area, and the area also resists twisting. A \term{suction cup} is pressed on by the air outside. It can also pull, so one cup can be enough; it needs a smooth and tight surface.
+
+\fig[.92]{topic2_contacts.png}{What three contacts can do to the thing below them.}{contacts}
+
+\begin{tryit}
+Hold a book with the tips of two pens. It works, but the book swings around the line between the tips, like a door on its hinges. Now take two finger tips. The soft skin touches with an area, and the swinging stops.
+\end{tryit}
+
+In almost every text about grasping you find the words \term{force closure}. A grasp has force closure if the fingers can answer a push from every direction, and also every twist. For two soft fingers the test is the line rule that we already have. Contacts and pushes become a line and two angles, and so a computer can test many thousands of grasps in a short time. \deeper{D1.G11} has the test for any number of fingers, with a short program.
+
+One asks for force closure when pushes may come from anywhere. It is not needed for every job: two hard points can lift a can, although the can may swing around the line between them. And it does not say enough. It does not ask how hard the fingers can press, so a weak hand passes too. It does not know the weight, it assumes that every finger arrives exactly where it should, and an egg passes the test and breaks. \deeper{D1.G12} gives a number for “how good”, and shows what even this number hides. The next pages take up two of the open questions: the weight and the error of the hand.
+
+\subsection{Find the heavy middle}
+
+In \figref{hammer} the same hammer is held twice. Both hands press straight, with 15\,N. On the left the fingers are far out on the handle, and the head sinks by $51^\circ$. On the right they are near the steel head, and the hammer stays level.
+
+\fig[.74]{topic2_hammer.png}{The same hammer, the same force. The recording comes from the exercise of this chapter, with friction 0.5.}{hammer}
+
+The weight pulls at the \emph{heavy middle}, the point where the hammer would balance on one finger. Its technical name is \term{centre of mass}. If the fingers hold it somewhere else, the weight works like a lever and twists the hammer in the hand. Weight times distance is the twist, a torque (\see{A2.4}):
+\begin{equation}
+\ca{M}=m\,g\cdot\ct{\ell}=6.9\,\text{N}\cdot\ct{0.102\,\text{m}}=\ca{0.70\,\text{Nm}}.
+\end{equation}
+Near the head it is only 0.09\,Nm. And what can the fingers hold? Two rubber pads of $12\times30$\,mm that press with 15\,N resist a twist of at most about 0.13\,Nm (\deeper{D1.G13}). Near the head this is enough. Far out on the handle the twist is more than five times too large (\figref{twist}).
+
+\fig[.74]{topic2_twist.png}{The twist of the weight against the twist that two pads can hold.}{twist}
+
+With these pads each finger would have to press with about 83\,N to hold it there. Moving the hand by 9\,cm costs nothing and crushes nothing. So take a thing as near to its heavy middle as you can.
+
+A camera does not see the heavy middle. The first guess is the middle of the visible shape, and for the hammer this guess is wrong, because steel is much heavier than wood. So a careful robot lifts the thing by a few millimetres, low above the table and with nobody's hand below it, and looks: does it tilt? A force sensor in the wrist notices the twist as well (\see{A3.7}). If it tilts, the robot puts it down and takes it further to the heavy side. You do the same with an unknown suitcase.
+
+\subsection{Leave room for the error}
+
+\begin{tryit}[Predict: which grasp survives?]
+Two grasps on an angle iron, both almost straight. Grasp A is 2\,mm from the heavy middle, and the next corner of the iron is 8\,mm away. Grasp B is 16\,mm from the heavy middle, and the next corner is 21\,mm away. These distances are measured from the middle of the finger, and a finger is 12\,mm wide. Now the hand arrives 7\,mm beside the plan. What happens?
+\end{tryit}
+
+On paper A is the better grasp, because its lever is shorter. But at A only $8-6=2$\,mm are free beside the finger. In \figref{room} the hand arrives 7\,mm too low, and at A a finger comes down on the metal. The hand stops, or it damages something. At B both fingers still find free space, and the grasp works. If the hand arrived 7\,mm too high, A would work too. But a robot does not know the direction of its error. So a good mark needs a third number: the \emph{room}, the distance from the middle of a finger to the next corner.
+
+\fig[.74]{topic2_room.png}{Both hands arrive 7\,mm lower than planned. A was better on paper. B is better in a world with errors.}{room}
+
+Does this matter in general? We tested it on the six things of the exercise, with 60 sets of random guesses for each thing. One program gave marks for the angle and the heavy middle. The other one gave marks also for the room. Then the hand arrived with a random error to the side. “Works” means here: the open fingers find free space (with a reserve of 3\,mm on the inner side), and both press inside their cones. Without errors both programs work. With a typical error of 7\,mm, the choice of the first program still works in 85\% of the tries, the choice of the second in 96\% (\figref{roomchart}). A test without errors cannot show this difference.
+
+\fig[.64]{chart_room.pdf}{Two ways of giving marks. A grasp works if the open fingers find free space and both press inside their cones. Mean of six things, 60 sets of 400 guesses for each.}{roomchart}
+
+The mean hides that the things differ. With the first program the book works every time, the hammer in 65\% of the tries and the angle iron in 58\%. With marks for the room the hammer rises to 96\% and the iron to 97\%. The slice of cake stays at 89\%. There the marks for room do not help: its corners are far away, so both programs take the same grasp. Among the 400 guesses of the exercise there is a better one that survives 97\%, but its arm is 27\,mm, and both programs refuse it because of this.
+
+\begin{ailink}[Look for a wide hill, not for the highest peak]
+A grasp is a point in the space of its seven numbers, and its mark is a height. A sharp peak is worth little if the hand arrives beside it. Students of machine learning know the same thought about minima of a loss. The next step is to give no mark for the room at all. One shifts every candidate by many random errors and takes the best mean (\deeper{D1.G14}).
+\end{ailink}
+
+Now back to the cup. Part of the answer to our first question is in \figref{cup}. We took 689 grasps on it that pass a test without an error: 170 around the body, 475 at the rim (across the wall, in the upper third of the cup) and 44 at the handle. The test has two parts. The open hand, two fingers and a palm, must find free space, and the line between the middles of the two pads must meet the cup inside both cones. Each grasp was moved 200 times by a random error that is typically 7\,mm long: 5\,mm in $x$ and 5\,mm in $y$. (In \figref{roomchart} the hand was moved by 7\,mm in the one direction along the surface, so the two tests cannot be compared.) Around the body 39\% of the tries still pass the test, at the rim 90\%, at the handle 40\%. The wall of the cup is only about 4\,mm thick, and the hand opens 85\,mm, so at the rim each finger has about 40\,mm of space. Around the body only 2.5 to 12.5\,mm are left. At the handle a finger must hit a small hole.
+
+This test does not see how wide the pads are. A flat pad touches the hollow inner wall first with an edge, and then a light cup moves or turns a little. We also tried a stricter rule: stiff pads, a cup that does not move, and the first touch must be inside the cone. Then only 139 of the 475 grasps at the rim work at all, and 53\% of their tries survive the error; around the body it is 40\%, and at the handle 83\%, but there only 20 grasps are left. So the free space at the rim is a fact, and the percentages belong to the rule. Only a test with a moving cup can decide, as in \see{D1.3} with a bottle.
+
+\fig[.86]{topic2_cup.jpg}{Good grasps on the cup, coloured by how well they survive an error of typically 7\,mm. Around the body 39\%, at the rim 90\%, at the handle 40\% of the tries still pass the test with the open hand and the line between the pads.}{cup}
+
+Compare this with the picture at the beginning of the chapter. There most forks at the rim were orange, because the rim is far from the heavy middle. Here they are green, because they forgive an error. Different questions give different winners. And a finger inside the cup is fine for the dishwasher, but not for a guest who wants to drink.
+
+\subsection{Guess, mark, choose the best}
+
+There is no formula that gives the best grasp of a hammer. But there is a short program. Guess a few hundred grasps, throw away those where a finger hits something, give marks to the rest, and take the best one. It is the same idea as RANSAC in \see{D1.1}: a guess costs little, and a mark is quickly given. \figref{sample} shows three winners. The program needs the outline and a guess of the heavy middle. It does not need the name of the thing. For the hammer the middle of the outline is a bad guess: it lies 40\,mm from the heavy middle, because steel is heavier than wood. With point clouds in space the same method works with normals (\deeper{D1.G2}) instead of an outline [\citeref{tenpas2017}].
+
+\fig[.86]{topic2_sample.png}{The best of 400 random grasps for three things. The marks count angle, arm and room, with the rule below. The black dot is the heavy middle, every thin line was one guess.}{sample}
+
+The marks are a rule that we have chosen:
+\begin{equation}
+\text{mark}=-\,\ca{\text{crooked}}-\ct{\text{arm}}+2\cdot\cs{\text{room}} .
+\end{equation}
+“Crooked” is the angle in degrees, “arm” the distance to the heavy middle in millimetres, and “room” the distance to the next corner in millimetres, at most 20. Take three guesses for the hammer (\figref{marks}). A is far out on the handle: $0-102+2\cdot20=-62$. B is close to the head: $0-13+2\cdot13=13$. C is a little further away: $-1-19+2\cdot18=16$. C wins, although B has the smaller angle and the shorter arm. C leaves more room.
+
+\fig[.70]{topic2_marks.png}{Three of the 400 guesses for the hammer, with rounded numbers.}{marks}
+
+The winners in \figref{sample} were chosen with this rule. Where does the factor 2 come from? It is our decision. One degree, one millimetre of arm and half a millimetre of room cost the same. Other numbers give another winner. In the exercise you change them and see what happens. As a program it looks like this:
+\Needspace{20\baselineskip}
+\begin{lstlisting}
+best, most = None, -1e9
+
+for g in random_grasps(points, 400):
+    if hits_something(g):
+        continue
+    mark = -g.angle - g.arm + 2 * min(g.room, 20)
+    if mark > most:
+        best, most = g, mark
+
+if best is None:
+    print("no good place for two fingers")
+else:
+    hand.go_to(best)
+\end{lstlisting}
+\code{best} keeps the best grasp so far, and \code{most} its mark. The mark starts at a very bad value, so that the first grasp can win. If a finger would hit something, \code{continue} goes to the next guess. All that is hard sits inside two functions that are not printed here: one makes the guesses from the points, the other checks the space for the fingers. The last four lines are easy to forget. If no guess is left, there is no best grasp, and the hand must not move.
+
+If the arm cannot reach the winner, take the second one. So a good program keeps the whole list.
+
+\begin{keyidea}
+Four questions for every grasp: do both fingers press straight, is the heavy middle near, is there room for the error, and is the force right?
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{D1.3}{Who chooses the grasp?}
+
+When you take your phone out of your bag without looking, you grab it. When you put a key into a lock, you must know how the key lies in your hand. Robots work in both ways, and both are in daily use (\tabref{ways}).
+
+\begin{tabbox}{Two ways to a grasp.}{ways}{P{27mm}LL}
+ & \hd{Remember the grasp} & \hd{Look for a grasp}\\\midrule
+It needs & a model of the thing, or pictures of it & the points in front of the camera\\
+It finds & the pose: place and turn & many grasps, each with a mark\\
+After the grasp & it knows how the thing lies in the hand & it does not know this\\
+It fails when & the thing is new, or looks the same from two sides & the job needs one certain place\\
+\end{tabbox}
+
+The cost is at different places. The first way needs a model of every single thing, and a shop with many thousand things rarely has one for each. The second way needs a good program for the marks, once. Mixed forms are common: grab first, then hold the thing in front of a camera, find out how it lies in the hand, and put it down properly.
+
+\subsection{Teach the grasp once}
+
+If the robot knows the pose of the cup, it does not have to search for a grasp. Somebody stores one good grasp \emph{as seen from the cup}, for example “on the axis of the handle, 76\,mm from the middle”. This never changes. The cup may stand anywhere and be turned in any way, and the hand keeps its place relative to the cup. In the language of frames (\see{A2.1}) this is one multiplication:
+\begin{equation}
+\ca{\T{\text{base}}{\text{grasp}}}=\cs{\T{\text{base}}{\text{cup}}}\;\ct{\T{\text{cup}}{\text{grasp}}},\qquad \text{\ca{wanted} = \cs{measured} × \ct{stored}}.
+\end{equation}
+
+\begin{example}[Worked example: one grasp in numbers]
+Seen from above, the cup stands at (400, 100)\,mm and is turned by $90^\circ$. So its $x$ axis, the axis of the handle, points along the $y$ axis of the base (\figref{chain}). The grasp is stored at 76\,mm on the $x$ axis of the cup. A turn by $90^\circ$ moves the point (76, 0) to (0, 76). So the hand goes to
+\[\cs{(400,\,100)}+\ct{(0,\,76)}=\ca{(400,\,176)} .\]
+Now let the turn be measured $5^\circ$ wrong. Then the hand misses the handle by $76\cdot0.087=6.6$\,mm, where 0.087 is $5^\circ$ in radians. The farther a grasp is from the middle of the thing, the more an error of the turn matters.
+\end{example}
+
+\fig[.66]{topic3_chain.png}{The worked example as a map from above, in millimetres.}{chain}
+
+One can store ten grasps and use one that the arm can reach. Some of them can carry a note, for example “for pouring” or “for handing over”. A can looks the same after every turn about its axis. Then one stored grasp becomes a whole circle of grasps. The most frequent error is a model whose frame does not lie where one believes, or a model in millimetres in a program that expects metres. If the hand wants to go 1,000 times too far, look at the units.
+
+\subsection{Guess, draw, compare}
+
+How does a program find the pose in a picture? Guess a pose. Draw the model in this pose. Compare the drawing with the picture. Then change the guess a little and keep what is better. The technical name is \term{render and compare}. We wrote a small program without any network (\figref{compare}). It starts with 504 guesses, 42 directions of view times 12 turns of the picture. It keeps twelve good ones that differ from each other, and improves each of them in 26 rounds with small random changes. In this example the best drawing differs from the picture by 1.8\,mm on average. This number compares two pictures; it is not the error of the place. In a simulation the truth is known: the place of the cup is 0.3\,mm wrong, and its turn $2^\circ$.
+
+\fig[.74]{topic3_compare.png}{Render and compare. Left the measured picture, right twelve guesses after 26 rounds. The bars show the mean difference that is left, the green frame marks the best one.}{compare}
+
+Some of the twelve stop at a wrong pose: the body of the cup fits, but the handle is on the wrong side. This is the wrong valley of ICP from \see{D1.5}. So the method needs many different starts, and a comparison at the end.
+
+One example proves little, so we repeated it with 100 random views of the cup. In 87 of them the turn was right within $5^\circ$, typically within half a degree. The other 13 are of two kinds, and the difference is important:
+\begin{itemize}
+\item In 7 views the handle was completely hidden behind the cup. The drawing with a wrong turn fits as well as the right one. The mean difference was below 0.9\,mm, and the pose was up to $49^\circ$ wrong. No program can know the turn from this picture. More views are needed, or a grasp that does not need the turn, for example at the rim.
+\item In 6 views the search got stuck, although the handle was visible. Here the drawing does not fit well, the mean difference was 2.4\,mm or more. So the program can notice it and start again.
+\end{itemize}
+It is the same rule as in \see{D1.5}. The remaining difference shows that a search got stuck. It does not show what the camera cannot see.
+
+\subsection{A network that compares}
+
+Our program improves a guess by small random changes. A trained network can look at the drawing and at the picture and say at once “turn it $8^\circ$ to the left”. \term{FoundationPose} [\citeref{wen2024}] works like this. It starts with 504 guesses, improves them in 5 rounds with one network, and a second network compares the results. Older networks for poses had to be trained for each single object. FoundationPose needs no new training for a new thing. You give it a 3D model, or about 16 pictures. It learned from 1.2 million artificial pictures, because in a simulator the true pose is known without measuring (\see{C2.5}). According to its authors, the first pose of one thing takes 1.3\,s on an RTX~3090 graphics card. After that it follows a moving thing with about 32 pictures per second, because the last pose is a good start. Another program must first say where in the picture the thing is (\see{D1.6}).
+
+How good are such programs? In the \term{BOP Challenge}\idx{benchmark} many teams test their programs on the same pictures. 100 points would be perfect (\tabref{bop}). For things that a program had never seen, the best result of 2024 was 82 points. For things from the training, 86 points were reached in 2023.
+
+\begin{tabbox}{Poses in the BOP Challenge, rounded, from the report on the round of 2024 [\citeref{nguyen2025}].}{bop}{LP{25mm}P{32mm}}
+\hd{Program} & \hd{Points of 100} & \hd{Time per picture}\\\midrule
+Known things, best result (GPose2023, of 2023) & 86 & 2.7\,s\\
+New things, best result (FreeZeV2.1) & 82 & 24.9\,s\\
+New things, fast (Co-op) & 76 & 0.8\,s\\
+New things, FoundationPose & 73 & 29.3\,s\\
+\end{tabbox}
+
+Look at the last column too. The first line for new things wins the competition. A robot that packs 600 parts per hour has 6 seconds for everything, with the movement, so the third line may be the better choice. The 29.3\,s of FoundationPose are the time for all things of a picture in the version that was sent to the competition; do not compare them with the 1.3\,s for one thing above. And before the pose comes another step: \emph{finding} the thing in the picture. It has its own kind of points, so do not compare them with the points for poses. Within this step the gap is larger: 52 points for new things against 80 for known ones. What the points mean is explained in \deeper{D1.G15}.
+
+\subsection{Let a simulation test the grasps}
+
+Now the second way: look for a grasp on a thing without a stored one. Who gives the marks? In \see{D1.2} a formula did it, and a formula knows only what we wrote into it. A \emph{test} sees more. In a simulation a hand closes on the thing and shakes it. If the thing is still there, the grasp gets the mark “good” (\figref{shake}). One big collection, ACRONYM, has 17.7 million grasps on 8,872 things, all tested in this way [\citeref{eppner2021}]. With a real arm and 10 seconds for each grasp this would take more than five years without a break.
+
+\fig[.66]{topic3_shake.png}{The first twelve of 400 random grasps on the same bottle, after closing and shaking in the simulation. Five bottles are held, seven are lost.}{shake}
+
+Do the formula and the test agree? We asked both about 400 random grasps on a bottle (\tabref{judges}). In our test the open hand must not touch the bottle at the start. For the closing, gravity is off, a motor pulls each finger with 16\,N, and the movement of the bottle is braked, so that the first touch does not throw it away. After 0.6 seconds gravity comes on, by the clock. (At this moment both pads touched the bottle in 399 of the 400 grasps, with 14.7 to 16\,N.) Then the hand shakes for 1.4 seconds. “Held” means that at the end both fingers still touch the bottle, and that it moved less than 20\,mm and turned less than $25^\circ$ in the hand. We chose these limits; other collections have others, so “good” does not mean the same everywhere.
+
+Inside the friction cone 88 of 96 grasps held; the other eight had a long arm to the heavy middle, 34\,mm or more. Outside the cone 105 of 304 held as well. Why? The formula looks at one line between the middles of the two pads. But a pad has an area, and the bottle touches it first beside its middle. Then the closing pads turn the bottle, typically by $20^\circ$, and afterwards it often lies better between them. This helps only up to a limit: of the grasps that were more than $50^\circ$ crooked, none held. So the formula is fast, and the slower test finds more. With both marks of \see{D1.2} together, inside the cone and less than 25\,mm from the heavy middle, all 51 grasps held. This is no proof: with 51 of 51 the true share can still be 94\% (lower limit, 95\% confidence, \deeper{C2.G19}).
+
+\begin{tabbox}{Two judges, 400 random grasps on a round bottle, friction 0.45.}{judges}{LP{20mm}P{20mm}P{24mm}}
+\hd{The friction cone says} & \hd{Held} & \hd{Lost} & \hd{Share held}\\\midrule
+inside, 96 grasps & \ck{88} & \ca{8} & 92\%\\
+outside, 304 grasps & \ck{105} & \ca{199} & 35\%\\
+\end{tabbox}
+
+Is it good that the bottle moves in the hand? For “drop it into the box” it does not matter. For “put it down with the label to the front” it does, because the robot does not know any more how the bottle lies in the hand. And a simulation does not know the real friction, soft things, or a weight that is not even (\see{C2.3}).
+
+\subsection{From marks to a network}
+
+A neural network can learn to give the marks. It needs examples: what the hand sees between its fingers, and the mark “good” or “bad”. We made a small one for flat shapes (\figref{net}). It sees $25\times17$ pixels, always turned so that the fingers are left and right, and the width of the opening. A rule with three limits gives the marks: a grasp is good if it is less than $24^\circ$ crooked, if its arm is below 25\,mm, and if there are more than 5\,mm of room. Room is the distance to the next real corner: a corner of a box or triangle, or a place where two parts of the shape meet. So we can check every answer. This is a yes/no rule and not the sum of \see{D1.2}. The network does not get the angle, the arm or the room. It has to find out from the pixels and the width what matters.
+
+Why train a network if one knows the rule? Here, to see how such learning works when the truth is known. In a real job one uses a network when nobody can write the rule down, or when the camera does not show all that the rule needs. But one thing no network can see: two hammers with the same outline, one with a head of steel and one with a head of plastic, look the same, and their heavy middles differ.
+
+\fig[.70]{topic3_net.png}{What the small network sees, its mark between 0 and 1, and the answer of the rule for four examples.}{net}
+
+For the test it looks at 60 grasps on a new shape and chooses one. We count only shapes that have at least one good grasp among the 60. On these a random choice is good in 24\% of the cases. \figref{learn} shows how the choice becomes better with more examples. For 8 of 10 it needs about 40,000. With 30 examples the result depends on luck: of ten trainings the worst reached 21\% and the best 58\%. After that, ten times more examples bring about ten points more. This is why the big networks learn from millions of simulated grasps. And if somebody shows you one result with few examples, ask how often the training was repeated. Ask also what was left out: 12 of our 312 shapes had no good grasp among the 60, so no choice could be right there. If one counts them too, the last point of the curve is 77\% and not 80\%. One reason for the last wrong choices is the small picture: a pixel is 6\,mm wide, and the rule asks whether the next corner is nearer than 5\,mm. \deeper{D1.G16} opens this network and shows how to read its marks.
+
+\fig[.64]{chart_learn.pdf}{The learning curve of the small network: ten trainings for each number, tested on 300 new shapes with at least one good grasp. Each step to the right is about three times more examples.}{learn}
+
+Such a network knows what it has seen. We trained one with round shapes only and one with straight-sided shapes only, both with 10,000 examples. On new round shapes the first one chose well in 82\% of the cases, on straight-sided shapes in only 59\%. A network that had seen both kinds reached 78 and 72\%. The network does not say “I have never seen this”. It gives a mark for everything. So ask about each network that you download: which things, which hand and which camera has it seen?
+
+\subsection{Two large networks}
+
+\tabref{networks} compares two networks that are worth knowing in December 2026. Both look at points and propose grasps with marks, and they learned from very different examples. \term{AnyGrasp} [\citeref{fang2023}] learned from pictures of real things on real tables. \term{GraspGen-X} [\citeref{han2026}] learned only in simulation. It also gets a description of the hand, namely the space through which its fingers move. So it can work with hands that it has never seen. The 2 billion grasps in the table are written on the page of the published model; the paper does not say that exactly this model made the results of its tests. An overview of many more networks is in \citeref{newbury2023}.
+
+\begin{tabbox}{Two networks that propose grasps. State of December 2026, statements of the authors.}{networks}{P{31mm}LL}
+ & \hd{AnyGrasp} & \hd{GraspGen-X}\\\midrule
+It looks at & all points in front of the camera & the points of one thing\\
+It learned from & 144 real things in 268 real scenes & more than 8,000 things, 2 billion simulated grasps [\citeref{graspgenx_code}]\\
+Who gave the marks & a formula with friction & a shaking test in simulation\\
+Which hand & two fingers, one kind of hand & also hands that it has never seen\\
+\end{tabbox}
+
+\subsection{What does “93\%” mean?}
+
+AnyGrasp was tested with over 300 things that it had not seen. 93.3\% of its grasps worked. Two people did the same job with a gripper in the hand and reached 93.9\%. Before you believe a number like this, ask three questions.
+
+\emph{Which things?} The mean hides a lot (\tabref{kinds}). With packs of snacks and soft toys every grasp worked, with tools 81.5\%. Another mixture of things gives another mean.
+
+\begin{tabbox}{Grasps that worked, in percent. Statement of the authors [\citeref{fang2023}].}{kinds}{LP{12mm}P{18mm}P{12mm}P{14mm}P{16mm}P{12mm}}
+ & \hd{Tools} & \hd{Household} & \hd{Toys} & \hd{Snacks} & \hd{Soft toys} & \hd{All}\\\midrule
+AnyGrasp & 81.5 & 85.5 & 93.1 & 100 & 100 & 93.3\\
+People with a gripper & 91.4 & 94.4 & 91.8 & 93.9 & 96.6 & 93.9\\
+\end{tabbox}
+
+\emph{Who counted?} An operator of the authors. This is normal in research, and it is good to know.
+
+\emph{How many tries?} We found no number in the paper. The 93.3\% are successful tries divided by all tries, and a thing that stays on the table can be tried again. So it is not the rate of first tries. The number of tries matters: 28 of 30 is 93\%, and then the true rate is probably between 79 and 98\%. With 280 of 300 it is between 90 and 96\%, with 933 of 1,000 between 92 and 95\%. \deeper{B2.G25} has the formula, \deeper{C2.G19} shows what a success rate proves, and \deeper{D2.G23} calculates how many tries a comparison needs.
+
+In 2026 another team tested AnyGrasp on their own robot [\citeref{han2026}]. Now it reached 61\%. The hand was larger, and a part of the things stood in a shelf, which AnyGrasp had never seen in its training. GraspGen-X, the network of this team, reached 79\% in the same test. The number of tries was small, and it is not clear: the text describes 15 poses in the shelf, but the rates there are 42.9\% for AnyGrasp and 71.4\% for GraspGen-X, and no share of 15 tries gives these numbers. Here the authors tested their own network against others; in the AnyGrasp paper it was the other way round. No number is wrong. A success rate belongs to a \emph{test}, not only to a network: 93\% of what, where, with which hand? Before you buy or build something, test it with your own things.
+
+\subsection{Nine hundred tries, sixty failures}
+
+AnyGrasp reaches more than 900 picks per hour. Let a robot try 900 grasps, and let 93.3\% of them work. Then $900\cdot(1-0.933)\approx60$ fail in every hour, one per minute. So the robot needs a plan for a failed grasp. First it must notice it. If the fingers have closed completely, nothing is between them. The wrist feels no weight. The camera still sees the thing in the box. One of these checks alone can be wrong, so use two. They say that the thing is in the hand. Whether it also \emph{arrived} is another question, because a thing can be lost on the way: a light barrier or a camera at the target answers it. After a failure the robot looks again and takes \emph{another} grasp.
+
+If the second try works as often as the first, only about 4 of the 900 things are left. The second tries need time too: 960 tries instead of 900. But this is not certain. If the thing was lost because it is wet, it is still wet. The same grasp again is the worst choice. \deeper{D1.G17} calculates what happens if some things can never be held by this hand. Whether 60 failures per hour are few or many depends on the job. In a parcel centre a dropped parcel costs some seconds. A glass of hot tea is something else.
+
+\subsection{May I use it?}
+
+“It is on GitHub” does not mean “I may use it for everything”. The program and the trained \term{weights}, the numbers that the network has learned, can have different licences (\tabref{licences}). This is information and not legal advice. Read the licence yourself on the day when you start, and ask a lawyer before you sell something.
+
+\begin{tabbox}{Licences, read on 27 December 2026.}{licences}{P{47mm}LL}
+\hd{Name} & \hd{Program} & \hd{Weights}\\\midrule
+AnyGrasp [\citeref{anygrasp_sdk}] & closed library, each computer must be registered & terms not stated on the page: ask the authors\\
+GraspGen-X [\citeref{graspgenx_code}] & Apache 2.0 & NVIDIA Open Model License\\
+FoundationPose, research version [\citeref{foundationpose_code}] & research and evaluation only & research and evaluation only\\
+FoundationPose in Isaac ROS [\citeref{isaacros_pose}] & Apache 2.0 & its own licence contract\\
+GPD, older [\citeref{gpd_code}] & BSD 2-Clause & in the same package, not mentioned in the licence\\
+\end{tabbox}
+
+\begin{tryit}[Which way for which job?]
+Remember a grasp, or look for one? Decide for four jobs: gears from a tray that go onto a shaft; mixed waste on a belt; medicine boxes whose bar code must be read; your own cup at home.
+
+One possible answer: \emph{Gears:} remember. The robot must know how the gear lies in the hand, and the shape never changes. \emph{Waste:} look for one. Every thing is new, and it only has to leave the belt. \emph{Medicine boxes:} look for one, then turn the box in front of a camera. \emph{Your cup:} remember three grasps, for drinking, for putting away and for handing over. What is the same every time, and what changes? This question decides.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{D1.7}{What is still hard?}
+
+A single cup on an empty table is the easy case. Now the box is full, the glass is invisible, and the towel has no fixed shape.
+
+\subsection{Everything touches everything}
+
+In a heap, the things hide each other, and there is no room for the fingers beside them. We filled a box of $34\times26$\,cm in simulation, 40 random heaps for each number of things, and counted how many things two fingers can reach from above (\figref{heap}, left). With 3 things it is 95\%, with 25 things only 39\%. But 39\% of 25 are about 10 things to choose from. The robot does not have to solve the heap. One free thing is enough, and in none of our 320 heaps was everything blocked. Our things are smooth balls, boxes and capsules; real heaps with long or bent parts can lock.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.50\linewidth}\includegraphics[width=\linewidth]{chart_heap.pdf}\end{minipage}\hfill
+\begin{minipage}[c]{.44\linewidth}\includegraphics[width=\linewidth]{topic7_pick.png}\end{minipage}
+\caption{Left: the fuller the box, the smaller the share of things that two fingers can reach. Right: the robot takes the highest thing, looks again, and takes the next one. The heap moves as the simulation says; the hand is only drawn.}\label{f:D1_2:heap}\end{figure}
+
+Taking things out of a full box is called \term{bin picking}. The plan is short: take a picture, find all grasps, take the best one that is free, check the hand. Then take a \emph{new} picture. After every grasp the heap moves a little, so a plan for all things would be wrong after the first one. Plan, do one step, look again: the same rule helps an arm (\see{B2.4}). Often the highest thing is a good first choice, because nothing lies on it. The hard ones are things that lie flat against the wall of the box, because one finger has no room there. If nothing is free, the robot can make room: it pushes the heap with a finger, or it shakes the box.
+
+\begin{tryit}
+Put ten pens on the table, close together. Ask somebody to take one from the middle with two fingers. Many people first push with one finger.
+\end{tryit}
+
+\subsection{Fingers or suction?}
+
+Two fingers need free space on both sides of a thing. A suction cup needs only one free side, but this side must be smooth and tight. In a full box a parcel has no room beside it, but a flat top: suction. Through a net of oranges the air goes, so fingers are better. A can on the table works with both, at the side or on the lid. A towel lets the air through; here two fingers pinch a fold. Many industrial hands have both. Dex-Net~4.0 [\citeref{mahler2019}] has two networks, one for each hand. Each one gives marks to the grasps of its own hand, and a rule takes the hand with the better mark. This works only because both marks mean the same: the chance that the grasp holds. What happens if the cup does not sit above the heavy middle is in \deeper{D1.G13}.
+
+\subsection{The glass is not there}
+
+On the left of \figref{glass} is the colour picture, on the right the depth picture. The cup and the can are there. The glass is missing\idx{glass}. The camera reports the table behind it, and at the edges it finds no answer at all: black holes. So the robot sees an empty table and drives its hand into the glass. Every method that needs depth points misses this glass. A method that looks at the colour picture (\see{D1.6}) can still find it.
+
+\fig[.76]{topic7_glass.jpg}{A cup, a glass and a can. In the depth picture near is yellow and far is blue. This is a simulation: we took the glass out of the depth picture and added holes at its edges, as depth cameras often show them. Real pictures differ from camera to camera.}{glass}
+
+Where does the light go? Many depth cameras send out their own light and wait for it to come back (\see{A3.2}). A surface of glass sends back about 4\% of the light that comes straight on. One wall has two surfaces, so about 8\% come back (\figref{light}). The other 92\% go through and hit the table, and the camera takes the strong light from there. It measures correctly, but it measures the wrong thing. At the edge the light meets the glass at a flat angle. There much more of it is reflected and the rest is bent, so the camera often gets no answer. A hole in the depth picture is a hint: here is something strange. Mirrors, polished steel, water and clear plastic make the same trouble.
+
+\fig[.66]{topic7_light.png}{One wall of glass, with light that comes straight on.}{light}
+
+\citeref{sajjan2020} show real examples and one way to repair such pictures. No single way is always right, and good systems combine two of these four:
+\begin{itemize}
+\item \textbf{Know its place.} Glasses stand in a rack, and the robot does not need to see them. This is often the cheapest way.
+\item \textbf{Use the colour picture.} You see a glass by the bright lines at its edge and by the bent picture of the table behind it. A network can learn this and mark the glass. The mark gives the direction, not the distance. But the bottom edge stands on the table, and the place of the table is known. This gives the distance.
+\item \textbf{Repair the depth.} A network guesses the missing points. For transparent things in a laboratory, the authors of one system of 2026 report 48 of 50 successful tries with single things, and 43 of 50 when several things stood close together [\citeref{hu2026transgrasp}].
+\item \textbf{Touch it.} Close slowly, with little force, and stop when something is there. This needs no light.
+\end{itemize}
+Glass breaks, and a robot that does not see it drives into it. Test with cups of clear plastic. A test with real glass needs safety glasses and nobody near the arm. Broken pieces are picked up only when the arm lies on a support, its power is disconnected, and this is checked.
+
+\subsection{A towel has no pose}
+
+Six numbers say how a cup lies. The towel\idx{cloth} in our simulation has 676 points, and each of them can be almost anywhere: 2,028 numbers. Most of the points are hidden inside the folds, so no camera sees all of them. Lift the towel at four different places, and you get four different shapes (\figref{towel}). So “find the pose, then use the stored grasp” does not work here. The question changes from “where is it?” to “which point do I need?”. For folding, these are two neighbouring corners.
+
+\fig[.72]{topic7_cloth.png}{The same towel, lifted at four different places. Own simulation with $26\times26$ points.}{towel}
+
+A robot does not have to understand the whole towel. It brings the towel into a \emph{known shape} first (\figref{fold}). Hold it anywhere and let it hang. Whatever it looked like before, now it hangs down from the hand, and the lowest point is often a corner. Take this point with the other hand, and look for the next corner. After two or three steps the towel hangs in a shape that the program knows. In 2010 a robot folded 50 of 50 towels, and needed about 25 minutes for each of them [\citeref{maitinshepard2010}]. It did more than follow the lowest point: it turned the hanging towel in small steps in front of its cameras, looked for corners, and tried again if it found none. In 2022 another robot folded clothes in less than 2 minutes on average, with a success rate of 93\% [\citeref{avigal2022}]. Do not read the two times as a race; the things, the robots and the starts were different. Robots that learn from people fold laundry too (\see{D2.3}).
+
+\fig[.74]{topic7_fold.png}{Step by step to a known shape.}{fold}
+
+Things that change their shape when they are touched are called \term{deformable}: towels, clothes, cables, bags, dough. \deeper{D1.G18} shows how a program can describe them, \deeper{D1.G19} has a small model of a cable, and \deeper{D1.G20} brings a cable into a wanted shape.
+
+\subsection{What makes a thing hard to hold?}
+
+\begin{tabbox}{Seeing, deciding or holding: what is hard?}{hard}{P{37mm}LL}
+\hd{The thing} & \hd{What is hard} & \hd{What helps}\\\midrule
+Known parts on a tray & little & the pose, and a stored grasp\\
+New, but stiff & deciding where to hold it & networks that give marks\\
+A full box & seeing, and room for the fingers & take the free one, look again, suction\\
+Glass, shiny metal & seeing it at all & the colour picture, a rack, touch\\
+Cloth, cables & most of it is hidden, and it changes & a known shape first, two hands\\
+Food & soft, wet, never the same & soft fingers, a good design of the hand (\see{A4.7})\\
+\end{tabbox}
+
+Look at the last column of \tabref{hard}. There are networks in it, but also mechanical ideas and a better arrangement of the place. An engineer uses all three.
+
+\begin{tryit}[Five jobs: what would you try first?]
+Which hand, how to see the thing, and what can go wrong? (A) Eggs, from a tray into a box. (B) Wine glasses, out of a dishwasher. (C) Screws, out of a full box. (D) T-shirts, from a basket. (E) Oranges, from a crate into bags.
+
+One possible answer: (A) Soft suction cups; the tray gives the place; too much force breaks the shell. (B) Hold the stem with little force; the rack gives the place, not the depth camera. (C) The shape is known, so find the pose, or use a magnet and count what comes up. (D) Let it hang, find the shoulders, spread it, fold it. (E) Any line through the middle is good; the room beside the orange is the problem.
+\end{tryit}
+
+\begin{careful}[Safety: fingers crush, and things fall]
+A gripper does not know the difference between a cup and a finger. The Robotiq 2F-85 can push with up to 235\,N [\citeref{robotiq_manual}], the weight of 24\,kg. Nobody holds a hand between the fingers of a gripper that has power, nobody is within reach of the arm, and nobody stands or reaches under the thing. A small force or a low speed alone protects nobody.
+
+Before anybody touches the gripper, to change a pad or to free a thing that is stuck: arm down on a support, power disconnected, checked (\see{A5.7}). An emergency stop is not enough. It is an additional measure and replaces no other protection.
+
+Read in the manual what the gripper does when the power goes off. Some keep holding, also a finger, and some open, and then the thing falls. A suction cup can lose the thing at once or later; this depends on the valves, on a store of vacuum and on the leaks. If something falls, let it fall. The rules of your laboratory come first, and \see{E3.1} has more.
+\end{careful}
+
+% ------------------------------------------------------------------
+\simulation{hold it}{D1_2_hold_it}
+A hand with two fingers takes six flat things, one after the other: a book, a puck, a hammer, an angle iron, a slice of cake and a nut (\figref{exercise}). It closes, lifts and shakes. A thing counts as held if it is still in the air at the end and has moved less than 15\,mm and turned less than $20^\circ$ in the hand. If an open finger would come down on the thing, or too near to it, the hand does not even try, and the thing counts as lost, too. (An open finger is 8 to 18\,mm beside the place where it will press. The program asks for free space from 5 to 20\,mm. This is its reserve.)
+
+For each thing the program looks at 400 random grasps, calculates four numbers for each one, gives a mark, and tries the winner. As delivered, every grasp gets the mark 0, so the first random grasp wins.
+
+\textbf{Guess before you open the world}, because the first run starts by itself. Take a pencil: where would \emph{you} hold the six things? And how many of them will the first random grasp hold? Write down the number. Then open \code{worlds/hold_it.wbt} in Webots and press play. A control panel opens in your browser. Put it beside the Webots window.
+
+\fig[.62]{exercise.png}{The exercise in Webots. The window at the top shows where the fingers took each thing.}{exercise}
+
+\subsection{The control panel}
+
+Here you decide what costs marks: a crooked finger, a line far from the heavy middle, and too little room to the next corner. Open an experiment, choose what you expect, and press \textbf{Run}. Every finished run becomes a line in a table. The map shows the six things from above, some of the random grasps, the winner, and the places of the two fingers when they press, with the error of the hand (\figref{panel}). If the hand finds no space, the map shows the open fingers. The same settings stand at the top of \code{controllers/hold/hold.py} (\tabref{settings}). If you prefer the program, change them there, save the file and reload the world. The rule itself is one line of the function \code{score}:
+\begin{lstlisting}
+return -ANGLE * g.angle - ARM * g.arm + ROOM * min(g.room, 20)
+\end{lstlisting}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the map and the curve during the first run. The hand holds the puck, and four things are still to come. Orange: the planned grasp; teal: the two fingers.}\label{f:D1_2:panel}\end{figure}
+
+\begin{tabbox}{The settings of the exercise.}{settings}{P{34mm}P{22mm}L}
+\hd{In hold.py} & \hd{Start value} & \hd{What it is}\\\midrule
+\codet{ANGLE} & 0 & marks lost for each degree that the worse finger presses crooked\\
+\codet{ARM} & 0 & marks lost for each mm between the heavy middle and the line between the fingers\\
+\codet{ROOM} & 0 & marks won for each mm to the next corner, up to 20\,mm\\
+\codet{FRICTION} & 0.5 & between finger and thing: 0.5 is about rubber on wood\\
+\codet{FORCE} & 15\,N & the push that the program plans for each finger\\
+\codet{ERROR} & 0\,mm & the hand arrives so far beside the plan; above 0: nearer to you\\
+\codet{NUMBER}, \codet{SET} & 400, 0 & how many random grasps, and which ones\\
+\end{tabbox}
+The force needs a word of care. The program adds a part that keeps the two fingers in the middle, and a part that brakes them. So while the fingers move, their pushes are not equal, and the real force at the contact is not measured.
+
+\subsection{Seven experiments}
+
+The panel leads you through seven experiments. \tabref{exp} lists them, with the values for the program.
+
+\begin{tabbox}{Seven experiments. The numbers are the same as in the panel. Write down your answer before you run each one.}{exp}{P{38mm}P{66mm}L}
+\hd{Experiment} & \hd{The same in hold.py} & \hd{Think first}\\\midrule
+1\enspace Only the angle & \codet{ANGLE = 1} & Which thing is still lost?\\
+2\enspace Also the arm & \codet{ANGLE = 1}, \codet{ARM = 1} & Will all six be held?\\
+3\enspace A hand with an error & as in 2. First \codet{ERROR = 8}, \codet{ROOM = 0}; then \codet{ERROR = 8}, \codet{ROOM = 2}; then \codet{ERROR = -8}, \codet{ROOM = 0} & Which things are lost? Does room help?\\
+4\enspace More force & as in 1 with \codet{FORCE = 8}, 30 and 60 & Can force replace a good place?\\
+5\enspace Slippery things & \codet{ANGLE = 1}, \codet{ARM = 1}, \codet{ROOM = 2} with \codet{FRICTION = 0.35}, then 0.2 & Which thing is lost first, and why?\\
+6\enspace Other random grasps & as in 1 with \codet{SET = 1}, 2, 3 and 9 & Always 5 of 6?\\
+7\enspace The slippery slice of cake & \codet{ANGLE = 1}, \codet{ARM = 0.1} with \codet{FRICTION = 0.35}, then 0.3, each with 15 and 60\,N & When does more force help?\\
+\end{tabbox}
+If you use the program, go back to the start values of \tabref{settings} after each experiment. The panel does this by itself.
+
+\subsection{What we measured}
+
+Look at \tabref{runs} after your own runs.
+
+\begin{tabbox}{Our results in Webots R2027a, December 2026. Friction 0.5 and 15\,N if nothing else is written.}{runs}{P{34mm}P{40mm}P{18mm}L}
+\hd{Experiment} & \hd{Settings} & \hd{Held} & \hd{What happened}\\\midrule
+As delivered & no marks & 3 of 6 & hammer, cake and nut are lost\\
+1\enspace Angle & \codet{ANGLE = 1} & 5 of 6 & the head of the hammer sinks\\
+2\enspace Angle and arm & \codet{ANGLE = 1}, \codet{ARM = 1} & \ck{6 of 6} & every thing is taken near its heavy middle\\
+3\enspace Error 8\,mm & as in 2 with \codet{ERROR = 8}, then also \codet{ROOM = 2} & 3, then 5 & too little space for a finger at hammer, angle iron and cake; with room only at the cake\\
+4\enspace Force & \codet{ANGLE = 1}: 8, 30, 60\,N & 3, 5, 6 & force holds the hammer, and would crush the cake\\
+5\enspace Friction & \codet{ANGLE = 1}, \codet{ARM = 1}, \codet{ROOM = 2}, \codet{ERROR = 0}: 0.35, then 0.2 & 4, then \ca{1} & first cake and hammer, then all but the puck\\
+\end{tabbox}
+
+\textbf{One number alone is not reliable.} With the angle alone, the hammer is taken far out on its handle, 102\,mm from its heavy middle. With the arm alone it is also 5 of 6: the angle iron is taken $31^\circ$ crooked near a corner, and it twists.
+
+\textbf{An error has a direction.} In experiment 3 the hand arrives 8\,mm nearer to you than planned. Without marks for room, a finger would come down on the head of the hammer and on the angle iron. At the slice of cake no finger would touch, but only 2\,mm would be free beside it. This is less than the reserve of the program, so the hand does not try. With marks for room only the cake is lost, again because of the reserve: it becomes wider to this side, and no corner near the fingers warns the program. With the same error to the other side, all six are held, also without room. One run with an error is not enough to judge a grasp.
+
+\textbf{Force instead of a good place?} With 60\,N even the hammer is held far out on its handle. But 60\,N are the weight of 6\,kg on the area of a finger tip, and a real slice of cake does not survive this. Real rubber pads would also need more force than the simulated ones: in the simulation the pressure sits in the corners of the pad, where the lever is longest (\deeper{D1.G13}).
+
+\textbf{Room costs a little arm.} In experiment 5 the marks with room lose the hammer and the cake at a friction of 0.35. The marks without room (experiment 2) lose only the cake there: it takes the hammer 13\,mm from its heavy middle and not 19. No set of marks is the best one for every case.
+
+\textbf{Was it a lucky set of guesses?} In experiment 6 you see other results with other random grasps. We repeated the first runs with ten other sets of 400 grasps, \codet{SET = 1} to 10 (\figref{sets}). The first random grasp holds between 1 and 5 things: this is luck. The angle alone holds 4.0 things on average, so our “5 of 6” was a lucky set. Angle and arm together hold all six in 9 of 10 sets, with room it is 10 of 10. With an error of 8\,mm the means are 4.3 without and 5.7 with room, and with the same error to the other side 5.4 and 5.6. One run shows that something is possible. Ten runs show whether it is usual.
+
+\fig[.66]{ex_sets.png}{Ten other sets of random guesses, without an error of the hand. Every dot is one run.}{sets}
+
+\textbf{The slippery slice of cake.} Its sides are not parallel, and even the straightest grasp is $18^\circ$ crooked on both sides (\figref{cake}). It needs a friction of at least $\tan18^\circ=0.325$. With 0.35 the cone has $19^\circ$, and the grasp is inside by one degree. Most of the friction is used up by the crooked sides. How much is left for the weight? Each finger presses with $F\cos18^\circ$ into the surface and with $F\sin18^\circ$ along it, horizontally. The weight pulls along the surface too, but downwards, at a right angle to the first. Together friction can hold $\mu F\cos18^\circ$. So two fingers can carry
+\[T=2F\sqrt{(\mu\cos18^\circ)^2-(\sin18^\circ)^2}=2F\cdot0.124 .\]
+With 15\,N this is 3.7\,N; the cake weighs 3.4\,N, and lifting and shaking need more, so it is lost. With 60\,N it is 14.8\,N, and the cake is held. With a friction of 0.3 the cone has only $17^\circ$. Nothing is left, whatever the push, and the cake is lost with 15\,N and with 60\,N. So for fingers that stay where they are, the angle must first be inside the cone; then force helps. In experiment 5 the cake is lost for one more reason. The winner there is $15^\circ$ crooked on one side and $21^\circ$ on the other, because the marks do not know the friction. The four runs of experiment 7 use \codet{ARM = 0.1}, so that the straightest grasp wins. The calculation is for fingers that do not move on the cake. In the simulation the cake can also turn between the pads: with the marks of experiment 5 and 60\,N it is held, too. A good task: change \code{score} so that it uses \codet{FRICTION} and takes 1,000 marks from every grasp outside the cone.
+
+\fig[.66]{ex_cake.png}{The same cake and the same fingers. The cone decides.}{cake}
+
+One thing is easier here than in reality. The program knows the outline, the friction and the heavy middle exactly. A robot has to measure or guess all three.
+
+\begin{takehome}
+\home{D1.2}{Press straight, take it near the heavy middle, and leave room for the error of the hand.}
+\home{D1.3}{If you know the thing, remember a grasp. If it is new, make many guesses and give marks. A success rate belongs to a test.}
+\home{D1.7}{Take the free one and look again. Depth cameras often miss glass, and a towel must first be brought into a known shape.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A bottle has a mass of 0.6\,kg, and the friction is 0.4. The arm speeds up upwards with 4\,m/s². How hard must each of two fingers push?}{$0.6\cdot(9.81+4)/(2\cdot0.4)=10.4$\,N. In practice more, as a reserve. If the arm stands still, 7.4\,N are enough.}
+\question{The friction is 0.4. A finger presses $25^\circ$ crooked. Does it hold? Does it help to press twice as hard?}{No. $\tan25^\circ=0.47$ is larger than 0.4, so the push is outside the cone. More force does not help.}
+\question{A robot takes a pan of 0.9\,kg at the end of its handle, 200\,mm from the heavy middle. How large is the twist? Name two things that help.}{$0.9\cdot9.81\cdot0.2=1.8$\,Nm, 14 times more than our two pads hold with 15\,N. Take it nearer to the heavy middle. Press harder, or use larger pads. A second hand below the pan helps too.}
+\question{Grasp A: $0^\circ$, arm 5\,mm, room 9\,mm. Grasp B: $6^\circ$, arm 15\,mm, room 20\,mm. A finger is 12\,mm wide, and the usual error is 7\,mm. Which one do you choose, and what are their marks with the rule of this chapter?}{B. Room is counted from the middle of the finger. At A only $9-6=3$\,mm are free beside the finger, less than the usual error; at B it is 14\,mm. The marks: A $0-5+18=13$, B $-6-15+40=19$.}
+\question{The cup stands at (300, 200)\,mm and is turned by $90^\circ$. The grasp is stored 50\,mm from its middle, on its $x$ axis. Where does the hand go?}{To (300, 250). A turn by $90^\circ$ moves (50, 0) to (0, 50).}
+\question{The drawing of the cup fits the picture very well, but the pose is wrong. How is this possible?}{The handle is hidden. Every turn that hides it gives the same picture. More views are needed.}
+\question{A company writes: “Our robot has a success rate of 95\%”. Which three questions do you ask?}{Which things? How many tries? Who counted, and what is a success? With 19 of 20 tries the true rate can also be 76 or 99\%.}
+\question{A depth camera looks at a glass on a table. Why does it report the table?}{Only about 8\% of the light comes back from one wall of glass. The rest goes through and comes back from the table.}
+\question{In a full box a robot can reach only 4 of 20 things. Why is this enough, and what must it do after each grasp?}{One free thing is enough. After the grasp it checks the hand and takes a new picture, because the heap has moved.}
+\end{checkyourself}
+
+% ------------------------------------------------------------------
+\godeeper
+
+\deeptopic{D1.G11}{Force closure as a calculation}
+\subsection{From a contact to a column}
+After this section you can test any flat grasp for force closure with a short program. Let $\ca{n}$ be the direction into the thing at a contact, $t$ the direction along its surface, both of length 1, and $p$ the place of the contact, measured from the centre of mass. The two edges of the friction cone are $f=\ca{n}\pm\cs{\mu}\,t$. Every force inside the cone is a sum of these two with factors that are not negative. So two columns describe the whole contact. A force also twists the thing. Force and twist together are a \term{wrench}, in the plane three numbers:
+\begin{equation}
+w=\begin{pmatrix}f_x\\ f_y\\ (p_xf_y-p_yf_x)/\ct{\rho}\end{pmatrix},\qquad f=\ca{n}\pm\cs{\mu}\,t .
+\end{equation}
+We divide the twist by a length $\ct{\rho}$, about the size of the thing, so that all three numbers have the same unit. In \figref{wrench} the contact is at $p=(20,30)$\,mm, $n=(0,-1)$ and $\mu=0.5$. The twists are $20\cdot(-1)-30\cdot0.5=-35$\,mm and $20\cdot(-1)+30\cdot0.5=-5$\,mm for a push of 1. With $\rho=50$\,mm this gives $-0.7$ and $-0.1$. All columns of all contacts together are the matrix $\ct{W}$. It is the grasp matrix of \deeper{B2.G22}, multiplied by the edges of the cones. The notation follows \citeref{prattichizzo2016}.
+
+\fig[.70]{G11_wrench.png}{One contact on a box of $100\times60$\,mm, and its two columns.}{wrench}
+
+In space a wrench has six numbers, three forces and three torques. The cone is round, and one replaces it by a pyramid with 4 to 16 edges. A pyramid inside the cone is a little too careful.
+
+\subsection{Can the fingers answer every push?}
+A push $w$ from outside must be cancelled by a sum of columns with factors that are not negative: $\ct{W}\ca{k}=-w$, $k\ge0$. This is possible for \emph{every} $w$ if
+\begin{equation}\label{e:D1_2:closure}
+\ct{W}\ca{k}=0,\qquad \ca{k_i}>0\ \text{ for all } i,\qquad \operatorname{rank}\ct{W}=3 .
+\end{equation}
+Why is this enough? The rank is full, so for any $w$ there is some $k_0$ with $Wk_0=-w$. Its entries may be negative. Now add $s$ times the $k$ of \eqref{e:D1_2:closure}. Nothing changes on the left side, because $Wk=0$, and for a large $s$ all entries of $k_0+s\,k$ are positive. The factor $s$ means: squeeze harder. It is the internal force of \deeper{B2.G22}. Here one also sees the hidden assumption. The fingers can press as hard as they like.
+
+In a picture: the zero lies strictly inside the shape that the columns span. For two soft fingers this gives the line rule of \see{D1.2}. With friction zero the same test is called first-order \term{form closure}. “First-order” means that it looks at the directions of the surfaces and not at their curvature. Curved surfaces can sometimes stop a small movement that this test calls free, for example three round fingers in three hollows of a thing. \tabref{enough} lists the smallest numbers of contacts that \emph{can} be enough [\citeref{markenscoff1990}; \citeref{nguyen1988}]. They must also be placed well. And there are exceptions: a round disc without friction can never be stopped from turning, whatever the number of fingers.
+
+\begin{tabbox}{Smallest numbers of contacts that can be enough, for things without rotational symmetry. Without friction: first-order form closure.}{enough}{LP{26mm}P{26mm}}
+\hd{Contacts} & \hd{In the plane} & \hd{In space}\\\midrule
+Without friction & 4 & 7\\
+Hard points with friction & 2 & 3\\
+Soft pads with friction & 2 & 2\\
+\end{tabbox}
+
+\subsection{The program}
+The function \code{closure} looks for factors that cancel the columns and have the sum 1, and makes the smallest factor as large as possible. This is a \term{linear program}, and SciPy solves it [\citeref{virtanen2020}].
+\Needspace{33\baselineskip}
+\begin{lstlisting}
+import numpy as np
+from scipy.optimize import linprog
+
+def wrenches(points, normals, mu, size):
+    W = []
+    for (px, py), (nx, ny) in zip(points, normals):
+        for m in (mu, -mu):           # two edges
+            fx, fy = nx - m * ny, ny + m * nx
+            W.append([fx, fy, (px*fy - py*fx) / size])
+    return np.array(W).T
+
+def closure(W):
+    n = W.shape[1]                    # unknown: k and t
+    A = np.r_[np.c_[W, np.zeros(3)], [[1] * n + [0]]]
+    r = linprog(np.r_[np.zeros(n), -1],
+                A_eq=A, b_eq=[0, 0, 0, 1],
+                A_ub=np.c_[-np.eye(n), np.ones(n)],
+                b_ub=np.zeros(n), bounds=(None, None))
+    return (r.success and -r.fun > 1e-9 and
+            np.linalg.matrix_rank(W, tol=1e-9) == 3)
+
+box = [(0, 30), (0, -30)], [(0, -1), (0, 1)]
+print(closure(wrenches(*box, mu=0.5, size=50)))   # True
+\end{lstlisting}
+Each normal $(n_x,n_y)$ must have the length 1; then the direction along the surface is $(-n_y,n_x)$. In \code{closure} the unknowns are the factors $k$ and their smallest value $t$. \code{linprog} makes the last entry as small as possible, so we give it $-t$. The equations are $Wk=0$ and $\sum k=1$, the inequalities $t\le k_i$. If both fingers lie exactly on the edge of the cone, $t$ becomes zero up to rounding, so we ask for $t>10^{-9}$. For a real grasp put a smaller friction into the program than the one you measured.
+
+\tabref{hands} has the answers for the box of \figref{wrench}. “28\,mm apart” means that the finger at the top is moved to one side and the one at the bottom to the other. The line between them is crooked by $\tan\beta=28/60=0.47$, so $\mu=0.5$ is enough. With 40\,mm it is 0.67, and it is not. Four fingers hold the box even without friction, one on each side, if they are shifted in the right way: the pair at the top and the bottom turns the box clockwise, the pair at the sides turns it anticlockwise. If both pairs turn it the same way, the same four fingers need friction again.
+
+\begin{tabbox}{Does the grasp have force closure? A box of $100\times60$\,mm, own calculation.}{hands}{LP{20mm}P{20mm}P{20mm}}
+\hd{Fingers} & \hd{$\mu=0$} & \hd{$\mu=0.5$} & \hd{$\mu=0.8$}\\\midrule
+2, opposite & \ca{no} & \ck{yes} & \ck{yes}\\
+2, 28\,mm apart & \ca{no} & \ck{yes} & \ck{yes}\\
+2, 40\,mm apart & \ca{no} & \ca{no} & \ck{yes}\\
+2, at one corner & \ca{no} & \ca{no} & \ca{no}\\
+3, two above and one below & \ca{no} & \ck{yes} & \ck{yes}\\
+4, shifted & \ck{yes} & \ck{yes} & \ck{yes}\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G12}{The quality of a grasp in one number}
+\subsection{The weakest direction}
+“Closure” is yes or no. This section gives a number for how good a grasp is, and shows what the number hides. All wrenches that the fingers can make with a total push of 1 fill a shape, the convex hull of the columns $\ct{w_i}$ of \deeper{D1.G11}. The largest ball around zero that fits into this shape has the radius $\ca{\varepsilon}$. It is the push that the grasp can cancel in its \emph{weakest} direction [\citeref{ferrari1992}]:
+\begin{equation}
+\ca{\varepsilon}=\max\Bigl(0,\ \min_{|u|=1}\ \max_i\ u\cdot\ct{w_i}\Bigr) .
+\end{equation}
+For each direction $u$ ask how far the shape reaches; this is the largest $u\cdot w_i$ over all corners. Then take the direction where it is smallest. In a program one builds the convex hull. Each face has a distance from zero, and the smallest distance is $\varepsilon$. If zero lies outside the shape, the inner number is negative, and $\varepsilon$ is set to 0: there is no closure.
+
+\fig[.70]{G12_ball.png}{A cut through the shape of the possible wrenches, at force $y=0$. The twist is divided by 50\,mm. The number below each picture is the ball in this cut, 0.26 and 0.14; in all three directions the balls are a little smaller, 0.25 and 0.13.}{ball}
+
+If two fingers push with 15\,N each, the total push is 30\,N. Then $\varepsilon=0.1$ means that any push up to 3\,N can be cancelled, and any twist up to $3\,\text{N}\cdot\rho$, if the hand may share the 30\,N freely between its fingers. If each finger is fixed to 15\,N, it can be less. There are two versions: the sum of all pushes is 1, as here, or each finger may push with 1. Say which one you use. \citeref{roa2015} compare many more measures.
+
+\subsection{What the number hides}
+A force and a twist have different units, and $\rho$ says how many millimetres of lever count like a force. This choice matters (\tabref{rho}). We asked for the best of 400 grasps on the hammer. This was calculated in space, where a wrench has six numbers. Each soft pad gives ten columns: eight edges of the friction cone in the middle of the pad, and two for twisting, namely the straight push together with a torque of $\pm\mu\,\bar r=\pm4.2$\,mm about its own axis (\deeper{D1.G13} explains $\bar r$). This is a little more careful than the ellipse there. The torques are divided by $\rho$, and the convex hull of the 20 columns gives $\varepsilon$. With $\rho=20$ and 50\,mm the same grasp wins, with 100\,mm another one, because twists count less. The number itself changes by a factor of four. So a value of $\varepsilon$ says little without its $\rho$, its friction and its rule for the total push. If the real load is known, ask instead which push the fingers need for this load. This is again a linear program.
+
+\begin{tabbox}{The best of 400 grasps on the hammer, for three values of $\rho$. Friction 0.5.}{rho}{P{26mm}P{26mm}P{26mm}L}
+\hd{$\rho$} & \hd{best $\varepsilon$} & \hd{crooked} & \hd{arm}\\\midrule
+20\,mm & 0.136 & $0^\circ$ & 13\,mm\\
+50\,mm & 0.065 & $0^\circ$ & 13\,mm\\
+100\,mm & 0.035 & $1^\circ$ & 20\,mm\\
+\end{tabbox}
+
+$\varepsilon$ also assumes that every finger arrives exactly. We moved the winners by random errors of typically 7\,mm. On the six things of the exercise, the grasp with the best $\varepsilon$ ($\rho=50$\,mm) survived in 87\% of the cases, the rule of \see{D1.2} with a mark for room in 96\%. The angle iron was the worst case, 58 against 99\%. The best $\varepsilon$ chooses grasp A of \figref{room}. And the number says nothing about soft things, about the speed of the arm, or whether the hand fits beside the thing. So use it as one mark among others, or average it over many errors. \citeref{weisz2012} proposed this. Dex-Net~2.0 [\citeref{mahler2017}] used such a mean to make its marks: a grasp is called good if the mean is above a limit and the hand does not collide. From these yes/no marks its network learned to predict the chance of “good”.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G13}{Point, soft pad, suction cup}
+\subsection{How much can a soft pad hold?}
+You get two limits: one for a rubber pad, one for a suction cup. A pad is pressed on with the force $\ca{F}$, evenly over its area $A$. Then every small piece $dA$ can take the friction $\mu F\,dA/A$. If the pad turns about its middle, a piece at the distance $|r|$ has the lever $|r|$. So the largest twist is
+\begin{equation}
+M_{\max}=\int_A|r|\,\frac{\cs{\mu}\,\ca{F}}{A}\,dA=\cs{\mu}\,\ca{F}\,\ct{\bar r},\qquad \ct{\bar r}=\frac1A\int_A|r|\,dA .
+\end{equation}
+$\ct{\bar r}$ is the mean distance of the points of the pad from its middle. For $12\times30$\,mm it is 8.5\,mm, for a round pad with the radius $R$ it is $2R/3$. The pad uses the same friction against sliding (the force $f$ along the surface) and against turning (the twist $M$). What it uses for one is missing for the other. The limit is close to an ellipse [\citeref{howe1996}]:
+\begin{equation}
+\Bigl(\frac{f}{\cs{\mu}\,\ca{F}}\Bigr)^{2}+\Bigl(\frac{M}{\cs{\mu}\,\ca{F}\,\ct{\bar r}}\Bigr)^{2}\le1 .
+\end{equation}
+For our pad we also calculated the exact limit. If the force acts along the long side of the pad, as the weight of the hammer does, the ellipse differs from it by less than 1\% of the largest twist. If the force acts along the short side, the pad holds less than the ellipse says. The largest gap: with 87\% of the largest force the ellipse allows 50\% of the largest twist, the pad only 31\%. If force and twist grow together, the pad slides up to 11\% earlier than the ellipse says. So keep a reserve for a load along the short side.
+
+\begin{example}[The hammer in numbers]
+The weight of 6.87\,N hangs on two pads, 3.43\,N on each. With $F=15$\,N and $\mu=0.5$ a pad can hold 7.5\,N, so 46\% are used by the weight. At 13\,mm from the heavy middle the twist on each pad is $3.43\cdot0.013=0.045$\,Nm, of $7.5\cdot0.0085=0.064$\,Nm: 70\%. Together $\sqrt{0.46^2+0.70^2}=0.84$. At 19\,mm it is 1.12, and far out on the handle, at 102\,mm, it is 5.5. Above 1 the hammer turns in the hand. The 0.13\,Nm of \see{D1.2} are the limit of both pads for a pure twist; while they carry the hammer, 0.11\,Nm are left.
+\end{example}
+
+Solve the ellipse for the longest arm. With $f=mg/2$ and $M=mg\,\ell/2$ it is $\ell=\bar r\sqrt{(2\mu F/mg)^2-1}$. \figref{padpads} (left) shows this curve for the hammer: 16\,mm at 15\,N, and about 1.3\,mm more for every extra newton. The grasp at 102\,mm needs 83\,N. To measure your own pad, let the arm hold a light bar of known mass with a known push, a few centimetres above a soft support. Test one place after the other, further and further out, until the bar turns. Nobody is within reach during the test. The bar is changed only when the arm lies on a support, its power is disconnected, and this is checked.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.46\linewidth}\includegraphics[width=\linewidth]{chart_G13.pdf}\end{minipage}\hfill
+\begin{minipage}[c]{.50\linewidth}\includegraphics[width=\linewidth]{G13_ring.png}\end{minipage}
+\caption{Left: how far from its heavy middle two pads of $12\times30$\,mm can hold the hammer, with friction 0.5 and even pressure. Right: a suction cup beside the heavy middle.}\label{f:D1_2:padpads}\end{figure}
+
+The simulation of the exercise is stronger than this. Webots calculates a flat contact with a few points in the corners of the pad, 16\,mm from its middle instead of 8.5. So there a hammer at 19\,mm stays level, and at 60\,N even the grasp at 102\,mm holds. If the pressure of a real pad is higher in its middle, it holds less than our formula says.
+
+\subsection{When does a suction cup let go?}
+The air presses with $\cs{\Delta p\,A}$. For a cup of 40\,mm and 0.6\,bar this is 75\,N (\see{A4.7}). But 75\,N of weight is not what it can carry. Let the weight $T$ hang beside the middle of the cup by the distance $\ca{a}$. We treat the rim as a thin ring with the radius $\ct{r}$. It presses on the thing with the force that is left, $N=\Delta p\,A-T$, and the weight wants to tilt the thing away from the cup on the side where it hangs. So the ring presses less there and more on the other side. With $M=T\,a$ and the angle $\varphi$ counted from the side of the weight, the force on each metre of the ring is
+\begin{equation}
+q(\varphi)=\frac{N}{2\pi r}-\frac{M}{\pi r^2}\cos\varphi .
+\end{equation}
+Air comes in where $q$ becomes zero, first at $\varphi=0$, on the side of the weight. So the cup holds as long as
+\begin{equation}
+M=T\,\ca{a}\le\frac{\ct{r}}2\bigl(\cs{\Delta p\,A}-T\bigr) .
+\end{equation}
+A mass of 1\,kg may hang 66\,mm beside the middle, but only 40\,mm if the arm speeds up upwards with 5\,m/s². For 3\,kg it is 15 and 6\,mm (limits, rounded down). A real cup is soft, its rim bends, the thing swings, and rough surfaces leak. Makers recommend a safety factor. For a real machine use the data sheet of the cup, not this section. And nobody stands or reaches under the load: when the pump stops, this formula does not hold any more. Dex-Net~3.0 [\citeref{mahler2018}] uses a model of the cup with springs, and similar limits, to give marks to places on things.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G14}{Grasps that forgive errors}
+\subsection{Test the grasp with a hundred errors}
+You get a mark that already contains the error of the hand, without a separate mark for the room. Let $s(g)$ be 1 if the grasp $\ct{g}$ works and 0 if not. Move the grasp by $n$ random errors $\cs{e_i}$ and take the mean:
+\begin{equation}
+\ca{S(g)}=\frac1n\sum_{i=1}^{n}s(\ct{g}+\cs{e_i}),\qquad \cs{e_i}\sim\mathcal N(0,\Sigma) .
+\end{equation}
+The matrix $\Sigma$ says how large the errors are. \figref{maps} shows the grasps A and B of \figref{room} on the angle iron, with errors of typically 7\,mm to the side and $5^\circ$ of the turn. Each dot is one error. At A 53 of the 100 dots are in the green area, at B 99. With 10,000 errors it is 57 and 98\%. The map also shows the direction: A forgives errors to one side only. So a robot could aim a few millimetres to this side on purpose.
+
+\fig[.70]{G14_maps.png}{Two maps of errors. Green: the grasp still works. The same 100 random errors on both maps.}{maps}
+
+The error of $S$ itself is about $\sqrt{S(1-S)/n}$. For $S=0.9$ and $n=100$ this is 0.03. So 100 samples cannot show a difference of one or two percent between two grasps. Which errors belong into $e$? The pose, the friction, the shape, because a camera sees only one side, and the centre of mass.
+
+\subsection{How many errors are enough?}
+We took the 60 best grasps by angle and arm, tested each with $n$ random errors, and kept the one with the best mean (\figref{shiftscov}, left). With one error nothing is gained: 87\% against 86\% without any test. With 10 errors the winner survives 95\%, nearly as good as the mark for room with 96\%. With 30 errors it is better, 97\%, and with 100 it is within half a percent of the best grasp in the list. The true share of every winner was calculated separately, with a dense grid of errors. If one reports the mean that made the grasp win, the number is too good, because the maximum of many noisy means is on average too high.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_G14.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_G16.pdf}
+\caption{Left: the winner after a test with $n$ random errors, six things and 20 sets of 400 guesses; the axis starts at 80. Right: precision over coverage for a small grasp network after 300, 3,000 and 40,000 examples (\deeper{D1.G16}); the axis starts at 50.}\label{f:D1_2:shiftscov}\end{figure}
+
+\Needspace{24\baselineskip}
+\begin{lstlisting}
+import numpy as np
+
+def robust_choice(grasps, works, sigma, n=100):
+    """works(g, e): True or False for one error e"""
+    if len(grasps) == 0:
+        return None, 0.0
+    rng = np.random.default_rng(0)
+    draw = lambda: rng.normal(0, sigma, (n, len(sigma)))
+    E = draw()                       # the same for all
+    S = [np.mean([works(g, e) for e in E])
+         for g in grasps]
+    best = grasps[int(np.argmax(S))]
+    mark = np.mean([works(best, e) for e in draw()])
+    return best, mark
+
+# 7 mm to the side, 5 degrees of turn
+sigma = np.array([7.0, np.radians(5)])
+g, mark = robust_choice(grasps, works, sigma)
+if mark < 0.9:
+    print("no good grasp: look from another side")
+\end{lstlisting}
+\code{works} is your own test: do the fingers find room, and do they press inside their cones? All grasps get the same errors \code{E}, so luck is the same for all of them. This is called common random numbers. The mark of a winner is too good, because it won with these errors. So the last lines of the function test it again with new ones. With the 60 best guesses for each thing of the exercise, the slice of cake wins with 0.81, and the new test says 0.75. The other five things reach 0.97 to 1.00. (The file \code{D1_part2_code_robust_choice.py} in \code{source/D1} repeats this.) The winner for the hammer has an arm of 34\,mm, because this test does not know the weight; a complete test also asks whether the pads can hold the twist. The limit at the end is important. The best of 60 bad grasps is still bad, and then the robot should look from another side, make room, or ask for help. The new mark has an error too. With 90 of 100 the true share is probably between 83 and 94\%, and with 100 of 100 it can still be 97\% (\deeper{C2.G19}). No number of random tests makes the limit certain. Choose a level of confidence, for example 95\%, and compare the lower limit of the true share with 0.9: for 90 of 100 this lower limit is 83\%, for 96 of 100 it is 91\%. All this is only true for errors like the ones that were drawn. The next step is to make $\Sigma$ depend on the situation; \deeper{D1.G8} estimates the covariance of a pose.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G15}{Scores for poses}
+\subsection{Mean distance, with and without symmetry}
+How wrong is an estimated pose? The answer depends on the question, and this section shows four answers. $\cs{T}$ is the true pose, $\ca{\hat T}$ the estimated one, and $x$ runs over $n$ points of the model. The two classic scores [\citeref{hinterstoisser2013}] are
+\begin{equation}
+\text{ADD}=\frac1n\sum_x\bigl|\ca{\hat T}x-\cs{T}x\bigr|,\qquad
+\text{ADD-S}=\frac1n\sum_x\min_y\bigl|\ca{\hat T}y-\cs{T}x\bigr| .
+\end{equation}
+ADD compares the same points. ADD-S takes the nearest point and was made for things with a symmetry. We turned three things by $90^\circ$ about their upright axis (\figref{scores}, \tabref{scores}). The can looks the same after the turn, so the 43\,mm of ADD are unfair. For the cup ADD-S sees almost nothing, 3\,mm, but the handle is on the wrong side. Only the few points of the handle know about the turn, and their error disappears in the mean.
+
+\fig[.66]{G15_scores.jpg}{A cup, a can and an orange, each in the true pose and turned by $90^\circ$.}{scores}
+
+\subsection{The largest error, after the best symmetry}
+The benchmark BOP uses three other errors [\citeref{hodan2020}; \citeref{bop2019}]. MSSD is the largest distance of a point:
+\begin{equation}
+\text{MSSD}=\min_{\ct{S}}\ \max_x\ \bigl|\ca{\hat T}x-\cs{T}\,\ct{S}\,x\bigr| .
+\end{equation}
+$\ct{S}$ runs over all symmetries of the thing, and the best one counts. For the can this is a whole circle of turns, for the cup only the identity. The table now says what a robot hand wants to know: the cup is wrong by 114\,mm, the can and the orange are right. The list of symmetries has to be written by hand or calculated for each model.
+
+\begin{tabbox}{Errors of an estimated pose, in millimetres. Own calculation with 4,000 points on each surface; they are about 1.4\,mm apart, so ADD-S cannot become much smaller.}{scores}{LP{20mm}P{20mm}P{20mm}}
+\hd{Error} & \hd{ADD} & \hd{ADD-S} & \hd{MSSD}\\\midrule
+Cup, shifted by 5\,mm & 5.0 & 2.7 & 5.0\\
+Cup, turned by $10^\circ$ & 5.9 & 2.0 & 14\\
+Cup, turned by $90^\circ$ & 48 & \ca{3.4} & 114\\
+Can, turned by $90^\circ$ & \ca{43} & 1.4 & 0\\
+Orange, turned by $90^\circ$ & \ca{40} & 1.0 & 0\\
+\end{tabbox}
+
+MSPD measures the same in pixels of the picture; it is the right one for drawing a virtual cup over a real one. VSD compares only the surface that the camera can see. If the handle is hidden, all turns that keep it hidden look the same and get the same score. A wrong turn that would bring the handle into view changes the visible surface, and VSD still counts it as an error.
+
+\subsection{From millimetres to points}
+BOP does not ask once “right or wrong?”. For MSSD it asks ten times, with limits of 5, 10, \dots, 50\% of the diameter of the thing. The share of right answers, averaged over all limits and over the three errors, is the \term{average recall}, and this makes the points of \tabref{bop}. Our cup has a diameter of 130\,mm. A shift of 5\,mm passes all ten limits, a turn of $10^\circ$ passes 8 of 10, a turn of $90^\circ$ none. The strictest limit is 6.5\,mm. Between the cup and a finger there are 2.5\,mm. So even a pose with full points can miss the cup. For your own robot ask another question: in which share of the pictures is the MSSD smaller than \emph{my} free space?
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G16}{How a grasp network is trained and tested}
+\subsection{A small network, from input to loss}
+This section opens the small network of \see{D1.3}: what goes in, how it learns, and how to test it. The input has 425 pixels ($25\times17$) and 12 numbers for the width of the opening. Two layers of 64 follow, with ReLU, and one output $\ct{q}$ between 0 and 1. These are $437\cdot64+64+64\cdot64+64+64+1=32{,}257$ weights. The loss compares $\ct{q}$ with the mark $\cs{y}$ of the yes/no rule, 1 for good and 0 for bad:
+\begin{equation}
+L=-\bigl[\,\cs{y}\log\ct{q}+(1-\cs{y})\log(1-\ct{q})\,\bigr] .
+\end{equation}
+For a good grasp the loss is 0.02 if $q=0.98$, 0.51 if $q=0.60$, and 3.91 if $q=0.02$. A network that is sure and wrong pays most.
+
+The picture is always turned with the hand. So the network does not have to learn that a turned hammer is still a hammer. This symmetry is built in, and Dex-Net~2.0 does the same [\citeref{mahler2017}]. In our training 22\% of the grasps are good. Imagine that only 1\% were good. A network that answers 0.01 for everything then has a mean loss of only 0.056, and it never calls a grasp good. One can show the good ones more often or give them more weight. Then $q$ is no longer the chance of “good” in the real mixture and must be corrected afterwards.
+
+\subsection{One network proposes, one judges}
+Our small network only gives marks; the guesses come from a random program. In space most random guesses are bad. GraspGen-X uses two networks [\citeref{han2026}]. The first one proposes grasps. It is a \term{diffusion model}: it starts with random poses and removes the “noise” step by step. There are many good grasps on one cup, at the rim, at the handle, around the body. A network that must give \emph{one} answer would tend to their mean, somewhere in the air. A diffusion model can give another good answer each time; \see{D2.4} uses the same idea for movements. The second network gives marks to the proposals. Its best training examples are the mistakes of the first one, because random bad grasps are too easy to recognise. The authors call this on-generator training.
+
+\subsection{Take only what it is sure about}
+A robot at a full box does not need an answer for every thing. It can take the one with the highest mark. We sorted 300 new shapes by the best mark that the network gave and counted the good choices from the top (\figref{shiftscov}, right). After 40,000 examples the choice is good for 80\% of all shapes, for 93\% of the surer half, and for 98\% of the surest quarter. So the same network can be “80\%” or “93\%”. The share of the test that was answered is called \term{coverage}. This curve is not the average precision of detectors (\see{D1.6}): there the horizontal axis is the share of all good ones that were found. When two networks are compared, compare the whole curves on the same test.
+
+\subsection{A mark of 0.96 is not 96\%}
+The output $q$ looks like a chance. Is it one? We collected all grasps with marks above 0.8 and counted the good ones (\tabref{calib}). After 300 examples their mean mark was 0.96, and 57\% of them were good. After 40,000 examples it was 0.94 against 84\%: better, and still too sure. This comparison is called \term{calibration}. The training goes on pushing $q$ towards 0 and 1 for examples that are already right, and on new shapes this certainty is not deserved.
+
+\begin{tabbox}{How sure is the network, and how often is it right? 300 new shapes with 60 grasps each, one training for each row.}{calib}{P{24mm}P{30mm}P{30mm}L}
+\hd{Examples} & \hd{Marks above 0.8, mean} & \hd{Of these good} & \hd{Marks below 0.2: good all the same}\\\midrule
+300 & 0.96 & \ca{57\%} & 15\%\\
+3,000 & 0.97 & \ca{68\%} & 10\%\\
+40,000 & 0.94 & \ca{84\%} & 6\%\\
+\end{tabbox}
+
+One can correct it afterwards. Take shapes that were not used in the training and find one number $\tau$, so that $1/(1+e^{-z/\tau})$ fits the counted shares; $z$ is the output before the last step. The order of the grasps does not change, so the best one stays the best one. But now 0.8 has a meaning, and the robot can compare it with the cost of a failure. The correction is only right for things like those of the test.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G17}{Second tries and picks per hour}
+\subsection{If some things can never be held}
+With one formula you can see whether a second try is worth the time. Let $\ct{h}$ be the share of the things that this hand can never hold, and $\cs{q}$ the chance of one try for all others. After $k$ tries the share
+\begin{equation}
+\ca{P_k}=(1-\ct{h})\bigl(1-(1-\cs{q})^k\bigr)
+\end{equation}
+is held. Take two robots that both reach 93.3\% at the first try. If every failure is bad luck ($h=0$, $q=0.933$), two tries give 99.6\%. If 5\% of the things are hopeless, the others must have $q=0.933/0.95=0.982$, and two tries give 95.0\%. More tries bring almost nothing (\figref{retry}, left).
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.46\linewidth}\includegraphics[width=\linewidth]{chart_G17.pdf}\end{minipage}\hfill
+\begin{minipage}[c]{.50\linewidth}\sffamily\footnotesize\renewcommand\arraystretch{1.25}
+\begin{tabular}{@{}lrr@{}}\hd{In one hour} & \hd{Fast} & \hd{Careful}\\\midrule
+Tries & 900 & 720\\
+Things delivered & \ck{840} & 706\\
+Failures & \ca{60} & 14\\
+Work of a person & \ca{20\,min} & 5\,min\\\end{tabular}\end{minipage}
+\caption{Left: two robots with the same first try; the axis starts at 90. Right: a fast robot (4\,s for each try, 93.3\%) and a careful one (5\,s, 98\%, an invented example). A person needs 20\,s for every failure.}\label{f:D1_2:retry}\end{figure}
+
+In a test the difference can be seen: write down for every thing how many tries it needed. Among 1,000 things 67 fail at the first try. With $h=0$ only 4 or 5 of them fail again, with $h=0.05$ about 50. AnyGrasp reports both rates, 93.3\% for each attempt and 99.8\% for each thing [\citeref{fang2023}], so its hopeless share was small in that test. A hopeless share is the simplest explanation and not the only one. Things with different chances, some 99\% and some 50\%, give similar numbers. So look at the things that failed. Against $h$ helps another hand, a new view or making room, but not another try with the same hand and the same picture.
+
+\subsection{Fast or careful?}
+\figref{retry} (right) compares two robots. The fast one delivers more things, and it also makes four times as many failures. If a person needs 20\,s for each of them, the fast robot costs 20 minutes of work in every hour. Which robot is better depends on the cost of a failure. When you read “picks per hour” in a paper, look at the definition first. Some authors count tries, some count successes, and some calculate from the time of the arm alone, without the camera.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G18}{How to describe a towel or a cable}
+\subsection{Four ways to describe a towel}
+This section shows what a program can store instead of a pose. A \emph{state} is the set of numbers that one needs to say what happens next. For a stiff cup these are six numbers, or twelve with the speeds. For cloth there is no small set that is always enough, so one chooses a description for the job (\figref{states}).
+
+\fig[.76]{G18_states.png}{The same towel, described in four ways.}{states}
+
+A few key points, such as corners, are small and easy to use. The points of the camera are easy to get, but show only the visible side. A net of nodes is complete, and one can calculate with it, but somebody must fit it to the picture, also where the cloth is hidden. A learned code is made by a network that presses the picture into some hundred numbers, whose meaning is not known. The hard step is not to choose the description but to \emph{find} it in a picture: fold a towel once, and half of its nodes are hidden. \citeref{yin2021} give an overview.
+
+\subsection{A knot as a list of crossings}
+For tying a knot the exact shape of the cable is not important. Important is which part lies over which. Take one picture of the cable and walk along it from the black end (\figref{crossing}). Give each crossing a number, and write $+$ if you walk over it and $-$ if you walk under it. The loop has the code $1{-}\,1{+}$, and it opens when one pulls at the ends. The overhand knot has $1{+}\,2{-}\,3{+}\,1{-}\,2{+}\,3{-}$, and it becomes tight. In both lists over and under alternate, so this alone does not show whether something is a knot. Bend or stretch the drawings, and the lists stay the same as long as no crossing appears, disappears or changes its place in the order. \citeref{takamatsu2006} described knots by such crossings, listed which moves of the hand change the list, and let a robot tie a knot that it had seen. A list belongs to one picture. If the camera moves or the cable is pushed, crossings can appear or disappear, although the knot is the same. Mathematicians know three small changes, the Reidemeister moves, that connect all pictures of the same knot. What stays the same under all of them belongs to \term{topology}. And a cable with two free ends can always be opened, if one pulls an end back through the loops.
+
+\fig[.70]{G18_crossing.png}{A loop with one crossing and an overhand knot with three. The codes were calculated from the drawn curves.}{crossing}
+
+\begin{tabbox}{Which description for which job?}{describe}{P{38mm}LL}
+\hd{The job} & \hd{What to store} & \hd{What is forgotten}\\\midrule
+Spread a towel & two corners & the folds between them\\
+Put a cable into a plug & place and direction of its end & the rest of the cable\\
+Lay a cable into clips & a line of 10 to 50 points & the twist about its own axis\\
+Tie a knot & the list of crossings & lengths and exact shape\\
+Smooth out a shirt [\citeref{avigal2022}] & the picture itself, or a learned code & what lies hidden inside\\
+\end{tabbox}
+
+A smaller description is easier to measure, and it forgets more (\tabref{describe}). A good test: write down two states that your description cannot distinguish. Does the job need to know the difference?
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G19}{A small model of a cable}
+\subsection{Measure how stiff a cable is}
+You need a table, a ruler and a scale. Then a program can say how the cable will hang. Let a length $L$ of the cable stand out over the edge of the table, and measure by which $\ca{\delta}$ its end hangs lower. A beam that is held at one end and bends under its own weight follows
+\begin{equation}
+\ca{\delta}=\frac{q\,L^4}{8\,\ct{EI}}\qquad\Rightarrow\qquad\ct{EI}=\frac{q\,L^4}{8\,\ca{\delta}} .
+\end{equation}
+Here $q$ is the weight of one metre, and $\ct{EI}$ is the stiffness against bending. Our example has 40\,g per metre, so $q=0.39$\,N/m, and hangs 10\,mm lower at $L=100$\,mm. This gives $EI=0.392\cdot0.1^4/(8\cdot0.010)=4.9\cdot10^{-4}$\,Nm². The formula is for small bends only. At 200\,mm it says 160\,mm, while the full model below says 115 (\figref{edge}). It is good as long as the end hangs lower by less than about a tenth of $L$. \citeref{peirce1930} used such a test for cloth. A cable remembers its roll, so turn it by $180^\circ$ about its axis, measure again, and take the mean.
+
+\fig[.70]{G19_edge.png}{A cable of 40\,g per metre over the edge of a table, drawn to scale.}{edge}
+
+\subsection{The model as a program}
+Cut the cable into $n$ straight pieces of length $h$ with the angles $\ca{\theta_i}$. Bending costs energy, and so does height. The cable takes the shape with the least energy:
+\begin{equation}
+E=\frac{\ct{EI}}{h}\,\ca{\theta_1}^2+\sum_{i=1}^{n-1}\frac{\ct{EI}}{2h}\,(\ca{\theta_{i+1}}-\ca{\theta_i})^2+\sum_{i=1}^{n}q\,h\,z_i .
+\end{equation}
+$z_i$ is the height of the middle of piece $i$. Between two pieces sits a spring with the stiffness $EI/h$. The first piece is held by the table. The distance from the edge to its middle is only $h/2$, so this spring is twice as stiff.
+\Needspace{24\baselineskip}
+\begin{lstlisting}
+import numpy as np
+from scipy.optimize import minimize
+
+q, EI = 0.040 * 9.81, 4.9e-4     # N/m, N m^2
+
+def energy(a, h):
+    bend = EI / (2 * h) * np.sum(np.diff(a)**2)
+    bend += EI / h * a[0]**2         # held by the table
+    z = np.cumsum(h * np.sin(a)) - h * np.sin(a) / 2
+    return bend + q * h * np.sum(z)
+
+def hangs_lower(L, n=30):
+    h = L / n
+    scale = q * L * L                # numbers near 1
+    r = minimize(lambda a: energy(a, h) / scale,
+                 np.full(n, -0.1), method="BFGS",
+                 options=dict(gtol=1e-7, maxiter=2000))
+    return -np.sum(h * np.sin(r.x))
+
+print(hangs_lower(0.1))              # 0.0099
+\end{lstlisting}
+Test such a program at its limits. With a very large $EI$ the result must be near 0, with a very small one near $L$. Both work here. What is left out: the twist about the own axis, contact with the table and with itself, friction, and the memory of the roll. \citeref{bergou2008} describe the same idea in space, with twist.
+
+\subsection{Stick or chain?}
+One length says how a cable behaves. Compare the stiffness with the weight:
+\begin{equation}
+\ct{\ell_b}=\Bigl(\frac{\ct{EI}}{q}\Bigr)^{1/3} .
+\end{equation}
+This is the \term{bending length}; Peirce defined his number for cloth with another factor. For our cable it is 108\,mm. Pieces that are much shorter stand out like a stick. Pieces that are much longer hang like a chain. In \figref{hang} two hands that are 300\,mm apart hold 400\,mm of cable. If the cable is 50 times softer or 20 times stiffer, the lowest point moves by less than 2\,mm. The smallest bend radius changes a lot: 10\,mm for the softest, 48 for the cable, 60 for the stiffest. In all three cases it is directly at the hands, which hold the cable level. So to predict how low such a long cable hangs, a robot does not need to know its stiffness. To predict whether it breaks, it does. This is for level ends; with turned ends or a short cable the stiffness matters for the place too.
+
+\fig[.66]{G19_hang.png}{Three cables between two hands.}{hang}
+
+A rule for plugging in follows from this. Hold a cable close to its end, clearly closer than its bending length. Then it behaves like a stiff thing, and everything from \see{D1.2} works again.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G20}{Controlling a shape}
+\subsection{Move the hand, watch the shape}
+You can bring a cable into a wanted shape without knowing its stiffness. In our simulation a cable of 500\,mm lies on a smooth table. Its left end is held, the hand moves the right end: $x$, $y$ and turn, so $\ca{u}$ has three numbers. A camera sees ten marks on the cable, together the 20 numbers $\cs{y}$. The wanted places are $\cs{y^*}$. First the hand makes three small test movements, one for each number of $u$. They show how each mark moves, and this gives the matrix $\ct{J}$ with 20 rows and 3 columns. Then every step corrects a part of the error:
+\begin{equation}
+\ca{\Delta u}=-\lambda\,\ct{J}^{+}(\cs{y}-\cs{y^*}) .
+\end{equation}
+$J^+$ is the pseudo-inverse (\see{A2.3}): it finds the movement that makes the squared error smallest. With $\lambda=0.5$ the hand goes only half of the way in each step. After 10 steps the error falls from 131\,mm to below 1\,mm (\figref{shape}). The error is the root mean square of the ten distances between the marks and their wanted places; the plain mean is 119\,mm at the start. It is the same loop as in \see{B2.7}, where the camera watches a stiff thing.
+
+\fig[.80]{G20_shape.png}{Shape control with the matrix $J$ of the start, after 0 and 4 steps, seen from above. Violet: the wanted shape. Orange: the cable with its ten marks.}{shape}
+
+Three numbers for twenty: the hand can reach only shapes that belong to some pose of the hand. For any other wanted shape the error stops above zero, and this is not a mistake of the controller. The steps must stay small, here at most 3\,cm in $x$, 3\,cm in $y$ and $17^\circ$. With larger steps the cable can jump into another shape, and $J$ is worthless. A cable under tension can whip back. Let the program stop when the force in the wrist passes a limit; this protects the cable, not a person. Nobody is within reach of the arm, and the cable has no power.
+
+\subsection{Correct the matrix while you work}
+$J$ was measured at the start. When the shape changes, it is not right any more. Broyden's rule corrects it after every step. $\Delta u$ is what the hand did and $\Delta y$ what the marks did. The part that $J$ did not predict is added:
+\begin{equation}
+\ct{J}\leftarrow\ct{J}+\frac{(\cs{\Delta y}-\ct{J}\,\ca{\Delta u})\,\ca{\Delta u}\Tr}{\ca{\Delta u}\Tr\ca{\Delta u}} .
+\end{equation}
+This changes $J$ as little as possible so that it explains the last step exactly. But “as little as possible” needs a common unit for metres and radians. So the program first divides each part of $\Delta u$ by its largest step, 3\,cm, 3\,cm and $17^\circ$, and multiplies the columns of $J$ by the same numbers. In these units it uses the formula. With plain metres and radians our example needs 13 steps. In our example it saves one step (\figref{control}): the error is below 1\,mm after 9 steps instead of 10. The fixed matrix also arrives. If the camera has a noise of 1\,mm in $x$ and in $y$, both end at an error of 1 to 2\,mm. The noise alone gives 1.4\,mm, even if every mark lies at its place. Then the correction can even harm. When the steps become very small, $\Delta y$ is mostly noise. So our program corrects $J$ only if the step was larger than 2\% of the largest step.
+
+\fig[.62]{chart_G20.pdf}{The error of the ten marks, with a corrected and with a fixed matrix, and with noise in the camera.}{control}
+
+\citeref{navarro2013} showed for elastic things that such a loop comes to rest, under assumptions that they list. \citeref{berenson2013} did not measure $J$ at all but used a simple rule: points near the hand follow it more than points far away. For cloth that is folded over itself none of this is enough, because the marks are hidden.
+
+\begin{sources}
+\source[To read next: the theory of contacts and grasps]{prattichizzo2016}
+\source{nguyen1988}
+\source{markenscoff1990}
+\source{ferrari1992}
+\source{roa2015}
+\source{howe1996}
+\source{weisz2012}
+\source{mahler2017}
+\source{mahler2018}
+\source{mahler2019}
+\source{tenpas2017}
+\source[Overview of networks for grasping]{newbury2023}
+\source{eppner2021}
+\source{fang2023}
+\source{han2026}
+\source{wen2024}
+\source{nguyen2025}
+\source{hinterstoisser2013}
+\source{hodan2020}
+\source{bop2019}
+\source{sajjan2020}
+\source{hu2026transgrasp}
+\source{maitinshepard2010}
+\source{avigal2022}
+\source[Overview of soft and deformable things]{yin2021}
+\source{takamatsu2006}
+\source{peirce1930}
+\source{bergou2008}
+\source{navarro2013}
+\source{berenson2013}
+\source{virtanen2020}
+\source{robotiq_manual}
+\source{anygrasp_sdk}
+\source{graspgenx_code}
+\source{foundationpose_code}
+\source{isaacros_pose}
+\source{gpd_code}
+\source[MuJoCo: pictures, shaking test and heaps]{todorov2012}
+\source[The exercise]{webots_github}
+\item All pictures, animations, charts and the small networks were made for this course. The hand, the breakfast table and the towel are our own models. The experiments were repeated with \code{D1_part2_numbers.py} and \code{D1_part2_numbers_deeper.py}, the runs of the exercise in December 2026.
+\end{sources}

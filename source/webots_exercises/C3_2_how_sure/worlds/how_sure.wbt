@@ -1,0 +1,52 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [ "Introduction to Robotics, lecture C3 part 2: how sure are you?" "A robot counts its wheels and measures distances to four radio beacons. A Kalman filter estimates where it is." ]
+  title "C3 part 2 - How sure are you?"
+  basicTimeStep 16
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  coordinateSystem "ENU"
+  contactProperties [ ContactProperties { material2 "caster" coulombFriction [ 0 ] } ContactProperties { material2 "wheel" coulombFriction [ 2 ] bounce 0 } ]
+}
+Viewpoint {
+  fieldOfView 0.8
+  orientation -0.352031 0.352031 0.867265 1.712728
+  position 0 -5.6 5.2
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DirectionalLight { ambientIntensity 0.6 direction 0.35 0.6 -1 intensity 1.4 castShadows FALSE }
+DEF FLOOR Solid { translation 0 0 -0.01 children [ Shape { appearance PBRAppearance { baseColor 0.50 0.56 0.60 roughness 0.9 metalness 0 } geometry Box { size 6.4 4.4 0.02 } }  ] name "floor" boundingObject Box { size 6.4 4.4 0.02 } }
+DEF BEACON0 Pose { translation -3 -2 0.3 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.9 metalness 0 } geometry Cylinder { radius 0.03 height 0.6 } } Pose { translation 0 0 0.33 children [ Shape { appearance PBRAppearance { baseColor 0.36 0.32 0.72 roughness 0.6 metalness 0 } geometry Sphere { radius 0.08 } } ] } ] }
+DEF BEACON1 Pose { translation 3 -2 0.3 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.9 metalness 0 } geometry Cylinder { radius 0.03 height 0.6 } } Pose { translation 0 0 0.33 children [ Shape { appearance PBRAppearance { baseColor 0.36 0.32 0.72 roughness 0.6 metalness 0 } geometry Sphere { radius 0.08 } } ] } ] }
+DEF BEACON2 Pose { translation 3 2 0.3 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.9 metalness 0 } geometry Cylinder { radius 0.03 height 0.6 } } Pose { translation 0 0 0.33 children [ Shape { appearance PBRAppearance { baseColor 0.36 0.32 0.72 roughness 0.6 metalness 0 } geometry Sphere { radius 0.08 } } ] } ] }
+DEF BEACON3 Pose { translation -3 2 0.3 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.9 metalness 0 } geometry Cylinder { radius 0.03 height 0.6 } } Pose { translation 0 0 0.33 children [ Shape { appearance PBRAppearance { baseColor 0.36 0.32 0.72 roughness 0.6 metalness 0 } geometry Sphere { radius 0.08 } } ] } ] }
+DEF ROBOT Robot {
+  translation -1.5 -1.2 0
+  rotation 0 0 1 0
+  children [
+    Pose { translation 0 0 0.075 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.5 metalness 0 } geometry Cylinder { radius 0.11 height 0.07 } } ] }
+    Pose { translation 0 0 0.12 children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.5 metalness 0 } geometry Cylinder { radius 0.08 height 0.02 } } ] }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0 0.1 0.04 }
+      device [ RotationalMotor { name "left motor" maxVelocity 20 maxTorque 2 } PositionSensor { name "left encoder" } ]
+      endPoint Solid { translation 0 0.1 0.04 rotation 1 0 0 1.5708 name "left wheel" contactMaterial "wheel"
+        children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.6 metalness 0 } geometry DEF WL Cylinder { radius 0.04 height 0.02 } } ] boundingObject USE WL physics Physics { density -1 mass 0.1 } }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0 -0.1 0.04 }
+      device [ RotationalMotor { name "right motor" maxVelocity 20 maxTorque 2 } PositionSensor { name "right encoder" } ]
+      endPoint Solid { translation 0 -0.1 0.04 rotation 1 0 0 1.5708 name "right wheel" contactMaterial "wheel"
+        children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.6 metalness 0 } geometry DEF WR Cylinder { radius 0.0402 height 0.02 } } ] boundingObject USE WR physics Physics { density -1 mass 0.1 } }
+    }
+    Solid { translation 0.085 0 0.0135 name "caster 1" contactMaterial "caster" children [ Shape { appearance PBRAppearance { baseColor 0.5 0.5 0.5 roughness 0.9 metalness 0 } geometry DEF BALL1 Sphere { radius 0.0135 } } ] boundingObject USE BALL1 physics Physics { density -1 mass 0.05 } }
+    Solid { translation -0.085 0 0.0135 name "caster 2" contactMaterial "caster" children [ Shape { appearance PBRAppearance { baseColor 0.5 0.5 0.5 roughness 0.9 metalness 0 } geometry DEF BALL2 Sphere { radius 0.0135 } } ] boundingObject USE BALL2 physics Physics { density -1 mass 0.05 } }
+    Display { name "board" width 640 height 440 }
+  ]
+  name "robot with wheel counters"
+  boundingObject Pose { translation 0 0 0.075 children [ Cylinder { radius 0.11 height 0.07 } ] }
+  physics Physics { density -1 mass 1.5 centerOfMass [ 0 0 0.05 ] }
+  controller "estimate"
+  supervisor TRUE
+  window "course_panel"
+}

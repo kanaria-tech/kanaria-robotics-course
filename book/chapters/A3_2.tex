@@ -1,0 +1,1168 @@
+% Chapter for lecture A3, part 2. The figures are made by source/A3/A3_part2_book_figures.py.
+\lecture{A3}{part 2}{Can you trust a number?}{Sampling, buses, calibration, time, data sheets}{A3_2}
+The meal robot from \seel{A3_1} rolls to the serving counter at 0.5\,m/s. It should stop 10\,cm before it. In its program there is one line about the counter: \code{distance = 0.59}. In the same moment we hold a tape measure beside the robot. The tape measure says 0.50\,m (\figref{counter}).
+
+The sensor is not broken, and nothing in the program is misspelt. Still the number is 9\,cm too large. The robot acts on it, brakes too late, and stops 1\,cm before the counter instead of ten. (This is one drive. In other drives of the same robot chance is different, and it stops 16\,mm before the counter on average.)
+
+\fig[.62]{opening_counter.png}{The program reports 0.59\,m to the counter. The tape measure says 0.50\,m. This is a simulation. The sensor in it is a model, and it is the same one as in the exercise at the end of the chapter.}{counter}
+
+Which of the two numbers do you trust, and where do the 9\,cm come from? This chapter follows this one number from the counter into the program. \figref{chain} shows its way. Light comes back from the counter and becomes a small voltage. A converter turns the voltage into a whole number. A wire carries the number to the computer as two bytes. A small program, the driver, turns the bytes into metres. A filter makes the number calmer. A correction should follow, and in our robot it is missing. At the end stands a variable in a program. At each of these stations the number can become a little wrong or a little old.
+
+\fig[.80]{opening_chain.png}{Eight stations between the counter and the program. The orange ones are hardware. The violet ones are software, and we can improve them without buying anything.}{chain}
+
+The error of 90\,mm has four parts, and each part has another cause (\figref{bar0}). Why not subtract 9\,cm and go on? Many people suggest this first. At this speed it nearly works. But two of the four parts change with the speed, one changes with every measurement, and only one always stays the same. A single correction cannot remove all four. So we will find them one by one, and by the end of the chapter each field of the bar has a name.
+
+\fig[.80]{opening_balance.png}{The four parts of the error. The black part, the truth, is drawn shorter than it is. The four fields are drawn to scale among themselves.}{bar0}
+
+You need multiplication, square roots, and the idea of a mean. Formulas that a first reading does not need are in the part “Go deeper” at the end.
+
+\answersbox{
+\ans{A3.3}{What happens between two measurements?}
+\ans{A3.4}{How does the number reach the computer?}
+\ans{A3.5}{Is it the right number?}
+\ans{A3.6}{When was it true?}
+\ans{A3.9}{What does the data sheet say, and what is missing?}}
+
+% ------------------------------------------------------------------
+\topic{A3.3}{What happens between two measurements?}
+
+The world changes all the time. A computer looks only now and then, and it knows only whole numbers. Both facts have consequences, and the first one can be seen in films. The car drives forwards, and its wheels turn slowly backwards.
+
+\subsection{Why wheels turn backwards}
+
+Suppose that a wheel turns 9 times per second to the left, and the camera takes 10 pictures per second. From one picture to the next the wheel makes nine tenths of a turn to the left, $324^\circ$. In the pictures this looks the same as one tenth of a turn to the right, $36^\circ$. So the film shows a wheel that turns slowly to the right, once per second.
+
+This is called \term{aliasing}: a fast movement appears as a slow one that does not exist. The word comes from “alias”, another name. Each single picture is right. The error lies between the pictures, where the camera did not look. And no software can repair it afterwards, because both movements give exactly the same pictures.
+
+\begin{tryit}
+Point the camera of your phone at a cheap LED lamp or at a fan. Some of these lamps flicker 100 times per second. The camera reads its picture line by line (\see{A3.6}), so the flicker makes stripes. With 30 or 60 pictures per second the stripes seem to move slowly, and this slow movement is false. Lamps with better electronics show nothing.
+\end{tryit}
+
+Robots meet aliasing in many places. If an encoder makes more than half a turn between two looks, the direction or the number of turns can be read wrongly (\see{A3.1}). In the exercise of the last chapter a cart at 2\,m/s moved 32\,mm between two measurements of its laser, and a pole of 12\,mm fell through.
+
+\subsection{Look more than twice as often}
+
+A wave has a hill and a valley. Whoever wants to recognise it needs more than two looks per wave. One look is called a \term{sample}, and the number of samples per second is the \term{sampling rate}. It is given in \textbf{hertz}\idx{hertz (unit)} (Hz), which means “per second”. The rule is called the \term{sampling theorem}:
+\begin{equation}\label{e:A3_2:nyq}
+\cs{f_{\text{sample}}}>2\,\ca{f_{\text{signal}}} .
+\end{equation}
+Here $f_{\text{signal}}$ is the fastest wave in the signal and $f_{\text{sample}}$ says how often we look. Claude Shannon published a proof in 1949 [\citeref{shannon1949}]; Harry Nyquist and others had the idea before.
+
+If the rule is broken, the wave appears at a false frequency. As long as the wave is not much faster than the sampling rate, this is the distance between the two: $|9-10|=1$\,Hz for the wheel (\figref{alias}). The general rule for all frequencies is in \deeper{A3.G11}.
+
+\fig[.66]{topic3_alias.png}{A wave that comes 9 times per second, sampled 10 times per second. All samples (black) also lie on a slow wave that comes once per second. The samples alone do not tell which of the two was there.}{alias}
+
+\begin{example}[Worked example: a drone that seems to swing]
+The motors of a drone make its frame vibrate 190 times per second. The program reads the motion sensor 200 times per second. What does it see? $|190-200|=10$, a swinging that comes ten times per second. The drone does not swing like this. But real movements of a drone can lie in this range, too. So the program cannot recognise the false swing, and the controller works against it.
+\end{example}
+
+\subsection{Filter before sampling}
+
+Can a program remove the false swing? \figref{before} shows the attempt. In the upper row the drone moves slowly (dashed), and the samples show the false swing on top of it. In the middle row a filter in the program takes the mean of nine values. 70\% of the false swing is still there, because the filter gets a slow swing and cannot know that it is false. In the lower row a small electric filter sits \emph{in front of} the converter. It weakens the vibration while it is still fast and easy to recognise. What is left is a fifth of a per cent.
+
+\fig[.66]{topic3_filter_before.png}{A slow movement with a vibration of 190\,Hz, sampled 200 times per second. Top: no filter. Middle: a mean of nine values in the program. Bottom: a filter in front of the converter. Simulated.}{before}
+
+Such a filter is called an \term{anti-aliasing filter}. In modern motion sensors it sits on the chip, and a setting chooses how strong it is. If somebody switches it off “to get faster data”, the result can be the upper row.
+
+\subsection{How often is often enough?}
+
+The sampling theorem is the limit of the mathematics. Exactly two samples per wave are not enough: if all of them fall on the moments when the wave passes through zero, one sees nothing at all. And with a little more than two one can prove things, but one cannot see the shape. In practice, first ask: \emph{what is the fastest change that matters here?} Then take about ten samples during this change. This is a rule of thumb, not a law.
+
+\begin{tabbox}{How often robots look. Typical values, our own selection. Laser scanner: [\citeref{lds03_manual}].}{rates}{P{42mm}P{34mm}L}
+\hd{What is measured} & \hd{Samples per second} & \hd{Because}\\\midrule
+Motor current & 10,000 & it changes within a thousandth of a second\\
+Joint angle & 1,000 & it changes within some hundredths of a second\\
+Our distance sensor & 100 & the robot moves only 5\,mm in between\\
+Laser scanner & 10 turns & it has to turn once\\
+Battery voltage & 1 & it falls over hours\\
+\end{tabbox}
+
+Our distance sensor measures 100 times per second. At 0.5\,m/s the robot moves 5\,mm between two measurements. The distance changes slowly and evenly, so nothing is folded into a false wave here. We have checked the first suspect: the sampling rate is not one of the four parts of our 9\,cm. More samples would not be free. They mean more data on the wire and more work for the computer, and each single value may be noisier, because the sensor had less time to collect light.
+
+\subsection{A computer only knows steps}
+
+The \term{converter} measures a voltage and gives a whole number. (Its short name is ADC, for analogue-to-digital converter\idx{analogue-to-digital converter}.) How many different numbers it knows depends on its \textbf{bits}\idx{bit}. A bit is 0 or 1. With 3 bits there are $2\cdot2\cdot2=8$ different numbers, with 10 bits $2^{10}=1{,}024$. The smooth voltage becomes a staircase, and two voltages on the same step give the same number. Each additional bit makes the steps half as high:
+\begin{equation}
+\text{step}=\frac{\text{range}}{2^{\,\ca{\text{bits}}}} .
+\end{equation}
+
+Our distance sensor has a converter with 12 bits, 4,096 different numbers, spread over 4,096\,mm. One step is 1\,mm. The number 590 means 590\,mm. Would a better converter help our robot? The noise of the sensor is 15\,mm, fifteen steps. Finer steps would only show the noise more exactly. Finer steps help as long as a step is larger than the noise. (There is even a case in which a little noise is welcome, see \deeper{A3.G12}.) The second suspect is not guilty either: rounding to 1\,mm makes an error of half a millimetre at most.
+
+\begin{example}[Worked example: half a degree]
+The temperature sensor LM35 gives 10\,mV per degree Celsius [\citeref{lm35_datasheet}]. (A millivolt, mV, is a thousandth of a volt.) We connect it to a converter with 10 bits and a range of 5\,V. One step is $5\,\text{V}/1{,}024=4.9$\,mV, and that is half a degree.
+
+The program prints 21.48\,°C. The digits after the point come from the calculation. No sensor has measured them.
+
+\textbf{Better:} in a room this sensor never gives more than 0.5\,V. So set the converter to a range of 1\,V, if it has such a setting. The same 1,024 steps are then five times as fine.
+\end{example}
+
+The same thought holds for our robot. A colleague takes the mean of some measurements and prints 0.590312\,m. That looks very exact. But one measurement has 15\,mm of noise, and in a mean of nine values 5\,mm are left. So already the third digit after the point changes from one mean to the next (\figref{digits}). Whoever writes six digits claims to know millionths of a metre. Write 0.59\,m, and if somebody needs more, write the uncertainty with it (\see{A3.G19}). The rule is for numbers that people read. Inside the program the additional digits do no harm.
+
+\fig[.62]{topic3_digits.png}{Where the digits come from. A mean of nine values can promise two digits after the point. The noise decides about the third. The division in the computer made the others.}{digits}
+
+\subsection{Four ways to be wrong}
+
+A number that comes out of the converter can be wrong in four ways (\figref{errors}), and each needs another answer. \textbf{Noise}\idx{noise} goes up and down by chance, and averaging helps. An \term{offset} is always the same amount too much (or too little). The mean of many values is wrong by the same amount, so an offset must be measured and subtracted (\see{A3.5}). A \term{drift} is an offset that wanders, often with the temperature. The gyroscope of the last chapter had one. An \term{outlier} is a single value that has nothing to do with the truth: a speck of dust in the beam, a reflection, a loose contact.
+
+\fig[.98]{topic3_errors.pdf}{The true value is 50 in all four charts (black line). Averaging helps only against the first error.}{errors}
+
+So before you write any filter, look at the data. We put the robot exactly 500\,mm before a wall and let it stand still for ten seconds. \figref{still} shows the 1,000 values. Take a moment and say what you see, before you read on.
+
+\fig[.80]{topic3_standing_still.png}{The robot stands still, exactly 500\,mm before a wall. Left: 1,000 values over ten seconds. Right: how many values fall into each range. Simulated with the sensor of the exercise.}{still}
+
+Three of the four errors are in this one picture. Most values form a hill, and the width of the hill is the noise. The hill lies around 535\,mm and not around 500: this is an offset. And 35 of the 1,000 values are far too short, because light came back from a speck of dust: these are outliers.
+
+The width of the hill has a name, the \term{standard deviation}\idx{sigma}, written $\sigma$ (say “sigma”). It is the usual size of the noise. About two of three values are closer to the middle than one $\sigma$, and about 95 of 100 are closer than two. For our sensor $\sigma$ is 15\,mm, if we leave the dust out. With the dust in the calculation it would be 67\,mm, and this number would describe neither the noise nor the dust. This is why one looks at the picture first.
+
+\begin{example}[Worked example: a standard deviation by hand]
+Five values in millimetres: 498, 512, 505, 489, 496. The mean is 500. The differences to it are $-2$, $12$, $5$, $-11$ and $-4$. Their mean is 0, so it says nothing about the noise. So we take the squares: 4, 144, 25, 121, 16. The mean of the squares is $310/5=62$, and its square root is 7.9\,mm. That is the standard deviation. (With few values one divides by $N-1$, here 4, and gets 8.8\,mm. The reason is that the mean itself was calculated from the same five values. With 1,000 values the difference does not matter.)
+\end{example}
+
+Such a recording takes five minutes, and it is useful in every project. In \see{C3.3} the same recording tells the Kalman filter how far it may trust the sensor.
+
+\subsection{The mean makes noise smaller}
+
+Noise goes up and down by chance. In a mean of several values the ups and downs partly cancel. How much does it help? The errors are added, and random errors partly cancel, so their sum grows with the square root of the number of values $N$. Divided by $N$, this leaves
+\begin{equation}\label{e:A3_2:root}
+\sigma_{\text{mean}}=\frac{\sigma}{\sqrt{\ca{N}}},\qquad\text{for our sensor and nine values:}\quad\frac{15\,\text{mm}}{\sqrt9}=\ck{5\,\text{mm}} .
+\end{equation}
+With 4 values the noise is half as large, with 9 a third, with 100 a tenth. The first values help most. To go from 5\,mm to 2.5\,mm we would need 36 values and not 9.
+
+The law has one condition: each value must have its own, new noise. If a lamp flickers slowly and disturbs 50 values in the same way, their mean has the same error. \deeper{A3.G13} shows how wrong the formula can then be. You will meet this square root again when one counts how often a robot succeeds (\see{D3.9}).
+
+A mean of the last $N$ values that moves along with the data is called a \term{moving average}. The last $N$ values are its \textbf{window}\idx{window of a filter}. With each new measurement the oldest value leaves the window, and the new one comes in.
+
+\subsection{The median ignores dust}
+
+Back to the robot that drives towards the counter at 0.5\,m/s. These are the last nine values of its sensor, one every 10\,ms, at the moment when 50\,cm are left:
+\[
+597,\ 612,\ 590,\ \ca{241},\ 603,\ 566,\ 592,\ 574,\ 581\quad\text{mm.}
+\]
+The fourth one hit a speck of dust. The mean of the nine is 550.7\,mm. Without the dust it would be 589.4\,mm, so a single wrong value has moved it by 39\,mm.
+
+Now sort the values and take the one in the middle, the fifth. This is the \term{median}: 590\,mm. The dust value goes to the end of the row, and its size does not matter. A value of 100 instead of 241 would give the same 590. Without the dust the median would be 591. So the 0.59 of our story is a median of nine values (\figref{median}).
+
+\fig[.66]{topic3_median.png}{Nine values, sorted by size. The median is the fifth of them, 590\,mm. The mean, 551\,mm, is pulled down by the one dust value.}{median}
+
+The median has its limits. Among nine values it can bear four wrong ones. With five, it fails. And against pure noise it is a little worse than the mean: with nine values 6\,mm of noise are left instead of 5.
+
+\figref{filters} (left) shows both filters over time. At each speck of dust the mean gets a dent. The dent lasts nine measurements, until the wrong value has left the window. The median shows none. In practice one often uses both, first a short median of three or five values against dust, then a mean against noise.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic3_mean_median.pdf}\hfill\includegraphics[width=.485\linewidth]{topic3_late.pdf}
+\caption{What filters give and take. Left: the object stands still, and two specks of dust pull the mean down. Right: the object comes nearer and stops at 1.8\,s. The mean of 41 values follows 0.2\,s late. Simulated with 15\,mm of noise.}\label{f:A3_2:filters}\end{figure}
+
+\subsection{The low-pass filter}
+
+A mean of 100 values must store 100 values. A third filter stores only one number, its last result $y$. With each new measurement $x$ it moves the result a small part of the way towards $x$:
+\begin{equation}\label{e:A3_2:ema}
+\ck{y}\leftarrow \ck{y}+\ca{\alpha}\,(\cs{x}-\ck{y}) .
+\end{equation}
+The arrow means “becomes”. The part $\alpha$ (“alpha”) lies between 0 and 1. Suppose that the result is 600, the measurement says 500, and $\alpha=0.2$. The new result is $600-0.2\cdot100=580$. If the measurement stays at 500, the next results are 564, 551, 541 and 533. The steps become smaller and smaller. A small $\alpha$ gives a calm and slow result, a large $\alpha$ a quick and noisy one.
+
+Slow changes pass through this filter, fast ones are weakened. So it is called a \term{low-pass filter}. You know it already. In \see{A3.1} the complementary filter took 1\% of the accelerometer in each step. A spring between the motor and the arm acts in a similar way (\see{A4.5}): it passes slow movements on and weakens quick ones. It has no protection against dust. A wrong value pulls the result by $\alpha$ times its error, and the pull fades slowly.
+
+\subsection{A filter costs time}
+
+If nine values are good, why not take 41? The curve becomes smoother. Look at the right half of \figref{filters}. The object comes nearer and stops, and the mean of 41 values reports this 0.2 seconds late.
+
+The reason is that a mean uses old values. It describes the moment of the \emph{middle} value of its window. For nine values this is the fifth, four steps before the newest one. In general, with the time $\Delta t$ between two measurements:
+\begin{equation}\label{e:A3_2:fdelay}
+\text{delay}=\frac{\ca{N}-1}{2}\,\Delta t .
+\end{equation}
+Our sensor measures every 10\,ms (milliseconds, thousandths of a second), so nine values are 40\,ms late. A median takes one of the nine values, and the noise decides which one. In our row it took the third value, 590, which is six steps old. Often it is a younger one. If the distance falls evenly, the chosen value is four steps old \emph{on average}, as with the mean (our simulation). So we calculate with 40\,ms and count the rest as noise. This time the rest is 5\,mm: the older value adds 10\,mm, and its own noise takes away 5. The low-pass is late by $(1-\alpha)/\alpha$ measurements. With $\alpha=0.2$ this is four again.
+
+\begin{tabbox}{Less noise, more delay: a mean of $N$ values of our sensor.}{noisedelay}{P{28mm}P{28mm}P{28mm}L}
+\hd{Values $N$} & \hd{Noise left} & \hd{Delay} & \hd{Too large at 0.5\,m/s}\\\midrule
+9 & 5\,mm & 40\,ms & 20\,mm\\
+21 & 3.3\,mm & 100\,ms & 50\,mm\\
+41 & 2.3\,mm & 200\,ms & 100\,mm\\
+\end{tabbox}
+
+The last column of \tabref{noisedelay} is what the robot feels. At 0.5\,m/s it rolls 20\,mm in 40\,ms. It comes nearer to the counter, so the old number is 20\,mm too large. In the exercise the cart with 41 values hits the wall in ten of ten drives, with the smoothest signal of all. When a colleague shows you a wonderfully smooth curve, ask how old it is.
+
+Is there a way out? There are three.
+\begin{itemize}
+\item \textbf{Measure more often.} Nine values in 9\,ms instead of 90 have the same noise and a tenth of the delay. The sensor must be able to do it, and the values must be independent.
+\item \textbf{Filter less where it does not matter.} Two metres before the counter 5\,cm of noise do no harm. Near the counter the robot is slow, so an old number is only a little wrong.
+\item \textbf{Use what you know about the movement.} The wheels say how far the robot has rolled. So the program can predict where the counter must be now, and use each measurement only for a small correction. This is the idea of the Kalman filter (\see{C3.3}).
+\end{itemize}
+If a delay cannot be avoided, one can measure it and correct its effect. That is the way of \see{A3.6}.
+
+\begin{ailink}
+These ideas have other names in machine learning. The mean is the number with the smallest squared error, the median the one with the smallest absolute error. So a network that is trained with the squared error is pulled by outliers in the same way as the mean. The low-pass filter is the exponential moving average that many optimisers use. A network layer that makes a picture smaller by leaving out every second pixel samples, too. Without smoothing before it, small shifts of the picture can change the answer [\citeref{zhang2019}]. And a network with 8-bit weights has the problem of the converter, with the same answer: choose the range well (\see{D4.2}).
+\end{ailink}
+
+\subsection{What we know about 0.59 now}
+
+Two fields of the bar have a name (\figref{bar1}). The median has removed the dust and most of the noise. While the robot drives, about 7\,mm up or down are left (6 at rest). This time it is 5\,mm, as the end of \see{A3.6} will show; in the next nine values it will be another amount. The filter has made the number 40\,ms older, and this costs 20\,mm at our speed. We also know what is \emph{not} the cause: the sampling rate and the steps of the converter. This is a good way to work: list what could be wrong, calculate the size of each, and care about the large ones.
+
+\fig[.80]{topic3_balance.png}{First look back. The noise (amber) and the delay of the filter (violet) explain 25 of the 90\,mm.}{bar1}
+
+% ------------------------------------------------------------------
+\topic{A3.4}{How does the number reach the computer?}
+
+A robot has dozens of sensors and motors, and one or two computers. They share wires, take turns, and must agree on what the bytes mean. A common wire with rules is called a \term{bus}. Compare it with a conversation in a group. Who may speak? What if two begin at the same time? How does one know that the other has understood? Every bus answers these questions in its own way. You may never build one. But you will meet a sensor that does not answer, and then you need the words of this topic.
+
+\subsection{Three connections for the circuit board}
+
+A wire is either high or low. That is one bit, 1 or 0. Eight bits are one \textbf{byte}\idx{byte}.
+
+\term{UART} connects two devices. They have no common clock, so both must know the speed before, often 115,200 bits per second. A start bit says: now! Then the receiver looks at the wire once per bit, and after the byte comes a stop bit (\figref{uart}). So one byte needs ten bits on the wire. If the two speeds differ by more than about 5\%, the receiver looks at the wrong moments, and strange characters appear on the screen. The servo motors of the small robot TurtleBot3 use a relative of UART: many motors on one wire, each with a number, and only the one that is asked answers [\citeref{xl430_manual}].
+
+\fig[.66]{topic4_uart.png}{One byte by UART, 01010011, the letter S. The smallest bit is sent first, so the byte stands backwards on the wire. The marks below show when the receiver looks.}{uart}
+
+On a circuit board a second wire carries the clock. At each beat of the clock the receiver reads one bit, and no agreement on the speed is needed (\figref{i2c}). \term{I²C} (say “I squared C”) needs two wires for all devices together. Each device has an address. The controller calls it, and it answers “got it”. Usual speeds are 100,000 and 400,000 bits per second [\citeref{nxp2021}]. A classical problem: two identical sensors have the same address. \term{SPI} selects one device with an extra wire. That means more wires and ten or more times the speed. The motion sensor BMI088 allows 10 million beats per second [\citeref{bmi088_datasheet}]. In older documents the device that gives the clock is called “master” and the other one “slave”. Today one writes controller and target.
+
+\fig[.66]{topic4_i2c_spi.png}{The same byte by I²C and by SPI. It is read from left to right, at the moments when the clock goes up. On I²C this is one byte from the middle of a message: the address was sent before it.}{i2c}
+
+\subsection{CAN: the smaller number goes on}
+
+\term{CAN} was made for cars and is common in robots. Two wires connect many devices, and no device is in charge. What if two of them start to send at the same moment?
+
+Each message begins with a number, its \term{identifier}. While a device sends, it also listens. On this wire a 0 covers a 1. So a device that sends a 1 and hears a 0 knows that somebody else is sending a smaller number. It stops, and tries again right after the message (\figref{can}). The device with the smaller number goes on, as if nothing had happened. No time is lost. This way of deciding is called \textbf{arbitration}\idx{arbitration} [\citeref{can_cia}; \citeref{cia_arbitration2025}]. It makes the identifier a \term{priority}: whoever gives out the numbers decides which message is more urgent.
+
+\fig[.70]{topic4_can.png}{Three devices start at the same moment. The temperature sensor sends a 1, hears a 0 and stops. Four bits later the motor does the same. The message of the brake is not disturbed.}{can}
+
+\begin{tryit}[Try it with three people]
+Each person writes a number with six bits on a card. On a clap everybody shows the first bit: hand up for 0, hand down for 1. Whoever has the hand down and sees a hand up sits down. Clap for the next bit. Who is left at the end?
+\end{tryit}
+
+\subsection{The most urgent message still waits}
+
+Does the most urgent message always arrive at once? Look at \figref{waits}. A message about the battery is already on the wire when the message “brake!” becomes ready. On CAN a message that has started is \emph{never interrupted}. So the brake waits until the battery has finished. Then it goes first, before the motor speed. It had the highest priority, and it was still late.
+
+\fig[.70]{topic4_can_waits.png}{High priority means first in the queue. The wire may still be busy.}{waits}
+
+Compare it with an ambulance at a narrow bridge. It may go first, but the lorry that is already on the bridge must leave it before.
+
+So there are two different questions. \emph{Who goes next?} The priority answers this. \emph{When has the message arrived at the latest?} For this one needs a calculation, and its result is called a \term{bounded response time}. For a brake the second question is the important one.
+
+\begin{example}[Worked example: when has the brake message arrived?]
+The longest message on our wire has 8 bytes of data and an identifier of 11 bits. Together with everything that CAN adds these are at most 135 bits [\citeref{davis2007}]; \deeper{A3.G14} counts them. (With the longer identifier of 29 bits it would be 160.) At 1 million bits per second each bit takes a millionth of a second, 1\,µs. So the longest message occupies the wire for 135\,µs at most.
+
+\textbf{The worst moment} for the brake message to become ready is directly after the start of such a message. Then it waits 135\,µs. Its own way over the wire takes 135\,µs at most. So it has arrived after $135+135=270$\,µs \textbf{at the latest}.
+
+\textbf{At 500,000 bits per second} everything takes twice as long: it waits up to 270\,µs and has arrived after 540\,µs.
+
+\textbf{Is that fast enough?} At 2\,m/s a robot moves half a millimetre in 270\,µs. So the wire is no problem for this brake. But we know it only after the calculation.
+\end{example}
+
+The bound holds for the message with the \emph{highest} priority, and as long as no message is disturbed on the way. A message with a lower priority waits longer: for the one that is running, and for all more urgent ones that become ready meanwhile. This can be calculated, too. In the example of \deeper{A3.G14}, with an emergency stop, six motors and a battery on one wire, even the last message has arrived after 1.15 thousandths of a second. The same way of thinking is used for programs that share a processor (\see{D4.4}). There, too, the question is not how fast something is on average, but when it is ready at the latest.
+
+\subsection{Does it all fit on one wire?}
+
+An arm has six motors. In each round every motor gets a command and sends its angle, together 12 messages. With 500 rounds per second the wire must carry
+\[
+12\cdot135\ \text{bits}\cdot500\ \text{per second}=810{,}000\ \text{bits per second}.
+\]
+It can carry 1,000,000. So it is busy for 81\% of the time, and this works. With 1,000 rounds it would need 162\%. Then the messages with the lowest priority hardly ever get through. Two wires with three motors each bring it back to 81\%.
+
+How full may a bus be? You will hear “not more than half”. This is a cautious habit, and it leaves room for errors and for later wishes. It is no law. \see{A3.G14} has an example with 82\% in which every message still arrives before the next one of its kind is due. The sum is the first test, and the longest wait is the second. A bus can pass the first and fail the second.
+
+\subsection{EtherCAT: one message for all}
+
+An arm needs new commands for all its joints at the same moment. If the computer visits the motors one after the other, the last one waits. \term{EtherCAT} sends one single message through all devices, like a train (\figref{ecat}). Each device takes its command out of its wagon and puts its measured value in, while the train drives through. The last device sends the train back with all answers. The devices also have a common clock, so all motors can start together. The organisation behind EtherCAT gives a round time of 0.1\,ms or less, and says that the devices keep in step within 0.001\,ms [\citeref{ethercat_page}]. A long line of devices with much data needs more, and the program in the computer must be ready in time for every round. Many industrial arms and humanoids use it.
+
+\fig[.66]{topic4_ethercat.png}{Wagons 1 and 2 have passed their devices and carry measured values (teal). Wagons 3 and 4 still carry commands (orange).}{ecat}
+
+\subsection{How much data does a sensor make?}
+
+Before you choose a cable, multiply: values times bits times how often per second. Our distance sensor makes one value of 16 bits, 100 times per second. That is 1,600 bits per second. \tabref{rates2} shows other sensors. One colour camera makes as much as 41,500 joint angles.
+
+\begin{tabbox}{Data rates in thousand bits per second (kbit/s), without compression. Laser scanners: [\citeref{lds03_manual}; \citeref{livox_mid360}; \citeref{livox_mid360_protocol}]; the 24 bits are our assumption.}{rates2}{P{38mm}LP{26mm}}
+\hd{Sensor} & \hd{Calculation} & \hd{kbit/s}\\\midrule
+Our distance sensor & 1 value × 16 bits × 100 & 1.6\\
+Joint angle & 1 value × 16 bits × 1,000 & 16\\
+Motion sensor (IMU) & 6 values × 16 bits × 1,000 & 96\\
+2D laser scanner & 4,000 points × 24 bits & 96\\
+3D laser scanner & 200,000 points × 112 bits & 22,400\\
+Depth camera & 1280 × 720 pixels × 16 bits × 30 & 442,000\\
+Colour camera & 1280 × 720 pixels × 24 bits × 30 & 664,000\\
+\end{tabbox}
+
+This has practical consequences. Two such colour cameras do not fit on one gigabit cable without compression, and compression costs time and quality. A raw picture stream over Wi-Fi works beside the router and fails in the corridor. And a wire that carries much is not automatically a wire on which one knows the latest arrival time. So a robot usually has at least two networks, one with known waiting times for the motors, and a wide one for the pictures (\tabref{bus}).
+
+\begin{tabbox}{Which connection for what. Speeds: [\citeref{xl430_manual}; \citeref{nxp2021}; \citeref{bmi088_datasheet}; \citeref{can_cia}; \citeref{ethercat_page}]; USB and Ethernet: usual values.}{bus}{P{27mm}P{23mm}P{49mm}L}
+\hd{Connection} & \hd{Million bits per second} & \hd{Latest arrival time known, if …} & \hd{Typical in a robot}\\\midrule
+UART, RS-485 & 0.1 to 4.5 & one computer asks, and the answer comes in a known time & servo motors in a chain, GPS\\
+I²C & 0.1 to 1 & one controller asks, and no device slows the clock & small sensors, battery\\
+SPI & about 10 & the program asks in time & motion sensor, encoder chips\\
+CAN & 1 & all messages are known: calculate & motors, battery, cars\\
+EtherCAT & 100 & the program keeps the rhythm & industrial arms, humanoids\\
+USB 3, Ethernet & 1,000 and more & not without additions & cameras, 3D laser scanners\\
+\end{tabbox}
+
+\subsection{Two bytes become 0.590 m}
+
+One byte holds a number from 0 to 255. Our 590 does not fit, so the sensor sends two bytes. On the wire we see \code{4E} and \code{02}. This is \textbf{hexadecimal}\idx{hexadecimal}, a short way to write bytes with the digits 0 to 9 and A to F for 10 to 15. \code{4E} is $4\cdot16+14=78$, and \code{02} is 2. The data sheet of our sensor says that the small byte, the one that counts ones, comes first. So the number is $2\cdot256+78=590$ (\figref{bytes}).
+
+\fig[.66]{topic4_two_bytes.png}{Two bytes become a distance. That the small byte comes first and that the unit is the millimetre stands only in the data sheet. The wire does not tell.}{bytes}
+
+The program that does this is called a \term{driver}. (The electronics that feed a motor have the same name, see \see{A4.2}.) It is short, and it is a place where small mistakes have large effects (\tabref{mistakes}).
+
+\begin{tabbox}{Four mistakes that a driver can make.}{mistakes}{P{27mm}P{27mm}P{27mm}L}
+\hd{Mistake} & \hd{It should read} & \hd{It reads} & \hd{Why}\\\midrule
+Bytes swapped & 0.590\,m & 19.970\,m & $78\cdot256+2=19{,}970$\\
+Sign forgotten & −5\,°C & 65,531\,°C & −5 is stored as $65{,}536-5$\\
+Wrong unit & 0.590\,m & 590\,m & millimetres taken for metres\\
+Wrong axis & 9.8\,m/s² on $z$ & 9.8\,m/s² on $x$ & the chip is mounted turned\\
+\end{tabbox}
+
+Swapped bytes have an unpleasant property: if the distance changes by 1\,mm, the swapped number jumps by 256. A calm sensor looks like a noisy one. The sign needs a word, too. In 16 bits a negative number is stored as a large one, so for sensors with negative values the driver must know that everything from 32,768 on means a negative number. A wrong unit is easy to notice if the robot reports 590 metres. It is harder to notice with degrees and radians, because the numbers look possible. In 1999 a spacecraft was lost through a unit: one program delivered an impulse in pound-force seconds, the other one expected newton-seconds, and the Mars Climate Orbiter came too close to the planet [\citeref{nasa_mco}].
+
+\begin{example}[Worked example: a sensor on the table reports a crash]
+The motion sensor BMI088 lies still. It sends the bytes \code{55} and \code{05}, the small one first, and its range is set to 24\,g. Together they are $5\cdot256+85=1{,}365$, and $1{,}365/32{,}768\cdot24\,\text{g}=1.0$\,g. That is right: a sensor at rest feels the push of the table.
+
+With the bytes swapped the driver reads $85\cdot256+5=21{,}765$. That is 15.9\,g, or 156\,m/s². The robot stands on the table and reports a crash.
+\end{example}
+
+\subsection{A test of one minute}
+
+All four mistakes can be found in a minute or two, if we know something better than the sensor does. An accelerometer at rest must show 9.8\,m/s² upwards. So put it flat on the table, then upside down, then on its side (\figref{minute}). If all three readings are right, then the order of the bytes, the sign, the unit and these two axes are right, too. For $y$ turn it once more. The complete test has six positions, one for each direction of each axis. For our distance sensor the test is a tape measure at 0.20, 0.50 and 1.00\,m. It would have shown at once that something is wrong with our robot.
+
+\fig[.72]{topic4_one_minute_test.png}{Three positions with known answers. The sensor shows $+9.8$ on $z$, then $-9.8$ on $z$, then $-9.8$ on $x$.}{minute}
+
+The program behind the driver should never have to think about bytes. A good driver delivers four things: the value in standard units, the \emph{time of the measurement}, whether the value is valid, and the name of the frame, that is, where the sensor sits (\see{A2.1}).
+
+\Needspace{11\baselineskip}
+\begin{lstlisting}
+lo, hi = i2c.read(ADDRESS, DISTANCE, 2)
+
+raw = hi << 8 | lo       # 0x024E = 590
+ok = 20 <= raw <= 3000   # range: data sheet
+
+publish(raw / 1000,      # mm to m
+        stamp=t_measured,
+        valid=ok,
+        frame="front_sensor")
+\end{lstlisting}
+
+The expression \code{hi << 8} is the same as \code{hi * 256}, and \code{| lo} adds the small byte. A value outside the range is marked and not replaced by 0. A distance of 0 is a wrong statement, “not valid” is a right one. The code is a sketch, \code{i2c.read} and \code{publish} stand for the functions of your system, and a real driver must also report a sensor that does not answer. In ROS~2 the messages of sensors have places for the time and the frame (\see{C1.2}).
+
+Where does \code{t_measured} come from? Best is a time that the sensor sends together with the value. Second best is a signal from the sensor that a new value is ready: the driver notes the time of the signal and subtracts the 60\,ms that the sensor needs. It is not enough to take the time at which the program asks. Our sensor has a new value every 10\,ms, so the value may have been ready for up to 10\,ms, and that makes 5\,mm at 0.5\,m/s.
+
+Our number has reached the program without damage: 590 steps, two bytes, 0.590\,m. So the wire is not one of the four parts of the 9\,cm. But the driver of our robot threw something away, the time of the measurement. \see{A3.6} shows what that costs.
+
+% ------------------------------------------------------------------
+\topic{A3.5}{Is it the right number?}
+
+A filter makes a number calm. \textbf{Calibration}\idx{calibration} makes it right. For this one needs something that one knows better than the sensor does. A kitchen scale is calibrated with a known weight, and that weight was checked with a better scale. At the end of this chain stands a national institute.
+
+\subsection{Precise is not the same as right}
+
+\figref{targets} shows four targets with fourteen shots each. \textbf{Precise}\idx{precision} means that the shots lie close together. \textbf{Right on average}\idx{trueness} means that their middle is the centre of the target. One of the two can be there without the other. Everybody would like to have the first one. If you could only choose between the second and the third, which would you take? The second one. It always misses in the same way, so shift the aim a little, and it hits. The third one needs averaging, and that costs time, or a better sensor.
+
+\fig[.84]{topic5_targets.png}{Picture 2 needs calibration. Picture 3 needs averaging or a better sensor.}{targets}
+
+Be careful with the word \textbf{accurate}\idx{accuracy}. In everyday language, and in many data sheets, it means “right on average”. The international vocabulary of measurement uses “accuracy” for both properties together and calls “right on average” \emph{trueness} [\citeref{jcgm200-2012}]. When you read the word, look at what was measured.
+
+Industrial arms are like the second target. One arm was measured with a laser. It returned to the same point within 0.04\,mm, but along straight lines it was up to 0.65\,mm away from the place that the program had asked for [\citeref{slamani2012}]. This is why teaching by showing works well: one shows the arm the real point once, and it comes back to it. If you know machine learning, you know the pair as variance and bias.
+
+\subsection{Our sensor shows 35 mm too much}
+
+Take the recording from \see{A3.3} again. The robot stood exactly 500\,mm before the wall, and we know this from a tape measure. The middle of the 1,000 values is 535\,mm (\figref{offset}). So the sensor shows 35\,mm too much. This is its offset. From now on the program subtracts 0.035\,m.
+
+\fig[.66]{topic5_offset.png}{How often each value occurs, at a true distance of 500\,mm. The median is 535\,mm. The dust pulls the mean down to 523\,mm.}{offset}
+
+Two things are easy to do wrong here. First, the mean of the 1,000 values is 523\,mm, because of the dust. If we had used it, we would have subtracted 23\,mm and missed a third of the offset. Second, more values do not help. We calculated a hundred thousand, without rounding to whole millimetres: the median is then 534.5\,mm. More values remove noise, and an offset is no noise. (It is not exactly 535, because the dust lies always on the same side. It pulls even the median down by half a millimetre, however many values one takes.)
+
+\subsection{Offset and scale}
+
+Many sensors have a second error. They stretch or shrink everything by a few per cent. This is the \term{scale factor}. With offset $b$ and scale $s$, a true value $a$ becomes the measured value $m=s\,a+b$. Two unknown numbers need two known values. For an accelerometer they are free: gravity upwards and gravity downwards.
+
+\begin{example}[Worked example: calibrate with a table]
+Flat on the table the sensor should show $+1.00$\,g, and it shows 1.03\,g. Upside down it should show $-1.00$\,g, and it shows $-0.99$\,g. The errors are $+0.03$ and $+0.01$\,g. If the error were only an offset, both would be the same. So there is a scale error, too.
+
+From $1.03=s+b$ and $-0.99=-s+b$ follow
+\[
+\ca{b}=\frac{1.03+(-0.99)}{2}=0.02\,\text{g},\qquad \ct{s}=\frac{1.03-(-0.99)}{2}=1.01,\qquad \ck{a}=\frac{\cs{m}-\ca{b}}{\ct{s}} .
+\]
+\textbf{Now the test.} It needs a position that was \emph{not} used. On its side the sensor should show 0 on this axis. It shows 0.02\,g, and the formula makes 0.00 of it. The test is passed.
+\end{example}
+
+Why a third position? With two values and two unknowns the correction always fits the two values perfectly, even if somebody typed them in wrongly. Only a value that was not used can show a mistake. It is the same with training data and test data in machine learning.
+
+An offset of 0.02\,g is a usual value in the data sheet of a good chip [\citeref{bmi088_datasheet}]. In \see{A3.1} it made an error of ten metres after ten seconds, when a position was calculated from it. A gyroscope is easier to calibrate: let the robot stand still, and everything that the sensor shows is offset. Many drones do this after they are switched on, and in this moment they must not move. So put the drone on the floor first, switch it on, and step back. Nobody holds a drone that is switched on, because its propellers can start.
+
+\subsection{More points show whether it is a line}
+
+We take a second distance sensor of the same type and measure at 11 places from 0.25 to 2.75\,m, 1,000 values at each. The left half of \figref{points} looks perfect. A line fits all points, with a scale of 1.010 and an offset of 40\,mm. (The numbers are not those of the first sensor. The data sheet says that the offset is different for each device.) On the right we subtract the line from the points and draw what is left. A hill appears, from $-6$ to $+4$\,mm. So the sensor bends a little, and no line can remove that. With two points we would never have seen it.
+
+\fig[.80]{topic5_many_points.png}{Left: eleven points and the best line. Right: what is left after subtracting the line, drawn much larger. Simulated.}{points}
+
+What is left is called the \term{residual}. Always draw it. If the residuals are scattered at random, the line is good. If they have a shape, the model is missing something. Do we care about 6\,mm? For stopping at a counter, with 15\,mm of noise: no. For a robot that measures parts: yes, and then one uses a table with one correction for each distance. How a computer finds the best line, and where one should put the points, is in \deeper{A3.G15}.
+
+\subsection{What does one pixel mean?}
+
+A camera turns a point in space into a pixel. Four numbers describe how (\figref{pixel}):
+\begin{equation}\label{e:A3_2:pin}
+\cs{u}=\ca{f_x}\,\frac{X}{Z}+\ct{c_x},\qquad \cs{v}=\ca{f_y}\,\frac{Y}{Z}+\ct{c_y} .
+\end{equation}
+$X$ says how far the point lies to the side of the camera, $Y$ how far down, $Z$ how far in front. $u$ and $v$ are the column and the row of the pixel. The two numbers $f_x$ and $f_y$ are the \term{focal length}, measured in pixels. An object that is 1\,m wide and 1\,m away is $f_x$ pixels wide in the picture. If the pixels are square, $f_x$ and $f_y$ are equal. The other two, $c_x$ and $c_y$, are the pixel straight in front of the lens. In words the formula says: how far to the side, divided by how far away; the rest is stretching and shifting. The four numbers belong to the inside of one camera and are called its \term{intrinsics}.
+
+\fig[.62]{topic5_pixel.png}{The camera seen from above. The line from the cup to the lens crosses the picture at the column $u$. (In a real camera the picture lies behind the lens and stands on its head. The drawing puts it in front, and the calculation stays the same.)}{pixel}
+
+\begin{example}[Worked example: from a pixel to a direction]
+A camera has $f_x=656$ and $c_x=494$. A program finds a cup at pixel $u=800$. Then $X/Z=(800-494)/656=0.47$. The cup stands 0.47\,m to the right for each metre of distance, that is $25^\circ$ to the right. If a depth camera says $Z=1.2$\,m, then $X=0.56$\,m.
+
+\textbf{Now somebody makes the picture smaller} for a neural network, to half its size. The same cup is then at pixel 400. \emph{All four numbers} change with the picture: $f_x$ becomes 328, and $c_x$ becomes 247. With the old numbers the cup would seem to stand on the left side of the camera, because 400 is smaller than 494. If one cuts off the left or upper border instead of shrinking the picture, only the centre $c_x$, $c_y$ changes.
+\end{example}
+
+Real lenses also bend straight lines, the more the farther a point lies from the centre of the picture (\figref{lens}). This is called \term{distortion}, and two or three additional numbers describe it. A network recognises a bent chair, too, so for recognising objects the bending hardly matters. For measuring it does: at the edge of this picture a direction would be wrong by several degrees. The formula, and the complete model of a camera with its place in the room, are in \see{C3.G1}.
+
+\figtwo{topic5_lens_raw.jpg}{topic5_lens_ok.jpg}{Left: the picture of a wide-angle lens. The upper edge of the back wall is bent. Right: the same picture after the correction. Straight is straight again.}{lens}
+
+\subsection{Sixteen pictures of a checkerboard}
+
+How does one find the four numbers and the bending? With something known: a \term{checkerboard}, printed and glued on a flat plate. All its squares have the same size, and all its lines are straight. A program finds the corners in each picture (\figref{boards}). Then it searches for the numbers with which all corners of all pictures fit best. The method is from Zhengyou Zhang [\citeref{zhang2000}], and today it is a function in the free library OpenCV [\citeref{opencv_calib}].
+
+\fig[.66]{topic5_boards.jpg}{Some of our 16 pictures of a checkerboard, with the corners that the program found. The camera is simulated, so we know its true numbers.}{boards}
+
+A recipe: put the board on a flat plate, not on loose paper. Take 15 to 20 pictures. Tilt the board in different directions, and go into the corners of the picture. If the board is always seen from the front, a larger $f$ and a larger distance give the same picture, and the program cannot separate them. Keep the focus and the zoom fixed.
+
+\begin{tabbox}{What the calibration found, in pixels. Pictures of 960 × 640 pixels, 16 pictures, our calculation with OpenCV.}{calib}{LP{20mm}P{20mm}P{40mm}}
+\hd{Number} & \hd{Truth} & \hd{Found} & \hd{Found without a model of the bending}\\\midrule
+$f_x$, focal length sideways & 656.1 & 656.3 & 663.6\\
+$f_y$, focal length up and down & 656.1 & 656.3 & 668.2\\
+$c_x$, centre sideways & 493.5 & 493.1 & 522.6\\
+$c_y$, centre up and down & 310.5 & 310.1 & 300.3\\
+Error that is left & & 0.07 & 2.56\\
+\end{tabbox}
+
+To judge the result, put the found numbers into the formula, calculate where each corner should be, and compare with the picture (\tabref{calib}). On average 0.07 pixels are left. With a real camera and a real board some tenths of a pixel are good. The last column is the interesting one. Here we did not tell the program that a lens can bend. It still delivers four numbers, without any warning, and its centre is wrong by 29 pixels. The large error that is left, 2.56 pixels, is the only sign.
+
+A small error alone is no proof either. It says that the model fits \emph{these} pictures. So keep some pictures for the test. With twelve pictures for the calibration we got 0.07 pixels, and with the four others 0.05. What exactly the program minimises, and how one reads what is left, is in \deeper{A3.G16}.
+
+\subsection{Two degrees between two sensors}
+
+A laser scanner and a camera sit on the same robot. How is the laser turned relative to the camera, and how far is it shifted? Three angles and three distances describe this, and these six numbers are called the \term{extrinsics}. They are a pose, as in \see{A2.1}. In \figref{extr} each coloured dot is a distance from the laser, drawn into the picture of the camera. On the left the pose is right, and the dots of the chair lie on the chair. On the right the angle in the program is wrong by $2^\circ$. This can happen when somebody bumps against the sensor. The dots are shifted by about 22 pixels in the middle of the picture and by about 30 near its edge, and the gap beside the chair now seems to be as near as the chair.
+
+\figtwo{topic5_laser_ok.jpg}{topic5_laser_bad.jpg}{Points of a laser scanner, drawn into the camera picture. Orange is near, blue is far. Left: the mounting angle is right. Right: it is wrong by $2^\circ$.}{extr}
+
+Two degrees sound harmless. At a distance of 3\,m they are 10\,cm. This picture is also the best test, and every robot with both sensors should have a program that draws it. \deeper{A3.G17} shows how to see from such a picture whether the angle, the place or the time is wrong.
+
+\begin{tabbox}{When to calibrate, and how to test it.}{when}{P{27mm}P{37mm}P{36mm}L}
+\hd{Sensor} & \hd{What you need} & \hd{Do it again} & \hd{How to test it}\\\midrule
+Distance sensor & wall and tape measure & when it is replaced & another distance\\
+Gyroscope & some seconds of standing still & at every start & at rest, the angle stays\\
+Accelerometer & a table, six positions & at another temperature & a tilted position\\
+Camera & checkerboard, 15 to 20 pictures & new lens, focus or picture size & new pictures, straight edges\\
+Laser to camera & a board that both see & after every bump or repair & draw the points into the picture\\
+\end{tabbox}
+
+\begin{careful}[Test with something else]
+Each test in the last column of \tabref{when} uses something that was not used for the calibration. Write date, temperature and serial number into the file with the result. A robot may also calibrate itself while it works, and this is more and more common. It has a danger: if a sensor slowly fails, the robot corrects the fault away until it is too large.
+\end{careful}
+
+\subsection{Three of four parts have a name}
+
+The offset of 35\,mm is the largest part (\figref{bar2}). It is the same at every speed, so one known place was enough, with 1,000 measurements. If we subtract it, the program says 0.555\,m. The tape measure still says 0.50. What could the last 30\,mm be? Here is a hint. When the robot stands still, the middle of many values lies 35\,mm too high, and only noise and dust are around it. So the last part exists only while the robot \emph{moves}.
+
+\fig[.80]{topic5_balance.png}{Second look back. One field is left.}{bar2}
+
+% ------------------------------------------------------------------
+\topic{A3.6}{When was it true?}
+
+Every measurement is a message from the past. A robot that moves must know how old its numbers are. Two sentences are heard often in robot laboratories: “In the simulation it works, on the robot it swings.” “Standing still the map is perfect, when driving it is smeared.” In both cases look at the time first.
+
+\subsection{Old news from the camera}
+
+A box moves on a conveyor belt at 0.5\,m/s. The camera takes a picture, the picture is transferred, a neural network finds the box. When the program knows the position, the picture is 0.2 seconds old, and the box has moved 10\,cm. The upper gripper in \figref{belt} uses the old position and closes in the air.
+
+\fig[.70]{topic6_belt.png}{Two grippers with the same late camera. The upper one closes where the box was 0.2\,s ago. The lower one calculates where the box is now.}{belt}
+
+The lower gripper has the same camera and the same delay. But its picture carries a \term{time stamp}, the time at which it was taken. So the program knows how old the picture is, and with the speed of the belt it calculates where the box is now. This assumes that the speed stays the same. If the belt stops suddenly, the lower gripper is wrong, too, so a shorter delay is still better. But a known delay can be corrected. An unknown delay cannot.
+
+\subsection{Error = speed × delay}
+
+The time from an event to the moment when its number is used is called \term{delay} or \textbf{latency}\idx{latency}. Its effect is
+\begin{equation}\label{e:A3_2:late}
+\text{error}=\ca{v}\cdot\cs{\Delta t} ,
+\end{equation}
+with the speed $v$ and the delay $\Delta t$. Our distance sensor needs 60\,ms until its value is ready. The filter adds 40\,ms. So our number is on average 100\,ms old, and in this time the robot rolls $0.5\cdot0.1=0.05$\,m, 50\,mm nearer to the counter. 20\,mm of this belong to the filter, and we know them already. The other 30\,mm are the last field of our bar. (The value that the median took this time is 120\,ms old. A program does not know this and calculates with the average.)
+
+\begin{tabbox}{The same delay costs more at a higher speed.}{late}{LP{26mm}P{26mm}P{26mm}}
+\hd{What moves} & \hd{Speed} & \hd{Delay} & \hd{Error}\\\midrule
+Our robot, sensor and filter & 0.5\,m/s & 0.1\,s & 5\,cm\\
+The same robot, faster & 1\,m/s & 0.1\,s & 10\,cm\\
+A person who walks & 1.4\,m/s & 0.15\,s & 21\,cm\\
+A car at 50\,km/h & 13.9\,m/s & 0.1\,s & 1.4\,m\\
+\end{tabbox}
+
+This is how one tells an offset from a delay. An offset stays the same when the robot drives faster. The error of a delay grows with the speed, and at rest it is 0. The sign matters, too. Our robot comes nearer, so the old distance is too large. If it drives away from the counter, the old distance is too small.
+
+A controller that acts on old numbers corrects an error that has changed meanwhile. If the delay is long and the reaction strong, the robot swings. \see{A1.G7} calculates where the limit lies, and lecture A6 is about this question.
+
+\subsection{Turning is worse than driving}
+
+A robot turns by $90^\circ$ per second, and its laser scan is 0.1\,s old. In this time it has turned by $9^\circ$. If the program uses the scan as if it were new, the whole room is drawn $9^\circ$ too far round (\figref{turning}). The shift is distance times angle, with the angle in radians: $9^\circ$ are 0.157, so a wall at 1\,m is shifted by 16\,cm and a wall at 5\,m by 79\,cm. Driving straight on at 0.5\,m/s with the same delay costs 5\,cm at every distance.
+
+\fig[.66]{topic6_turning.png}{View from above. The robot turns to the left, and the program draws old points with the new direction. Far things move most.}{turning}
+
+If a map is sharp as long as the robot stands still, and smeared when it turns, do not change the mapping program. First stand still, then drive straight on, then turn. If only turning is bad, look at the time stamps, and then at the place where the sensor sits, because an error of the place moves on a circle when the robot turns. A wrong mounting \emph{angle} (\see{A3.5}) shows itself in the other test. When the robot turns on the spot, it only turns the whole map. When the robot drives straight on, the walls move sideways, with $2^\circ$ by 17\,cm after 5\,m.
+
+\subsection{Where the time goes}
+
+An arm with a camera grasps a moving object. \figref{budget} follows the time from the light that falls on the camera to the first movement of the gripper. It takes 135\,ms, and the neural network needs only a third of it.
+
+\fig[.88]{topic6_budget.png}{A delay budget. The values are an example with usual sizes, not a measurement of one product. The arrows show three places where a program could write down the time.}{budget}
+
+The waiting is the easiest part to remove. The picture waits because the program is still busy with the last one. Many camera programs keep a queue of several pictures. Then the program works on pictures that are some tenths of a second old, without any error message. Take the newest picture, and throw the older ones away.
+
+When should the time be written down? The right moment is the middle of the exposure, because this is when the light arrived. Many programs write “now” when the picture \emph{arrives}. In our example that is 30\,ms too late. The worse part is that the transfer does not always take equally long. If the wire is busy, it takes longer. So the error of the stamp changes from picture to picture, and one cannot subtract it afterwards. The best stamp comes from the camera itself, with a clock that is compared with the others. The second best comes from the driver, when the first bytes arrive, minus the known time of the transfer.
+
+\begin{tryit}[Try it: measure the delay of your camera]
+Let a stopwatch run on your screen. Film it with the camera of the computer, and show the live picture beside it. Take a photograph of both with your phone. The difference between the two times is the delay from the light to the screen.
+\end{tryit}
+
+\subsection{One lost picture on Mars}
+
+On 22 May 2021 the small helicopter Ingenuity flew on Mars at 4\,m/s. A camera took 30 pictures of the ground per second, and the flight computer calculated its movement from them. After 54 seconds one picture was lost. From then on the pictures carried wrong times (\figref{lost}). The computer compared each picture with the wrong moment and corrected movements that did not exist. The helicopter swung by more than $20^\circ$. It landed safely, about 5\,m from the planned place [\citeref{nasa_flight6}].
+
+\fig[.66]{topic6_lost_picture.png}{The pictures were good, and the times were wrong. After one lost picture every stamp belongs to another picture.}{lost}
+
+Why did it survive? According to its chief pilot the engineers had left a wide margin in the controller, and in the last part of the descent the program does not use the pictures. The same mistake is easy to make in a small project: a list of times and a list of pictures, matched by counting. As soon as one picture is missing, all later pairs are wrong. So give each picture its own stamp and keep the two together. And test what happens if one message is missing.
+
+\subsection{One picture, many moments}
+
+Many cameras do not take the whole picture at once. They expose and read it line by line, from top to bottom, and this often takes 10 to 30\,ms. If something moves meanwhile, the lower part of the picture is newer than the upper part, and straight blades look bent (\figref{shutter}). This is called a \term{rolling shutter}. A \term{global shutter} takes all pixels at the same moment.
+
+\fig[.66]{topic6_shutter.png}{A propeller with straight blades (left) and its picture (right), read line by line while the propeller turns. The orange line shows which line is read. The picture was calculated from the propeller.}{shutter}
+
+A turning laser scanner has the same effect. With ten turns per second and a robot at 1\,m/s, the robot moves 10\,cm between the first and the last point of a turn. The repair is to give every line or every point its own time (\see{C4.6}).
+
+\subsection{Every device has its own clock}
+
+A stamp from the camera and one from the computer can only be compared if both clocks agree. Each device counts time with a small quartz crystal. Suppose that it is wrong by 20 millionths, a usual size. One writes 20 \textbf{ppm}\idx{ppm} (parts per million). That sounds like nothing. After one hour it is 72\,ms, and after one day
+\begin{equation}
+\cs{20\cdot10^{-6}}\cdot86{,}400\,\text{s}\approx1.7\,\text{s} .
+\end{equation}
+Our robot rolls 86\,cm in this time. So clocks must be compared again and again. For a small project there is an easy way out: connect all sensors to one computer, and let the drivers write all times with one clock.
+
+With two computers one has to compare clocks over a cable, and the message needs an unknown time on its way. The reference clock sends: “It is now 1,000.” The sensor receives this at 1,503 on its own clock (all numbers in microseconds). How much of the 503 is the way, and how much is the error of the clock? One message cannot tell. So the sensor sends a second message back (\figref{ptp}). On the way there the error of the clock is added, on the way back it is subtracted. With the four times $t_1$ to $t_4$:
+\begin{equation}\label{e:A3_2:ptp}
+\begin{aligned}
+\cs{\text{delay}}&=\frac{(t_2-t_1)+(t_4-t_3)}{2}=\frac{503-497}{2}=3\,\text{µs},\\[3pt]
+\ca{\text{offset}}&=\frac{(t_2-t_1)-(t_4-t_3)}{2}=\frac{503+497}{2}=500\,\text{µs}.
+\end{aligned}
+\end{equation}
+The clock of the sensor is 500\,µs fast. The calculation assumes that both ways take equally long. If one message has to wait in the network, the result is wrong, and the four times do not show it. \deeper{A3.G18} shows what one can do.
+
+\fig[.66]{topic6_clocks.png}{Two messages separate the error of the clock from the time on the cable.}{ptp}
+
+\begin{example}[Worked example: letters instead of cables]
+You write to a friend: “It is 12:00 here.” He answers: “Your letter came at 12:10 on my clock, and I write this at 12:20.” His letter arrives at 12:12 on your clock. There: 10 minutes. Back: $12{:}12-12{:}20=-8$ minutes.
+
+Half the sum is the way of a letter, $(10-8)/2=1$ minute. Half the difference is the error of the clock, $(10+8)/2=9$ minutes. His clock is 9 minutes fast.
+\end{example}
+
+Two common methods use this calculation: \term{NTP}, the Network Time Protocol, and \term{PTP}, the Precision Time Protocol. How exact they are depends most on the place where the times are written down. In a program a message can wait for an unknown time. The network chip can write the time at the moment when the message leaves the plug. PTP is often used in this way, but it also runs with times from a program, and NTP can use times from the network chip, too, if the chip supports it [\citeref{chrony_conf}]. A satellite receiver is a third way: it gives one exact pulse per second.
+
+\begin{tabbox}{How well clocks agree [\citeref{rfc5905}; \citeref{oracle_aboutptp}; \citeref{zedf9p_datasheet}]. First row and last column: our calculation.}{clocks}{LP{35mm}P{32mm}}
+\hd{How they are compared} & \hd{They agree within about} & \hd{At 2\,m/s this is}\\\midrule
+Not at all, after one day & 1.7\,s & 3.5\,m\\
+NTP, compared only seldom & some tens of ms & some cm\\
+NTP in a quick local network, usual setup & some hundred µs & below 1\,mm\\
+PTP, stamps written by a program & some tens of µs & below 0.2\,mm\\
+PTP, stamps written by the network chip & below 1\,µs & below 0.002\,mm\\
+Pulse of a satellite receiver & below 0.1\,µs & below 0.0002\,mm\\
+\end{tabbox}
+
+For our meal robot NTP in a local network is good enough, because the 100\,ms of sensor and filter are far larger. Choose the method that makes the error of the clocks small compared with the other delays.
+
+\subsection{Three sensors, three rhythms}
+
+The camera takes 30 pictures per second, the laser makes 10 turns, and the wheels give 100 values. They never fit together exactly. Where was the robot when \emph{this} picture was taken? The first way is to take the wheel value that is nearest in time. If there is a value on each side, it is wrong by at most half the time between two values, 5\,ms for the wheels. For the laser this would be 50\,ms, and at 0.5\,m/s that is 2.5\,cm.
+
+The second way is better. The picture was taken at 0.304\,s. The wheels were read at 0.300\,s (2.400\,m) and at 0.310\,s (2.405\,m). The picture lies at four tenths of the way between the two times. So we take four tenths of the way between the two positions: $2.400+0.4\cdot0.005=2.402$\,m (\figref{between}). This is called \term{interpolation}.
+
+\fig[.62]{topic6_between.png}{The position of the robot at the moment of the picture, calculated from two values of the wheels.}{between}
+
+\Needspace{14\baselineskip}
+\begin{lstlisting}
+from bisect import bisect
+
+times = [0.300, 0.310]              # seconds, the oldest first
+xs = [2.400, 2.405]                 # metres
+t = 0.304                           # the time of the picture
+
+if times[0] <= t <= times[-1]:      # inside the list
+    i = min(bisect(times, t), len(times) - 1)
+    u = (t - times[i-1]) / (times[i] - times[i-1])
+    x = xs[i-1] + u * (xs[i] - xs[i-1])
+    print(f"{x:.3f} m")
+else:
+    print("not known, or not known yet")
+\end{lstlisting}
+
+\code{bisect} finds the first time after $t$. At the newest time there is none after it, and \code{min} takes the last pair instead. The question \code{if} is important. Without it a time outside the list gives a number that looks good and is a guess. The code has a hidden condition, too: both times must come from the same clock, or from clocks that were compared. If the clocks differ by 20\,ms, the result is 1\,cm wrong at 0.5\,m/s, and there is no error message. One must also wait for the next value, here 6\,ms. Without it one has to continue the last movement, which is riskier, because the robot may have braked. Angles need care near $360^\circ$: between 359 and 1 lies 0 and not 180.
+
+This works for positions and speeds, not for pictures. The two cameras of a stereo pair therefore use a \term{hardware trigger}, a wire that tells both at the same moment: now. In ROS~2 the program that keeps the frames does the interpolation for you (\see{C1.2}). If it complains about an “extrapolation into the future”, somebody has asked for a time that is newer than the newest pose in its list. Usually the pose is still on its way, so wait a little. If that does not help, compare the clocks and the stamps.
+
+\subsection{All nine centimetres are found}
+
+Now each field has a name (\figref{bar3}). The program can subtract what it knows, the offset, and the speed times the delay:
+
+\fig[.80]{topic6_balance.png}{Third look back. $5+20+35+30=90$\,mm.}{bar3}
+
+\begin{lstlisting}
+distance = median(last_nine) - OFFSET - speed * DELAY
+\end{lstlisting}
+
+With \code{OFFSET = 0.035} and \code{DELAY = 0.10} this gives $0.590-0.035-0.5\cdot0.1=0.505$\,m. The tape measure says 0.500. The last 5\,mm are the part of chance, the field “noise”. They are different each time, and no correction can remove them.
+
+Go back to the first idea, “subtract 9\,cm”. At 0.5\,m/s it nearly works, because 85\,mm are always there and only the last 5 were chance. At 1\,m/s the error is $35+100=135$\,mm plus the noise, and at rest it is 35\,mm. One number cannot correct both.
+
+How sure are we of 0.505? Offset, delay and speed are not known exactly either. \deeper{A3.G19} adds up what is left, and the result is an uncertainty of 16\,mm. The truth, 500\,mm, lies inside.
+
+% ------------------------------------------------------------------
+\topic{A3.9}{What does the data sheet say, and what is missing?}
+
+A \term{data sheet} describes a sensor under certain conditions. Your robot works under other ones. We found the four parts of our error with much work. \tabref{ours} shows that the data sheet of the sensor had named almost all of them.
+
+\begin{tabbox}{The data sheet of our sensor (the one in the exercise).}{ours}{P{50mm}LP{31mm}}
+\hd{Line in the data sheet} & \hd{What the program must do} & \hd{Part of the 9\,cm}\\\midrule
+Noise (one standard deviation): 15\,mm & use several values & 5\,mm are left\\
+Dust can cause single measurements that are much too short & use a median & it needs 40\,ms: 20\,mm\\
+Offset: up to 40\,mm, different for each device, constant & measure it once, subtract it & 35\,mm\\
+Delay from measurement to output: 60\,ms & note the time, correct with the speed & 30\,mm\\
+Range: 0.02 to 3\,m. 100 measurements per second & mark values outside as not valid & \\
+\end{tabbox}
+
+The manufacturer cannot tell us the 35\,mm, because the offset is different for each device. The sheet promises only that it is not more than 40. So we must measure it. The delay is the same for all devices, and it stands in the sheet. What the sheet does \emph{not} say: how the sensor behaves with a black surface, with glass, or in the sun.
+
+\subsection{A real data sheet, read with a pencil}
+
+\tabref{sheet} shows lines from the manual of the LDS-03, the laser scanner of newer TurtleBot3 robots. It is a good sensor for its price, and most data sheets look like this one.
+
+\begin{tabbox}{Laser scanner LDS-03, own selection of lines, December 2026 [\citeref{lds03_manual}].}{sheet}{P{45mm}P{36mm}L}
+\hd{Line in the data sheet} & \hd{What it means} & \hd{What a careful reader asks}\\\midrule
+Range: 0.05 to 12\,m & nothing nearer than 5\,cm & Does it see the robot itself?\\
+Accuracy: ±10\,mm up to 1\,m, ±20\,mm beyond & good enough for driving & On which surface?\\
+4,000 measurements per second, 10 turns & one point about every $0.9^\circ$ & How fast does mine turn?\\
+Ambient light: up to 60,000\,lux & fine indoors & What happens in full sun?\\
+Lifetime: 10,000 hours & at 8 hours a day 3.4 years & Who changes it then?\\
+Delay & not in the sheet & Measure it yourself\\
+\end{tabbox}
+
+Lux says how much light falls on a surface. Full sun in summer can be above 60,000. The older scanner of the same robots, the LDS-02, allows only 25,000 and is made for 1,000 hours [\citeref{lds02_manual}]. At 8 hours a day that is four months. So look at the type number, too.
+
+The small print of this manual says that the number of turns may differ from device to device, and the angle between two points with it. A scanner with 9 turns per second needs 111\,ms for each turn, one with 11 turns has its points $0.99^\circ$ apart. So measure how fast your own device turns.
+
+Three habits help: look for the conditions, for what is missing, and for the small words.
+
+\subsection{Four words, and some small ones}
+
+Four words sound alike and mean different things. The \term{resolution} is the smallest step. Our sensor has a resolution of 1\,mm. The \textbf{noise} is how much the value changes at rest, here 15\,mm. The \term{repeatability} says how well a device comes back to the same place, for the industrial arm of \see{A3.5} within 0.04\,mm. The \textbf{accuracy} says how far it is from the truth. For this arm that was up to 0.65\,mm. For our sensor it is 35\,mm, and the noise comes on top. Which of the numbers 1, 15 and 35 would the seller print in large letters? If a sheet says only “precision 3\,mm”, ask which of the four is meant.
+
+\begin{tabbox}{Small words that change a number [\citeref{livox_mid360}; \citeref{realsense_d435i}; \citeref{hcsr04_datasheet}; \citeref{bmi088_datasheet}]. December 2026. Air: our calculation.}{small}{P{27mm}P{48mm}L}
+\hd{Small word} & \hd{Example} & \hd{What to keep in mind}\\\midrule
+1σ & 3D laser scanner: at most 2\,cm (1σ) at 10\,m & one of three points can be worse than 2\,cm\\
+at 10\% reflection & the same scanner: 40\,m. At 80\%: 70\,m & dark objects are seen later\\
+up to & depth camera: up to 1280 × 720 pixels, up to 90 pictures per second & both at the same time? Ask\\
+(no condition) & ultrasonic sensor: 3\,mm & air that is 10\,°C colder adds 3.5\,cm at 2\,m\\
+typical & offset of an accelerometer: 0.02\,g & your device can be worse\\
+\end{tabbox}
+
+The ultrasonic sensor is a good example of a condition that is missing. Its manual calculates with a speed of sound of 340\,m/s. The real speed depends on the temperature, and from 20 to 10\,°C it falls by 1.75\%. At 2\,m this makes 3.5\,cm, ten times more than the 3\,mm of the title page.
+
+\subsection{From the task to a number}
+
+Begin with the task, then look for the sensor. The meal robot rolls at 1\,m/s through a corridor. How far must it see? It needs 0.2\,s to react: old data, calculating, motor. Then it brakes with 1\,m/s², so that the soup stays in the bowl. We add a reserve of 30\,cm:
+\begin{equation}\label{e:A3_2:see}
+\text{sees at least}=\underbrace{\ca{v}\,t\rule[-4.5mm]{0pt}{4.5mm}}_{\text{reaction}}+\underbrace{\frac{\ca{v}^2}{2a}\rule[-4.5mm]{0pt}{4.5mm}}_{\text{braking}}+\,\text{reserve}=0.2+0.5+0.3=1.0\,\text{m} .
+\end{equation}
+Here $t$ is the reaction time and $a$ the braking. At 0.5\,m/s the result is 0.53\,m, and at 2\,m/s it is 2.7\,m, because the braking distance grows with the square of the speed. (These are the numbers of the last chapter. There we also decided that for people the robot must see at least 3\,m ahead, because they walk towards it.) Now we have a \term{requirement}, a sentence that can be tested. “The robot should see well” is not one.
+
+Is a laser scanner with a range of 12\,m enough for 1\,m? The beams move apart (\figref{leg}). With 400 points per turn there is one beam about every $0.9^\circ$. At 1\,m they are 1.6\,cm apart, and the leg of a chair, 3\,cm thick, is always hit. At 2\,m the gap is 3.1\,cm, at 3\,m 4.7\,cm, and the leg can stand between two beams. So for \emph{this} task the range is less than 2\,m. The sensor passes the test, but with less reserve than the 12\,m suggest. And one hit is not a chair. If a program asks for three neighbouring points, because a single one could be dust, the range for this leg falls to 0.63\,m, and the sensor fails the test. No data sheet contains this number. One finds it by connecting the task with the sheet.
+
+\fig[.66]{topic9_leg.png}{The same leg of a chair, near and far. Not to scale: the real scanner has more beams, and the leg is thinner. It is sampling again. In \see{A3.3} the gap was in time, here it is in angle.}{leg}
+
+\subsection{Compare, decide, defend}
+
+Write the requirements in the first column \emph{before} you look at the candidates, and mark what is a “must” (\tabref{compare}). One “no” in a must row is enough: this candidate cannot do the job alone.
+
+\begin{tabbox}{Three candidates for the meal robot [\citeref{hcsr04_datasheet}; \citeref{lds03_manual}; \citeref{realsense_d435i}], December 2026. Glass: \see{A3.2}.}{compare}{P{37mm}P{30mm}P{31mm}L}
+\hd{Requirement} & \hd{HC-SR04, ultrasonic} & \hd{LDS-03, laser} & \hd{D435i, depth camera}\\\midrule
+Must: obstacle at 1\,m & yes, up to 4\,m & yes, up to 12\,m & yes, 0.3 to 3\,m\\
+Must: 10 times per second & 16 & about 10: measure it & up to 90\\
+Must: glass door ahead & yes, straight ahead & \textbf{no} & \textbf{no}\\
+Must: all directions & \textbf{no}, only $15^\circ$ & yes, $360^\circ$ & \textbf{no}, $87^\circ$ in front\\
+Nice: table tops & if mounted high & no, one plane only & yes\\
+Nice: 8 hours every day & not stated & 10,000 hours & not stated\\
+\end{tabbox}
+
+None of the three can do it alone. This is normal, so one combines them: the laser scanner for all directions, and two ultrasonic sensors at the front for the glass door ahead. A glass wall at the side stays unseen with this choice, and one must say so. “Not stated” is an answer, too, and it is no “yes”. Ask the manufacturer. And “10 turns” is only the usual value of the laser scanner. The requirement holds if the longest time between two turns, measured with the own device, is 100\,ms or less.
+
+\begin{tryit}[Try it: defend a choice in five sentences]
+Take a sensor, a motor or a neural network that you know, and write five sentences.
+
+\textbf{Task:} The robot carries meals through a corridor at 1\,m/s.\\
+\textbf{Requirement:} It must see an obstacle at 1\,m in all directions, and a glass door ahead, ten times per second.\\
+\textbf{Choice:} We take a laser scanner and two ultrasonic sensors, because …\\
+\textbf{Weakness:} The laser does not see glass. Therefore …\\
+\textbf{Test:} 20 approaches to the glass door, slow ones first. Each time the program must report it at 1\,m or more, and between two looks there must never be more than 0.1\,s.
+
+The fourth sentence is the most important one. Every sensor has a weakness, so name it yourself. The fifth one must describe a test that \emph{can fail}. (How many trials such a test needs is in \see{A1.G9}.)
+\end{tryit}
+
+\begin{careful}[A test that can fail needs protection]
+If this test fails, a robot drives against glass. Begin with a light board instead of the door, and drive slowly. Nobody stands near the robot or behind the door. One person can stop the robot in a way that does not depend on the sensor under test. And remember what this choice of sensors is for: finding the way. It does not protect people. For that one needs devices that are made and checked for safety (\see{E3.1}).
+\end{careful}
+
+% ------------------------------------------------------------------
+\simulation{ten centimetres}{A3_2_ten_centimetres}
+A cart drives towards a wall ten times and tries to stop 10\,cm before it. The motor has no errors. The sensor is the one of this chapter: noisy, late, and it shows too much. One detail is simpler than in the text: the simulated sensor does not reject values outside its range from 0.02 to 3\,m.
+
+Guess first, because the first run may begin by itself. The program starts without a filter and without corrections. Will the cart stop too early or too late? Then open the world \code{ten_centimetres.wbt} in Webots, and press play if it is paused. On the board, grey is the sensor, teal the truth, and orange your estimate. Each stop is a dot (\figref{exercise}).
+
+A control panel opens in your browser. Put it beside the Webots window. Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, and its pictures show where the cart stopped and what the sensor said (\figref{panel}). Under \textbf{Your own values} you can change the seven numbers yourself. They also stand at the top of \code{controllers/stop/stop.py}. If you prefer the program, change them there, save the file and load the world again. As delivered, they are:
+
+\Needspace{7\baselineskip}
+\begin{lstlisting}
+SPEED = 0.5            # m/s
+FILTER = "none"        # "none", "mean" or "median"
+WINDOW = 1             # how many of the last measurements the filter uses
+OFFSET = 0.0           # metres: how much the sensor shows too much
+DELAY = 0.0            # seconds: how old the filtered value is
+CALIBRATE = False      # True: stand still 50 cm before the wall and measure
+SEED = 0               # another number gives other noise and other dust
+\end{lstlisting}
+
+\fig[.62]{exercise.png}{Recorded in the exercise, with good settings. The dots on the right are the places where the cart stopped.}{exercise}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=84mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=84mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with the stops of the first drives and the distances over time.}\label{f:A3_2:panel}\end{figure}
+
+Write down a prediction before each run. The data sheet of the sensor is \tabref{ours}, and you find it in the README, too. Each button of the panel sets everything. If you change the program, keep the settings of the experiment before, except where the table says otherwise.
+
+\begin{tabbox}{Eight experiments, with the numbers of the panel. Cover the last column, predict, then run. The cart should stop at 100\,mm. Average and standard deviation of ten drives. A crash counts as 0\,mm.}{exp}{P{52mm}P{44mm}L}
+\hd{Change} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace Nothing & Too early or too late? & 284 ± 130\,mm\\
+2\enspace\codet{FILTER = "mean"}, then \codet{"median"}, with \codet{WINDOW = 9} & What does each of them do with the dust? & 39 ± 37\,mm, then 18 ± 9\,mm with 1 crash\\
+3\enspace\codet{WINDOW = 41}, once with each filter. Then back to the median of 9 & Is smoother better? & 10 crashes in 10 drives, with both\\
+4\enspace\codet{CALIBRATE = True}, look, then \codet{False} and \codet{OFFSET = …} & Which number do you take, the mean or the median? & median 535\,mm, so 0.035. Then 50~±~8\,mm\\
+5\enspace\codet{DELAY = …} & How old is the value? & 0.10\,s. Then 98 ± 9\,mm\\
+6\enspace\codet{SPEED = 1.0} & Is the average still within 1\,cm of the target? & 107 ± 10\,mm\\
+7\enspace\codet{SPEED = 0.5}, \codet{OFFSET = 0.085} and \codet{DELAY = 0} & Good at 0.5\,m/s. And at 1.0\,m/s? & 98\,mm, then 53\,mm\\
+8\enspace\codet{SEED = 1}, with the settings of 1, then of 5 & Ten other drives: how much does the average change? & 192 ± 107\,mm, then 101 ± 9\,mm\\
+\end{tabbox}
+
+In experiment 1 the dust makes the cart brake much too early. In experiment 2 the median ignores the dust, and the stops lie close together, but at the wrong place. In one of the ten drives with the median the cart hits the wall. (The program reports a crash if the gap is below 2\,mm.) The other nine stops are 20\,mm before the wall on average. In experiment 3 the number is 260\,ms old, with the mean and with the median, 200 from the filter and 60 from the sensor, and the cart hits the wall in all ten drives. In experiment 4 set \codet{CALIBRATE} back to \codet{False} afterwards, otherwise the cart does not drive. In experiment 5 the 100\,ms are not in the data sheet. It names 60, and the other 40 come from the filter that we have chosen ourselves. In experiment 6 the same settings work at twice the speed, because the program multiplies the delay with the speed.
+
+Experiment 7 is the most useful one. An offset of 85\,mm without a delay stops the cart at 98\,mm at 0.5\,m/s, as well as experiment 5. At 1.0\,m/s it stops at 53\,mm. An offset and a delay look the same as long as the speed stays the same. So correct each error where it comes from.
+
+Ten drives are few, and some of the numbers are luck. Experiment 8 repeats the drives with other noise and other dust. We also calculated 100 other sets of ten drives. With the settings of experiment 5 the average lay between 95 and 107\,mm in all of them, and the cart never hit the wall. With the mean of 9 a spread of about 20\,mm is typical. Our ten drives, with 37\,mm, had more dust than usual.
+
+\figref{stops} is this whole chapter in one picture. The filter brings the dots together, but not to the right place. The calibration moves the average by 32\,mm; we expected the 35\,mm that the sensor shows too much. The time moves it by another 48\,mm; we expected 50. We bought no better sensor. The spread is 14 times smaller, and the average is right within 2\,mm.
+
+\fig[.66]{stops.png}{Every dot is one stop of the cart. Each row uses one more idea of this chapter. Measured in Webots.}{stops}
+
+\plainhead{Can you trust 0.59 now?}
+The number alone cannot be trusted. With its history it can. \tabref{five} has five questions, and they work for every number that a robot gives you.
+
+\begin{tabbox}{Ask of every number.}{five}{P{57mm}LP{13mm}}
+\hd{Question} & \hd{Our 0.59} & \hd{Topic}\\\midrule
+How much does it change when nothing changes? & 15\,mm of noise, 6\,mm after the median & A3.3\\
+How did it get here? Unit, sign, bytes & two bytes, millimetres, no mistake & A3.4\\
+What does it show where I know the truth? & 35\,mm too much & A3.5\\
+When was it true? & about 100\,ms ago: 50\,mm at 0.5\,m/s & A3.6\\
+Under which conditions does it hold? & 0.02 to 3\,m, now and then dust & A3.9\\
+\end{tabbox}
+
+With the answers, 0.59 becomes 0.505\,m, give or take 16\,mm (\see{A3.G19} calculates the 16). How well the robot stops with this number is another question, because the brake has its own errors, too. One measures it: our ten stops lay between 80 and 115\,mm. And 0.505 is not the truth either. The tape measure says 0.500, and it has an uncertainty of its own.
+
+\begin{keyidea}
+A number from a sensor is worth something only together with its history: how noisy it is, what it shows too much, how old it is, and under which conditions this was measured.
+\end{keyidea}
+
+\begin{takehome}
+\home{A3.3}{Look more than twice as often as the fastest change. A filter makes a number calm, and it makes it late.}
+\home{A3.4}{High priority means first in the queue. For a promise, calculate the longest wait.}
+\home{A3.5}{Precise is not the same as right. Compare with something you know, correct, and test with something else.}
+\home{A3.6}{Error = speed × delay. Note the time where the light arrives, and compare the clocks.}
+\home{A3.9}{Begin with the task. In the data sheet, read the conditions and look for what is missing.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A propeller vibrates 190 times per second. The program reads the sensor 200 times per second. What does it see? And with 195 readings per second?}{$200-190=10$ per second, a swinging that does not exist. With 195 readings it sees 5 per second. A real swinging would stay where it is, so changing the rate shows which one is false.}
+\question{A moving average uses 21 values, one every 5\,ms. How late is the result?}{$(21-1)/2\cdot5\,\text{ms}=50$\,ms.}
+\question{On CAN at 500,000 bits per second a message has at most 135 bits. How long can the most urgent message wait, and when has it arrived at the latest?}{One bit takes 2\,µs. It waits up to 270\,µs for a message that has just started. Its own way takes up to 270\,µs, so it has arrived after 540\,µs at the latest.}
+\question{A distance sensor has a range of 2.5\,m and a converter with 10 bits. How large is one step? Its noise is 15\,mm. Would 12 bits help?}{$2{,}500\,\text{mm}/1{,}024=2.4$\,mm. 12 bits would hardly help a single measurement, because the noise is six times as large as a step.}
+\question{A new accelerometer lies on the table and shows 156\,m/s². What do you check first?}{The order of the two bytes. 156\,m/s² is 15.9\,g instead of 1\,g, the value of the swapped bytes in the worked example. Then the range setting and the unit.}
+\question{A distance sensor shows 1.05\,m at 1.00\,m, and 2.06\,m at 2.00\,m. What are offset and scale?}{Scale: $(2.06-1.05)/1.00=1.01$. Offset: $1.05-1.01=0.04$\,m.}
+\question{The map is sharp when the robot drives straight on, and smeared when it turns. Why?}{Probably the scans are old or have wrong times. The shift is distance times angle, so turning moves far walls most. The second suspect is the place of the sensor in the program.}
+\question{Two clocks are compared. Arrival minus sending is 24\,µs there and $-16$\,µs back, and both ways take equally long. How wrong is the clock, and how long is the way?}{Half the difference: $(24+16)/2=20$, so the clock is 20\,µs fast. Half the sum: $(24-16)/2=4$, so the way takes 4\,µs.}
+\question{A robot drives at 1.5\,m/s, reacts in 0.3\,s and brakes with 1.5\,m/s². How far must it see, without reserve?}{$1.5\cdot0.3+1.5^2/(2\cdot1.5)=0.45+0.75=1.2$\,m.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A3.G11}{Sampling, seen in the spectrum}
+After this section you can say where a disturbance will appear, and how strong the filter in front of the converter must be.
+
+\subsection{Every frequency is folded back below half the rate}
+With $f_s=200$ samples per second, waves of 10, 190, 210 and 390\,Hz give the same samples (apart from the sign of the wave). One sees the lowest of them, 10\,Hz. In general
+\begin{equation}
+\ca{f_{\text{seen}}}=\bigl|\,\cs{f}-k f_s\,\bigr|,\qquad k=\text{round}\!\left(\frac{\cs{f}}{f_s}\right),
+\end{equation}
+so $k$ is the whole number nearest to $f/f_s$. For 190\,Hz it is 1 and one sees 10\,Hz. For 330\,Hz it is 2 and one sees $|330-400|=70$\,Hz. The reason is short. A sample at the time $n/f_s$ of a wave $\cos(2\pi f t)$ is $\cos(2\pi n f/f_s)$. If one adds $f_s$ to $f$, the angle grows by $2\pi n$, a whole number of turns, and nothing changes. And $\cos(-x)=\cos x$.
+
+There is a picture for this. Draw the frequency axis on a strip of paper and fold it at every multiple of $f_s/2$. What lies on top of each other cannot be told apart (\figref{folding}, left). In the language of the Fourier transform: sampling repeats the spectrum at every multiple of $f_s$, and if the spectrum is wider than $f_s/2$, the copies overlap [\citeref{shannon1949}].
+
+\fig[.72]{G11_folding.png}{Left: the frequency that one sees, for 200 samples per second. Right: what a filter in front of the converter lets through, for the orders 1 and 4 and a cutoff of 40\,Hz.}{folding}
+
+\textbf{How to find a false frequency in a recording.} Change the sampling rate a little. A real 10\,Hz stays at 10. The false one moves: with 195 samples per second the 190\,Hz land on 5\,Hz. Sometimes one samples below twice the frequency on purpose, if one knows in which fold the signal lies. Radio receivers do this. Exactly $f_s/2$ is a special case: all samples of a sine can be zero, and the wave is gone.
+
+\subsection{How strong must the filter be?}
+The filter in front of the converter must weaken everything above $f_s/2$. For a Butterworth filter of order $n$ with the cutoff $f_c$ the part that is left is
+\begin{equation}
+|H(\cs{f})|=\frac{1}{\sqrt{1+(\cs{f}/f_c)^{2\ca{n}}}} .
+\end{equation}
+A resistor and a capacitor form a filter of order 1. \tabref{butter} shows that a stronger filter is also a later one. Its delay for slow signals is minus the slope of the phase $\varphi$ over the angular frequency, $-\mathrm d\varphi/\mathrm d\omega$, at frequency zero. This is called the group delay. Weaken the disturbance until it is smaller than the noise, or smaller than one step of the converter. More brings nothing.
+
+\begin{tabbox}{Butterworth filters with a cutoff of 40\,Hz, and a vibration of 190\,Hz. Our calculation.}{butter}{P{25mm}P{50mm}L}
+\hd{Order} & \hd{Left of the vibration} & \hd{Delay of slow signals}\\\midrule
+1 & $1/5$ & 4.0\,ms\\
+2 & $1/23$ & 5.6\,ms\\
+4 & $1/509$ & 10.4\,ms\\
+\end{tabbox}
+
+Many sensors take another way, \term{oversampling}. They sample ten times faster than needed. Then only disturbances near the high rate are folded into the useful band, and a filter of order 1 in front is often enough. A digital filter follows on the chip, and then only every tenth value is delivered (\textbf{decimation}\idx{decimation}). In Python:
+
+\Needspace{4\baselineskip}
+\begin{lstlisting}
+y = x[::10]                    # wrong: samples again, without a filter
+y = signal.decimate(x, 10)     # right: filters first
+\end{lstlisting}
+
+In a motion sensor the setting “bandwidth” chooses such a filter, and with it both the noise and the delay.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G12}{Steps as noise, and noise that helps}
+After this section you can say when more bits help, and why a little noise can be welcome.
+
+\subsection{One twelfth}
+Rounding to steps of the size $\Delta$ makes an error between $-\Delta/2$ and $+\Delta/2$. Suppose that every place inside a step is about equally likely. Then each error in this range is equally likely, too. This is called \term{quantisation} noise. The variance of such a uniform distribution is
+\begin{equation}
+\sigma_{\text{step}}^2=\frac1\Delta\int_{-\Delta/2}^{\Delta/2}e^2\,\mathrm{d}e=\frac{\ca{\Delta}^2}{12},\qquad \sigma_{\text{step}}=\frac{\ca{\Delta}}{\sqrt{12}} .
+\end{equation}
+If this error also has nothing to do with the noise of the sensor, both add as squares. This is a second assumption. Our sensor has 15\,mm of noise and steps of 1\,mm, which gives $\sqrt{15^2+0.29^2}=15.003$\,mm. The steps do not matter. With steps of 10\,mm (2.9\,mm of noise from the steps) it would be 15.3\,mm, and with 52\,mm, where both parts are equal, 21.2\,mm. Steps of 7.4\,mm, half the noise, add 1\%. So a rule of thumb: more bits help while $\Delta$ is larger than about half the noise.
+
+William Bennett described in 1948 for which signals the errors of rounding behave like noise that has nothing to do with the signal: they must cross many steps [\citeref{bennett1948}]. Crossing them is not enough: a signal that jumps from the middle of one step to the middle of the next has no rounding error at all. The model also fails when the signal stays within one step. A robot at rest with a coarse encoder is such a case, and so is a speed that is calculated from counts (\see{A3.G1}). For an ideal converter with $B$ bits and a sine that uses the whole range, the same calculation gives a ratio of signal to noise of $6.02\,B+1.76$\,dB. The “effective number of bits” in a data sheet uses this formula backwards: noise and distortion are measured with a sine as input, and $B$ is calculated.
+
+\subsection{A mean that sees between two steps}
+Suppose that the true value lies at 1.3 steps. Without noise every reading is 1, and the mean of a thousand readings is 1, too. With some noise a part of the readings is 2, and now the mean lies near 1.3. It sees finer than one step (\figref{dither}). If a sensor is too calm for this, one can add noise on purpose. This is called \term{dither}, and [\citeref{gray1993}] explains its theory.
+
+\fig[.72]{G12_dither.png}{Left: the mean of 1,000 readings over the true value, for three amounts of Gaussian noise. Right: the largest error of the mean that remains, however many readings one takes.}{dither}
+
+Half a step of Gaussian noise is enough. The largest systematic error of the mean then falls from 0.5 steps to 0.002; with 0.2 steps of noise it is 0.145, with 0.3 it is 0.054. The cost is that each single reading is noisier and one needs many of them. With 1,000 readings about 0.02 steps of random error are left. The sensor of our robot has fifteen steps of noise, so its converter never limits the mean.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G13}{Filters: how much noise, how much delay}
+After this section you can compare filters fairly, that is, at the same delay. You also know what a delay means for a controller, and when the square root of $N$ fails.
+
+\subsection{Three filters on one map}
+A mean of $N$ values has the variance $\sigma^2/N$ and the delay $(N-1)/2$ steps. The low-pass filter of equation~(\ref{e:A3_2:ema}) has the variance $\sigma^2\,\alpha/(2-\alpha)$ and, for slow signals, the delay $(1-\alpha)/\alpha$ steps. With
+\begin{equation}
+\ca{\alpha}=\frac{2}{N+1}
+\end{equation}
+both agree. For $N=9$ this is 0.2. So with white noise the two filters lie on the same curve of \figref{map}, and the low-pass needs less memory. The median leaves about a quarter more: for many values of Gaussian noise its variance is $\pi/2$ times that of the mean, so its noise is 25\% larger, and for $N=9$ it is 22\%.
+
+\fig[.76]{G13_noise_and_delay.png}{Error that is left (root mean square, in units of the noise) over the delay, for windows from 3 to 41 values. Left: white noise. Right: in addition 3\% of values that are 10 to 33 units too short. Simulation with 300,000 values.}{map}
+
+With 3\% of dust the order turns round. The error of the mean of 9 values is then 1.47 units and that of the median 0.43, less than a third. No filter that only looks back reaches the lower left corner of the map. A model of the movement can: it does not wait for the middle of a window, it predicts (\see{C3.3}). In practice a median of 3 or 5 is often followed by a low-pass, and then the delays add.
+
+\subsection{A delay is an angle}
+Take a signal that swings $f$ times per second. A delay $d$ is then a part of its turn, and the result lags behind by the angle
+\begin{equation}
+\text{lag}=360^\circ\cdot\cs{f}\cdot\ca{d} .
+\end{equation}
+Our filter (40\,ms) and our sensor (60\,ms) together lag by $36^\circ$ at 1\,Hz and by $180^\circ$ at 5\,Hz. At $180^\circ$ the robot pushes in the wrong direction: it sees a hill where the valley is.
+
+The filters also weaken the wave. For the angular frequency $\omega=2\pi f\Delta t$ per step
+\begin{equation}
+H_{\text{mean}}=\frac1N\sum_{n=0}^{N-1}e^{-jn\omega},\qquad H_{\text{low-pass}}=\frac{\alpha}{1-(1-\alpha)e^{-j\omega}} .
+\end{equation}
+Up to its first zero the mean delays all frequencies by the same time. But it weakens fast waves more than slow ones, so only slow signals keep their shape. It lets nothing through at $1/(N\Delta t)$, for our filter 11.1\,Hz. The low-pass delays fast waves less than slow ones. At 5\,Hz the mean of 9 lets 70\% through and lags by $72^\circ$; the low-pass lets 58\% through and lags by $46^\circ$ (\figref{phase}). The median is not linear and has no such formula. For a slow signal with noise it behaves about like the mean.
+
+\fig[.72]{G13_phase.png}{Left: the part of a wave that passes. Right: the lag in degrees, for both filters, and for filter and sensor together.}{phase}
+
+For a controller the lag at one frequency counts, the crossover frequency, where the loop still has the gain 1. Suppose that a loop crosses at 1\,Hz and has a phase margin of $60^\circ$ without delay. The 100\,ms of our robot take $36^\circ$ of it and leave $24^\circ$. A loop that crosses at 1.7\,Hz has nothing left. So shorten the delays first, and increase the gain afterwards (\see{A1.G7}, \see{A6.G3}). The 60\,ms of the sensor cannot be filtered away. They can only be bridged by a prediction.
+
+\subsection{When the square root of N fails}
+The law $\sigma/\sqrt N$ holds for errors that have nothing to do with each other. Often each error resembles the one before: a lamp flickers slowly, or the sensor already filters inside. In \figref{corr} each error is 0.95 times the last one plus something new. The size is still 15\,mm. The mean of 9 values improves it only to 14\,mm, although the formula promises 5.
+
+\fig[.60]{G13_correlated.png}{Noise of a mean over the number of values, on logarithmic axes. Values that resemble their predecessor hardly improve until about 40. Simulated.}{corr}
+
+What counts is the length of the recording divided by the memory time $T_c$ of the noise:
+\begin{equation}
+\sigma_{\text{mean}}\approx\sigma\sqrt{\frac{\ca{T_c}}{N\,\Delta t}},\qquad T_c=\Delta t\,\frac{1+\rho}{1-\rho}\ \text{ for this kind of noise,}
+\end{equation}
+where $\rho$ is the factor 0.95. The formula holds if $N\Delta t$ is much longer than $T_c$. Here $T_c$ is 39 steps, so 400 values count only as about ten. The formula gives 4.7\,mm, the simulation 4.5.
+
+There are two usual causes in programs. The program reads faster than the sensor measures, and the same value comes several times: compare the time stamps. Or the sensor filters inside: 1,000 readings per second from a sensor with a bandwidth of 40\,Hz contain only about 80 independent values per second. To see the effect, calculate the correlation of neighbouring values, or the Allan deviation (\see{A3.G2}). This matters for estimation. A Kalman filter assumes white noise, and if the noise has a memory, the filter reports a certainty that it does not have (\see{C3.3}).
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G14}{Response time on a CAN bus}
+After this section you can promise for each message on a CAN bus when it has arrived at the latest.
+
+\subsection{The longest frame has at most 135 bits}
+A message on the wire is called a \term{frame} (\figref{frame}). With an 11-bit identifier and $s$ data bytes a classical CAN frame has $47+8s$ bits. To these come the \emph{stuff bits}\idx{stuff bit}: after five equal bits the sender inserts an opposite one, so that the receivers see enough edges to stay in step. The first $34+8s$ bits can be stuffed: 19 of number and control, the data, and 15 of the checksum. The first five equal bits force one stuff bit, and after that every four more bits can force another one, because the stuff bit itself counts. So the time on the wire is at most
+\begin{equation}
+C=\Bigl(47+8s+\Bigl\lfloor\tfrac{34+8s-1}{4}\Bigr\rfloor\Bigr)\,\tau=(55+10s)\,\tau ,
+\end{equation}
+where $\tau$ is the time of one bit and the brackets round down [\citeref{davis2007}; \citeref{iso11898-1-2024}]. For 8 data bytes these are 135 bits, for one byte 65. With the extended 29-bit identifier it is $80+10s$. This is a safe upper limit. The formula treats all bits as free, but the start bit, three control bits and the length have fixed values. We let a program try all other bits: for 8 data bytes at most 23 stuff bits are possible, not 24. Less than half of the longest frame is data, so a calculation with 64 bits is wrong by a factor of two. CAN FD sends the data part faster and has its own formula; the way of thinking stays the same.
+
+\fig[.72]{G14_frame.png}{The upper limit for a classical CAN frame with 8 data bytes and an 11-bit identifier. The stuff bits are drawn as one block. In reality they are spread over the first three parts.}{frame}
+
+\subsection{The longest wait, step by step}
+Take one message. It waits for one frame that has just started, and for all more urgent messages that become ready before it can start. Let $B$ be the length of the longest frame on the bus, $C_k$ the length and $T_k$ the period of each more urgent message. The wait $w$ and the response time $R$ are
+\begin{equation}\label{e:A3_2:can}
+\ca{w}=\cg{B}+\sum_{k\ \text{more urgent}}\left\lceil\frac{\ca{w}+\tau}{T_k}\right\rceil C_k ,\qquad R=\ca{w}+C .
+\end{equation}
+The rounded-up fraction counts how often message $k$ becomes ready during the wait. The unknown $w$ stands on both sides, so one calculates in rounds. Start with $w=B$, put it into the right side, take the result as the new $w$, and stop when it does not change any more.
+
+\begin{example}[Worked example: motor 3]
+One wire with 1\,Mbit/s carries an emergency stop (1 byte, 65\,µs), six motor messages (8 bytes, 135\,µs, every 2\,ms) and a battery message (8 bytes, every 100\,ms), in this order of priority. How long does motor 3 need at most?
+
+\textbf{Start:} $w=B=135$\,µs. More urgent are the emergency stop, motor 1 and motor 2. Each becomes ready once in this time.\\
+\textbf{Round 1:} $w=135+65+135+135=470$\,µs.\\
+\textbf{Round 2:} 470\,µs is shorter than the period of 2\,ms, so nothing becomes ready a second time. $w$ stays at 470.\\
+\textbf{Result:} $R=470+135=605$\,µs (\figref{worst}).
+\end{example}
+
+\fig[.72]{G14_worst_case.png}{The worst case for motor 3. A battery message has just started when all others become ready.}{worst}
+
+\begin{tabbox}{The calculated bound, and the longest time in a simulation (60 runs of one second, each with new random starts). The wire is busy for 41\% of the time.}{canall}{P{33mm}P{27mm}P{27mm}L}
+\hd{Message} & \hd{Sent every} & \hd{Bound} & \hd{Longest seen}\\\midrule
+Emergency stop & 10\,ms or more & 200\,µs & 196\,µs\\
+Motor 1 & 2\,ms & 335\,µs & 270\,µs\\
+Motor 3 & 2\,ms & 605\,µs & 334\,µs\\
+Motor 6 & 2\,ms & 1,010\,µs & 618\,µs\\
+Battery & 100\,ms & 1,145\,µs & 572\,µs\\
+\end{tabbox}
+
+The simulation in \tabref{canall} stays below the bound, because it never met the worst case. A test shows what \emph{has} happened, a bound says what \emph{can} happen. With twelve motor messages the load is 82\%. The last motor message then needs up to 1,820\,µs, still less than its period of 2,000.
+
+Tindell and others published this calculation in 1994 and 1995 [\citeref{tindell1995}]. Twelve years later Davis and others showed that it could promise too short a time in some cases, because a message can also be delayed by an earlier one of its own kind [\citeref{davis2007}]. The form in (\ref{e:A3_2:can}) is a safe one if $B$ is the longest frame of \emph{all} messages, also of the message itself, and if the result is not longer than the period of the message.
+
+\subsection{What the calculation leaves out}
+\begin{itemize}
+\item \textbf{Errors on the wire.} After a disturbed frame an error frame follows, and the message is sent again. A bound needs a \emph{largest} number of errors in a given time, not an average. Each error costs an error frame and the message that must be sent again. This time is a term of its own in (\ref{e:A3_2:can}): $w=B+E(w+C)+\sum\dots$, where $E(t)$ is the longest time that errors can cost within $t$. It covers $w+C$ and not only $w$, because the message itself can be disturbed, too. The sum stays as it is.
+\item \textbf{The queue in the sender.} This one surprises many people. The bus respects the priorities, but the driver in the computer may put all messages into one queue in the order in which they come. Then an urgent message waits behind unimportant ones of the same computer, and the bus does not know of it. The queue must be sorted by identifier. (\see{D4.4} has a famous case of a similar kind, on Mars.)
+\item \textbf{Jitter.} A message that should be ready every 2\,ms is sometimes ready 0.3\,ms later, and two of them come close together. The complete equation has $w+J_k+\tau$ in the brackets, with the jitter $J_k$ of each more urgent message, and adds the jitter of the message itself to $R$.
+\item \textbf{The program behind it.} A message that arrives in time and is read 5\,ms later is late.
+\item \textbf{A broken device} with a small identifier can block the wire. An emergency stop therefore does not rely on the bus alone. It needs its own, evaluated design (\see{E3.1}), and it is an additional measure that replaces no other protection.
+\end{itemize}
+The bound of the wire is one part of the delay from the sensor to the motor. Add the other parts of \see{A3.6}.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G15}{Calibration as least squares}
+After this section you can fit offset and scale to any number of points, say how sure they are, and choose good points before the first measurement.
+
+\subsection{The best line}
+Each measured distance $m_i$ belongs to a known distance $d_i$, with $m_i=s\,d_i+b+\text{noise}$. All together:
+\begin{equation}
+\underbrace{\begin{bmatrix}m_1\\ \vdots\\ m_n\end{bmatrix}}_{\cs{\mathbf m}}=\underbrace{\begin{bmatrix}d_1&1\\ \vdots&\vdots\\ d_n&1\end{bmatrix}}_{A}\underbrace{\begin{bmatrix}s\\ b\end{bmatrix}}_{\ca{\mathbf p}}+\,\text{noise}.
+\end{equation}
+Because of the noise no line hits all points. \textbf{Least squares}\idx{least squares} takes the line with the smallest sum of squared errors, $\lVert\mathbf m-A\mathbf p\rVert^2$. Setting its derivative to zero gives the normal equations $A\Tr A\,\mathbf p=A\Tr\mathbf m$, and so
+\begin{equation}
+\ca{\hat{\mathbf p}}=(A\Tr A)^{-1}A\Tr\cs{\mathbf m} .
+\end{equation}
+
+\Needspace{5\baselineskip}
+\begin{lstlisting}
+A = np.c_[d, np.ones(len(d))]
+(s, b), *_ = np.linalg.lstsq(A, m, rcond=None)
+rest = m - A @ [s, b]          # draw this!
+\end{lstlisting}
+
+For the 11 points of \figref{points} the result is $s=1.010$ and $b=40$\,mm. Why squares? If the noise is Gaussian, independent and equal for all points, this line is the most probable one. If the points have different noise, divide each row of $A$ and its $m_i$ by $\sigma_i$. If there are wrong points, use the absolute error, or throw out what does not fit (RANSAC, \see{C3.7}). The distances must not all be equal, otherwise $A\Tr A$ has no inverse, and scale and offset cannot be separated. \code{lstsq} is safer than this inverse: the condition number of $A\Tr A$, which says how much rounding errors grow, is the square of that of $A$. The same equation stands behind the calibration of a force sensor (\see{A3.G9}), the place from satellites (\see{A3.G10}) and every linear regression.
+
+\subsection{Where to put the points}
+How sure are $s$ and $b$? The noise $\sigma$ of one point and the table $A$ give the answer, before anything is measured:
+\begin{equation}
+\text{Cov}(\ca{\hat{\mathbf p}})=\sigma^2(A\Tr A)^{-1} .
+\end{equation}
+\figref{where} compares two plans with ten points each. One point is the mean of 1,000 values, so $\sigma=0.5$\,mm. If all points lie near 1\,m, scale and offset can hardly be separated: a larger scale with a smaller offset fits as well, and their correlation is $-0.99$. The line is then unsure by 5\,mm at 3\,m (two standard deviations). With points over the whole range it is 0.7\,mm.
+
+\fig[.72]{G15_where.png}{The line plus and minus two standard deviations. Left: ten points between 0.8 and 1.2\,m. Right: ten points between 0.25 and 2.75\,m.}{where}
+
+For a straight line the best plan would be half of the points at each end. But then one cannot see whether it is a line at all, so put some in the middle. The band contains only the noise and not a wrong model. With the bend of our second sensor the line is wrong by up to 6\,mm, about ten times more than the band says. The same thought helps elsewhere: tilt the checkerboard, use very different poses for the calibration of a hand, and collect training data from the whole range in which a robot will work.
+
+\subsection{An accelerometer without a machine}
+Three axes have three offsets $\mathbf b$, three scales, and three small angles, because the axes are not exactly at right angles. Scales and angles fit into an upper triangular matrix $M$, together nine numbers:
+\begin{equation}
+\ck{\mathbf a}=\ct{M}\,(\cs{\mathbf m}-\ca{\mathbf b}) .
+\end{equation}
+How can one find them without exact positions? One fact is enough. At rest the length of the vector is $g$, in every position:
+\begin{equation}
+\lVert\ct{M}(\cs{\mathbf m_i}-\ca{\mathbf b})\rVert=g\qquad\text{for every position } i .
+\end{equation}
+Put the sensor down in 20 to 40 positions, by hand, and search for the nine numbers that fit best. The problem is not linear. It is solved with the Gauss-Newton or the Levenberg-Marquardt method, starting from the identity matrix for $M$ and $\mathbf b=0$. A paper from 2014 does this without any equipment and then calibrates the gyroscope with the accelerometer: between two positions at rest, the turning that was added up must lead from one direction of gravity to the next [\citeref{tedaldi2014}]. For a calibration to a thousandth, look up the local $g$. It is 9.780\,m/s² at sea level on the equator and 9.832 at the poles. The test is again a position that was not used. A compass sensor is calibrated in the same way, because the length of the magnetic field of the Earth is the same in all directions.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G16}{What a camera calibration minimises}
+After this section you know what the program searches for, how it begins, and how to judge the result. The camera model itself, with the formula for the bending, is in \see{C3.G1}.
+
+\subsection{Distances in the picture}
+Unknown are the camera, $K$ with $f_x$, $f_y$, $c_x$, $c_y$ and the bending $\mathbf k$, and for each picture $i$ the pose $R_i$, $\mathbf t_i$ of the board. The place $\mathbf X_j$ of each corner on the board is known. A function $\pi$, the complete camera model, calculates where corner $j$ should appear in picture $i$, and $\mathbf u_{ij}$ is where the program saw it. The search is for
+\begin{equation}
+\min_{\ca{K,\,\mathbf k},\;\ct{R_i,\,\mathbf t_i}}\ \sum_i\sum_j\bigl\lVert\,\cs{\mathbf u_{ij}}-\pi(\ca{K,\mathbf k},\;\ct{R_i}\mathbf X_j+\ct{\mathbf t_i})\bigr\rVert^2 .
+\end{equation}
+The distances are called \term{reprojection error}. In our example 16 pictures with 54 corners give $16\cdot54\cdot2=1{,}728$ numbers. Unknown are $4+2+16\cdot6=102$. The search uses the method of Levenberg and Marquardt, and the matrix $A$ of \see{A3.G15} becomes the Jacobian, the derivatives of all pixels with respect to all unknowns. The size of the squares sets only the unit of the distances $\mathbf t_i$; $K$ does not depend on it. A bent board does change $K$. If the camera sits on the hand of an arm, one more pose is unknown, and the poses of the board are connected with those of the arm (\see{A2.G3}).
+
+\subsection{A start value from two equations per picture}
+The search needs a good beginning, and Zhang's method calculates it [\citeref{zhang2000}]. On the flat board $Z=0$, so each picture is connected with the board by a $3\times3$ matrix $H=[\mathbf h_1\ \mathbf h_2\ \mathbf h_3]=\lambda K[\mathbf r_1\ \mathbf r_2\ \mathbf t]$, a homography (\see{C3.G4}). The columns $\mathbf r_1$ and $\mathbf r_2$ of a rotation matrix have length 1 and stand at right angles. With $B=K^{-\top}K^{-1}$ this means
+\begin{equation}
+\mathbf h_1\Tr\ca{B}\,\mathbf h_2=0,\qquad \mathbf h_1\Tr\ca{B}\,\mathbf h_1=\mathbf h_2\Tr\ca{B}\,\mathbf h_2 .
+\end{equation}
+These are two linear equations for the six different entries of the symmetric matrix $B$. $B$ is known only up to a factor, so five unknowns are left, and three pictures with different tilts are enough. If the pixel axes are at right angles (no skew), two can be enough, but only if their four equations are independent. $K$ follows from $B$ by a Cholesky decomposition.
+
+If two boards are parallel to each other, their equations are the same. Two boards that are both tilted only up and down, or only left and right, give only three independent equations without skew, even if the angles differ. The same happens if the second tilt is the mirror image of the first. Twenty pictures of boards that all face the camera give only two different equations, and $f$ cannot be found. This is the mathematical reason for “tilt the board”. With only the first three of our 16 pictures the program already finds $f=655.8$ (truth 656.1).
+
+\subsection{Reading what is left}
+\figref{left} shows ten times the error at each corner, for all pictures together. Without a model of the bending the arrows form a pattern, and $f_x$ is 1\% too large. With it they are too small to see. A paper from 2022 separates two kinds of mistakes [\citeref{hagemann2022}]:
+\begin{itemize}
+\item \textbf{The model does not fit the lens, or the board is bent.} The errors have a pattern. More pictures do not help.
+\item \textbf{The pictures contain too little information.} The errors are small, but $f$ is unsure, because all boards were similar. The reprojection error does \emph{not} show this. The covariance does. In our example it says $\pm0.20$ pixels for $f_x$, $\pm0.19$ for $c_x$ and $\pm0.15$ for $c_y$ (one standard deviation).
+\end{itemize}
+
+\fig[.72]{G16_left.png}{Ten times the error at the corners of all pictures. Left: a model without bending, 2.56 pixels. Right: with bending, 0.07 pixels.}{left}
+
+So three things belong into the file of a calibration: the numbers, the error on test pictures, and the standard deviations. In OpenCV the function \code{calibrateCameraExtended} gives the last ones. The best test belongs to the task: measure a length that you know, at the distance at which the robot will work.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G17}{Two sensors: where, and how late}
+After this section you can tell from the picture whether the angle, the place or the time between two sensors is wrong.
+
+\subsection{Angle and place leave different traces}
+A point of the laser is turned and shifted into the frame of the camera, $\mathbf p_{\text{camera}}=\ct{R}\,\mathbf p_{\text{laser}}+\ca{\mathbf t}$, and then drawn into the picture. Near the middle of the picture an angle that is wrong by $\theta$, or a place that is wrong by $t$ to the side, shifts the point by
+\begin{equation}
+\Delta u\approx f\tan\ct{\theta}\qquad\text{or}\qquad\Delta u\approx f\,\frac{\ca{t}}{Z} .
+\end{equation}
+The camera of \figref{extr} has $f=629$ pixels. An angle error of $2^\circ$ shifts a point near the middle of the picture by 22 pixels, whether it is near or far. (At an angle $\varphi$ beside the axis the shift is $f(\tan(\varphi+\theta)-\tan\varphi)$, at $30^\circ$ 30 pixels. The distance plays no role there either.) A place that is wrong by 5\,cm shifts a point at 0.5\,m by 63 pixels, at 1\,m by 31, at 3\,m by 10 and at 6\,m by 5 (\figref{extgraph}). So look at a near \emph{and} a far object. Far objects tell the angle exactly and the place hardly at all. If the calibration board always stands at 3\,m, an error of the angle can hide in the place.
+
+\fig[.62]{G17_error.png}{The shift in the picture over the distance of the object, for a wrong angle and for a wrong place.}{extgraph}
+
+There are three usual ways to find $R$ and $\mathbf t$. A board that both sensors see gives equations for a plane in each pose. Edges in the picture and jumps in the depth can be shifted until they lie on each other; this works during normal driving, from a good start value. Or both sensors measure their own movement, and the connection is the hand-eye equation $AX=XB$ (\see{A2.G3}). That way needs turning about at least two different axes. A robot on a flat floor turns about one axis only, so it cannot find the height of the sensor in this way.
+
+\subsection{How late is one of them?}
+Two sensors on the same body feel the same turning. The gyroscope reports it at once, and the camera, from the movement of the picture, later. Shift one curve against the other, and calculate for each shift how well they fit, the \term{correlation}:
+\begin{equation}
+\ca{\hat d}=\arg\max_d\ \text{corr}\bigl(\cs{\omega_1(t)},\ \ct{\omega_2(t+d)}\bigr) .
+\end{equation}
+The best shift is the delay (\figref{shift}). The best whole step in our example is 50\,ms. A parabola through the highest value and its two neighbours gives 46\,ms, and the truth is 47. Without the correction, a robot that turns at $90^\circ$ per second is wrong by $4^\circ$.
+
+\fig[.72]{G17_shift.png}{Left: the turning speed about one axis, from a gyroscope and, later and noisier, from a camera. Right: how well the curves fit, for each shift. Simulated, 20 seconds with 100 values per second.}{shift}
+
+The movement must be irregular. With a regular swinging every shift by a full period fits equally well. In the figure both curves belong to the same axis. If the axes are not known, compare the \emph{length} of the turning speed vector, because it is the same in every frame. So one can find the delay before one knows how the sensors are mounted: first the time, then the rotation, then the place. The complete method puts all of them into one large least-squares problem, with a smooth curve for the movement [\citeref{furgale2013}]. A delay that changes from message to message cannot be found in this way. For that one needs stamps from the hardware.
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G18}{Clocks: a way that is longer, a clock that is faster}
+After this section you know why a clock comparison can be wrong without any sign of it, and what one does.
+
+\subsection{Trust the message with the shortest way}
+Equation~(\ref{e:A3_2:ptp}) assumes that both ways take equally long. Put in $t_2-t_1=d_{\text{there}}+o$ and $t_4-t_3=d_{\text{back}}-o$ with the true offset $o$. Then
+\begin{equation}
+\text{error of the offset}=\frac{\cs{d_{\text{there}}}-\ct{d_{\text{back}}}}{2} .
+\end{equation}
+The four times do not show it. But messages wait in the network, and waiting only makes a way longer. So the exchange with the shortest total time has waited least. \figref{wedge} shows 400 exchanges. Their dots fill a wedge, and its point lies at the truth. All results together scatter by 41\,µs, the ten quickest by 2\,µs. NTP uses this: of its last eight exchanges it takes the one with the shortest delay [\citeref{rfc5905}].
+
+\fig[.62]{G18_clocks.png}{The calculated error of the clock over the total time of the exchange. True value 500\,µs. Simulated, with random waiting in both directions.}{wedge}
+
+If one direction is \emph{always} longer, for example by 80\,µs because of another route, the point of the wedge lies 40\,µs too high. No calculation from these four times can find that. PTP with stamps in the network chips removes the waiting inside the computers, and switches that know PTP write into the message how long it stayed inside them [\citeref{ieee1588-2019}]. What is left is the difference of the cables.
+
+\subsection{Learn how fast the clock runs}
+Setting a clock again and again makes small jumps, and a speed that is calculated across a jump is wrong. It is better to estimate the offset $b$ \emph{and} the rate $r$:
+\begin{equation}
+t_{\text{sensor}}=\ct{(1+r)}\,t_{\text{reference}}+\ca{b} .
+\end{equation}
+This is the line of \see{A3.G15} again, with the scale $1+r$. Then the clock is corrected all the time, without jumps. If the contact is lost for an hour, a clock with an unknown rate of 20\,ppm is wrong by 72\,ms. If the rate is known to 0.1\,ppm, it is 0.36\,ms. The rate changes with the temperature of the crystal, so one uses only the last minutes, or a control loop: the programs for NTP and PTP steer the rate of the clock with a PI controller (\see{A2.5}).
+
+For durations never use a clock that can jump. Operating systems have two clocks, the time of day, which can be set, and a monotonic one, which only runs forward:
+
+\Needspace{6\baselineskip}
+\begin{lstlisting}
+t0 = time.monotonic()          # never jumps
+...
+dt = time.monotonic() - t0     # a duration
+
+stamp = time.time()            # may be set back
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\deeptopic{A3.G19}{The uncertainty of 0.505}
+After this section you can write a number with its uncertainty by the usual rules. They stand in the \emph{Guide to the Expression of Uncertainty in Measurement}, the \term{GUM} [\citeref{jcgm100-2008}].
+
+\subsection{List what you do not know exactly}
+Begin with the formula of the result, here $d=\cs{m}-\ca{b}-\ct{v\,\Delta t}$. Then list for each part what is not known exactly. Some parts come from many values. At rest the median of nine values has a noise of 6.1\,mm. But our robot drives, so the nine true distances are spread over 40\,mm, and now and then a value is dust. A simulation with both gives 7.4\,mm. For others we know only a limit. The tape measure with which we put the robot at 500\,mm is right within $\pm2$\,mm. If each value within $\pm a$ is equally likely, the \term{standard uncertainty} is
+\begin{equation}
+u=\frac{\ca{a}}{\sqrt3} .
+\end{equation}
+The GUM calls values from statistics type A and values from other knowledge type B. Afterwards both are treated in the same way. Each part is then translated into millimetres of the result, by the derivative $c_i$ of the formula. For the delay it is $-v$: one millisecond more makes $d$ smaller by 0.5\,mm. In the sum of squares below the sign disappears.
+
+\begin{tabbox}{What we do not know exactly about 0.505\,m. The limit of the delay is our estimate, because the data sheet gives no tolerance.}{budget}{P{37mm}P{34mm}P{24mm}L}
+\hd{Part} & \hd{What we know} & \hd{Limit in mm} & \hd{Uncertainty $u$ in mm}\\\midrule
+Noise after the median & simulated, driving & & 7.4\\
+Offset, median of 1,000 values & measured & & 0.6\\
+Tape measure & ±2\,mm & 2 & 1.2\\
+Delay & ±10\,ms & 5 & 2.9\\
+Speed & ±2\% & 1 & 0.6\\
+Step of the converter & ±0.5\,mm & 0.5 & 0.3\\
+\end{tabbox}
+
+\subsection{Add as squares}
+Independent parts are added as squares:
+\begin{equation}
+u_c=\sqrt{\textstyle\sum_i(\ca{c_i}\,\cs{u_i})^2}=8\,\text{mm} .
+\end{equation}
+Twice this value, 16\,mm, holds in about 95\% of the cases. We checked this with a simulation: all six parts were drawn at random 400,000 times, and 95.4\% of the results lay within it. One writes \textbf{505\,mm ± 16\,mm ($k=2$)}, and the $k$ says that two standard uncertainties are meant. The truth, 500\,mm, lies inside.
+
+The squares also show what to improve first. The noise has 84\% of the sum, the delay 13\%, and the tape measure 2\%. A more exact tape measure would change almost nothing. If the delay were known exactly, 7.5\,mm would remain. Averaging helps only against the noise. Offset, tape measure and delay belong to this robot and are the same in every drive, and we assume the same for the speed. So the mean of a hundred drives would remove most of the 7.4\,mm, and 3.2\,mm would stay. The sum of squares also needs independent parts. If two inputs are wrong together, one uses the full form $u_c^2=\mathbf c\Tr\Sigma\,\mathbf c$ with their covariance matrix $\Sigma$ and the signs of the derivatives, here $-v$ for the delay.
+
+Two words are easy to mix up. The \emph{error} of 0.505 is 5\,mm, and we know it only because we have a tape measure. The \emph{uncertainty} says how large the error may be, without knowing it. And for a brake the question is another one: how near can the counter be in the worst case? The 95\% interval does not answer it, and a larger $k$ does not either, because noise has no largest value. One needs a reserve in the requirement, a limit for each part (delay, brake, floor), a plan for the case that the sensor fails, and a test with many stops (\see{E3.1}). If somebody gives you a number without an uncertainty, ask for it. If somebody gives one, ask for $k$.
+
+\begin{sources}
+\source[To read next: free online, easy to read]{smith1997}
+\source[Free online, with notebooks. From the mean to the Kalman filter]{labbe2015}
+\source{shannon1949}
+\source{lds03_manual}
+\source{lm35_datasheet}
+\source{zhang2019}
+\source{xl430_manual}
+\source{nxp2021}
+\source{bmi088_datasheet}
+\source{can_cia}
+\source{cia_arbitration2025}
+\source{davis2007}
+\source{ethercat_page}
+\source{livox_mid360}
+\source{livox_mid360_protocol}
+\source{nasa_mco}
+\source{jcgm200-2012}
+\source{slamani2012}
+\source{zhang2000}
+\source{opencv_calib}
+\source{nasa_flight6}
+\source{rfc5905}
+\source{oracle_aboutptp}
+\source{chrony_conf}
+\source{zedf9p_datasheet}
+\source{lds02_manual}
+\source{realsense_d435i}
+\source{hcsr04_datasheet}
+\source{bennett1948}
+\source{gray1993}
+\source{iso11898-1-2024}
+\source{tindell1995}
+\source{tedaldi2014}
+\source{hagemann2022}
+\source{furgale2013}
+\source{ieee1588-2019}
+\source{jcgm100-2008}
+\end{sources}

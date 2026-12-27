@@ -1,0 +1,851 @@
+% Chapter for lecture E7 (single deck). Figures: source/E7/E7_book_figures.py. Numbers: source/E7/ (see README.md there)
+\lecture{E7}{}{Does it really help?}{Machines on, in and beside the body}{E7}
+Take a large bottle of water and lift it from your thigh to your shoulder, twelve times, with the upper arm still. The first lifts are easy. The last ones are not. Now imagine a sleeve with a small motor at the elbow. It feels that you want to lift, and it pulls with you.
+
+\figref{three} shows a person who does this work with boxes of 2\,kg. On the left the arm is bare. In the middle it wears the sleeve, and the motor pulls as strongly as the muscle. On the right the arm wears the same sleeve with the same setting. Only one thing has changed: the help comes 0.6 seconds later. Which of the three arms would you like to have? Can help make the work harder? Write your answer down. The numbers come in \see{E7.3}.
+
+\fig[.84]{opening_three_arms.png}{The same lift three times: bare arm, help in time, and help that comes 0.6\,s later. The bars show how strongly muscles and motor pull at this moment. Own model of a person.}{three}
+
+A machine that is fastened to a body needs more than a strong motor. It has to know what the person wants, it has to come at the right moment, and it has to fit. This chapter asks two questions that belong together. How can such a machine know what I want? And how do we find out that it really helps?
+
+The chapter is about \textbf{engineering}. It gives no medical and no legal advice. The person in our simulation is a model, and none of its numbers is a limit for a real person. Whoever builds or chooses a device for somebody asks the doctors, therapists and authorities who are responsible for this, and first of all the person.
+
+\answersbox{
+\ans{E7.1}{What does it do, and how is it fastened to you?}
+\ans{E7.2}{How does it know what you want?}
+\ans{E7.3}{How much help, and when?}
+\ans{E7.4}{What changes when the hand is far from the tip?}
+\ans{E7.5}{How do we know that it really helps?}
+\ans{E7.6}{Why does it stay in the cupboard?}}
+
+\subsection{What you know already}
+
+In \see{E2.4} a person and a computer shared the steering of a wheelchair, and in \see{E2.5} a robot asked before it touched somebody. \see{A3.3} showed that a filter makes a noisy signal calm, and late. In \see{A6.3} a correction that came late made a swing larger. \seel{B1_2} divided walking into phases, and \seel{D0} warned that a program that was learned from some people can fail for others. All five return here, with a person attached.
+
+% ------------------------------------------------------------------
+\topic{E7.1}{What does it do, and how is it fastened to you?}
+
+There are four places for a machine that helps a body (\figref{places}). It can sit \emph{on} the body. An \term{exoskeleton} is worn like clothes and works together with the muscles. Many have a motor, and many have only springs. It can take the place of a part that is missing. A \term{prosthesis} replaces a hand or a leg, and no muscle below it can help out. It can work \emph{inside} the body: an instrument goes through a small hole in the skin, while the surgeon stays outside. And it can stand \emph{beside} the body, like the robot arm on a wheelchair in \seel{E2}.
+
+\fig[.78]{topic1_four_places.png}{Four places for a machine: on the body, instead of a part of it, inside it, beside it.}{places}
+
+The four look different, but the same questions come back each time. What does the machine know about my wish? How much does it do? And what happens when it is wrong? The closer the machine is, the less time there is to step away from it.
+
+\subsection{Our example: a sleeve for the elbow}
+
+\figref{sleeve} shows the machine of this chapter. A motor sits beside the elbow. Two bars carry its torque to two \textbf{cuffs}\idx{cuff}, one on the upper arm and one on the forearm. Sensors measure the angle of the elbow and the signal of the muscle. A small computer decides how strongly the motor pulls, and a battery feeds both. The part on the forearm weighs 0.6\,kg, and the motor can give 10\,Nm at most. We invented this sleeve for the course. You cannot buy it.
+
+\fig[.74]{topic1_sleeve.png}{The sleeve of this chapter. Teal: sensing. Violet: thinking. Orange: acting. Amber: energy.}{sleeve}
+
+What does an elbow have to do? Hold the forearm level (\figref{lever}). The forearm with the hand has a mass of 1.5\,kg, so its weight is 14.7\,N, and its middle lies 16\,cm from the elbow. The box has 2\,kg or 19.6\,N, and the hand holds it 33\,cm from the elbow. Force times distance is \textbf{torque}\idx{torque}, the strength of turning. Together the elbow needs
+\begin{equation}\label{e:E7:elbow}
+\cs{14.7}\cdot 0.16+\cp{19.6}\cdot 0.33=2.35+6.47=8.8\ \text{Nm}.
+\end{equation}
+The box is only a third heavier than the arm, but it needs almost three times the torque, because it is far out. Try it with the bottle: hold it in the hand, then lay it on the wrist, then on the middle of the forearm.
+
+\fig[.66]{topic1_lever.png}{Two weights pull the level forearm down. The masses and distances belong to our model person.}{lever}
+
+\subsection{Before it helps, it is a load}
+
+Switch the motor off and lift the boxes again. The arm now carries its own weight, the box and the sleeve. To compare arms we need a number. For each lift, with the way back and the pause after it, we take the average \emph{size} of the torque of the muscles at the elbow. Size means without the sign, so pushing the arm down counts, too. Then we take the average of the twelve lifts, and call it the \term{effort}. It is a simple measure. It is not work in the sense of physics, and it is not the energy that the body uses. For the bare arm the effort in our simulation is 3.67\,Nm, for the arm with the switched-off sleeve 4.25\,Nm. This is 16\% more. The sleeve hangs on the arm all the time, also on the way back when the box is already on the shelf, and its joint has friction.
+
+So every machine that you wear must first make up for its own weight. A seller may write “much less effort than with the motor off”. This is a weak promise. Ask for the comparison with nothing at all. We come back to this in \see{E7.5}.
+
+\subsection{The motor pulls on your skin}
+
+A motor cannot push against the air. Our motor pushes against the skin, at two cuffs. Arm, box and sleeve together need 9.7\,Nm when the forearm is level. If the motor takes half, 4.86\,Nm, and the cuff sits 20\,cm from the elbow, then the cuff pushes with
+\begin{equation}\label{e:E7:skin}
+\ca{F}=\frac{\ca{4.86\ \text{Nm}}}{0.20\ \text{m}}=24\ \text{N}.
+\end{equation}
+At 10\,cm it would be 49\,N, twice as much (\figref{skin}). This is the force from the motor alone; the weight of the sleeve and a tight belt come on top. A long lever needs less force, but it makes the sleeve longer, and the wrist wants to turn. The skin does not feel newtons. It feels force on each square centimetre, rubbing, heat and sweat, and all of it for hours. How much a person tolerates depends on the place, the time and the person, for example on whether this person feels pain in the arm. For this reason you find no limit here.
+
+\fig[.74]{topic1_skin.png}{The same torque with the cuff far from the elbow and close to it.}{skin}
+
+\subsection{Where is the axis of your elbow?}
+
+Put a finger on your elbow and bend the arm. Where does it turn? You cannot see it, because the axis is inside. The axis of the motor is easy to see. Suppose that it sits 2\,cm in front of the axis of the elbow and 1\,cm above it. While the arm bends from $35^\circ$ to $115^\circ$, the cuff then slides along the forearm by 20\,mm (\figref{cuff}). If the cuff holds tight, it cannot slide. It pulls at the skin and at the joint. How to calculate this, and four ways to live with it, are in \deeper{E7.G8}.
+
+\fig[.60]{topic1_cuff.png}{The axis of the motor lies 2\,cm in front of the axis of the elbow and 1\,cm above it. The mark on the skin shows where the cuff was at the start.}{cuff}
+
+The knee is harder, because its axis moves while it bends, and the shoulder is harder still. A device that fits one person can hurt the next one. Fit is no detail for the end of the project.
+
+\subsection{Who leads?}
+
+There are three answers (\figref{leads}). \emph{The person leads}: the machine follows, and it may add force, like our sleeve. This is harder than it sounds, because motor and gear have mass and friction, and the person should not feel them. \emph{Both lead}: each one gives a part. Or the person is free inside a tunnel and feels a soft wall at its border, the virtual wall of \see{E2.G11}. Then somebody must decide who may overrule whom, and how the person notices it. \emph{The machine leads}: a training robot moves the legs of a person in a fixed pattern. This can be right at the very beginning, when a person cannot start the movement alone. Each of the three can be right. It depends on the person and on the goal. Write the answer down before you choose a motor.
+
+\fig[.78]{topic1_who_leads.png}{Who leads? Three ways to share a movement.}{leads}
+
+% ------------------------------------------------------------------
+\topic{E7.2}{How does it know what you want?}
+
+A button for every lift would be a burden, and the hands are full. So the machine has to guess the wish from something that it can measure. \figref{ways} shows four ways. A \textbf{button} or a word is clear, but the hand that should press it may carry a box. The \textbf{movement} is easy to measure, but it comes last, when the hardest part, the start, is over. The \textbf{force} between person and machine works as long as the person can still push a little. The fourth way listens to the muscle itself. When a muscle works, there is a small electrical voltage on the skin above it, and two electrodes can pick it up. This \term{muscle signal} is called electromyography, or EMG. It only measures. It sends nothing into the body.
+
+\fig[.72]{topic2_four_ways.png}{Four ways to tell a machine what you want.}{ways}
+
+\subsection{The muscle signal comes first}
+
+You decide to lift. First the electrical signal of the muscle changes. About 50 milliseconds later the muscle pulls; Cavanagh and Komi measured 49.5 to 55.5\,ms in 14 people for the muscles that bend the elbow [\citeref{cavanagh1979}]. \figref{timeline} compares two motors in our model and asks both the same question: when do you pull with 2\,Nm? The first one listens to the muscle and has its 2\,Nm after about 60\,ms. The second one waits until the elbow turns with $10^\circ$ per second. This happens after 130\,ms, and its 2\,Nm are there after 170\,ms. So here the muscle signal gives a lead of about 110 milliseconds. In our exercise this is worth something. With the muscle signal the effort is 41\% smaller than that of the bare arm, with the movement as the signal 28\%.
+
+\fig[.80]{topic2_timeline.png}{Who knows it first? The 50\,ms come from a study, the other times from our model (first lift, mean of five runs).}{timeline}
+
+\subsection{A signal full of noise, and the price in time}
+
+The muscle signal is a fast trembling, up and down, with an average of zero (\figref{signal}). Only its size tells how strongly the muscle works. So the program makes all values positive and takes a smooth average. What comes out is a calm curve that rises with the force of the muscle. It rises a little late.
+
+\fig[.72]{topic2_signal.png}{From the trembling signal to the calm curve that the motor uses. Invented signal.}{signal}
+
+How long should the memory of this average be? \tabref{smooth} shows what we get from an invented signal. A short memory is quick, but then the motor trembles, and you feel it in the cuff. A long memory is calm, and late. To go from 16\% trembling to 5\% costs ten times the time. (The program of our exercise makes its noise in a simpler way. With the same 30\,ms about 13\% are left there.) There is no setting with both. This is the filter of \see{A3.3}, but now a person feels what it does.
+
+\begin{tabbox}{Two equal smooth averages in a row, with an invented muscle signal. The sleeve uses 30\,ms.}{smooth}{Lrrrrr}
+\hd{Memory of each average} & \hd{10\,ms} & \hd{30\,ms} & \hd{50\,ms} & \hd{100\,ms} & \hd{200\,ms}\\\midrule
+Half of the height after & 16\,ms & 50\,ms & 83\,ms & 167\,ms & 335\,ms\\
+Trembling that is left & 16\% & 9\% & 7\% & 5\% & 3.5\%\\
+\end{tabbox}
+
+\subsection{Twelve people, twelve signals}
+
+Twelve model people lift the same box, and the program expects a signal of 1 from everybody. \figref{signals} shows what it gets: between 0.17 and 1.78. Fat below the skin, sweat and the place of the electrodes change the signal, and none of them says how strong the person is [\citeref{deluca1997}]. (How large the spread is was our own choice.) Person 10 gets help that is far too strong. Person 12 gets almost none. The same sleeve is another machine for each of them.
+
+\fig[.74]{topic2_twelve_signals.png}{Strength of the signal of twelve model people who lift the same box.}{signals}
+
+The way out is to compare a person only with himself or herself. Each person lifts a known weight, and the program divides the signal by what it saw. We call this \term{fitting}. In our exercise the fitting is ideal: the program knows the factor of each person exactly. A real measurement has an error of its own. In \see{E7.5} it will decide whether the sleeve helps twelve people very differently, or each of them clearly.
+
+\subsection{The same movement, two wishes}
+
+The elbow bends. Is it a box, a greeting, or an itching nose (\figref{wishes})? The sensors see nearly the same. With the box, help is welcome. With the nose, a motor that adds force could hurt the person. Sensors measure a body, not a wish. The wish is always a guess. A machine can improve its guess with more information: a sensor for the weight in the hand, a camera, the last few seconds. It can also be careful, with a gentle start and little force near the face. And it can ask.
+
+\fig[.72]{topic2_same_movement.png}{Three wishes that look the same to the sleeve.}{wishes}
+
+\subsection{Walking is easier to read}
+
+Walking repeats itself. Each leg goes through the same phases again and again: heel down, foot flat, push, swing (\figref{step}, and \see{B1.3}). A switch under the heel and the angle of the ankle are enough to know the phase. So the machine does not have to guess a new wish at each step. It has to know where in the step the person is. We count this in per cent of the \term{stride}, the time from one heel contact to the next one of the same foot. Difficult are the moments in which something changes: stairs, a stop, a turn, a stumble. Many leg prostheses use a button or a special movement for this. In a study with one person, a leg prosthesis combined its own sensors with muscle signals and changed between level ground, stairs and ramps without a break [\citeref{hargrove2013}].
+
+\fig[.70]{topic2_step.png}{One stride and its phases.}{step}
+
+\subsection{A hand with two signals, a hand with patterns}
+
+A person without a hand still has the muscles of the forearm that moved it. The classic electric hand listens to two of them (\figref{hand}). One signal closes the hand, the other one opens it, both together choose another grip. This works, but it needs a clear thought for each movement, one after the other. Your own hand does not ask for this. And the artificial hand does not feel, so the eyes have to watch every grip.
+
+\fig[.68]{topic2_two_signals.png}{A hand that is moved by two signals. Invented signals.}{hand}
+
+With a ring of electrodes a program can learn a \emph{pattern} for each grip (\figref{patterns}). In a study of 2009 with five people whose nerves had been led to other muscles by an operation, they finished 96\% of the movements of elbow and wrist within five seconds, and 87\% of those of the hand. For five people without an amputation it was 100\% and 97\% [\citeref{kuiken2009}]. These numbers come from the laboratory, with a virtual arm, and the people could correct during the five seconds. Is 87\% good? About one time in eight the hand did not do in five seconds what the person wanted. And on the next day the ring sits a little turned, the arm sweats, and the patterns have changed. \deeper{E7.G6} follows the signal from the skin to a decision and calculates what another day does.
+
+\fig[.64]{topic2_patterns.png}{Eight electrodes around the forearm see a pattern for each grip. The next day the ring sits a little turned. Invented patterns.}{patterns}
+
+\subsection{Two kinds of mistakes}
+
+A machine can help although nobody wants to lift. Or it can miss a wish, or notice it late. The program needs a \term{threshold}: above this value of the signal the help begins. \figref{mistakes} shows what different thresholds do. A low one is quick, 56\,ms, but in 32\% of the cases the motor starts before the person wants to lift. A high one almost never does this, and needs 216\,ms. With one signal and one filter you can only move along this curve. A better curve needs a better signal or a second sensor.
+
+\fig[.70]{topic2_two_mistakes.png}{Quick or sure: how often the help starts before the wish, over the time until it starts (the middle of 2{,}000 cases). Own calculation with an invented signal, one second of rest before each lift.}{mistakes}
+
+Which mistake is worse? For a box, a missed wish costs effort. For a knee on a staircase, both can end in a fall. So the threshold is not a question for the engineer alone. It decides about somebody else's risk. \seel{E3} meets the same two mistakes in a safety stop.
+
+% ------------------------------------------------------------------
+\topic{E7.3}{How much help, and when?}
+
+Now the sleeve knows that you want to lift. How much should it do? Our sleeve has one number for this, the \term{share} of the motor, between 0 and 1 (\figref{share}). It measures how strongly the muscle seems to pull and adds its own part:
+\begin{equation}\label{e:E7:share}
+\ca{\text{motor}}=\frac{\ct{\text{share}}}{1-\ct{\text{share}}}\cdot\cs{\text{muscle}} .
+\end{equation}
+With a share of 0.5 the factor is 1, and both pull equally. With 0.75 it is 3, with 0.9 it is 9. This is the ideal case. The real motor sees a noisy signal, a little late, and it stops at 10\,Nm. The person stays the leader: without a muscle signal there is no help. But near 1 the factor explodes, and with it every small tremble of the muscle.
+
+\fig[.70]{topic3_share.png}{The share of the motor, and how many times the muscle it pulls.}{share}
+
+\subsection{Half the help: is it half the effort?}
+
+The motor takes half. So the effort of the muscles should fall by 50\%. In our exercise it falls by 41\%. Where is the rest? The sleeve must be lifted, too. Without help the arm needs 116\% of the effort, and half of 116 is 58. This is 42\% less than the bare arm, and nearly what we see. And the person changes. \figref{first} shows the first lift with the sleeve. The person prepares the force for a 2\,kg box, as always. Now the motor adds the same again, and the arm goes up to $46^\circ$ past the plan. You know this from a milk carton that you thought was full. The hand opens too high, and the first box drops. After some lifts the person expects the help and pulls less. In the twelfth lift the largest error is $7^\circ$.
+
+\fig[.62]{topic3_first_lift.png}{Angle of the elbow in the first and in the twelfth lift. Dotted: the plan of the person.}{first}
+
+People need practice with a machine, and more than one would think. In a study with motorised ankles, people needed about 109 minutes of walking until they had learned to use the device. With the same general setting they saved 10\% of their energy before this training and 31\% after it, compared with the device switched off [\citeref{poggensee2021}]. A test after five minutes shows mostly how people get used to a device.
+
+\subsection{More help is better, up to a point}
+
+\figref{sharecurve} shows six settings. Up to a share of 0.65 each step makes the effort smaller, down to $-$53\%. Then it turns. With 0.75 only 6 of 12 boxes land on the shelf, with 0.9 only 4. (The shelf is at $115^\circ$. A box counts when the arm is between $103^\circ$ and $127^\circ$ at the moment when the hand opens. Too high, and the box drops; too low, and it comes down again in the hand.) With these two shares most of the lost boxes are too low, and some are too high. If we had looked at the effort alone, 0.9 would seem as good as 0.5. Two numbers belong together: what the person spends, and what gets done.
+
+\fig[.68]{topic3_share_curve.png}{Effort of the muscles compared with the bare arm, for six shares, and the boxes that land on the shelf. Webots, mean of five runs.}{sharecurve}
+
+What happens there? \figref{toomuch} compares two shares. With 0.75 the arm goes past the shelf. The person feels it a tenth of a second later and pulls less. Our motor can only pull upwards, but it follows the muscle: it takes away three times as much. So the arm falls below the plan. The person pulls again, the motor adds three times as much, and the same starts again. This is the swing of \see{A6.3}: a late correction that is made stronger. The late part is the person, the strong part is the motor. Neither of them is wrong alone. Person and motor are one loop, and you cannot test one of them without the other. \deeper{E7.G4} draws the map of share and delay.
+
+\fig[.72]{topic3_too_much.png}{Lifts 8 and 9 with two shares. Dotted: the plan.}{toomuch}
+
+\subsection{The same help, a little later}
+
+Before you read on: the share is 0.5 again, the good setting. Now everything that the motor does comes 0.6\,s later. Does the help become a little smaller, does it disappear, or does it become a load?
+
+\figref{late} shows one lift. It takes about a second. Then the hand opens, and the arm goes back down, empty. The late motor does not know this. It still lifts, but now an empty arm. The muscles have to push the arm down against the motor; this is the part of the curve below zero. Together the effort is 30\% \emph{larger} than that of the bare arm, and no box lands in its place. The program and the share are the same as before. Only the moment has changed.
+
+\fig[.74]{topic3_late_story.png}{Torque of motor and muscles in one lift, with help in time and with the same help 0.6\,s late.}{late}
+
+How late is too late? \figref{latecurve} has the answer for our movement of one second. Up to 0.2\,s the effort hardly changes. At 0.4\,s most of the help is gone. From about 0.5\,s on it is a load. The boxes tell another story: with 0.2\,s only 4 of 12 land on the shelf, and from 0.3\,s on none. The late help arrives when the arm is already up, and lifts it too high. So the average effort can look fine while the work is no longer done. For a quicker movement all these times become shorter. Measure a delay in parts of the movement, not in seconds.
+
+\fig[.68]{topic3_late_curve.png}{Effort of the muscles compared with the bare arm, for seven delays, and the boxes that land on the shelf. Webots, mean of five runs.}{latecurve}
+
+\subsection{At the ankle, the moment decides, too}
+
+This is not only so in our model. While you roll over your foot, the calf muscle and its tendon are stretched like a rubber band. At the end of the step they push the leg forward (\figref{ankle}). In 2013 researchers built a shoe with an extra push from compressed air and tried five moments with eight people on a treadmill. The best push began at 43\% of the stride, shortly before the other heel touches the ground. Walking then cost 17\% less energy than with the push switched off, and 6\% less than without the device [\citeref{malcolm2013}]. More about pushing at the ankle is in \deeper{E7.G7}.
+
+\fig[.70]{G7_ankle.png}{Power at the ankle during one stride. Own sketch of the shape, no measured data. The line marks the best start of the push in the study.}{ankle}
+
+\subsection{When practice is the goal}
+
+A person with a weak arm wants to lift again \emph{without} a machine. Now the sleeve is a trainer and not a helper. In our exercise the elbow of this person can give 8\,Nm, and alone the person lifts none of the twelve boxes. If the share stays at 0.7, 9 of 12 boxes reach the shelf, but the muscles do only 24\% of the lifting work (\figref{training}). For a warehouse this is a success. For practice we must ask another question: how much does the \emph{person} do?
+
+\fig[.66]{topic3_training.png}{A weak arm with constant help and with help as needed: how much of the lifting work the muscles do, and the boxes on the shelf. Webots, mean of five runs.}{training}
+
+People save effort where they can. If the motor does the work, the muscle rests. In a study with 12 people with an incomplete injury of the spinal cord, walking in a robot cost less energy than walking with the hands of therapists. The difference became smaller when they were asked to work as hard as they could [\citeref{israel2006}]. Emken and colleagues describe this as a rule: the nervous system keeps both the error and the effort small, and it lets the effort go down as long as the error stays small [\citeref{emken2007}].
+
+So the help must fade. After each lift our program asks how many degrees were missing to the shelf:
+\begin{equation}\label{e:E7:needed}
+\ct{\text{next share}}=\min\bigl(0.85,\ 0.85\cdot\ct{\text{share}}+0.02\cdot\max(0,\ \text{missing}-10)\bigr).
+\end{equation}
+The sign $\max(0,\ldots)$ says: if the bracket is negative, take zero. The sign $\min(0.85,\ldots)$ says: never more than 0.85. If nothing is missing, the next lift gets 15\% less help. If more than $10^\circ$ are missing, a part is added again. With a share of 0.5 and $11^\circ$ missing the next share is $0.425+0.02=0.445$. The help really grows only when more is missing, here more than $13.75^\circ$. In our exercise the muscles now do 55\% of the lifting work, with about as many boxes on the shelf (8.4 and not 8.8). This idea is called \term{assist as needed}. \see{E2.5} showed it over forty days, with another small model.
+
+\begin{careful}
+Our model shows that a person \emph{works} more when the help fades. It does not show that a real person recovers better. There is no recovery in the model. A review of 2009 says that the evidence about the best strategy is limited [\citeref{marchal2009}], and in \see{E7.5} a large trial finds no clear gain. \deeper{E7.G5} separates what is measured from what is hoped.
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{E7.4}{What changes when the hand is far from the tip?}
+
+With the sleeve, motor and person hold the same arm. Now we pull them apart. A surgeon sits at a console, looks at a picture from inside a body, and moves two handles (\figref{console}). A robot arm beside the patient moves the instrument in the same way. This is called \term{teleoperation}, and \see{B2.5} has it for robots in general. Here the distance is often three metres.
+
+The robot does not decide anything. The authority for medical devices in the USA, the FDA, even writes that such a system “is not actually a robot because it cannot perform surgery without direct human control” [\citeref{fda2026ras}]. For us it is one: it senses, calculates and moves. But the wish comes from a person, at every moment. So the problem of \see{E7.2} is gone. In its place come geometry, trembling, touch and delay.
+
+\fig[.72]{topic4_console.png}{The surgeon leads, and the robot follows. A computer stands between hand and tip.}{console}
+
+\subsection{One small hole: hand left, tip right}
+
+The instrument is a long stick through a small hole in the skin. The hole must stay where it is, otherwise the skin is pulled. A stick through a fixed hole can do four things: tilt to two sides, slide in and out, and turn. When the hand goes to the left, the tip goes to the right, like an oar (\figref{pivot}). A surgeon who works without a robot has to learn this. With a robot the program turns it around.
+
+\begin{tryit}
+Hold a long pencil in the middle between two fingers of your left hand. Move its upper end with your right hand and try to follow a drawn circle with the lower end. Then pull the pencil up a little and draw the circle again. What has changed?
+\end{tryit}
+
+\fig[.62]{topic4_pivot.png}{The hand moves to the left, and the tip to the right. The point in the skin stays where it is.}{pivot}
+
+The fixed point is called the \term{remote centre of motion}, because the robot turns around a point where it has no joint. (\see{B3.4} knows a remote centre of \emph{compliance}. That is a soft tool for assembly, something else.) \deeper{E7.G1} shows two ways to build it and the equation behind it.
+
+The lever has a second effect (\figref{mirror}). Suppose the instrument is 50\,cm long, and 20\,cm of it are inside. Then 30\,cm are outside, and a hand that moves by 10\,mm moves the tip by
+\begin{equation}\label{e:E7:tip}
+\ca{\text{tip}}=\cs{\text{hand}}\cdot\frac{\text{inside}}{\text{outside}}=10\ \text{mm}\cdot\frac{200}{300}=6.7\ \text{mm}.
+\end{equation}
+With only 10\,cm inside it is 2.5\,mm. So without a robot the same movement of the hand means something else at every depth. A program knows the depth and can keep the scale constant.
+
+\fig[.62]{topic4_mirror.png}{The same movement of the hand at two depths. The angles are drawn larger than they are.}{mirror}
+
+\subsection{A wrist behind the hole}
+
+With four motions the tip reaches many places, but it arrives from one direction only. Try to tie a shoe with two stiff sticks. Some instruments for robots therefore have a small wrist near the tip (\figref{wrist}), driven by thin cables through the stick [\citeref{guthart2000}]. It adds two motions. Four and two are six, and \see{A2.7} explained why six is the number that we need: three for the place, three for the direction. The hole takes two freedoms away, and the wrist gives them back.
+
+\fig[.66]{topic4_wrist.png}{A stiff instrument and one with a wrist near the tip.}{wrist}
+
+\subsection{Smaller, calmer, later}
+
+Between hand and tip the computer can change every movement. It can make it \emph{smaller}: the hand moves 5\,mm, the tip 1\,mm. The hand works at its normal size on something tiny. It can also make it \emph{calmer}. Every hand trembles a little, and this \term{tremor} lies in a band of about 6 to 16 movements per second [\citeref{riviere1998}]. Scaling makes the tremor five times smaller, but it makes the wish five times smaller, too. A filter can separate them, because the wish is slow and the tremor is fast (\figref{tremor}).
+
+\fig[.72]{topic4_tremor.png}{The path of the hand, the same path five times smaller, and the path after a filter. The tremor is drawn larger than in our calculation.}{tremor}
+
+You know what comes next. A filter costs time. We let a model hand with a tremor of 0.12\,mm draw a slow curve, with a scale of 5 to 1 and filters of different strength. \tabref{tremor} shows two errors for each. The first one compares the \emph{shape} of the drawn line with the wish, after the delay has been taken out. Filters of 8 or 4\,Hz halve it. A filter of 2\,Hz makes it worse than no filter, because it also takes away a part of the wish. The second error asks where the tip is \emph{now}, compared with the hand at the same moment. This one grows with every filter, because the tip runs behind.
+
+\begin{tabbox}{A hand draws a slow curve (tremor 9\,Hz, scale 5:1). Own calculation, no real surgeon.}{tremor}{Lrrrr}
+\hd{Filter} & \hd{none} & \hd{8\,Hz} & \hd{4\,Hz} & \hd{2\,Hz}\\\midrule
+The tip comes later by & 0\,ms & 39\,ms & 78\,ms & 157\,ms\\
+Error of the shape & 24\,µm & 11\,µm & 12\,µm & 43\,µm\\
+Error at the same moment & 0.02\,mm & 0.16\,mm & 0.33\,mm & 0.65\,mm\\
+\end{tabbox}
+
+Both numbers are right, and they answer two questions. For a line on something that stands still, the shape counts. If the target moves, for example with the breath, the error at this moment counts. Whoever reports only one of them can make a filter look very good or very bad. \deeper{E7.G2} has the formulas, and a way to subtract the tremor without the delay.
+
+\subsection{What the hand does not feel}
+
+With a knife in your hand you feel what is soft and what is hard. A long stick through a hole takes much of this away. With a robot in between, nothing comes back by itself (\figref{feel}). Many systems show only a picture, and surgeons learn to \emph{see} force: how something bends, how a thread stretches. A force sensor near the tip and motors in the handles can bring the feeling back. This is called \term{force feedback}.
+
+\fig[.80]{topic4_feel.png}{Three ways to feel little, nothing, or something.}{feel}
+
+Does it help? A review put 56 studies together. With force feedback people pressed less and worked more exactly [\citeref{bergholz2023}]. For force and time the gain was clear for people without experience. For experts there are few data, and no clear gain in them. The tasks were small ones, such as gripping, pushing a needle in, or finding a hard spot, and not whole operations. Force feedback also has a danger. Now hand and tissue are connected in both directions, and a force that comes back late can make the handle shake. This is \seel{A6} again, with a person inside the loop. \deeper{E7.G3} calculates how hard a thing may be at a given delay.
+
+\subsection{If the hand is far away, why not very far?}
+
+In 2001 surgeons in New York operated on a person in Strasbourg. The signal went 14,000\,km there and back, and the mean delay of the transmission was 155 milliseconds [\citeref{marescaux2002}]. In a simulator with an added delay 16 medical students noticed little up to 200\,ms, and at 800\,ms the task became very difficult (\figref{far}) [\citeref{xu2014}]. In 2026 a trial with 72 people in China compared operations over 1,000 to 2,800\,km with operations from nearby. The way through the network and back took 20 to 48\,ms; cameras and computers come on top. The trial counted the operations that went as planned: all steps done, no obvious injury beside the target, no change to another method, and no delay because the system failed. Far away this was not worse than nearby. “Not worse” had been defined before the trial: the success rate should not be more than 10 points of a hundred lower [\citeref{wang2026tele}]. The estimated difference was 2 points, and the range that the authors give goes from $-3$ to 15; minus is bad for the distance. This answers one question, about success in this sense. Seventy-two people are too few to find rare problems. The three delays were not measured in the same way, so compare them only roughly. And at the bed a team must stand ready, because a cable can break.
+
+\fig[.74]{topic4_far.png}{Delays from three studies, which did not measure them in the same way. The zones come from the study with 16 students in a simulator.}{far}
+
+\subsection{Who decides?}
+
+The word “autonomous” is often used for such machines. Researchers sorted the 49 surgical robots that were cleared for sale in the USA from 2015 to 2023 by asking who decides what (\figref{levels}) [\citeref{lee2024}]. Of these, 42 help the hand of the surgeon. Four carry out a task that the surgeon has chosen, for example milling a bone after a plan. Three propose a plan that the surgeon approves. None decides alone. There are several lists of levels, and they do not start at the same number. The robots that are level 1 here are level 0 in the older list that you find in \seel{E5}. So always say which list you mean.
+
+\fig[.72]{topic4_levels.png}{Surgical robots cleared in the USA, sorted by who decides.}{levels}
+
+In the laboratory things look different. In 2025 a robot with a learned program carried out 17 steps of an operation on eight gallbladders of pigs, outside the body, without blood flow and without breathing. All eight went well [\citeref{kim2025srth}]. Eight of eight sounds like 100\%. With eight trials the true failure rate could still be as high as 31\%. You can calculate this yourself with \see{D2.9}.
+
+\subsection{Is it better for the patient?}
+
+For this we need a comparison. A trial with 471 people and 40 surgeons compared keyhole operations of the rectum with and without a robot. How often did the team have to change to a large cut? In 8.1\% of the operations with the robot and in 12.2\% of the others (\figref{conversion}) [\citeref{jayne2017}]. The difference is $12.2-8.1=4.1$ points of a hundred. A positive difference is good for the robot, a negative one is bad for it, and zero means no difference. But chance alone can produce such a value. The range of differences that fit the data goes from $-1.4$ to $9.6$ points, and zero is inside. The answer is therefore: not shown. This is not the same as “there is no difference”, for which the trial was too small. It is also an answer about one kind of operation only.
+
+\fig[.66]{topic4_conversion.png}{Change to a large cut, with and without a robot, and the difference with its 95\% interval.}{conversion}
+
+A surgeon who sits and does not have to stand for hours also gains something. This gain is real, and it is the answer to another question. How to ask such questions well is the next topic.
+
+% ------------------------------------------------------------------
+\topic{E7.5}{How do we know that it really helps?}
+
+A film of a person who walks again is moving. It says nothing about the next person. In this section we first use our model people, because there we know the truth. Then we read real studies.
+
+\subsection{Compared with what?}
+
+Three measurements belong to our sleeve (\figref{against}). The effort of the bare arm is 3.67\,Nm. With the sleeve switched off it is 4.25\,Nm, and with help 2.17\,Nm. A seller can write “49\% less effort”, and this is true, compared with the sleeve switched off. Compared with the bare arm it is 41\%. The first number answers the question “does the motor do something?”, and engineers need it. But nobody wears a sleeve that is switched off. For the person who wears it the second number counts.
+
+\fig[.72]{topic5_against_what.png}{One sleeve, three measurements, two percentages. Webots, mean of five runs.}{against}
+
+The shoe with the push from \see{E7.3} is a real example. Walking without it cost 3.25 watts (joules in each second) for each kilogram of the body. The shoe alone, switched off, raised this to 3.72. With the best push it was 3.08 [\citeref{malcolm2013}]. So the same shoe saves 17\% or 6\% (the authors calculate the saving for each person and then the average), and both numbers stand in the same paper. Good papers show all three measurements. In a later study ten people walked outside with motors at both ankles and a battery at the waist. They were compared with themselves in normal shoes, the hardest comparison. The speed that they chose rose by 9\%, and the energy for each metre fell by 17\% [\citeref{slade2022}]. One of the authors holds a patent on such devices, which is no mistake, but you should know it.
+
+\subsection{One person is not enough, and twelve can mislead}
+
+Now twelve different people wear the sleeve with the same setting, each with the sleeve on one arm and nothing on the other. The two arms of a model person are equally strong. Most real people are stronger on one side. There a coin decides which arm wears the sleeve. This makes the average of a group fair. The number of a single person still contains the difference between the two arms. In \figref{groups} each dot is one person. On the left the effort is 30\% smaller on average. The best dot is at $-$53\%, the last one at $-$2\%. A film would show the best one, and nobody would have to lie.
+
+\fig[.84]{topic5_two_groups.png}{Two groups of twelve model people with the same sleeve and the same setting. Each dot is one person. Webots.}{groups}
+
+Then we repeated the test with twelve new people. The average is now $-$22\% and not $-$30\%, and again one person gains almost nothing, 2\%. Nothing is broken. Other people give another result. Before you compare two devices, compare two groups with the same device. Then you know how much of a difference is chance.
+
+What helps here is fitting. If the program knows how strong the signal of each person is, the average of the five groups goes from $-$28\% to $-$40\%, and the smallest gain of a single person from 1\% to 34\%. (Our program knows this exactly. A real measurement has an error, so the result can be less even.) Could we have used a larger share for all instead, with the same motor? In a calculation with 600 people a share of 0.65, one setting for all, gives an average of $-$42\%. But then the people lie more than five times as far apart, and more boxes go wrong. A larger share does not repair a bad fit.
+
+\subsection{What does an interval say?}
+
+With real people nobody can repeat a test 200 times. With model people we can. We tested 200 groups of twelve. Their averages lie between $-43$\% and $-20$\% (\figref{pile}). As the true value we take the average of 12,000 other model people, $-31$\%. From a single group one can calculate a range, the \term{95\% interval}. In 186 of the 200 groups it contained the true value, and in 14 it did not. This is what the 95\% means: if a test is repeated very often, about 95 of 100 such ranges contain the true average. Whether one single range does, nobody knows.
+
+\fig[.66]{topic5_groups.png}{The averages of 200 groups of twelve model people.}{pile}
+
+A narrow interval says that we know the \emph{average} well. It does not say that everybody is near it. 1.5\% of our 2,400 people need \emph{more} effort with the sleeve than without. In 168 of the 200 groups there is no such person, and there is none among the 60 people of our exercise. So a test with twelve people would often miss them. \see{D2.9} has the same thought for success rates. \deeper{E7.G9} calculates how many people a test needs, and what the \emph{next} person can expect.
+
+\subsection{Who comes first?}
+
+If you test the sleeve in the morning and the bare arm in the afternoon, you compare morning and afternoon, too. People get tired, and they get better by practice. Both change the second half. So half of the people begin with the sleeve and the other half without, with a pause between. Lots decide who begins, for example six cards “sleeve first” and six “sleeve last” for twelve people (\figref{order}). Everything that is the same for all people in the second half is then cancelled. How much of it was tiredness and how much was practice, this plan does not tell. It is called \term{crossover}, and \deeper{E2.G12} has it for more than two conditions. It does not work if the first half leaves something behind. Nobody can un-learn walking. For training one needs two separate groups, and more people.
+
+\fig[.70]{topic5_order.png}{Half of the people start with the sleeve, the other half without.}{order}
+
+One problem stays. Everybody can see who wears a motor. Hope and politeness change what people say. So a careful study also measures something that does not depend on politeness, or lets somebody judge who does not know the groups.
+
+\subsection{What do you measure?}
+
+\tabref{measure} goes from what is easy to measure to what counts in life. The first line is quick and exact, and it says little about the day of a person. The last line is what the person wants, and it is hard to measure. A study can fail in a simple way here: it measures twenty things and reports the one that looks good. So good trials publish which line counts \emph{before} they begin.
+
+\begin{tabbox}{Five questions, from near the motor to near the life.}{measure}{P{33mm}P{38mm}L}
+\hd{Question} & \hd{Measured with} & \hd{What it does not say}\\\midrule
+Does the motor act? & torque, angle, muscle signal & whether life becomes easier\\
+Does it save energy? & oxygen in the breath & whether it hurts at the skin\\
+Can the person do more? & a test with points, seconds or metres & whether it works at home\\
+Is it used? & a counter in the device, a diary & why it is not used\\
+Does it do what the person wants? & asking, before and after & whether it works for others\\
+\end{tabbox}
+
+\subsection{What large trials found}
+
+In a \textbf{stroke}\idx{stroke} a part of the brain gets no blood, or a vessel in it bleeds. Afterwards often an arm or a leg is weak. Can a robot help to practise? In the United Kingdom 770 people took part in a trial. Chance decided between three groups: usual care alone, or in addition 45 minutes of training three times a week for twelve weeks, either with a robot or with a therapist. The goal, a certain gain in a test of the arm, had been fixed before. After three months 669 of the 770 people could be examined. The goal was reached by 103 of 232 with the robot (44\%), by 118 of 234 with the therapist (50\%), and by 85 of 203 with usual care alone (42\%) (\figref{ratuls}) [\citeref{rodgers2019}]. So the trial did not show that training with the robot is better than usual care. For the therapist the answer stayed open, too. The trial was paid with public money. It does not say that every robot is useless for everybody. It says something about this robot, this amount of training and this measure.
+
+\fig[.64]{topic5_ratuls.png}{Who reached the goal in the trial with 770 people.}{ratuls}
+
+A \term{review} collects all trials about one question. One of 2025 looked at training of walking with a robot after a stroke, with 101 studies and 4,224 people [\citeref{mehrholz2025}]. If the robot training comes \emph{in addition} to therapy, then for nine people treated probably one more walks without help at the end (51 studies, 2,148 people). Months later this difference is not certain any more. The average speed probably hardly changes: it was 0.05\,m/s higher (73 studies, 3,043 people, \figref{small}). What is much? In another study, with people in the first two months after a stroke, a gain of 0.16\,m/s went together with one step less on a scale of disability [\citeref{tilson2010}]. Both results are true at the same time. One possible reason, which the authors name, is that some people in the trials could already walk alone at the start. They cannot become independent a second time, but they count in the average speed. A small average can hide a large gain for some. Ask for whom.
+
+\fig[.64]{topic5_small_effect.png}{Two results of the same review on walking after a stroke.}{small}
+
+\begin{tabbox}{Five studies and five comparisons. The third column decides what a study can say.}{studies}{P{32mm}P{27mm}P{31mm}L}
+\hd{Study} & \hd{People} & \hd{Compared with} & \hd{What came out}\\\midrule
+\citeref{hidler2009} & 63 after a stroke & therapists \emph{instead of} the robot & walking speed: the therapists were better\\
+\citeref{mehrholz2025} & 4,224 in 101 studies & therapy \emph{without} the robot & more people walk without help\\
+\citeref{rodgers2019} & 770 after a stroke & usual care, and a therapist & no clear difference\\
+\citeref{spungen2024} & 161 who use a wheelchair & wheelchair alone, at home & no clear difference in two questionnaires\\
+\citeref{slade2022} & 10 healthy & normal shoes, outside & 9\% faster, 17\% less energy\\
+\end{tabbox}
+
+The fourth line of \tabref{studies} left the laboratory. 161 people who cannot walk after an injury of the spinal cord took part. For four months one half had a wheelchair at home, and the other half a wheelchair and an exoskeleton. At the end two questionnaires about body and mind showed no clear difference. People walked about 1.5 miles (2.5\,km) a month with the device. A companion had to be there each time, and often there was none. Two broken bones in the foot were connected with the device [\citeref{spungen2024}]. This is no judgement about walking. To stand face to face with others may be worth a lot to a person, and the two numbers of the study cannot see it. The laboratory shows what is possible. The home shows what happens.
+
+\begin{keyidea}
+Ask of every number: compared with what, for how many different people, for how long, and who paid?
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{E7.6}{Why does it stay in the cupboard, and how does it reach people?}
+
+A device can pass every test and still lie in a cupboard. In a survey of 1993 in the USA, 227 adults were asked about their devices. 29\% of the devices were not used any more. Four things went together with this: the opinion of the person had not been asked, the device had been easy to get, it worked badly, or the needs had changed [\citeref{phillips1993}]. A review of studies about arm prostheses found that about one adult in four gives the prosthesis up [\citeref{biddiss2007}]. A newer survey in Austria found 44\% [\citeref{salminger2022}]. It is small: of 68 people who were asked, 25 answered, and 11 of them did not use a prosthesis. We do not know whether people who gave it up answer more often or less often. Giving a device up is no failure of the person. Somebody who is quicker with one hand than with the prosthesis has decided well.
+
+\subsection{Six reasons}
+
+You wear a device all day, and not for one lift. Then other things count (\figref{reasons}). In the survey in Austria 61\% complained about comfort and 52\% about weight (23 answers). Noise and heat appear in a review of what people want from an artificial hand [\citeref{cordella2016}]. An artificial hand may weigh no more than a real one. But the real one is carried by bones and muscles, and the artificial one hangs on the skin. The sixth field of the figure is about the engineers. We like to solve the problem that we can see, and the person may have another one.
+
+\fig[.80]{topic6_reasons.png}{Six reasons why a device stays in the cupboard.}{reasons}
+
+\textbf{Weight} counts more the further out it sits. You swing your leg with each step, and a mass at the foot must be speeded up and stopped each time. When five men walked with extra weights, the same mass cost the least energy at the waist and the most at the foot [\citeref{browning2007}]. The mechanics is that of \see{A2.4}: what is swung counts with the square of its distance. So the motor and the battery belong near the body, and a cable can lead the force outwards. (The cable has friction. Nothing here is free.) Our sleeve carries everything on the forearm. How would you change it?
+
+\textbf{The battery} can be empty, and the habit is still there. In \figref{empty} the person got used to the help during eight lifts. Then the battery is empty. In the ninth lift the muscles pull as if help would come. When the hand opens, the arm is at $86^\circ$, far below the shelf at $115^\circ$. Three boxes come down again in the hand. The fourth one lands on the shelf: the person has learned again. On a staircase there is no second try. What should happen when the power goes? A slow end, a joint that locks, a joint that turns freely: each can be right for one device and dangerous for another. The makers have to find the answer for their device and its task, and the device should say early that the battery will soon be empty. An emergency stop is an additional measure and replaces none of this (\see{E3.1}). The first lift with the sleeve and the first lift without it are the same mistake with opposite signs.
+
+\fig[.74]{topic6_empty.png}{Lift 8 with power, and lift 9 with an empty battery. The point marks the moment when the hand opens. Model without Webots.}{empty}
+
+\subsection{What it is for decides which rules apply}
+
+Imagine two sleeves with the same motor and the same program (\figref{purpose}). One is sold for a warehouse, the other for people with a weak arm. The first is a machine. The second is a \term{medical device}, because it is meant to make up for an injury or a disability. In the European Union the \emph{purpose} decides, and the maker states it on the label, in the manual and in the advertising [\citeref{eu2017mdr}]. In Türkiye the regulation on medical devices (Tıbbi Cihaz Yönetmeliği) follows the European text [\citeref{tr2021device}]. One sentence on a website, such as “helps after a stroke”, can change the class of a product. We read these texts in December 2026. Rules change, and this is no legal advice. \deeper{E7.G10} has the classes and the duties in short.
+
+\fig[.74]{topic6_purpose.png}{The same sleeve for two purposes.}{purpose}
+
+\subsection{The long way to a person}
+
+From an idea to a device that people may use there are several steps, and years (\figref{path}). First ask the people who will use it. Then write down what can go wrong, and test without people. Before the first person wears the device, an \term{ethics committee} looks at the plan. Each person agrees, normally in writing, and may stop at any time, without a reason [\citeref{wma2024helsinki}]. Then come a few people, a larger trial, and the approval, depending on the class. After the sale the work goes on, because rare problems appear only when many people use the device. If a step fails, you go back.
+
+\fig[.80]{topic6_path.png}{Seven steps. Own summary, not the text of a law.}{path}
+
+\begin{careful}[Careful: this holds for students, too]
+A test of a self-made sleeve with classmates is research with people. Ask your university before you begin. And do not test on yourself or on a friend because it is quicker.
+\end{careful}
+
+\subsection{Who gets one?}
+
+More than 2.5 billion people need at least one assistive product, such as glasses, a hearing aid, a wheelchair or a prosthesis. Whether they have it depends on where they live. In a survey of 35 countries the part of the people who have what they need reached from 3\% to 90\% [\citeref{who2022assistive}]. A device for 50,000 euros helps few people. A good one for 50 euros, with somebody nearby who can repair it, may help many. (The two prices are our example.) So the price is an engineering decision, too. What would you leave out of our sleeve to make it cost a tenth? Perhaps the motor. Many exoskeletons for work have only springs, and a review found 10 to 40\% less activity of the back muscles with them, together with open questions about comfort and fit [\citeref{delooze2016}].
+
+\subsection{Nothing about us without us}
+
+This sentence is the motto of the movement of people with disabilities, and \see{E2.5} tells where it comes from. For an engineer it can be turned into seven questions. You can ask them about every device in the news.
+
+\begin{enumerate}[itemsep=1pt,topsep=3pt]
+\item Who asked for it? Were the people who will use it at the table from the first day?
+\item Who leads, the person or the machine? How does the person say \emph{no}?
+\item What does it cost the body: weight, skin, time, attention?
+\item What happens when it is late, wrong or empty?
+\item It helps: compared with what, for how many different people, for how long?
+\item Who can pay for it, fit it and repair it, in ten years, too?
+\item What does the person lose? Practice, privacy, the visit of the person who helped before?
+\end{enumerate}
+
+The last question is easy to forget. \see{E2.5} has a robot that helps somebody to eat. The spoon arrives, and the talk at the table may be gone. The first question stands first on purpose. The rest can be perfect. If the person wants something else, the device goes into the cupboard.
+
+% ------------------------------------------------------------------
+\simulation{help at the elbow}{E7_help_at_the_elbow}
+A model person lifts twelve boxes with each arm at the same time. One arm wears the sleeve, the other one is bare. So each run brings its own comparison.
+
+\textbf{Guess first,} because the first run starts by itself. The motor pulls as strongly as the muscle, as in \see{E7.3}. You know the effort from there. Now guess the work: how many of its twelve boxes does the arm with the sleeve bring to the shelf? The bare arm brings all twelve. If a box is lost, which one is it, and does the hand open too high or too low? Write it down. Then open \code{worlds/help_at_the_elbow.wbt} in Webots, and press play if the simulation is paused.
+
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and only then press \textbf{Run}. Read three things together: the effort of the muscles, the boxes on the shelf, and the largest force of the motor under the cuff. The program is \code{controllers/sleeve/sleeve.py}. At its top stand the constants of this chapter, among them \code{HELP} (the share), \code{LATE} (an extra delay in seconds) and \code{LISTEN} (what the sleeve listens to). Each experiment of the panel begins with the values as delivered and changes only what is written there.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}{.42\linewidth}\includegraphics[width=\linewidth]{exercise_world.jpg}\end{minipage}\hfill
+\begin{minipage}{.55\linewidth}\includegraphics[width=\linewidth]{exercise_panel.png}\end{minipage}
+\caption{The exercise in Webots, and an experiment in the control panel with a prediction before the run.}\label{f:E7:panel}\end{figure}
+
+\textbf{The person is a model.} It has a plan for the movement and a habit from the lifts before. It corrects a tenth of a second late, and its muscles get tired, in a simple form of a model from the literature [\citeref{freylaw2012}]. If help comes, it pulls less in the next lift, as people do [\citeref{emken2007}]. Its two arms are exactly equal, so the difference between them is the effect of the sleeve. It has no pain, no fear, no shoulder, no second muscle that holds against the first one, and no bad day. We chose its numbers, and they stand at the top of \code{people.py}. So the exercise shows how a machine and a person can work against each other. It does not show what is healthy. And the program is only for this model: never try such a program on a person, also not on yourself (\see{E7.6}). A machine that is worn on the body needs separate, tested safety functions and a check by experts before the first person wears it.
+
+Cover the last columns of \tabref{expa} and \tabref{expb} until you have written down your own predictions.
+
+\begin{tabbox}{One average person. Our runs in Webots R2027a, mean of five runs with different pauses and different noise. The change of the effort compares both arms of the same person. Boxes: of 12. Cuff: the largest force of the motor under the cuff.}{expa}{P{50mm}rrrL}
+\hd{Change} & \hd{Effort} & \hd{Boxes} & \hd{Cuff} & \hd{What you see}\\\midrule
+1\enspace As delivered: \codet{HELP = 0.5} & $-$41\% & 10.8 & 47\,N & less than half is saved\\
+2\enspace\codet{HELP = 0}, the motor is off & $+$16\% & 12.0 & 0\,N & the sleeve is a load\\
+3\enspace\codet{LATE = 0.2} & $-$37\% & 3.8 & 50\,N & the arm is too high, boxes drop\\
+\phantom{3}\enspace\codet{LATE = 0.4} & $-$12\% & 0.0 & 50\,N & most of the help is lost\\
+\phantom{3}\enspace\codet{LATE = 0.6} & $+$30\% & 0.0 & 50\,N & \textbf{harder} than without the sleeve\\
+4\enspace\codet{HELP = 0.65} & $-$53\% & 10.6 & 50\,N & lightest for the muscles\\
+\phantom{4}\enspace\codet{HELP = 0.75} & $-$46\% & 5.8 & 50\,N & many boxes \textbf{too low}\\
+\phantom{4}\enspace\codet{HELP = 0.9} & $-$41\% & 4.2 & 50\,N & the arm swings, too low or too high\\
+5\enspace\codet{LISTEN = "movement"}, 0.5 & $-$28\% & 11.0 & 24\,N & pulls only on the way up\\
+\phantom{5}\enspace\codet{LISTEN = "spring"}, 0.5 & $-$13\% & 9.0 & 24\,N & pulls on the way down, too\\
+\phantom{5}\enspace\codet{LISTEN = "movement"}, 0.35 & $-$18\% & 11.0 & 17\,N & less help than with 0.5\\
+\phantom{5}\enspace\codet{LISTEN = "spring"}, 0.35 & $-$14\% & 11.0 & 17\,N & now close to the movement\\
+\end{tabbox}
+
+\begin{tabbox}{Habit, practice, and twelve different people. Five runs each; experiment 8 with five groups of twelve.}{expb}{P{52mm}P{50mm}L}
+\hd{Change} & \hd{Result} & \hd{What it means}\\\midrule
+6\enspace The battery lasts for 11 lifts, \codet{HELP = 0.35} & last lift: the hand opens at $93^\circ$ & a surprise\\
+\phantom{6}\enspace the same with \codet{HELP = 0.5} & last lift: the hand opens at $86^\circ$ & more help, more surprise\\
+7\enspace\codet{STRENGTH = 8}, always \codet{HELP = 0.7} & own part 24\%, 8.8 boxes & the motor does most of it\\
+\phantom{7}\enspace the same with \codet{AS\_NEEDED} & own part 55\%, 8.4 boxes & the person does more of it\\
+8\enspace Twelve people, one setting & average $-$28\%, smallest gain 1\% & a lot, or almost nothing\\
+\phantom{8}\enspace\codet{FITTED = True} & average $-$40\%, smallest gain 34\% & clear help for all 60\\
+\phantom{8}\enspace\codet{LISTEN = "movement"} & average $-$29\%, smallest gain 21\% & no fitting, but only 8.5 boxes\\
+\end{tabbox}
+
+The shelf is at $115^\circ$, and a box needs more than $103^\circ$. \emph{Own part} means: how much of the lifting work (torque times angle, on the way up and at the top) the muscles do. Effort, boxes and force do not agree on the best setting. Somebody has to decide what counts.
+
+\begin{tabbox}{Experiment 9 in Webots, five groups of twelve people. Boxes: of 12, for each person.}{expc}{Lrrrrrr}
+\hd{Group} & \hd{1} & \hd{2} & \hd{3} & \hd{4} & \hd{5} & \hd{All}\\\midrule
+“movement”: effort & $-$29\% & $-$28\% & $-$29\% & $-$28\% & $-$29\% & $-$29\%\\
+“movement”: boxes & 8.7 & 7.8 & 5.7 & 11.3 & 9.1 & 8.5\\
+the larger of the two: effort & $-$37\% & $-$37\% & $-$34\% & $-$35\% & $-$37\% & $-$36\%\\
+the larger of the two: boxes & 10.0 & 10.0 & 8.1 & \textbf{10.4} & 9.3 & 9.6\\
+\end{tabbox}
+
+In experiment 9 you write the function \code{own_rule} yourself. It gets the arm and the share, and it returns the torque of the motor. At the beginning it is a copy of the rule that you have to beat. This one listens to the movement:
+\begin{lstlisting}
+def own_rule(arm, share):
+    if arm.speed > 10:                   # the arm goes up, degrees per second
+        return share * arm.heavy         # a part of the weight at this angle
+    return 0.0
+\end{lstlisting}
+The rules of the game: the same twelve people, no fitting, and at most 40\,N from the motor under the cuff. You win a group if it has less effort than with “movement” and at least as many boxes on the shelf. The muscle signal is early, and the movement is sure. So use both, and take the larger one:
+\begin{lstlisting}
+def own_rule(arm, share):
+    moving = share * arm.heavy if arm.speed > 10 else 0.0
+    return min(8.0, max(moving, share / (1 - share) * arm.muscle))
+\end{lstlisting}
+\tabref{expc} shows our runs with a share of 0.5. The new rule wins in four groups. In group 4 the simple rule was already good, and there the new one brings fewer boxes to the shelf. We tried 14 mixtures of the two signals in a calculation, and none of them won in all five groups. The bare arms bring 11.9 of 12 boxes to the shelf, so there is room for a better rule. When yours is good for your twelve people, test it with twelve others. Otherwise you have fitted the rule to the group, as in \see{D0.6}.
+
+\begin{takehome}
+\home{E7.1}{A machine that you wear is a load first. It pushes against your skin, and it must fit your joint.}
+\home{E7.2}{It guesses your wish. Early signals are noisy, clear signals are late.}
+\home{E7.3}{The moment counts more than the strength. For practice, look at how much the person still does.}
+\home{E7.4}{Between hand and tip a computer can make things smaller and calmer. It takes away touch and time.}
+\home{E7.5}{Ask of every number: compared with what, for how many people, for how long?}
+\home{E7.6}{Ask the people who will use it, early. Weight, skin, price and rules decide, too.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A motor gives 6\,Nm at the elbow. The cuff sits 15\,cm from the axis. How large is its force under the cuff?}{$6/0.15=40$\,N.}
+\question{The share is 0.8. The muscle pulls with 2\,Nm. How strongly does the motor pull?}{$0.8/0.2=4$ times the muscle, so 8\,Nm.}
+\question{An instrument is 40\,cm long, and 10\,cm of it are inside. The hand moves 9\,mm to the left. What does the tip do?}{It moves to the right by $9\cdot10/30=3$\,mm.}
+\question{You double the memory of the filter behind a muscle signal. What gets better, what gets worse?}{The curve is calmer, and it comes about twice as late.}
+\question{“30\% less effort than with the motor off.” What do you ask?}{And compared with nothing at all? With how many people, how different were they, and who paid?}
+\question{A person after a stroke trains with a strong robot. Every movement looks perfect. What does this not tell you?}{Who does the work. Perhaps the motor does nearly everything, and the person little. Measure the part of the person.}
+\question{Ten people tried a device, and nobody was hurt. May you write “safe”?}{No. With 0 of 10 the true rate can still be about one in four.}
+\question{All people first walk without a device and then with it. They are faster with it. What else could be the reason?}{Practice: they were warm and knew the path. If half of them begin with the device, everything that is the same for all in the second half is cancelled.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E7.G1}{A fixed point in the skin}
+You get two ways to keep a point still at which the robot has no joint, the equation behind the second way, and the reason why it drifts.
+
+\subsection{By the mechanism, or by the program}
+
+\figref{mechanisms} shows both ways. On the left, two bars, two cranks and the instrument form two parallelograms. The two fixed joints lie on one line with the hole. The lower bar always stays parallel to this line, and the instrument always stays parallel to the left crank. So the point of the instrument that lies on the line never moves, whatever the program does [\citeref{taylor1995}]. A review of such mechanisms is \citeref{aksungur2015}. On the right, an ordinary arm holds the instrument. The program chooses the joint speeds so that the hole stays still. This is flexible, and it depends on sensors and software. Both ways need to know where the hole is, and it moves with the breath. For safety (\see{E3.1}) the first way is easier to argue: as long as the bars are stiff, a mistake in the program cannot move the hole sideways. A wrong position at the start still can.
+
+\fig[.72]{G1_mechanisms.png}{Left: two parallelograms hold the point. Right: the program must hold it.}{mechanisms}
+
+\subsection{One more row in the matrix}
+
+An instrument through a fixed point has $6-2=4$ freedoms: two tilts, one slide and one turn. With the Jacobians of \see{A2.8} the condition becomes one more row (in space two rows) of a matrix equation for the joint speeds $\dot q$:
+\begin{equation}\label{e:E7:rcm}
+\begin{bmatrix}\ca{J_{\text{tip}}(q)}\\ n^{\mathsf T}\ck{J_{\text{hole}}(q)}\end{bmatrix}\dot q=\begin{bmatrix}\ca{v^{*}+K_t\,e_{\text{tip}}}\\ \ck{K_h\,e_{\text{hole}}}\end{bmatrix}.
+\end{equation}
+The upper row says that the tip moves as the surgeon wants, with the speed $v^{*}$, and its error is fed back with the gain $K_t$. The lower row is about the point of the instrument that is in the hole at this moment. It must not move along $n$, the direction across the instrument, and $K_h$ pulls it back if it has left the hole. Sliding along the instrument stays allowed. This point changes when the instrument slides, so $J_{\text{hole}}$ needs the depth. If the arm has more joints than rows, the solution $\dot q=J^{+}\dot x+(I-J^{+}J)\,z$ leaves something free. $z$ is any joint speed, and the bracket is a projector: it lets through only the part of $z$ that moves neither tip nor hole. So the elbow can move. (All this is exact only if the rows do not contradict each other. Near a stretched arm one uses a damped inverse.) \citeref{funda1996} wrote such conditions as an optimisation with constraints, and \citeref{aghakhani2013} put the sliding into the kinematics.
+
+\subsection{Without feedback the hole wanders}
+
+In \figref{drift} the tip of an arm with four joints draws a figure of eight in the plane, six times, 200\,mm below the skin. The computer steps every 5\,ms. If the lower row is only a condition on the \emph{speeds} ($K_h=0$), the errors of all steps add up, and after 24 seconds the instrument misses the hole by 1.4\,mm. With feedback the largest error is 0.022\,mm. Feedback does not help against a wrong hole. If the hole lies 5\,mm deeper than the program believes, the instrument misses it by up to 2.1\,mm, which is about $5\cdot\sin25^\circ$. (This is geometry. How much the skin gives way is another question.) Close to the hole there is another limit. For a speed of 50\,mm/s at the tip the instrument must turn with $14^\circ$ per second at a depth of 200\,mm, and with $143^\circ$ per second at 20\,mm.
+
+\fig[.62]{G1_drift.png}{How far the instrument misses the hole, without and with feedback of the error. Own calculation.}{drift}
+
+\deeptopic{E7.G2}{Smaller, calmer, later}
+You can calculate for every filter how much tremor is left and how late the tip comes, and you see a way to avoid the delay.
+
+\subsection{How a filter exchanges tremor for time}
+
+Take two equal low-pass filters of first order in a row, with the cut-off frequency $f_c$. A movement with the frequency $f$ becomes smaller by the factor $|H|$, and slow movements arrive later by $T_{\text{lag}}$:
+\begin{equation}\label{e:E7:low}
+H(f)=\frac{1}{(1+i\,f/f_c)^2},\qquad |H(f)|=\frac{1}{1+(f/f_c)^2},\qquad T_{\text{lag}}\approx\frac{2}{2\pi f_c}.
+\end{equation}
+For 4\,Hz a tremor of 9\,Hz is reduced to $1/(1+5.06)=16$\%, and the delay is 80\,ms. On our curved path we measured 78\,ms. The product of delay and cut-off is constant, so half the cut-off costs twice the time. A filter of higher order cuts more sharply, and it cannot escape: a filter that knows only the past needs time to tell two frequencies apart (\deeper{A3.G13}).
+
+\figref{lag} shows both errors in one picture. The tip follows the hand with a filter of 2\,Hz, and its curve comes 157\,ms later. At the same moment the tip is 0.65\,mm away from the wish (all errors are root mean squares over the whole path). After the curve has been shifted back, 0.04\,mm remain. This part is lost, because the filter also rounds the wish.
+
+\fig[.62]{G2_lag.png}{The hand divided by five, and the tip with a filter of 2\,Hz. Dotted: the wish. Own calculation.}{lag}
+
+\subsection{Subtract the tremor}
+
+Tremor is nearly a wave with a known rhythm. An estimator can learn its size and phase from the last tenths of a second, and a motor adds the opposite wave. The slow wish does not pass through a filter, so it is not late. \citeref{riviere1998} built this and also tracked the changing rhythm. On recorded hand movements it took out 67\% of the tremor in its band and made the error 30\% smaller. In our calculation the error at the same moment falls from 24 to 10\,µm, while smoothing with 4\,Hz raises it to 328\,µm. With an estimator whose rhythm is wrong by 1\,Hz the error is 18\,µm. Another way out is a stiff robot that holds the tool together with the hand and follows the force of the hand slowly, the “steady hand” [\citeref{taylor1999}]. This is admittance control, see \deeper{E7.G4}.
+
+\deeptopic{E7.G3}{Feeling through the robot}
+You find out how hard a thing may be so that a hand can feel it through a robot without shaking, and what studies say about the use of this feeling.
+
+\subsection{A hand, a spring, and a delay}
+
+A very simple hand on the handle has a mass $m$, a damping $b$ and a stiffness $k$. The robot follows the hand exactly. The tissue is a spring with the stiffness $K$, and its force comes back $T$ seconds late:
+\begin{equation}\label{e:E7:hand}
+\cs{m\,\ddot x+b\,\dot x+k\,x}=-\ca{K\,x(t-T)} .
+\end{equation}
+We chose $m=1$\,kg, $b=15$\,N\,s/m and $k=300$\,N/m. A real hand changes these values all the time. By the criterion of Nyquist (\deeper{A6.G3}) the hand is calm for \emph{every} delay if the spring is weaker than the hand at every frequency:
+\begin{equation}\label{e:E7:always}
+\ca{K}<\min_{\omega}\bigl|\cs{k-m\,\omega^{2}+i\,b\,\omega}\bigr| .
+\end{equation}
+For our hand this smallest value is 234\,N/m, near 14 radians per second. Then the hand feels only very soft things.
+
+\subsection{The later the force, the softer the world must be}
+
+Harder things need a short delay (\figref{limit}). With 1\,ms our hand can feel a stiffness of 15,000\,N/m, with 10\,ms 1,500, and with 100\,ms 250. For short delays the border is close to $b/T$, so the damping of the hand pays for the delay. The curve does not fall for ever: it reaches its lowest value, the 234\,N/m from above, near 155\,ms and stays close to it. A tighter grip gives more damping, and a relaxed hand shakes first. Whoever wants the hand to feel the true tissue and also wants stability meets a conflict that \citeref{lawrence1993} described in general. For computers that work in steps, \citeref{colgate1994} calculate what a handle can show. \deeper{B2.G15} and \deeper{B2.G20} have the tools for safe designs, passivity and wave variables. Do not use our numbers for a real device.
+
+\fig[.60]{G3_limit.png}{The hardest thing that our simple hand can feel without shaking, over the delay. Own calculation.}{limit}
+
+\subsection{What studies say}
+
+The review of 56 studies [\citeref{bergholz2023}] reports how much better people were with force feedback, as a number $g$: the difference between two groups divided by the spread between people. As a rough habit 0.2 is called small and 0.8 large. It found 0.83 for the average force, 0.69 for the largest force, 0.83 for the time, 1.50 for accuracy and 0.80 for success, which mostly means that the right spot was found by touch. Three things limit this. The tasks were small ones, such as gripping, pushing a needle in, or feeling for a hard spot. For the force the gain was clear for people without experience (0.98) and for novices (0.84). For experts it was 0.15, with an interval from $-0.18$ to $0.47$. This does not show that experts gain nothing; there are few data about them. And the people could feel whether they had the feedback. “The patient recovers better” is not among the outcomes.
+
+\deeptopic{E7.G4}{Motor and person in one loop}
+You see why a person who is calm alone can swing together with a motor, and how to choose a share and a delay that are not close to the border.
+
+\subsection{Every correction becomes stronger}
+
+The person sees or feels an error 0.1\,s late and corrects. The correction goes to the muscles \emph{and} to the muscle signal, and so to the motor (\figref{loop}). In the ideal case, with a slow movement, an exact signal and a motor below its limit, the torque at the elbow with the share $\sigma$ is
+\begin{equation}\label{e:E7:amp}
+\tau=\cs{\tau_{\text{muscle}}}+\ca{\tau_{\text{motor}}}=\cs{\tau_{\text{muscle}}}+\frac{\ct{\sigma}}{1-\ct{\sigma}}\,\cs{\tau_{\text{muscle}}}=\frac{1}{1-\ct{\sigma}}\,\cs{\tau_{\text{muscle}}} .
+\end{equation}
+For 0.5 each correction is twice as strong, and for 0.75 four times. The delay of the person has stayed. In \seel{A6} this was the empty hand: too strong for its delay. \citeref{kazerooni1989} described the same for the first machines that made the force of a person larger. The larger the amplification, the smaller the range in which they stay stable.
+
+\fig[.66]{G4_loop.png}{The correction of the person acts twice, through the muscles and through the motor.}{loop}
+
+In truth the two ways have different delays. The muscle needs about 50\,ms, and the way through the sleeve has three stages of 30\,ms (twice smoothing, once the motor). Near the shelf we can use a linear model with these delays. The inertia with box and sleeve is 0.30\,kg\,m², and the stiffness that is left, tense muscle minus weight, is 1.9\,Nm/rad. With a share of 0.5 all corrections could be 1.9 times stronger before the arm swings by itself. With 0.65 it is 1.25 times, and with 0.75 only 0.87. A value below 1 means that it already swings.
+
+\subsection{A map of share and delay}
+
+Each field of \figref{map} is the mean of five simulations of twelve lifts. Green fields have at least 20\% less effort \emph{and} at least 10 of 12 boxes on the shelf. They lie together, at a share of 0.35 to 0.6 and a delay up to 100\,ms, with one more at 0.35 and 150\,ms. In the red fields boxes are lost, although the effort looks good nearly everywhere. The violet line is the linear calculation. It crosses the share 0.71 without an extra delay, 0.61 at 100\,ms and 0.53 at 400\,ms. To the right of it small swings grow. To the left of it there are red fields, too, from 150\,ms on. There nothing swings. The late help arrives when the arm is already up, and lifts it too high. The linear model does not know that a lift ends.
+
+Some fields on the right have more boxes than their neighbours, for example 0.8 with 150\,ms. The arm swings, and it happens to pass the shelf when the hand opens. So do not look for the best single field. Choose one with green neighbours. And remember that this is the map of one model person.
+
+\fig[.80]{G4_map.png}{Change of the effort and boxes on the shelf, for seven shares and seven delays, average person. Green: at least 20\% less effort and at least 10 boxes. Light green: less effort. Red: fewer boxes, or more effort. Violet line: swings begin to grow in the linear model. Model without Webots.}{map}
+
+\subsection{Impedance or admittance at a body}
+
+There are two ways to let a machine and a body share a movement. \textbf{Impedance control} [\citeref{hogan1985}] feels a movement and answers with a force, $\ca{\tau}=K(q^{*}-q)-D\dot q$, like a spring on the arm. It needs a drive that the person can push back: small gears, a cable, or the elastic drive of \see{A4.5}. \textbf{Admittance control} feels a force and answers with a movement, $M\dot v^{*}+Bv^{*}=\cs{F}$. So a strong and slow machine lets itself be led by a light hand, with the mass $M$ that the program shows to the person. \deeper{B2.G17} compares both for a robot arm at a wall, and \citeref{ott2010} describe where each is good. At a body the weak point of admittance matters. If the machine followed $v^{*}$ perfectly, a hand with any stiffness $K$ would be calm. A real drive follows a little late. With the time constant $\tau_d$ of the drive the border is
+\begin{equation}\label{e:E7:admborder}
+K<\frac{B}{\tau_d}+\frac{B^{2}}{M} .
+\end{equation}
+This is the border for a hand that is only a spring. With $M=2$\,kg, $B=20$\,N\,s/m and $\tau_d=0.05$\,s it is 600\,N/m: a spring of 300\,N/m is calm, and one of 900\,N/m shakes. The simple hand of \deeper{E7.G3} also has a mass $m$ and a damping $b$. Both help, and its border is $(M+m+B\tau_d)(B+b)/(M\tau_d)=1{,}400$\,N/m. A stiffer hand comes closer to the border in both cases, and people hold stiffly when they are afraid. \citeref{buerger2007} design such controllers with a model of a person whose stiffness is only known within a range.
+
+\deeptopic{E7.G5}{As much as needed}
+You see in three equations why help must forget, and which part of this idea has been measured.
+
+\subsection{Two who learn}
+
+A task needs the strength 1. The person gives $u$, the robot gives $r$, and $e$ is still missing. After each exercise $n$ both change their part:
+\begin{equation}\label{e:E7:learn}
+\ca{r_{n+1}}=f_r\,\ca{r_n}+g_r\,e_n,\qquad \cs{u_{n+1}}=f_u\,\cs{u_n}+g_u\,e_n,\qquad e_n=1-\cs{u_n}-\ca{r_n} .
+\end{equation}
+Each one adds something when something is missing, and forgets a little each time. For the person, forgetting means saving effort. \citeref{emken2007} found such a rule in walking, and \citeref{wolbrecht2008} put the forgetting into the controller of an arm robot. When nothing changes any more, $r=g_r\,e/(1-f_r)$ and $u=g_u\,e/(1-f_u)$, and with the third equation
+\begin{equation}\label{e:E7:steady}
+e=\frac{1}{1+\dfrac{g_r}{1-f_r}+\dfrac{g_u}{1-f_u}} .
+\end{equation}
+Our example has $f_u=0.96$, $g_u=0.5$ and $g_r=0.3$. If the robot forgets 15\% each time, $f_r=0.85$, then in the end the person does 81\%, the robot 13\%, and 6\% are missing. These formulas need $f_r<1$. If the robot forgets nothing, $f_r=1$, its part stays the same only if $e=0$, and then the person forgets until nothing is left: $r=1$, $u=0$. The robot does everything. \figref{together} shows the way there. After 60 exercises, at the end of the picture, the person does 30\%, after 200 exercises 4\%. After the first exercises the movement looks nearly perfect in both cases, and from outside you see no difference. So measure the work of the person, and not only the movement.
+
+\fig[.74]{G5_together.png}{Teal: the part of the person. Orange: the part of the robot. Dotted: what is still missing. Own calculation.}{together}
+
+The rule of the exercise, equation (\ref{e:E7:needed}), has the same form. If the same number of degrees $d$ is missing each time, the share ends at $\min\bigl(0.85,\ \frac{2}{15}\max(0,\,d-10)\bigr)$. This is zero up to $10^\circ$ and 0.85 from about $16.4^\circ$ on. To keep a share of 0.5 the arm must stay $13.75^\circ$ below the shelf each time. But a box counts only up to $12^\circ$. So a person who needs half of the help loses boxes with this rule. How would you change it?
+
+\subsection{A good idea is not yet a proof}
+
+\tabref{argument} goes through the argument step by step. The first two steps were measured. The large trial of \see{E7.5} did not show the fourth one, although its robot gave more or less help as it was needed. The authors of the review of 2009 even warn that some kinds of help might slow down recovery, and they ask for direct comparisons [\citeref{marchal2009}]. Our exercise shows only the second line.
+
+\begin{tabbox}{What is shown, and what is hoped.}{argument}{P{62mm}P{34mm}L}
+\hd{Step of the argument} & \hd{Evidence} & \hd{Source}\\\midrule
+People do less when the robot does more & measured, 12 people & \citeref{israel2006}\\
+A robot that forgets keeps the person working & measured in training & \citeref{wolbrecht2008}\\
+Training with a robot improves the function of the arm a little & 41 trials together (1,452 people), small gain & \citeref{mehrholz2018}\\
+It is better than usual care in one large trial & \textbf{not shown}, 770 people & \citeref{rodgers2019}\\
+Help as needed is better than fixed help & \textbf{open} in 2009 & \citeref{marchal2009}\\
+\end{tabbox}
+
+\deeptopic{E7.G6}{From the skin to a command}
+You follow a muscle signal from two electrodes to a decision, and you see what another day does to a program that has learned.
+
+\subsection{Four steps to a number}
+
+\textbf{One:} two electrodes sit over the same muscle, and only their difference counts. The hum of the mains is nearly equal in both, so most of it disappears. \textbf{Two:} a filter makes slow parts much weaker. They come from cables and skin that move. For general use \citeref{deluca2010} recommend a border of 20\,Hz. \textbf{Three:} all values become positive. \textbf{Four:} a smooth average, as in \see{E7.2}. Then the number is divided by the value of a known effort, so that days and people can be compared (\figref{steps}). Even then twice the signal is not twice the force. The relation is no straight line, and it changes with the angle of the joint and with tiredness [\citeref{deluca1997}].
+
+\fig[.62]{G6_steps.png}{Four steps from the skin to a number. Invented signal.}{steps}
+
+\subsection{How long may the program listen?}
+
+For several grips the program takes a \textbf{window}\idx{window (muscle signal)} of the signal, calculates the average size $A_k$ for each electrode $k$, and a classifier chooses the grip $c$ with the largest score:
+\begin{equation}\label{e:E7:mean}
+A_k=\frac1N\sum_{i=1}^{N}\cs{|s_{k,i}|},\qquad x_k=\log(A_k+0.02),\qquad \text{grip}=\arg\max_{c}\bigl(w_c^{\mathsf T}x+b_c\bigr).
+\end{equation}
+The small number 0.02 keeps the logarithm away from zero when an electrode is quiet. The numbers $w_c$ and $b_c$ are learned from examples. A long window gives calmer numbers and fewer mistakes, and it comes late. In a study with 20 people the best delay of the whole control was 100 to 125\,ms [\citeref{farrell2007}]. In another one with 13 people the best window was 150 to 250\,ms long [\citeref{smith2011}]. Our invented signals (8 electrodes, 5 grips, 10 people) give 85\% with 50\,ms, 94\% with 100, 96\% with 150 and 98\% with 250\,ms. More does not help.
+
+\subsection{The same program on another day}
+
+All bars of \figref{days} come from one method and the same invented signals. What changes is what the program learned from, and the test. If windows of the same movement are in training and test, 98\% are right. This is a leak (\see{D0.6}), because neighbours look alike. On another day it is 87\%, and 75\% for the worst person. For another person it is 71\%. Two new examples of each grip on the new day bring it back to 94\%. A short lesson in the morning repairs most of the loss. How much the signals change from day to day was our own assumption, so these numbers are an example. But the question is always right: was the program tested on the same person \emph{on another day}?
+
+\fig[.64]{G6_days.png}{The same program in five tests. The thin line goes from the worst to the best person. Invented signals.}{days}
+
+\deeptopic{E7.G7}{Pushing at the ankle}
+You get the main results of ten years with their comparisons, and a method that searches for the best push while a person walks.
+
+\subsection{What was saved, and compared with what}
+
+\begin{tabbox}{Energy for walking with devices at the ankle, healthy people. The largest number has the easiest comparison.}{ankles}{P{31mm}P{46mm}rL}
+\hd{Study} & \hd{Device} & \hd{Energy} & \hd{Compared with}\\\midrule
+\citeref{malcolm2013} & air pressure from outside & $-6$\% & without the device\\
+\citeref{collins2015} & spring and clutch, no motor & $-7$\% & without the device\\
+\citeref{zhang2017exo} & motor outside, search for each person & $-24$\% & worn, without torque\\
+\citeref{slade2022} & motors at the ankles, battery at the waist & $-17$\% & normal shoes, for each metre\\
+\end{tabbox}
+
+The rows of \tabref{ankles} cannot be ranked, because they answer different questions. In the review of \citeref{sawicki2020} you find many more devices. All these people were healthy. For people after a stroke, a soft suit with cables made the weak leg push 11\% more, and walking cost 10\% less energy [\citeref{awad2017}]. This was measured at once, in a laboratory, and not after months.
+
+\subsection{Search with the person in the loop}
+
+The best push is different for each person. So a program can try settings and measure the breath. One measurement takes minutes and is noisy, and a whole table of settings makes a person tired. An \textbf{evolution strategy}\idx{evolution strategy} tries a few settings, keeps the better half, and draws the next ones around their average (\figref{search}). In our example the energy is 100 without help and 80 at best, with 3\% noise in each measurement. The strategy comes to 80.7 with 32 measurements, and the best field of a table with 36 settings to 82.3 (median of 1,000 repetitions). The table wastes measurements in bad corners and then trusts one lucky number. \citeref{zhang2017exo} used a strategy of this kind with four numbers. \citeref{slade2022} replaced the breath by sensors on the leg and a learned model.
+
+\fig[.66]{G7_search.png}{An invented landscape of the energy, with the settings that the strategy tried. Dark is good. Yellow: the first rounds, orange: the last ones.}{search}
+
+\subsection{Is it the setting, or the practice?}
+
+During such a search people walk with the device for an hour, and they learn. \citeref{poggensee2021} separated the two. With a \emph{general} setting the saving was 10\% at the first try and 31\% after long training, compared with the device switched off. With training and a personal setting it was 39\%. They estimate that half of the improvement came from the training and a quarter from the personal setting. So measure the old setting again at the end. If it has become better, too, the difference is practice.
+
+\deeptopic{E7.G8}{Where is the axis of a joint?}
+You can calculate how far a cuff slides for any error of the axis, and you know four ways to live with it.
+
+\subsection{How far does the cuff slide?}
+
+Let the axis of the motor lie $a$ in front of the axis of the elbow and $b$ above it. $q$ is the angle of the elbow, and $q_0$ the angle at which the sleeve was put on. For errors that are small compared with the distance of the cuff, the cuff slides along the forearm by
+\begin{equation}\label{e:E7:slide}
+\Delta(q)\approx a\,(\sin q-\sin q_0)+b\,(\cos q_0-\cos q).
+\end{equation}
+
+\begin{example}[Worked example: 2\,cm in front, 1\,cm above]
+From $q_0=35^\circ$ to $q=115^\circ$: $\sin q-\sin q_0=0.906-0.574=0.333$ and $\cos q_0-\cos q=0.819+0.423=1.242$. So $\Delta=20\cdot0.333+10\cdot1.242=6.7+12.4=19.1$\,mm. The exact geometry gives 20.3\,mm. The angle of the motor is also wrong, by $6.2^\circ$. A sensor in the motor does not measure the elbow.
+\end{example}
+
+\figref{axis} has more cases. If the cuff cannot slide, soft tissue and the joint take the force. \citeref{schiele2006} list how the joints of people and machines differ. \citeref{zanotto2015} put the axis of a knee device in the wrong place on purpose. The forces between leg and machine changed clearly, most of all at the thigh.
+
+\fig[.60]{G8_axis.png}{How far the cuff slides between $35^\circ$ and $115^\circ$, for six errors of the axis, in millimetres. Own calculation.}{axis}
+
+\subsection{Joints that forgive}
+
+\begin{tabbox}{Four ways to live with a wrong axis.}{forgive}{P{38mm}P{48mm}L}
+\hd{Way} & \hd{What it does} & \hd{What it costs}\\\midrule
+Adjust the lengths & brings the two axes close together & time to fit, for each person\\
+Extra joints without a motor & let the cuff slide and turn while the torque passes & mass, play, more parts that can break\\
+Soft cuffs & take up a few millimetres & the force comes later, and the angle is not exact\\
+Soft suit with cables & has no axis that could be wrong & pulls along the limb, can slip, needs good anchors\\
+\end{tabbox}
+
+An elbow with one freedom and a machine with one freedom, coupled at two cuffs, form a closed chain that has too many constraints as soon as the axes differ. Each extra joint without a motor takes one constraint away. This was the proposal of \citeref{schiele2006}. A simple test needs no motor. Disconnect the power, check that it is off, and bend the joint slowly while a sensor measures the force at the cuff. The weight of the machine is always there. Apart from it, the force should hardly change with the angle. Do this first with a model of an arm on a support. A test with a person is a study with people, with everything that \see{E7.6} says about it.
+
+\deeptopic{E7.G9}{Evidence, calculated}
+You can calculate how many people a test needs, when it helps to compare each person with himself or herself, what order effects do, and what the next person can expect.
+
+\subsection{When do pairs help?}
+
+If two arms of the same person are compared, everything that is the same in both disappears from the difference. With the spreads $s_1$ and $s_2$ of the two measurements and their correlation $\rho$, the spread of the difference is
+\begin{equation}\label{e:E7:pair}
+s_d^{2}=s_1^{2}+s_2^{2}-2\,\ct{\rho}\,s_1s_2 .
+\end{equation}
+For equal spreads, two separate groups need $1/(1-\rho)$ times as many people in each group as a comparison in pairs. With $\rho=0.9$ this is ten times, and in both groups together twenty times. But look at our sleeve. We tested 400 model people with one setting for all. The bare arms differ by 0.27\,Nm (standard deviation), the arms with sleeve by 0.57\,Nm, and the differences inside a person by 0.56\,Nm. The correlation is only 0.3, so pairs help little here: each of two separate groups would need 1.26 times as many people, both together 2.5 times. Most of this is the factor two, because each person now gives one result and not two. The reason is that people \emph{react} differently to the same setting. After fitting, the difference varies by 0.16\,Nm, the correlation is 0.9, and the factors are 3.4 and 6.9. (They are not 10 and 20, because the two spreads are not equal. And our model people have two equal arms. With real people the correlation is smaller.) Pairs do not repair a device that suits some people and not others.
+
+Both arms at the same time are pairs. A crossover trial makes pairs, too, with one condition after the other. The rules for reporting it are in \citeref{dwan2019}. \deeper{D2.G23} uses pairs to compare two robots.
+
+\subsection{Order, and what stays behind}
+
+A measurement is a sum: the person, the order, the sleeve, what is left over from before, and chance. Suppose that the second half is 8 points harder because people are tired. We invented 4,000 studies with 24 people each in which the true value is $-31.3$\%. If the sleeve always comes first, the studies find $-39.3$\% on average. If half of the people start with it, they find $-31.3$\%, because the order cancels. But if practice with the sleeve also helps the bare arm afterwards, by 5 points, half and half is wrong, too, and finds $-28.8$\% (\figref{carry}). A pause removes tiredness. It does not remove learning. When you expect that something stays, use two separate groups.
+
+\fig[.60]{G9_order.png}{Average result of 4,000 invented studies for three plans. Black line: the true value.}{carry}
+
+\subsection{How many people do we need?}
+
+For $n$ people with the average difference $\bar d$ and the spread $s$, the 95\% interval is
+\begin{equation}\label{e:E7:ci}
+\bar d\pm t_{n-1}\,\frac{s}{\sqrt n} .
+\end{equation}
+The number $t_{n-1}$ is 2.20 for 12 people and approaches 1.96 for many. For a half width $h$ we need the smallest $n$ with $t_{n-1}\,s/\sqrt n\le h$. For many people this is close to $n=(1.96\,s/h)^2$. With one setting for all our model people have $s=14.9$ points. For $\pm10$ points we need 11 people, for $\pm5$ points 37, and for $\pm2.5$ points 139. Half the width costs about four times the people. With fitting, $s$ is 2.3 points, and 3, 4 and 6 people are enough. This is about the exactness of a number. A trial that has to show an effect also fixes the risk of missing it, and needs more people. In a real trial one plans with the smallest effect that would matter to the people, and adds some for those who will stop. The trial with 770 people in \see{E7.5} needed 216 complete results in each of its three groups.
+
+\subsection{And the next person?}
+
+The interval of the average says little about one person. For the \emph{next} person the range is
+\begin{equation}\label{e:E7:next}
+\bar d\pm t_{n-1}\,s\,\sqrt{1+\frac1n} ,
+\end{equation}
+if the values follow a bell curve, which nobody can check well with twelve dots. From our second group of \figref{groups} we calculate a 95\% interval for the average of all people like these: $-30$ to $-14$\%. This one interval may miss it, and here it does: the average of our 12,000 model people is $-31$\%. The next person can expect something between $-51$ and $+7$\% (\figref{next}). With more people the first range shrinks to a point. The second one does not, because people stay different. So offer a trial at home, and a way to give the device back.
+
+\fig[.60]{G9_next.png}{Twelve people, the interval of the average, and the range for the next person. Group 3 in Webots.}{next}
+
+\deeptopic{E7.G10}{Classes and duties}
+You get the classes and duties of medical devices in Europe, the USA and Türkiye in short, as we read them in December 2026. This is no legal advice. Look at the primary source on the day you need it.
+
+\subsection{Four classes in Europe}
+
+\begin{tabbox}{Classes of the European Union, Regulation (EU) 2017/745, Articles 51 and 52 and Annex VIII. The examples are our reading and no decision.}{classes}{P{11mm}P{15mm}P{62mm}L}
+\hd{Class} & \hd{Risk} & \hd{Examples} & \hd{Who checks}\\\midrule
+I & low & walking frame, wheelchair without a motor & the maker declares it (a notified body for a part, if the device is sterile, measures, or is a surgical instrument that is used again)\\
+IIa & medium & many devices that give energy to the body & an independent “notified body”, too\\
+IIb & higher & the same, if the energy can be dangerous & a notified body, with more documents\\
+III & highest & for example many implants in contact with the heart, the central circulation or the central nervous system & a notified body, usually with studies on people\\
+\end{tabbox}
+
+A device gets its class from its purpose and its risk, and not from its motor. For an exoskeleton with a motor the question whether it is class I or IIa is discussed case by case. In December 2025 the European Commission proposed a revision of this regulation (procedure 2025/0404). We read the text of 9 November 2026, and it does not contain this revision [\citeref{eu2017mdr}]. Look for the newest text before you use it.
+
+In \textbf{Türkiye} the Tıbbi Cihaz Yönetmeliği of 2 June 2021 follows the European text, with the same classes [\citeref{tr2021device}]. In the \textbf{USA} there are three classes, I, II and III [\citeref{fda2026classes}]. An exoskeleton with a motor for weak or paralysed legs, given on prescription, is class II there, with special controls: among others tests of battery, software and wear, clinical testing, training, and warnings on the label [\citeref{cfr890exo}]. So the same device can have another class in another place. For robots in surgery and in rehabilitation there are two international standards of their own, IEC 80601-2-77 and IEC 80601-2-78 [\citeref{iec80601-2-77}; \citeref{iec80601-2-78}]. The standard for service robots in \seel{E3} leaves medical devices out.
+
+\subsection{Duties before the first sale and after it}
+
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item \textbf{Risk.} List what can go wrong, make it less likely or less bad, and tell the rest. Repeat this with every change. The Commission lists EN ISO 14971 as the standard for it [\citeref{eu2022harmonised}].
+\item \textbf{Evidence.} Show with clinical data, from studies with people or from a device that is equivalent, that it does what you say. Only if such data make no sense for a device, tests without people can be enough, and the maker has to give the reasons (Article 61(10); the special rules for implants and class III stay).
+\item \textbf{Studies.} An independent committee, an informed and documented consent, and the right to stop at any time without a reason.
+\item \textbf{Label.} Purpose, limits, warnings and training, in the languages that the country asks for.
+\item \textbf{Watch.} Collect problems after the sale, report serious ones to the authority, and call devices back if necessary.
+\end{itemize}
+
+Data that say something about the health of a person who can be recognised are health data and need special protection (\see{E3.4}). For a study at a university the Declaration of Helsinki asks for a plan, an independent committee and a free and informed agreement, also from healthy people [\citeref{wma2024helsinki}].
+
+\begin{sources}
+\source[free; who needs what, and who gets it]{who2022assistive}
+\source[free; ten years of machines that make walking easier]{sawicki2020}
+\source[free; the ideas behind training robots]{marchal2009}
+\source{cavanagh1979}
+\source{deluca1997}
+\source{hargrove2013}
+\source{kuiken2009}
+\source[how much practice a device needs]{poggensee2021}
+\source{malcolm2013}
+\source{israel2006}
+\source{emken2007}
+\source{fda2026ras}
+\source{guthart2000}
+\source{riviere1998}
+\source{bergholz2023}
+\source{marescaux2002}
+\source{xu2014}
+\source{wang2026tele}
+\source{lee2024}
+\source{kim2025srth}
+\source{jayne2017}
+\source{slade2022}
+\source[the large trial on the arm]{rodgers2019}
+\source[all trials on walking together]{mehrholz2025}
+\source{tilson2010}
+\source{hidler2009}
+\source{spungen2024}
+\source{phillips1993}
+\source{biddiss2007}
+\source{salminger2022}
+\source{cordella2016}
+\source{browning2007}
+\source[look for the text in force on the day you need it]{eu2017mdr}
+\source{tr2021device}
+\source[short, for everybody who tests with people]{wma2024helsinki}
+\source{delooze2016}
+\source{freylaw2012}
+\source{taylor1995}
+\source{aksungur2015}
+\source{funda1996}
+\source{aghakhani2013}
+\source{taylor1999}
+\source{lawrence1993}
+\source{colgate1994}
+\source{kazerooni1989}
+\source{hogan1985}
+\source{ott2010}
+\source{buerger2007}
+\source{wolbrecht2008}
+\source{mehrholz2018}
+\source{deluca2010}
+\source{farrell2007}
+\source{smith2011}
+\source{collins2015}
+\source{zhang2017exo}
+\source{awad2017}
+\source{schiele2006}
+\source{zanotto2015}
+\source{dwan2019}
+\source{fda2026classes}
+\source{cfr890exo}
+\source{iec80601-2-77}
+\source{iec80601-2-78}
+\source{eu2022harmonised}
+\end{sources}

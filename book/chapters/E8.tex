@@ -1,0 +1,1047 @@
+% Chapter for lecture E8 (single deck). Figures: source/E8/E8_book_figures.py. Numbers: source/E8/E8_numbers.py and E8_webots_experiments.py
+\lecture{E8}{}{How do I build my own~robot?}{From the idea to the demonstration}{E8}
+Two groups of students want to build the same robot, and they buy the same parts. Group 1 talks about the perfect robot for four weeks. In week 5 it orders the parts, in week 13 it builds everything in two evenings, and on the evening before the demonstration the robot drives for the first time. On the day itself a wheel comes loose, and nobody knows why the robot suddenly turns left.
+
+Group 2 writes one sentence in the first week, decides how to test it, and sends off its order. In week 3 its robot drives in a simulator. In week 9 a small version works on the real floor, and from week 12 on the group only tests. On the day a wheel comes loose here too. But this group has seen the fault before. The right tool is in the box, and five minutes later the robot drives again.
+
+The story is invented. The parts of the two groups are the same, and only the \emph{order of the work} is different. This order is the subject of the chapter. It answers the question that most people have before their first robot: I have an idea and little money, what do I do first, and how do I get to a robot that works on the day it has to work?
+
+\subsection*{The robot of this chapter}
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.62\linewidth}\centering\includegraphics[width=\linewidth]{opening_bookworm.png}\end{minipage}\hfill
+\begin{minipage}[c]{.33\linewidth}\centering\includegraphics[height=74mm]{opening_exploded.png}\end{minipage}
+\caption{Bookworm, complete and in pieces. It has two driven wheels, a ball at the back that rolls in all directions, and a sensor below the front that sees a dark tape on the floor. Own model.}\label{f:E8:bookworm}\end{figure}
+
+One example goes with us from the first evening to the last. \textbf{Bookworm} is a small robot that carries two books from the lending desk of a library to a reading table (\figref{bookworm}). With the books it weighs 2.1\,kg. Its parts cost about 150 euros, and a cheaper version costs about 120. A group can build it at school or at home, and all steps are the same for a larger robot.
+
+Nobody has built Bookworm yet. All numbers about it in this chapter are calculated, or they come from the simulator of the exercise. The parts are examples that lie close to real data sheets. When you build a robot of this kind, you will measure other values, and there are empty fields for them on the sheets of the exercise. The prices are rounded examples of December 2026 and no offers.
+
+This chapter is about choosing, doing and the right order. How a motor or a battery works is explained elsewhere, and \tabref{lectures} shows where. Many groups start their project in the first week of a course, before they have read most of these chapters. That works well: read a chapter when you reach its step. The neighbour of this chapter is \seel{E4}. It asks similar questions for a robot that is sold and used every day.
+
+\begin{tabbox}{Which part of the course helps with which step of a project.}{lectures}{P{24mm}P{62mm}L}
+\hd{Step} & \hd{What you do} & \hd{Where it is explained}\\\midrule
+1\enspace Wish & One sentence, one test, a small version & \see{A1.1}, \see{E4.1}\\
+2\enspace Parts & Load, motor, battery, computer, frame & \see{A4.4}, \see{A5.2}, \see{A5.3}, \see{D4.1}\\
+3\enspace Simulator & The program drives before the parts arrive & \see{C2.1}, \see{C2.4}, \see{C1.1}\\
+4\enspace Build & Wiring, order of building, first start & \see{A5.3}, \see{E3.1}, \see{E4.2}\\
+5\enspace Drive & First programs, counting wheels, sensors & \see{A1.2}, \see{A3.2}, \see{B1.2}\\
+6\enspace Faults & Measure, repair, calibrate & \see{A3.5}, \see{B1.2}, \see{E4.2}\\
+7\enspace Show & Test runs, freezing, writing it down & \see{E3.2}, \see{E4.6}\\
+\end{tabbox}
+
+\answersbox{
+\ans{E8.1}{What do I want, exactly?}
+\ans{E8.2}{Which parts do I need?}
+\ans{E8.3}{How do I put it together safely?}
+\ans{E8.4}{Why does it not do what I programmed?}
+\ans{E8.5}{How does it work on the day?}
+\ans{E8.6}{Can somebody else build it again?}}
+
+% ==================================================================
+\topic{E8.1}{What do I want, exactly?}
+
+A project begins with a wish: “I want a robot that helps in the library.” It is a good wish, but nobody can build it yet, because nobody can say when it is finished.
+
+\subsection{From a wish to one sentence}
+
+Four questions turn the wish into a task. \textbf{What does it do?} It carries two books, together 1\,kg. \textbf{Where, and for whom?} From the lending desk to the reading table, for the people who read there. The way is 6\,m long and has one ramp. \textbf{How well?} It needs at most 30\,s and stops within 10\,cm of a line. \textbf{How often must it work?} In 9 of 10 runs. Each answer contains a number or a place. If it has neither, ask again: “fast” becomes “in 30 seconds”, and “exact” becomes “within 10 centimetres”. Now all answers fit into one sentence:
+
+\begin{keyidea}
+Bookworm carries two books (1\,kg) from the lending desk to the reading table, 6\,m with one ramp, in at most 30\,s, and stops within 10\,cm of the line, in 9 of 10 runs.
+\end{keyidea}
+
+A sentence that somebody can test and answer with yes or no is a \term{requirement} (\see{A1.1}). Each part of it decides something later. The load decides the motor and the frame. The way decides the motor, the battery and how the robot finds its path. Time and place decide the speed and the sensors. The last words decide how much you have to test. Leave out the ramp, and somebody will buy a motor that is too weak. Leave out “9 of 10”, and the group will call the robot finished after one good run.
+
+\begin{tryit}
+Write the sentence for your own robot on sheet 1 of the exercise. Then read it to a person who does not know your idea. Can this person say how to test it? If not, a number or a place is still missing.
+\end{tryit}
+
+\subsection{What the robot does not do}
+
+As soon as you tell friends about the robot, new ideas arrive. All of them are nice, and each one costs something that the friend does not see (\tabref{notdo}). “It could also take the lift” means that the robot has to find a button and press it, so it needs an arm. “It could carry ten books” means 4\,kg more, and then motors, wheels, battery and frame all change.
+
+\begin{tabbox}{Good ideas and what they cost.}{notdo}{P{46mm}LP{34mm}}
+\hd{Somebody says} & \hd{What it really costs} & \hd{Our answer}\\\midrule
+“It could also take the lift.” & It must find the button and press it: an arm & No\\
+“It could talk.” & A loudspeaker, a microphone, a quiet room, more power & Version 3\\
+“It could carry ten books.” & 4\,kg more: other motors, wheels, battery, frame & No\\
+“It could find every table.” & A map of the room, a laser scanner, a larger computer & Version 3\\
+“It could drive during opening hours.” & People are in its way, so safety comes first & Only with somebody beside it\\
+\end{tabbox}
+
+You do not have to refuse these ideas in a discussion. Keep a list with the title “version 3” and write them down. The friend is satisfied, the idea is safe, and the plan stays small.
+
+\subsection{Make it small}
+
+What is the smallest robot that already does something useful? For Bookworm it carries the books over 2\,m of flat floor and stops in front of the table. We call this \term{version} 1 (\figref{versions}). It has no ramp and no tape on the floor, and it can still bring books from one shelf to the next table in the same room. It is finished when 9 of 10 runs with the books are good, each one in at most 12\,s. Version 2 fulfils the whole sentence: 6\,m, the ramp, and a tape that shows the way. Version 3 contains the list of good ideas, and it comes only if there is time.
+
+\fig[.90]{topic1_versions.png}{Three versions. Each one is a robot that works and that can be shown. Version 1 has no sensor for the tape.}{versions}
+
+Version 1 is a whole robot with a small task. A frequent mistake is to build half of the large robot first, for example a perfect frame without a program. Half a robot cannot be tested, and it cannot be shown. A small one can, and it already contains all the places where faults hide: battery, plugs, motors, program and sensor.
+
+\subsection{Which idea fits to you?}
+
+\tabref{ideas} shows five projects of different size. The prices are rough values for the parts, without tools and without parts that break. The third column says what often goes wrong.
+
+\begin{tabbox}{Five ideas of different size. Prices of the parts in December 2026, our own rough values.}{ideas}{P{42mm}P{20mm}LP{32mm}}
+\hd{Idea} & \hd{Money} & \hd{What often goes wrong} & \hd{Read}\\\midrule
+\textbf{Parcel robot in the simulator} & 0 euros & works in only one world & A1, B1, C1, C2, C5\\
+\textbf{Plant helper}: measures how wet the earth is, gives water & 30 to 60 & water near electronics & A1, A3, D4\\
+\textbf{Drawing arm} with three small motors & 60 to 120 & play in the joints, shaking lines & A2, A4, A5\\
+\textbf{Bookworm}: carries two books & 120 to 150 & drives to the side, weak battery & A4, A5, B1, E4\\
+\textbf{Guide}: finds rooms with a map & above 300 & much software, people in its way & B1, C4, C5, E2, E3\\
+\end{tabbox}
+
+The first idea costs nothing, and it is a full project. A simulated robot brings an object to a place in a building. To make it hard enough, take an obstacle that stands somewhere else in each run, a sensor with errors, and a battery that is not full. At the end hand in 20 runs with their results and explain one failure with measured values. The steps of this chapter stay the same: sentence, versions, tests, a frozen version, a demonstration. Webots, the simulator of our exercises, is free [\citeref{webots_github}; \citeref{webots_tutorials}].
+
+Before you choose, answer four questions. \emph{Is there money for a second one?} We mean the small parts that break: a motor driver, a sensor, a plug. We advise planning about one fifth more than the list says; for Bookworm these are 29 euros on top of 147. \emph{Can we test it every day?} A robot that needs a hall which is free once a week gets 14 tests in a semester, and a robot for the corridor at home gets a hundred. \emph{Is version 1 easy enough?} It has to work without the hardest part. \emph{Who checks the electric part?} Find this person before you order anything. A “no” does not end the idea. It shows what has to change before you spend money.
+
+\subsection{How long will it take?}
+
+Three psychologists asked 37 students who were writing a long final paper when they would hand it in. Their study appeared in 1994. The 33 students who finished during the study had expected to need 34 more days on average. They were also asked how long it would take if everything went as badly as it possibly could, and they said 49 days. Make a guess before you read on: how long did they need?
+
+They needed 56 days on average (\figref{guess}). This is 1.6 times as long as they had expected. Even the average of their worst cases was a little shorter than the truth, though this small difference may be chance. Only 11 of the 37, 3 of 10, were ready in the time that they had said [\citeref{buehler1994}]. These were students with a paper and no groups with robots, so take the number as a warning and not as a law. For this course we have made three rules of our own from it. Compare your job with one that you have already done; this is the best way. If you have nothing to compare with, multiply your guess by 1.6. And keep some weeks free at the end.
+
+\fig[.60]{topic1_guess.png}{How long students expected to need for their final paper, and how long they needed. Average values of 33 students. Data: Buehler, Griffin and Ross (1994).}{guess}
+
+\figref{plan} is our proposal for a semester of 14 weeks and a group of three or four people with about five hours a week for each person. Three things in it are important. The order goes out in the first week, although the group does not know everything yet. The program begins before the parts arrive. And the last weeks are not for building: one is for tests with a version that nobody changes any more, one is a reserve, and in the last one the robot is shown.
+
+\fig[.95]{topic1_plan.png}{A plan of 14 weeks. The parts travel while the program already drives in the simulator.}{plan}
+
+Why such a hurry with the order? You can program while the parts travel, but you cannot drive without them. We let a computer play the plan 40,000 times. Each job takes its planned time multiplied by a random factor; in half of the cases it is above 1.3, and in one case of ten above 2.3. \figref{order} shows the result. If orders may go out from week 1 on, version 1 is ready after 14 weeks in 89\% of the simulated semesters. If they go out from week 5 on, this falls to 58\%. (“From week 1 on” means: not earlier. First the sentence must be ready, and in the model this happens within the first week in only 58\% of the cases.) For the whole wish, version 2, the numbers are 45\% and 8\%.
+
+\fig[.66]{topic1_order.png}{Share of simulated semesters in which the robot is ready and tested. Own calculation with assumed random factors.}{order}
+
+Two conclusions do not depend on the exact numbers. A late order moves the end, here by almost three weeks for four weeks of delay, because only a part of the time can be filled with other work. And even if you may order from the first week on, the whole wish succeeds in less than half of the cases, so plan version 1 first and treat version 2 as a present. The model behind the numbers is in \deeper{E8.G10}. You need not know everything in the first week either: order motors, wheels, battery and computer, because they are certain and slow. Small parts can follow.
+
+\subsection{Alone, or in a group}
+
+Not everybody has a group and a semester. \tabref{short} is a plan for one person with about four hours a week. It ends with version 1, and with cheap motors and a battery pack of 7.4\,V its parts cost about 110 euros. Whoever works alone still needs another person twice: for the check before the first start, and for the test runs. Somebody else sees faults that the builder no longer notices.
+
+\begin{tabbox}{The short plan for one person: eight weeks, only version 1.}{short}{P{18mm}LL}
+\hd{Week} & \hd{What you do} & \hd{Finished when}\\\midrule
+1 & Sentence, test, order the parts & somebody else can explain your test\\
+2 and 3 & Version 1 in the simulator & it stops in front of the table ten times\\
+4 & Frame, wheels, motors & the wheels turn freely by hand\\
+5 & Wiring and first start, with a check & both wheels turn in the air\\
+6 & It drives 2\,m and stops, first without books, then with them & three good runs\\
+7 & Frozen: ten test runs with the books & nine are good: this is version 1\\
+8 & Show it, write it down & another person can start it\\
+\end{tabbox}
+
+A group of four can share the work like this. One person takes the mechanics and always knows the weight. One takes the electric part and charges the battery. One takes the program for the simulator and the robot, and stores each version. One takes the tests, writes them before the robot is ready, keeps the diary of faults and says when nothing may be changed any more. With three people, one of them does tests and mechanics.
+
+Three habits help more than any plan. Everybody can start the robot, and everybody can stop it. The jobs change after version 1, because otherwise only one person understands the program, and this person has a cold on the day of the demonstration. And the group meets for 15 minutes every week: what works, what stops us, who does what? Most quarrels, and many faults, sit between two jobs. Each side believes that the other one checks the plug. So write down for each plug who is responsible. In \see{E4.2} such a list is called an interface sheet.
+
+% ==================================================================
+\topic{E8.2}{Which parts do I need?}
+
+Many people start with the computer, because it is the most interesting part. It is a poor beginning. The computer decides almost nothing about the motor, but the load decides the motor, the battery and the frame.
+
+\subsection{Begin with the load}
+
+Go through the parts in this order: load, weight of everything, wheel, motor, battery, computer with sensors, frame. Each part is chosen for the parts before it. At the end go through the row once more, because the battery and the frame have a weight too, and you now know it better than at the beginning. Two rounds are usually enough.
+
+So the first tool of a robot builder is a kitchen scale. Write a list, guess every weight, and replace the guess when the real part arrives. \figref{weight} shows the list of Bookworm. Half of its 2.07\,kg is load, which is a good sign: this robot carries something and does not only move itself. Something is always missing on such a list, for example cables, screws or a second plate. For a first guess we advise adding one quarter. \see{E4.1} suggests 30\% while everything is still an idea, and less when the parts have been weighed.
+
+\fig[.60]{topic2_weight.png}{What Bookworm weighs. Calculated from the weights of example parts. “Plates, wheels, cables” also contains the two motor drivers, the ball at the back, screws and small parts.}{weight}
+
+\subsection{What one wheel has to do}
+
+The hardest moment of the trip is the ramp. It rises 10\,cm on a length of 1.15\,m, about 5°. With every centimetre the robot has to lift its own weight a little. Together both wheels must push with 2.17\,N: 1.77\,N against the slope (the ramp rises 10\,cm on 115\,cm, so 8.7\% of the weight of 20.3\,N pull backwards), and 0.40\,N because rolling costs something even on a flat floor. So each wheel pushes with 1.085\,N (\figref{ramp}).
+
+\fig[.66]{topic2_ramp.png}{Bookworm on the ramp. The drawing is steeper than the real ramp.}{ramp}
+
+The motor turns the wheel, and what counts for it is the \term{torque}, the turning effect of a force (\see{A4.1}). It is the force at the edge of the wheel times the radius of the wheel:
+\begin{equation}
+\ca{M}=\ca{F}\,r=1.085\,\text{N}\cdot0.04\,\text{m}=0.043\,\text{N\,m}=43\,\text{mNm} .
+\end{equation}
+A larger wheel needs more torque for the same push. With wheels of 120\,mm in place of 80\,mm the motor would have to deliver one half more. The complete calculation is in \deeper{E8.G1}.
+
+\subsection{How fast must the wheel turn?}
+
+The speed gives the second number. The sentence allows 30\,s for 6\,m, and this is at least 0.20\,m/s. But the robot starts softly and brakes softly, and some robots are slower than on paper. So we choose 0.35\,m/s, and the trip takes about 18\,s on paper. This is a choice and no result. With each turn a wheel of 80\,mm rolls $\pi\cdot8=25$\,cm (\figref{turns}). For 35\,cm in one second it needs 1.4 turns, and in one minute 84. This is written 84\,rpm, from “revolutions per minute”. A small wheel has to turn faster, and a large one needs more torque.
+
+\fig[.56]{topic2_turns.png}{From the sentence to the turns of the wheel. The speed of 0.35\,m/s is our choice.}{turns}
+
+\subsection{Reading a data sheet}
+
+A data sheet of a motor has many lines, and five of them decide (\tabref{sheet}). Our middle motor is an example, but its numbers lie close to a real sheet [\citeref{openimpulse_jga25}].
+
+\begin{tabbox}{Five numbers in the data sheet of a motor with gears.}{sheet}{P{34mm}P{20mm}LL}
+\hd{In the sheet} & \hd{Our motor} & \hd{What it says} & \hd{Take care}\\\midrule
+Voltage & 12\,V & All other numbers are for this voltage & Our battery has 11.1\,V: a little less of everything\\
+Turns without load & 126\,rpm & The fastest turning, with nothing to do & Under load it is slower\\
+Stall torque & 410\,mNm & The shaft is held and cannot turn & Only for a moment, it gets hot\\
+Stall current & 1.0\,A & The current when the shaft is held & A full battery or hard braking makes it larger\\
+Counter (encoder) & yes & Tells the program how far the wheel has turned & Many cheap motors have none\\
+\end{tabbox}
+
+\textbf{Stall}\idx{stall} means that the shaft is held and the motor cannot turn. At this moment it has its largest torque, and it turns all energy into heat. The stall current is large, but it is \emph{not} the largest current that can flow. The sheet gives it for 12\,V, and a full pack of our kind has 12.6\,V: 1.05\,A. And a motor that is driven against its own movement, for example when the program brakes hard, takes more than a motor that stands still. One maker of such motors recommends using them with at most a quarter of the stall current [\citeref{pololu_25d}]. Data sheets also like to change the unit. 1\,kg\,cm, which means the weight of one kilogram on an arm of one centimetre, is 98\,mNm.
+
+\begin{tryit}
+Three motors are on offer, all for 12\,V. The \textbf{slow} one makes 33\,rpm without load, has 1,270\,mNm of stall torque and takes 0.9\,A when it is held. The \textbf{middle} one: 126\,rpm, 410\,mNm, 1.0\,A. The \textbf{fast} one: 500\,rpm, 730\,mNm, 5.0\,A. The first two cost 18 euros each, the fast one 24. Bookworm needs 43\,mNm and 84\,rpm at each wheel, and the battery allows 5\,A. Which one do you buy, and why?
+\end{tryit}
+
+We tried all three in the simulator, with full power at the start. The \emph{slow} motor is the strongest one. It climbs the ramp without trouble and arrives after 50.5\,s, but only 30\,s are allowed. The \emph{middle} one arrives after 18.5\,s. In the whole run the battery never gives more than 3.1\,A and one motor never takes more than 1.5\,A. Both happen while the robot brakes, and the second number is larger than the stall current of 1.0\,A. With the \emph{fast} one the robot moves less than 1\,cm. At the start both motors stand still, so each of them wants almost its stall current, together 8.0\,A. The protection board of the battery allows 5\,A and switches off after about a hundredth of a second.
+
+A motor therefore has to pass three questions: enough torque, enough turns, and not too much current, for the battery \emph{and} for the driver of each motor. The last one can partly be solved by the program. With a \term{soft start}, in which the speed grows slowly over one second, the fast motor arrives after 18.8\,s. Its list costs 159 euros, more than the 150 that we allow, and one more question is open: what if a wheel gets stuck? If \emph{both} wheels are held, the battery gives 8.0\,A and switches off again. If only \emph{one} is held, it gives 4.3\,A. This is below its limit of 5\,A, so it stays on, and the motor that cannot turn gets hotter and hotter. The protection board protects the battery. It does not protect a single motor or its driver. For them you need a driver that limits the current, and a program that stops when a wheel does not turn.
+
+\subsection{A battery is more than its label}
+
+Four small cells carry the label “6\,V”. This is their voltage without work. As soon as a current flows, some voltage is lost inside the battery, in its plugs and in the switch. We write all these losses as one number, the \term{internal resistance} $R$:
+\begin{equation}
+\cp{U}=\cp{U_0}-R\,\ca{I},\qquad 6.0-1.10\cdot1.4=4.46\,\text{V} .
+\end{equation}
+Here $U_0$ is the voltage at rest and $I$ the current. \figref{battery} shows two batteries. The value of 1.10\,Ω for the cells is an example. A fresh cell of this kind has 0.15 to 0.30\,Ω [\citeref{energizer_e91}], four of them in a row have four times as much, and the holder, the plugs and the switch add something. The battery pack of 7.4\,V has 0.15\,Ω in our example.
+
+\fig[.66]{topic2_battery.png}{Voltage under load. The four small cells fall below 4.5\,V at 1.4\,A, and there our computer switches off and starts again. Example values.}{battery}
+
+The small cells belong to our cheapest list. With simple plastic motors it costs 90 euros, and on paper its motors are strong enough for the ramp: they need 69\% of their torque. On the flat floor the simulated robot drives its 2\,m in 7.3\,s. At the ramp the motors take more current, the voltage falls below 4.5\,V, and the computer starts again. The motors rest, the voltage recovers, and the robot tries again (\figref{restart}). We stopped the simulation after eight restarts. It looks like a mistake in the program, but the battery is the reason. The same motors with a pack of 7.4\,V climb the ramp, and this list costs 110 euros. More about power and voltage is in \deeper{E8.G2}; how a battery works is explained in \see{A5.3}.
+
+\fig[.60]{topic2_restart.jpg}{The cheapest list at the ramp. Below: the voltage of its battery. Every time it touches the red line, the computer starts again. Simulated.}{restart}
+
+\subsection{On paper, and with unequal parts}
+
+A list on paper has the average parts of the data sheets, but your parts are not the average. So we let 60 random robots of each list drive in the simulator. Each one weighs up to 25\% more than its list, its battery is between 20\% and 100\% full, its motors have 85\% to 105\% of their strength, and its two wheels differ by some tenths of a per cent. These differences are our own assumptions, and they are written in the program of the exercise.
+
+\fig[.95]{topic2_sixty.png}{Sixty robots of each list. One point is one robot, green means that it did the task. On paper every one of these lists does its job. Own simulation, example prices.}{sixty}
+
+\figref{sixty} shows the result. The cheapest list drives its 2\,m on paper, but only 1 of 60 unequal robots does. With the better battery all 60 manage the 2\,m. For the whole task the same list brings only 25 of 60 robots to the table, and now look at the fifth row: much better motors, a better battery and larger wheels, together 29 euros more, also bring 25. The robots are strong enough, but they drive to the side, because their wheels are not equal. A tape on the floor and a sensor for 8 euros help all of them.
+
+This is a good reason to look for the weak point before you spend money. The most expensive part is rarely the one that limits the robot.
+
+\subsection{How much reserve is enough?}
+
+\figref{reserve} shows why “enough” on paper is not enough. Each point is one list of parts. For 600 random robots of this list we calculated whether their motors are strong enough to start on the ramp. If the ramp needs up to half of the torque on paper, all of them are. At 80\% only about one in four is, and at 100\%, where a calculation on paper says “enough”, almost none.
+
+\fig[.66]{topic2_reserve.png}{How many robots are strong enough for the ramp, over the share of the torque that is needed on paper. Wheels standing still, 600 random robots for each point. Own calculation.}{reserve}
+
+The turns need a reserve as well. And here is a trap: a motor cannot give its full torque \emph{and} its full turns at the same time. When it is held, it gives most torque and does not turn. Without load it turns fastest and gives no torque. In between it gives a share of both. So for a first robot we add two shares, at the voltage of \emph{your} battery:
+\begin{equation}
+\frac{\text{needed torque}}{\text{torque when held}}+\frac{\text{needed turns}}{\text{turns without load}}\ \le\ 85\% .
+\end{equation}
+Bookworm needs 43 of 379\,mNm, which is 11\%, and 84 of 117\,rpm, which is 72\%. Together this is 83\%. (The data sheet is written for 12\,V. Our battery has 11.1\,V, so both numbers of the motor are 7.5\% smaller than in the sheet.) We tested the rule on 48 lists of parts. It judged 43 of them correctly, while “the torque is larger than needed” was right for only 19 (\deeper{E8.G1}).
+
+\subsection{Which computer?}
+
+Does your first version need a camera, a map or a network? If not, a \term{microcontroller} is enough: a small computer that runs one program and nothing else. Such a board costs from 5 dollars [\citeref{pico2_page}]. It works about one second after switching on, it counts the wheels without gaps, and nothing bad happens when you pull the plug. A small Linux computer runs many programs, the camera and ROS~2. It needs many seconds until it works, 350 to 800\,mA for the board alone [\citeref{rpi_power}], and it may be busy at the moment when a wheel needs it. These boards cost about 15 to 78 dollars in December 2026 [\citeref{rpi_zero2w}; \citeref{notebookcheck_pi2026}]. Many robots use both: the small one drives the wheels, the large one plans (\see{D4.1}, \see{C1.1}). This is a good step for version 3.
+
+\subsection{Do the signal voltages fit?}
+
+The easiest way to destroy a new board is a sensor that answers with 5\,V at an input that allows only 3.3\,V. A usual distance sensor works with 5\,V [\citeref{sparkfun_hcsr04}], and many boards have signals of 3.3\,V [\citeref{pico2w_datasheet}]. It may work today, and the input may be broken next week. Two resistors solve the problem (\figref{volts}). They share the 5\,V: one third stays at the first resistor, and two thirds, 3.3\,V, arrive. This trick is for a slow signal only. Never supply a motor or a sensor through such resistors. It is better still to buy a sensor that works with 3.3\,V from the beginning.
+
+\fig[.90]{topic2_volts.png}{A sensor for 5\,V and a computer for 3.3\,V. Left: wrong. Right: two resistors share the voltage.}{volts}
+
+Look at the wheel counters, too. Some need a supply of 3.5\,V or 5\,V, and then their signals have the same voltage. Before you connect two parts, write down both voltages. If they differ, stop and ask somebody.
+
+\subsection{Counting, or looking?}
+
+Bookworm can find its way in two manners. It can count the turns of its wheels, which is called \term{odometry} (\see{B1.2}), or it can look at a dark tape on the floor. \figref{tracks} shows the ways of 60 simulated robots for each manner. A robot that only counts believes that it drives straight. Its wheels are not equal, so it slowly turns, and the error grows with every metre. After 2\,m this does not matter. After 6\,m only 25 of 60 arrive. A sensor that looks at the world takes the error back again and again, and with the tape all 60 arrive. Before you put a tape on somebody's floor, ask, and take one that comes off without marks.
+
+\fig[.95]{topic2_tracks.png}{The ways of 60 robots, seen from above. The black line at the right is the table. Plastic motors, pack of 7.4\,V, own simulation.}{tracks}
+
+\subsection{Buy, print or cut?}
+
+How parts are made is described in \see{A5.2}. For a first robot the choice is easy. \emph{Buy} motors, wheels, battery, plugs, gears and round shafts: they must be exact, and you cannot make them better or cheaper. \emph{Cut} the two plates of the frame from wood or plastic of 3 to 4\,mm; this takes an hour and is easy to change. \emph{Print} the holder of the motor and of the sensor, because they need exactly your size, or take a bought angle. A printed part never has exactly the size of the drawing, and \deeper{E8.G6} shows how to live with this.
+
+Before all that, build a model from \textbf{cardboard}. It costs nothing, and it answers questions that no drawing answers: can a hand reach the switch? Can you take the battery out without unscrewing the upper plate?
+
+\subsection{The shopping list}
+
+\tabref{shopping} is the list that we choose. The middle column is the important one. A line like “motor, 12\,V” helps nobody. With “12\,V, 126\,rpm without load, 0.41\,N\,m when held, with counter” another person can buy a different motor in another shop, and it also works.
+
+\begin{tabbox}{The shopping list of Bookworm, together 147 euros. Example prices of our own shop, rounded, December 2026. Tools, postage and spare parts are not included.}{shopping}{P{52mm}Lr}
+\hd{Part} & \hd{The number that counts} & \hd{Euros}\\\midrule
+2 gear motors with counters & 12\,V, 126\,rpm without load, 0.41\,N\,m when held & 36\\
+2 wheels & 80\,mm, a hub that fits the shaft of the motor & 8\\
+Battery pack with charger & 11.1\,V, 2.6\,Ah, 3\,A for a long time, protection board inside & 35\\
+2 motor drivers, one for each motor & 1.3\,A for a long time, 3.5\,A for a moment, signals of 3.3\,V & 16\\
+Microcontroller board & signals of 3.3\,V & 8\\
+Tape sensor & works with 3.3\,V & 8\\
+Distance sensor, converter, switch, fuse, plates, ball, cables, screws & fuse and wires: chosen with a person who knows & 36\\
+\end{tabbox}
+
+The \textbf{motor driver} is chosen for \emph{one} motor and for the \emph{full} battery. A middle motor that is held takes 1.05\,A then, and perhaps for many seconds. When the program brakes hard, it takes 1.5\,A for a moment. A small driver that allows 1.0\,A for each motor is therefore too weak, although it is made for “small motors”. Our example is a board with the chip DRV8876: 1.3\,A for a long time without cooling, 3.5\,A for less than a second, 4.5 to 37\,V, and signals of 3.3\,V are enough [\citeref{pololu_4036}; \citeref{ti_drv8876}]. It drives one motor, so Bookworm needs two. It limits the current by itself and switches off when it gets too hot. The same numbers go to the person who chooses the \textbf{fuse} and the wires with you: 1.05\,A for one held motor, about 2.1\,A for both and the computer, 3\,A that the battery gives for a long time, and 5\,A where its board switches off.
+
+Why not the list for 118 euros, with plastic motors, a pack of 7.4\,V and the tape? In our simulation it also brought 60 of 60 robots to the table. The simulator knows nothing about wear, and we expect that plastic gears and shafts do not live long under 2\,kg. This is a judgement and no result. The second reason is the current. On the ramp one of these motors takes up to 1.5\,A for about two seconds, and a held one 2.1\,A with a full battery, more than our driver allows for a long time. If the money is short, the cheaper list is a reasonable choice. Then look at its gears once a week, and switch off at once when a wheel is stuck.
+
+What do such parts cost in a real shop? On 27 December 2026 we found metal gear motors with a counter for 12.90 and for 53.95 dollars [\citeref{seeed_jga25}; \citeref{pololu_4885}], a plastic one without a counter for 2.95 [\citeref{adafruit_3777}], a pair of 80\,mm wheels for 11.95 [\citeref{pololu_3691}], a driver for one motor for 8.15 [\citeref{pololu_4036}], and distance sensors for 5.25 and 22.95 [\citeref{sparkfun_hcsr04}; \citeref{pololu_3415}], all without tax and postage. The names are only there so that you can check the numbers. The prices will be different when you read this, while the numbers in the data sheets stay.
+
+Take care with the cheap plastic motor. The one in the shop of our exercise is \emph{invented}: it allows 9\,V and has a counter. The real one that we found allows only 3 to 6\,V, and a full pack of “7.4\,V” has 8.4\,V. With such a motor the program has to limit the power, or you look for another motor. This is one more reason to read the data sheet before you buy.
+
+Six checks before you press “buy”, together with a person who did not write the list:
+\begin{enumerate}[nosep]
+\item Torque and turns: both shares together at most 85\%, at the voltage of your battery?
+\item Current, with a full battery: does the driver allow the held current of one motor, and the battery that of both?
+\item Voltage: written down for both sides of each plug?
+\item Space: does everything fit into the cardboard model?
+\item Wheel and shaft: the same diameter and the same shape? Many shafts have a flat side.
+\item Spare parts: a spare driver, a spare sensor, plugs and fuses in the same box?
+\end{enumerate}
+
+% ==================================================================
+\topic{E8.3}{How do I put it together safely?}
+
+The rules of this topic are for small robots up to 24\,V, with a finished battery pack and its own charger. They do not replace the rules of your school, your workshop or your country. If you are under 18, read this topic together with an adult.
+
+\subsection{While the parts travel}
+
+The parts need two or three weeks. In this time the program can already drive in a simulator (\see{C2.1}). You can learn there how to start softly, how to stop in front of the table, how to follow the tape, and what a weak battery does: below 4.5\,V the simulated computer starts again. The simulator knows only what somebody has told it. Ours has simple models of friction, of small errors of the sensors and of a few bad plugs. It knows nothing about wrong wiring, about electrical noise from the motors, about heat or about wear. These things you learn on the real robot.
+
+A small trick makes the change to the real robot easy. Use the same names in both programs, for example \code{drive(speed, turn)} and \code{distance()}. In the simulator these functions move the simulated robot, and on the real robot they are new: there they count the wheels, set the motors and read the real sensors. The part of the program that decides can stay the same. A program that fails in the simulator will probably fail on the floor, too. A program that works in the simulator \emph{may} work on the floor. In both cases the answer is only as good as the model. When the parts arrive, the program is ready, and only one thing is new at a time.
+
+\subsection{Who may do what}
+
+\tabref{who} is the most important table of this topic. “With an adult” means an adult who knows the tool and stands beside you, not in the next room.
+
+\begin{tabbox}{Alone, with an adult, or not at all.}{who}{LLL}
+\hd{Alone} & \hd{Under 18: with an adult} & \hd{Nobody, in this course}\\\midrule
+Programs and the simulator & Soldering, hot glue, knife, saw, drill & Anything with the voltage of the wall socket\\
+Drawings, lists, cardboard model & 3D printer & Opening a battery pack, or building one from cells\\
+Screws and plugs while the battery is out of the robot & Connecting and charging the battery & Soldering on a battery\\
+Test runs with a checked robot & The first start & More than 24\,V\\
+\end{tabbox}
+
+One qualified person looks at the electric part before the battery goes in for the first time, and again after each change of the wiring. This can be a teacher of electronics, a technician or an experienced engineer. The rule holds for adults, too. The last column is short, because a finished pack with a protection board and its own charger has already done the most dangerous work for you. It costs little more than single cells.
+
+\begin{careful}[Hot, sharp, charged]
+\textbf{Soldering iron.} It is hotter than 300\,°C and always goes back into its stand. Wear glasses. The fume of solder with rosin (colophony) can cause asthma, so take solder without rosin, open the window, and keep your head out of the fume [\citeref{hse_indg249}].
+
+\textbf{Knife, saw, drill.} Fix the part, and do not hold it in your hand. Cut away from yourself, and wear glasses.
+
+\textbf{3D printer.} The nozzle is about 200\,°C hot. While it prints, very small particles come into the air. Print in a room with fresh air, and do not sit beside the running printer [\citeref{ul_3dprint2020}].
+
+\textbf{Battery pack.} Use only its own charger, on a surface that cannot burn, and only while you are awake and in the room. Never charge it below 0\,°C, and let a cold or a hot pack reach room temperature first. Never use a pack again that is damaged, swollen, or fell down hard [\citeref{govuk_ebike}]. If a pack smokes, burns or hisses, or gets hotter quickly: everybody out, close the door, and call the emergency number (112 in Türkiye and in the European Union). Say “lithium battery”. Do not try to save the robot. After the project store the pack cool and about half full. The full rules are in \see{A5.3}.
+\end{careful}
+
+And one more rule that costs nothing: \textbf{battery out of the robot, before anybody changes a wire}. A switch that is off is not enough, because the wires in front of it still have power.
+
+\subsection{The electric part on one page}
+
+Before you connect anything, draw a \textbf{wiring page} like \figref{wiring}. Follow the red line from the battery. First comes the \term{fuse}, a part that opens the circuit when too much current flows. It protects the wire behind it, so it sits as close to the battery as possible. Its size depends on the wire and on the currents. Choose it with a person who knows this; we give no table here. After the switch the line divides. One branch feeds the two motor drivers. The other one feeds the \term{converter}, a small board that makes 5\,V for the computer out of the battery voltage.
+
+\fig[.95]{topic3_wiring.png}{The electric part of Bookworm on one page. This is a plan for understanding and no finished drawing for building. Some things are left out and must be on your own page: the supply of the sensors, the two resistors in the echo wire (1 and 2\,kΩ, on the side of the board), the two for the battery voltage (39 and 10\,kΩ), and the single pins of the drivers.}{wiring}
+
+The violet line to a motor driver stands for several wires. Our example has four pins for signals. \code{EN} gets the power, \code{PH} the direction. \code{SLEEP} switches the driver on; the \code{SLEEP} pins of both drivers go to pin 15 of the board, and as long as this pin is 0 no motor gets power. \code{PMODE} is connected to the minus side before the battery goes in, because otherwise \code{EN} and \code{PH} have another meaning. Other drivers have other names for these pins, and some need 3.3\,V for their own logic. Read the sheet of your driver.
+
+The black line is the minus side of all parts. It is called \term{GND}, from “ground”. All parts have to share it, because a signal of 3.3\,V only has a meaning when both sides agree on what 0\,V is. A frequent fault is a sensor with its own supply and no common minus: its values make no sense, although every part works. Why the wires of motors and sensors stay apart is explained in \deeper{E8.G5}.
+
+Draw this page for your own robot by hand. If you cannot draw a wire, you have not understood it yet, and this is a good moment to notice it.
+
+\subsection{Eight steps, and a test after each one}
+
+\figref{steps} shows the order in which Bookworm grows. The fuse and the switch come before the battery. The converter is tested before the computer is connected to it, because a converter with a wrong setting destroys the computer. One motor comes before two, and each motor comes together with its driver and its wheel counter, because without a counter nobody can say how fast the wheel turns. The load comes last.
+
+\fig[.95]{topic3_steps.png}{Eight steps. The new parts have their colours, the parts from before are pale.}{steps}
+
+After each step there is a test (\tabref{steptests}). If it fails, the fault is most likely in this step, because everything before it worked. \see{E4.2} counts how much this helps: twelve parts that are switched on together can disturb each other in 66 pairs, while one after the other there are at most 11 new connections to look at.
+
+\begin{tabbox}{A test after each step. The values are calculated or simulated for Bookworm. Your robot will have others: write them down.}{steptests}{P{25mm}LL}
+\hd{After step} & \hd{The test} & \hd{Good when}\\\midrule
+1\enspace Wheels & Turn them by hand & both turn freely and feel equal\\
+2, 3\enspace Power & The five checks below. Then the converter with nothing connected & 5.0\,V\\
+4\enspace Computer & Program 1 reads the battery voltage & the same as on the multimeter\\
+5\enspace One motor and its counter & Program 1: turn the wheel ten times by hand. Then program 2 up to half power, wheel in the air & 251\,cm, then 55\,rpm\\
+6\enspace Both motors & The same for the other side. Then driver off, and push the robot 1\,m & equal turns; program 1 says 100\,cm twice\\
+7\enspace Sensors & Program 1 with a box at 50\,cm & about 50\,cm, few useless readings\\
+8\enspace Load & Program 3, first without books, then with them & it stops, the plate does not bend, nothing touches a wheel\\
+\end{tabbox}
+
+The three small programs are explained a few pages later; each one needs only the parts that are on the robot at its step. No program measures the current of a motor. For this put a power meter into the wire of the battery. For one motor at half power in the air it shows about 25\,mA more than without the motor. (In the motor itself it is 50\,mA, because the power is on for half of the time.) Keep these values. They describe the \emph{healthy} robot, and in \see{E8.4} we need them to find faults.
+
+\subsection{Before the battery goes in}
+
+Five checks take ten minutes. They are cheaper than a new motor driver, and safer.
+\begin{enumerate}[nosep]
+\item Look: is each wire where the wiring page says? A second person reads the page aloud.
+\item Pull gently at each plug.
+\item Battery \emph{and} USB cable out, fuse in, switch \emph{on}. Measure the resistance between plus and minus \emph{of the robot} (\figref{check}). Close to 0\,Ω means a short circuit. Do not go on.
+\item Switch \emph{off} again.
+\item Is the battery plug the right way round?
+\end{enumerate}
+
+\fig[.52]{topic3_check.png}{A multimeter in the position Ω, at the open plug of the robot. The value of 1.8\,kΩ is an example. The dangerous one is a value close to zero.}{check}
+
+Why is the switch on for the third check? With the switch off, or without the fuse, the meter sees only the first centimetres of the wire. A short circuit behind the switch stays hidden, and everything looks fine. Hold the two tips of the multimeter together first: it must show almost 0. Then hold them at the plug of the robot. The value often climbs for a moment, because the meter fills small electric stores in the robot; this is normal. Never measure the resistance of a battery, and never measure Ω while the battery is connected. Then the qualified person signs sheet 4, and the battery goes in.
+
+\subsection{The first start: wheels in the air}
+
+Put the robot on a block, so that no wheel touches the table (\figref{air}). In its first minute a program may do anything, and a robot that drives off the table is broken and may hurt a foot. One person has a hand on the main switch and does nothing else; this person does not look at a screen. \textbf{A program is never the only protection.} It can hang, a wire can come off, and a driver can break. The switch works in all these cases, if a hand can reach it. The other one starts the program. Hair, sleeves and cables stay away from the wheels. Switch off at once when something smells, gets hot or turns the wrong way.
+
+\fig[.50]{topic3_wheels_up.jpg}{The first start. The robot stands on a block. Simulated: with half power both wheels turn with 55\,rpm.}{air}
+
+Then go in small steps with program 2: one motor, slowly up to half power, then the other motor. If a wheel turns the wrong way, take the battery out and exchange the two wires of this motor, or change the sign in the program, but not both. After five minutes switch off, and then hold the back of your hand near motors, driver and plugs. Warm is normal. Too hot to touch is a fault.
+
+\subsection{Three small programs}
+
+The first three programs of a robot are short, and each one can do only a little more than the one before. They are made for the first start and the first metres; the speed control with the wheel counters and the sensor for the tape come later, for version 2. They are written in MicroPython, a small Python for microcontrollers, and the complete files are in the folder \code{first_programs} of the exercise. We tested them on a computer with a stand-in for the board. Nobody has tried them on a real board for this course, so compare every pin with your own wiring page.
+
+\textbf{Program 1 only looks.} It reads the battery voltage, both wheel counters and the distance sensor, and prints them twice a second. At step 4 no motor is connected yet, and later the motor drivers stay off. So nothing moves while you look for wrong wires. The heart of the program is this loop:
+
+\Needspace{72mm}
+\begin{lstlisting}
+while True:
+    stuck = echo.value()               # must be 0 at first
+    trigger.on()                       # a short click of 10 us
+    sleep_us(10)
+    trigger.off()
+    t = time_pulse_us(echo, 1, 25000)  # echo length in us
+    if stuck or t == -2:
+        far = "no answer"              # wrong pin or bad plug
+    elif t == -1:
+        far = "no echo"                # nothing near, or lost
+    else:
+        far = str(round(t * 0.0171)) + " cm"
+    volts = battery.read_u16() / 65535 * 3.3 * 4.9
+    ways = [round(c / COUNTS * AROUND, 1) for c in count]
+    print(far, "", round(volts, 1), "V  wheels", ways, "cm")
+    sleep(0.5)
+\end{lstlisting}
+
+The echo wire goes from 0 to 1 when the sensor begins to listen, and back to 0 when the echo comes. \code{time_pulse_us} measures how long it is 1, in millionths of a second. Sound travels 343\,m in a second and goes to the wall and back, so each millionth means 0.0171\,cm. Two answers are special [\citeref{micropython_machine}]. The value $-2$ means that the wire did not go to 1 in time: the sensor does not even begin to answer, for example because of a wrong pin or a bad plug. The value $-1$ means that the wire went to 1 and did not come back to 0 in time. Usually no wall is near then. But a turned wall or a curtain also sends no echo (\see{A3.1}), and a wire that is \emph{always} 1 also gives $-1$. This last fault is easy to find: the program looks at the wire before it asks, and at this moment it must be 0.
+
+The factor 4.9 belongs to two resistors that make the battery voltage small enough for the input. \code{COUNTS} stands at the top of the file. It says how often \emph{one} wire of the counter goes from 0 to 1 while the \emph{wheel} turns once. Many data sheets count four times as much, because they count both changes of both wires. So test it: turn the wheel ten times by hand. A wheel of 80\,mm has then rolled 251\,cm. If the program says about 63\,cm, your number is four times too large: divide it by 4 and try again. Then hold your hand in front of the sensor. Does the number follow your hand?
+
+\textbf{Program 2 turns one wheel} in the air, up to half power, and prints its speed. Program 1 must count this wheel first. Test both wheels, one after the other.
+
+\Needspace{80mm}
+\begin{lstlisting}
+try:
+    driver.on()
+    for percent in range(0, 51, 10):   # 0, 10 ... 50
+        power.duty_u16(percent * 655)
+        sleep(0.5)
+        before = count
+        sleep(1.0)
+        turns = (count - before) * 60 / COUNTS
+        print(SIDE, percent, "%  ", round(turns), "rpm")
+        if percent >= 30 and turns == 0:
+            print("Wheel stuck, or counter silent: stop")
+            break
+finally:                               # after an error, too
+    for switch in (driver.value, power.duty_u16):
+        try:
+            switch(0)                  # 0 = off, driver first
+        except Exception as error:     # one error does not
+            print("While stopping:", error)  # stop the rest
+\end{lstlisting}
+
+The important word is \code{finally}. Without it, a mistake in the middle ends the program, and the motor keeps its last power. The part after \code{finally} also runs after an error and when you press Ctrl-C. It has two switches, the driver and the power, and the driver goes off first. What if one of these two lines has an error itself, for example because of a wrong pin? With two simple lines the second one would never be reached. So each one stands in its own \code{try}, and the other one gets its chance. We tested this with the stand-in: each output failed once, also in the moment of stopping, and the motor lost its power every time.
+
+This is no guarantee. \code{finally} does not run when the computer itself hangs, and it cannot help when a driver is broken or a wire comes off. For these cases there is the main switch, with a hand on it, and the wheels are in the air. Later a \emph{watchdog} helps, a clock that switches off when the program is silent for too long (\see{C1.1}).
+
+\textbf{Program 3 drives.} First it needs its reasons to stop:
+
+\Needspace{48mm}
+\begin{lstlisting}
+def reason_to_stop():
+    if ticks_diff(ticks_ms(), begin) > 1000 * SECONDS:
+        return "time is over"
+    if distance() is None:
+        return "the distance sensor does not answer"
+    if lowest < 3.3 * CELLS:            # volts
+        return "battery low"
+    if distance() <= STOP:
+        return "something is in front of me"
+\end{lstlisting}
+
+Then comes the loop. In the file it stands between \code{try} and the same \code{finally} as in program 2.
+
+\Needspace{100mm}
+\begin{lstlisting}
+    while True:
+        if ticks_diff(ticks_ms(), asked) > 60:
+            asked = ticks_ms()          # more than 60 ms apart
+            look()
+        lowest = min(lowest, volts())
+        why = reason_to_stop()
+        if why:
+            set_wheels(0.0)             # driver on, power 0:
+            sleep_ms(300)               # the motors brake
+            break
+        speed = min(SPEED, speed + SPEED / START * 0.020)
+        set_wheels(speed)               # soft start
+        appointment = ticks_add(appointment, 20)
+        rest = ticks_diff(appointment, ticks_ms())
+        if rest > 0:
+            sleep_ms(rest)              # one round: 20 ms
+        else:
+            late += 1                   # this round was too long
+            appointment = ticks_ms()    # no hurry to catch up
+\end{lstlisting}
+
+In each round the program asks for a little more speed, and after one second it asks for 0.35\,m/s. Four reasons to stop are in the program from the first day: the time is over, the distance sensor does not answer, the battery is low, or something is in front of the robot. The second one is easy to forget. A sensor whose plug has fallen out sees nothing, and a careless program takes this for a free way. The first one is the most reliable, because it needs no sensor at all. For the normal stop the power goes to 0 while the driver stays on for 0.3\,s; this brakes the motors. After an error the driver goes off first, and the robot rolls a little further.
+
+There is one thing that the program does \emph{not} see. When no echo comes back it drives on, and a turned wall sends none. So somebody walks beside the robot, with a hand at the main switch.
+
+The data sheet of this common sensor wants more than 60\,ms between two questions [\citeref{sparkfun_hcsr04}]. So the program looks at the clock before it asks. With rounds of 20\,ms it asks in every fourth round, every 80\,ms, and it believes the middle one of the last three answers. So it reacts late: in our test with the stand-in the robot drove 5\,cm further. The table shall be 40\,cm in front of the sensor, and the program begins to brake at 47. Measure this number for your own robot.
+
+The limit of the battery is 3.3\,V for each cell, so 9.9\,V for our pack of three. The protection board would switch off later, and the pack lives longer if we stop earlier. At the end the program prints the lowest voltage that it has seen. It looks once in 20\,ms, so a shorter dip can be missed. The last lines of the loop make an appointment for the next round. If one round was too long, the program does not hurry afterwards. It counts the late rounds and prints their number. What goes wrong without appointments is shown in \deeper{E8.G4}.
+
+The numbers at the top of the file belong to our list: three cells, motors of 126\,rpm at 12\,V, wheels of 80\,mm. For the cheaper robot with two cells change \code{CELLS}, \code{TURNS} and \code{WHEEL}; the README of the exercise has the lines. Otherwise the program calls its battery empty and does not move. The first test has the wheels in the air. The second one takes 2\,s, about 50\,cm on a free floor.
+
+\subsection{One new thing at a time}
+
+From here on the robot grows in six steps, and each step has a gate (\tabref{gates}). Store the program after each step with a number. If step 5 fails, you can go back to step 4 in a minute, and you know that it worked.
+
+\begin{tabbox}{From the first turn of a wheel to the whole task.}{gates}{P{12mm}LL}
+\hd{Step} & \hd{New is only} & \hd{We go on when}\\\midrule
+1 & both wheels in the air, equal speed & both count the same within 2\%\\
+2 & 50\,cm on the floor & it worked three times, and somebody could stop it\\
+3 & 2\,m without books, stops in front of a box & three good runs\\
+4 & one book, then two & 9 good runs of 10: this is \textbf{version 1}\\
+5 & counting the wheels, and the tape & it comes back when you put it down crooked\\
+6 & the ramp & the lowest voltage is far above the limit\\
+\end{tabbox}
+
+% ==================================================================
+\topic{E8.4}{Why does it not do what I programmed?}
+
+Three groups have built Bookworm. All three robots should drive straight on, and all three turn left (\figref{left}). Robot A drives straight for 3\,m and then turns. Robot B turns slowly from the beginning. Robot C turns almost at once. Each robot has another fault. Before you read on, write down three possible reasons, and one test that you would do first.
+
+\fig[.62]{topic4_left.png}{Three robots that should follow the dashed line. Simulated.}{left}
+
+\subsection{Look, measure, then repair}
+
+The natural reaction is to repair something and to see whether it helps. It feels fast. The better order has five steps. \textbf{Look:} what exactly happens, since when, and what did we change last? The last question alone finds many faults. \textbf{Think:} which two or three reasons fit to this? \textbf{Measure:} which single test separates these reasons? Compare the result with the value of the healthy robot. \textbf{Repair} one thing, and only one. \textbf{Try again:} the same test, then the whole run, then a line in the diary.
+
+If you repair two things at once and the robot works, you do not know why. Then the fault can come back, also on the day of the demonstration.
+
+\figref{tree} shows which test comes first. The times are the values of our exercise, for a group that has its tools ready. If you are not sure where to begin, begin with the battery. A weak battery or a bad plug can look like almost any other fault, and the test takes two minutes.
+
+\fig[.95]{topic4_tree.png}{From what you see to the first test, and to the parts that are left.}{tree}
+
+\subsection{One push separates three faults}
+
+Robots A, B and C turn to one side. The test for this is almost too easy. Switch the motor driver off, put a ruler of 1\,m on the floor, and push the robot along it (\figref{push}). Both counters should say 100\,cm.
+
+\fig[.60]{topic4_push.jpg}{The push test in the simulator. The driver is off, and somebody pushes the robot 1\,m along a ruler.}{push}
+
+\textbf{Robot A} says 2.8\,cm on the left and 100.0\,cm on the right. The left wheel has turned, but its shaft almost has not. The wheel is loose. When the robot drives, the shaft turns inside the wheel, and the program believes that everything is fine. \textbf{Robot B} says 102.1 and 100.0. The left wheel made more turns for the same way, so it is smaller, by about 2\%. The program believes in a longer way than the wheel has really driven. \textbf{Robot C} says 100.0 and 78.1. The right counter loses about one count of five, because its plug is bad. The program believes that the right wheel is slow and gives it more power, so the robot turns left.
+
+None of the three has a fault in a motor. A group that had changed the motors first would have lost an evening and some money. In the push test the motors have no power, and the program only counts. Wheels, shafts, gears and counters take part. If the values are wrong, the fault is most likely in one of these. The three answers above are certain only for the six faults of our exercise. A real robot can have more, and the push test does not see all of them: a wheel that slips only under load, or a counter that is disturbed only while the motor runs.
+
+\subsection{A battery is measured while it works}
+
+A fourth robot starts again and again at the ramp. The multimeter at the resting robot says 10.1\,V. Is the battery all right? Now let the program store the lowest voltage while the robot drives up the ramp: 4.1\,V. A healthy robot has 11.1\,V at rest and never less than 11.0\,V on the way (\figref{plug}). One line in the program is enough for this: it reads the battery voltage in every round, as program 3 does, and keeps the smallest value.
+
+\fig[.55]{topic4_plug.png}{A healthy robot and one with a bad plug at the battery, at rest and at the lowest point of the drive. Simulated.}{plug}
+
+A bad plug has a resistance, here 20\,Ω. At rest only the computer needs current, about 0.05\,A, and only 1\,V is lost. The motors take much more, and then a large part of the voltage stays in the plug. So a voltage without load says little about a battery, and a plug that gets warm is a sign of a fault. In the exercise the battery test holds both wheels at full power. This is possible only in a simulator. \textbf{Never hold a wheel of a real robot that has power}, and do not let the robot push against a wall: fingers are caught, and a motor that cannot turn gets hot within seconds.
+
+\subsection{Is measuring not slower?}
+
+We calculated it for the six faults of the exercise, each one equally likely. Looking takes 3 minutes, one or two tests 2 or 5 minutes each. For one repair we assume 20 minutes and for a test drive 3. If you measure first, you need 31 minutes on average. If you change one part after the other until the robot works, you need 84 minutes, and in the worst case 141. You have then paid for five parts that were not broken, and each plug that you opened can be the next fault. If a repair takes only 5 minutes, measuring still wins with 16 against 31. It feels slow because nothing gets repaired while you measure.
+
+\tabref{faults} collects faults that many first robots have. We have no statistics about them, so the order says nothing about how often they occur.
+
+\begin{tabbox}{Usual faults of first robots.}{faults}{LLL}
+\hd{What you see} & \hd{Often the reason} & \hd{What you measure}\\\midrule
+Starts again when it drives off & Dip of the battery voltage, bad plug & Lowest voltage while it starts\\
+Drives a slow curve & Wheels are not equal & Push, or the string (below)\\
+Counter jumps when the motor runs & Noise in the counter wire & Turn the wheel by hand, motor off\\
+Works in the evening, not at noon & Sunlight on the tape sensor & Readings on tape and floor, both times\\
+Works with the cable to the computer, not without it & No common minus, or the cable gave the power & Voltage at the board\\
+Sometimes reacts late & The program waits for something & Longest time of one round\\
+\end{tabbox}
+
+\subsection{Half a per cent becomes half a metre}
+
+No two wheels are equal. If the left one is 0.5\% smaller, this is 0.4\,mm of 80\,mm, and nobody can see it. After 2\,m the robot is 6\,cm beside its line. After 6\,m it is 50\,cm beside it (\figref{drift}). The error grows with the square of the distance: three times the distance, nine times the error. This is why version 1 works without a tape, and why the whole task needs one, or better numbers.
+
+\fig[.66]{topic4_drift.png}{How far a robot is beside its line when its wheels differ by 0.2, 0.5, 1 or 2\%. Own calculation, 18\,cm between the wheels.}{drift}
+
+\textbf{To calibrate}\idx{calibration} means to measure the error of your own robot and to put a number against it into the program. For the wheels a string is enough (\figref{string}). Let the robot drive 3\,m as straight as it believes, and mark three places on the floor: start, middle and end. Hold a string from start to end, and measure how far the middle mark is from the string. This distance $s$ gives the difference $e$ of the wheels:
+\begin{equation}\label{e:E8:string}
+\ct{e}=\frac{8\,b\,\cs{s}}{L^2}=\frac{8\cdot0.18\,\text{m}\cdot0.031\,\text{m}}{(3\,\text{m})^2}=0.005=0.5\% ,
+\end{equation}
+where $b$ is the distance between the wheels and $L$ the length of the string. The robot turns to the side of its smaller wheel, left and right seen in the direction of driving. The program needs a number close to 1, which says how large a wheel is compared with the data sheet. In the example the robot turned to the left, so the left wheel gets $1-0.005=0.995$.
+
+\fig[.60]{topic4_string.png}{The string test. The robot has driven the dotted curve and believes that it was straight.}{string}
+
+Why measure at the middle and not at the end? Nobody can put a robot down exactly straight. A wrong direction at the start turns the curve and the string together, and $s$ stays the same. In our calculation with 4,000 random robots only 39\% stayed within 30\,cm after 6\,m. With one string test it was 3,997 of 4,000. Do the test three times and take the middle value. Other methods, also the square of \see{B1.2}, are compared in \deeper{E8.G3}.
+
+\subsection{A number, or a screwdriver?}
+
+A number in the program can repair an error that is always the same: a wheel that is 2\% smaller, or a sensor that always says 2\,cm too much. In the simulator the factor 0.98 for the left wheel brought robot B to the table, less than 1\,cm beside the line. A number cannot repair a loose wheel, a bad plug or tight gears, because these errors come and go or grow. The dangerous case is a number that \emph{hides} such a fault. It works today and fails tomorrow. So look for the mechanical reason first, then calibrate.
+
+\subsection{Give your numbers back to the simulator}
+
+Until now the simulator has driven the robot of the data sheets. Now you have a real one. Measure it and correct the simulator; then it answers questions about \emph{your} robot. Which number is worth the work first? We asked 400 random robots of our model how fast they can climb the ramp at full power. With data sheets alone the simulator was wrong by 26\% on average (\figref{back}). When it knew the friction of the gears of \emph{both} motors it was 16\%, with the weight 13\%, and with the battery voltage 8\%. (These are three kinds of measurement and four numbers. If you measure only one motor and use its friction for both, the error is 11\%.) In this calculation the numbers were known exactly; a real measurement has an error of its own. A kitchen scale, a multimeter and a power meter in the battery wire are enough. For another robot the order may be different; how to find it is described in \deeper{E8.G8}, and the general method in \see{C2.3}.
+
+\fig[.60]{topic4_back.png}{How wrong the predicted speed on the ramp is, on average, after each measured number. Own calculation with 400 random robots.}{back}
+
+\subsection{The fault diary}
+
+Write one line for each fault, directly after the repair and not in the evening. It takes two minutes. \tabref{diary} shows three lines about our simulated robots.
+
+\begin{tabbox}{Three lines of a fault diary.}{diary}{LLP{27mm}L}
+\hd{What we saw} & \hd{What we measured} & \hd{The reason} & \hd{What we changed}\\\midrule
+Turns left, stops in front of the shelf after 2.8\,m & Pushed 1\,m: left 102.1\,cm, right 100.0\,cm & Left wheel 2\% smaller & Left wheel 0.98 in the program\\
+Starts again at the ramp & 10.1\,V at rest, 4.1\,V on the ramp & Bad plug at the battery & New plug, and we pull at it before each run\\
+Stops 80\,cm too early & Box at 50\,cm: 41 of 106 readings useless & Bad plug at the sensor & New plug, cable tied to the frame\\
+\end{tabbox}
+
+The diary pays three times: when the same fault comes back, on the day of the demonstration, and when somebody else builds the robot.
+
+% ==================================================================
+\topic{E8.5}{How does it work on the day?}
+
+One good run is luck. This topic turns the sentence of the first week into a test, and then it plans one day.
+
+\subsection{Test the sentence}
+
+Go through the sentence word by word. Two books: the same two in every run, weighed. 6\,m with one ramp: a start line and a goal line, marked with tape, always at the same place. At most 30\,s: a second person with a clock, from the word “start” until the robot has stood still for about half a second. A robot that only waits for a moment has not finished. Within 10\,cm: a ruler, always from the line to the middle between the wheels. To the side we allow 30\,cm, because the goal line on the floor is 60\,cm wide. The simulator uses the same rules, and its clock runs until the robot has stood still for 0.6\,s. Version 1 has the same test with 2\,m and at most 12\,s. In 9 of 10 runs: \emph{every} run counts after the word “start”.
+
+The last point is worth a discussion, and it has to take place before the first run. Afterwards every bad run has an excuse: the floor was dirty, somebody was in the way, the battery was not full. A robot that needs a push has failed. The person for tests writes these rules before the robot is ready, so that nobody bends the test to fit the robot.
+
+\subsection{What do nine good runs of ten prove?}
+
+Less than we wish. \figref{curve} shows how often a robot passes the test “at least 9 of 10”. A robot that works in only 80\% of all runs passes it in 38\% of the cases. A robot of 95\% sometimes fails it: it passes in 91\%. More runs separate good and bad robots better, as the grey curve for “at least 27 of 30” shows.
+
+\fig[.66]{topic5_curve.png}{How often a robot passes a test, over its real share of good runs. Own calculation.}{curve}
+
+All this holds only if nothing changes between the runs, and if no run influences the next one. A battery that gets empty or a person who corrects something breaks this rule, so measure the battery before each run and write it down. Even ten good runs of ten show only, with a confidence of 95\%, that the robot works in at least 74\% of all runs [\citeref{clopper1934}]. To show 90\% you need 29 good runs and no bad one. For a school project ten runs are a fair test, if you report them in the right way. Say “9 of 10 runs worked”. This is true, and everybody can judge it. Do not say “it works in 90\% of the cases”. How to plan such tests is the subject of \deeper{E8.G7}.
+
+\subsection{Freeze the version}
+
+\textbf{To freeze}\idx{version, frozen} a version means that from this day on nobody changes the robot or its program, except to repair a fault that a test has found. After each repair all test runs start again. Why so strict? Assume that a small late change breaks something in one of ten cases. This number is our own example, and we assume that the changes do not influence each other. Then three changes break at least one thing in 27\% of the cases, five changes in 41\%, and eight in 57\%.
+
+In our plan Bookworm is frozen in week 12. Write down the version of the program, the calibration numbers and the list of parts, and photograph the wiring (\see{E4.6}). Put a second board with the frozen program into the box. The hardest moment is the evening before the day, when somebody has “a small improvement”. The answer is: version 3.
+
+\subsection{The day before, and the day}
+
+Go to the place with the robot one day before. The floor is different, the light is different, and the ramp has a small step at its foot. Make three runs on \emph{this} floor and in \emph{this} light. Is the tape allowed there, and who puts it down? Where do people stand? Mark this with a line on the floor. Does the robot work without a network? In a hall with 200 telephones the wireless network can be full.
+
+Pack a box. Take the fault diary, and for each fault that you had, put the tool and the part into it: second battery and charger, screwdriver, spare wheel, plugs, fuse, tape, a spare motor driver and a spare sensor. Charge the battery during the day, while somebody is in the room. And then sleep, because nobody finds a fault at three in the morning.
+
+\tabref{day} is a proposal for the day itself. The person who speaks does not start the robot; two jobs in one head lead to mistakes. The most useful line is the third one, because the last half hour invites everybody to one more small change. And say your sentence at the beginning, together with “9 of 10 is the goal”. Then a bad run is a part of the test and no surprise.
+
+\begin{tabbox}{The day of the demonstration, our own proposal.}{day}{P{32mm}L}
+\hd{When} & \hd{What}\\\midrule
+90 minutes before & Unpack, look, pull at each plug, measure the battery\\
+60 minutes before & Three runs. Write them down\\
+30 minutes before & The last run. After this nobody touches the robot\\
+The first words & Say the sentence, and say that 9 of 10 is the goal\\
+The run & One person speaks, one starts, one walks beside the robot and can switch it off\\
+Afterwards & Battery out. Write down what you saw. Thank the people who helped\\
+\end{tabbox}
+
+\subsection{Plan B, C and D}
+
+Each plan is smaller than the one before, and each one still shows the work of the group. \textbf{Plan B} is version 1: 2\,m on the flat floor, without ramp and tape. This is why version 1 stays in the box when version 2 works. \textbf{Plan C} is a film of a whole run of the frozen version, without a cut and with its date, stored on two devices. \textbf{Plan D} is the simulator on a computer that needs no network. The real robot stands on the table, and you explain one fault from your diary. Decide before the day who says “now plan B”, and after how many minutes. We propose five.
+
+And if the robot stops in the middle of the room, in front of everybody? This happens to experienced teams, too. First switch it off; nobody pushes a robot that is switched on. Then say what you see: “It stopped 80\,cm too early. This was run 11, and ten were good.” Give no excuse and no guess. One person looks for five minutes at the most likely fault from the diary, while another one goes on speaking and explains it. A group that understands its fault has shown more than a group with a lucky run. And the run counts. Now it is 10 of 11.
+
+% ==================================================================
+\topic{E8.6}{Can somebody else build it again?}
+
+A robot that nobody can build again ends with the course. The next group may also be your own, in one year, when you have forgotten why the left wheel has the number 0.98.
+
+\subsection{What another person needs}
+
+Six things belong into the folder of the project:
+\begin{enumerate}[nosep]
+\item the sentence, and the result of the test: “9 of 10 runs, on this floor, with this load”;
+\item the parts list with the numbers that count, the date and the price;
+\item the wiring page, and photographs from above, taken before the upper plate closed the robot, with a ruler in the picture;
+\item the files: drawings that can be changed and not only pictures of them, and the program with its version;
+\item the order of building with the test after each step, and how you calibrated. The calibration numbers themselves belong to one robot; the next one needs its own;
+\item what did not work, and why.
+\end{enumerate}
+
+Test the folder in the same way as the robot. Give it to somebody who was not there. Can this person say after ten minutes what the robot does, what it costs and what to buy first?
+
+A line in the parts list helps only with its numbers. “Motor, from the shop near the station” is useless. “2 gear motors, 12\,V, 126\,rpm, 0.41\,N\,m and 1.0\,A at stall, shaft 4\,mm with a flat side, counter” still works when this shop has closed. “Some screws” becomes “12 screws M3\,×\,10\,mm, 12 nuts M3”. Add one more column: would we buy it again?
+
+The most useful page is the last one of the list. People write about what worked, and then the next group makes the same mistakes again. For Bookworm this page would say: with four small cells the computer started again at the ramp. Counting alone brought only 25 of 60 robots to the table. Larger wheels with the plastic motors made it worse, 54 of 60 in place of 60. And the fast motor at full power switched the battery off. All four are results of the simulator; your page will contain real ones.
+
+\subsection{Without a licence, what may others do?}
+
+Many people believe that everything on the internet is free to use. This is wrong. Without a \term{licence} the author keeps the rights [\citeref{choosealicense_none}]. The laws of most countries know exceptions, for example for teaching, and a platform may have rules of its own, but all this differs from place to place. The safe answer is: ask the owner first. A licence is a text that says what others may do, and under which conditions. You do not write it yourself; you choose a known one and put its text into the folder (\tabref{licences}).
+
+\begin{tabbox}{Three kinds of files, three kinds of licences. An overview and no legal advice.}{licences}{P{34mm}P{44mm}L}
+\hd{What it is} & \hd{A usual licence} & \hd{It says}\\\midrule
+The program & MIT or BSD-3 & Use, change, sell. Keep the name and the text of the licence\\
+The program & Apache 2.0 & The same, and mark the files that you changed\\
+Drawings, circuit boards & CERN-OHL version 2: P, W or S & All: keep the notices, and note the date and your changes. W and S: whoever passes on a changed design shares it, too\\
+Texts and pictures & CC BY 4.0 & Use and change it. Give the name, a link to the licence, and say what you changed\\
+Work of other people & Their own licence, or none & Read it. If there is none, ask the owner first\\
+\end{tabbox}
+
+A line under a picture that you took over can look like this: “Wiring page of Bookworm, group 2, CC BY 4.0 (link), colours changed.” Choose the licences together, before somebody asks, and find out who owns the work: you, the group or the school? The sources are the texts themselves [\citeref{osi_mit}; \citeref{osi_bsd3}; \citeref{apache2}; \citeref{cern_ohl}; \citeref{ccby4}]. The three letters of the CERN licence, and what the word “open” means for hardware, are explained in \deeper{E8.G9}. \see{E4.3} has more about licences of programs.
+
+\subsection{One step further}
+
+Now you can open the list “version 3”. Each of these steps changes one thing, and the base stays the same. \emph{It comes back}, with the empty tray; only the program changes. \emph{It waits} when somebody stands in its way (\see{C6.1}). \emph{It has a map}, with a laser scanner and a Linux computer (\see{C4.2}, \see{C5.1}, \see{D4.1}). \emph{It finds the book}, with a camera that reads the number on its back (\see{C3.5}, \see{C3.6}). \emph{It meets people}, so distance, speed and a clear signal come first (\see{E2.1}, \see{E3.1}). \emph{There are two of them}, and somebody has to decide who goes first at the ramp (\see{E1.4}). For each step the budgets of \see{E8.2} start again at the first line. Which one breaks first?
+
+\subsection{After the course}
+
+A competition gives you a task, a date and other teams. RoboCupJunior is for school students up to 19 years and has a league in the simulator, too [\citeref{robocupjunior}]. RoboCup has leagues for universities [\citeref{robocup_site}], and in Türkiye TEKNOFEST has many robot competitions [\citeref{dha2026}]. Look up the dates on their own pages.
+
+You can also learn from open robots that come with parts lists and programs. OpenBot uses a telephone as its computer [\citeref{openbot_site}], and Duckietown is a small town for small robots that was made for teaching [\citeref{paull2017}].
+
+The third way costs nothing and may teach you most: give your folder to the next group, and one hour of your time. When you explain your robot, you find out what you have really understood. And your next robot begins like this one, with one sentence that can be tested.
+
+% ------------------------------------------------------------------
+\simulation{build before you buy}{E8_build_before_you_buy}
+You have 150 euros and a shop with four kinds of motors, three kinds of wheels, four batteries and two computers. Choose the parts, look at the six budgets, and let the robot drive. You need no hardware, and nothing is downloaded.
+
+\textbf{Guess first,} because the first run starts by itself. It is the cheapest list of \see{E8.2} on the flat floor, and you know that this robot arrives. Its four small cells have 6\,V at rest, and below 4.5\,V the computer starts again. How low does the voltage fall in this run? And which of the six budgets are above 100\%, although the robot drives? Write it down. Then open \code{worlds/library.wbt} in Webots, and press play if the simulation is paused. The control panel opens in your browser (\figref{panel}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=82mm]{exercise_panel_experiments.png}\hspace{6mm}\includegraphics[height=66mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the second one is open. Right: the middle of a run with a list of parts that is in none of the experiments. Above, its six budgets: this list is too expensive, and its lead battery does not fit between the plates. Below, the robot seen from above.}\label{f:E8:panel}\end{figure}
+
+A budget compares what your list needs with what is allowed. The six are money, torque, time, battery current, voltage dip and the space for the battery. Behind the panel is a file with all parts, \code{parts.py}. If you want to build your own robot, put the numbers of your real parts into it, and the shop becomes yours.
+
+\begin{tabbox}{Nine experiments. The buttons of the panel set all values. If you change the program instead, begin each time with the values as delivered; the README has the complete list. Write down your answer before each run.}{exp}{P{40mm}LL}
+\hd{Experiment} & \hd{Change} & \hd{Predict}\\\midrule
+1\enspace Small first & nothing: the cheapest list, 2\,m & Does it work?\\
+2\enspace The whole task & \codet{TASK = "whole"} & The same robot on the ramp\\
+3\enspace Only a better battery & also \codet{BATTERY = "pack7"} & Is this enough?\\
+4\enspace Three better motors & pack of 11.1\,V, 80\,mm, tape, \codet{START = 0.0} & Which motor does the job?\\
+5\enspace A soft start & the fast motor, \codet{START = 1.0}; then both wheels held, then one & What changes? What if a wheel is stuck?\\
+6\enspace From paper to unequal parts & experiment 3 with \codet{ROBOT = 1}, 2, 3; then with a tape; then with metal motors, larger pack and wheels & How many of three arrive?\\
+7\enspace The robot of another group & \codet{SICK = 1} to 6, and the tests under \codet{TEST} & Six robots, six faults. Which one is it?\\
+8\enspace Repair it with a number & \codet{SICK = 4}, \codet{LEFT = 0.98} & Can a number repair a wheel?\\
+9\enspace Your own rule & \codet{TEST = "rule"} and your function \codet{strong\_enough} & For how many of 48 lists is it right?\\
+\end{tabbox}
+
+\tabref{results} shows what we saw. The robots of the first five experiments have exactly the parts of the paper. For experiment 6 we let 60 robots of each list drive; the numbers are in \figref{sixty}. After the last correction of the program we drove robots 1 to 10 of each list again, and all of them ended as before; robots 11 to 60 are from the version before.
+
+\begin{tabbox}{Results of experiments 1 to 5 in Webots R2027a. The two last columns are the largest currents of the run.}{results}{LLrrrr}
+\hd{Robot} & \hd{Result} & \hd{Time} & \hd{Lowest voltage} & \hd{Battery, most} & \hd{One motor, most}\\\midrule
+1\enspace Cheapest list, 2\,m & arrives & 7.3\,s & 4.8\,V & 1.1\,A & 0.5\,A\\
+2\enspace The same, whole task & restarts at the ramp, stopped after 8 restarts & & 4.4\,V & 1.4\,A & 0.8\,A\\
+3\enspace Pack of 7.4\,V & arrives & 18.7\,s & 7.2\,V & 1.3\,A & 0.8\,A\\
+4\enspace Slow motor & arrives too late & 50.5\,s & 10.5\,V & 3.1\,A & 1.5\,A\\
+4\enspace Middle motor & arrives & 18.5\,s & 10.5\,V & 3.1\,A & 1.5\,A\\
+4\enspace Fast motor & the battery switches off & & 0\,V & 8.0\,A & 4.0\,A\\
+5\enspace Fast motor, soft start & arrives & 18.8\,s & 11.0\,V & 0.5\,A & 0.9\,A\\
+5\enspace Both wheels held & the battery switches off & & 9.5\,V before & 8.0\,A & 4.0\,A\\
+5\enspace One wheel held & the battery stays on & & 10.2\,V & 4.3\,A & 4.3\,A\\
+\end{tabbox}
+
+In experiment 7 you search for faults. Six robots of another group have one fault each. Let the robot drive first and look, then choose one test. Every test costs minutes, and whoever needs the fewest wins. In experiment 9 your rule judges only torque and turns; “strong” does not mean that the list can be built. The answers of both stand at the end of the README of the exercise, so do not read these lines too early.
+
+\begin{tryit}[Three more ideas]
+\textbf{The race:} which list is the cheapest one that brings all of the first ten robots with unequal parts to the table? \textbf{The way back:} Bookworm brings the empty tray back to the desk. Which budget changes most? \textbf{Your robot:} weigh it, measure its battery, and replace our numbers in \code{parts.py}. Does the simulated robot now drive like yours?
+\end{tryit}
+
+The simulator leaves out heat, wear, breaking parts, electrical noise and wrong wiring. It has no model of the motor driver, and its floor is smooth and grips well everywhere. The plastic motor of the shop is invented (\see{E8.2}). How much the robots with unequal parts differ from the paper is our own assumption.
+
+In the folder \code{sheets} are seven pages for your own project: wish and test, parts list, order of building, first start, fault diary, test runs, and the day of the demonstration. They open in every browser, also without a network. You can fill them in there and save them, or print them.
+
+\begin{takehome}
+\home{E8.1}{Write one sentence that can be tested. Then make the first version small enough to be ready in half of the time.}
+\home{E8.2}{Begin with the load. Add the shares of torque and turns: at most 85\%. And look at the battery while it works.}
+\home{E8.3}{One new part at a time, and after each step a test. The first start is with the wheels in the air.}
+\home{E8.4}{Look, measure, then repair one thing. A good test uses only a few parts.}
+\home{E8.5}{Freeze the version early. Say how many runs worked. Have a plan B.}
+\home{E8.6}{What somebody else can build again lives longer than the course.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Is this a requirement: “The robot waters the plants reliably”? Write a better one.}{No, “reliably” has no number. Better: “It gives each of three plants 100\,ml of water, every morning, on 9 of 10 days.” Other answers are right too, if somebody else can test them.}
+\question{A wheel has a radius of 5\,cm and must push with 2\,N. How much torque is this? A motor gives 0.4\,N\,m when it is held, and you need half of its turns without load. Is it good?}{$2\cdot0.05=0.1$\,N\,m. The shares are $0.1/0.4=25$\% and 50\%, together 75\%. This is below 85\%, so yes, if both numbers of the motor are for the voltage of your battery.}
+\question{Four small cells have 6\,V at rest and an internal resistance of 1.1\,Ω. The computer needs 4.5\,V. What happens at 2\,A?}{$6-1.1\cdot2=3.8$\,V. The computer switches off and starts again.}
+\question{A group can order its parts only from week 5 on. Which version should it plan for the demonstration?}{Version 1. In our calculation it is ready after 14 weeks in 58\% of the cases, and version 2 in only 8\%.}
+\question{Why does a tape for 8 euros help more robots than better motors, a better battery and larger wheels for 29 euros?}{The robots of this list were strong enough. They failed because their wheels are not equal and they drove to the side. The tape repairs this error again and again; stronger motors do not touch it.}
+\question{Why is the converter tested before the computer is connected to it?}{A wrong voltage can destroy the computer. While the converter is alone, you can measure and correct it without this risk.}
+\question{You push the robot 1\,m, and both counters say 100\,cm. When it drives, it still turns left. Which faults are still possible?}{All faults that show up only with power: a weak motor or driver, a wheel that slips under load, noise of the running motor in a counter wire, or a mistake in the program. Next test: wheels in the air, and compare turns and current of both sides.}
+\question{After 3\,m the middle mark is 20\,mm beside the string. The wheels are 18\,cm apart. How much do they differ?}{$8\cdot0.18\cdot0.020/3^2=0.0032$, so 0.3\%.}
+\question{A robot had ten good runs of ten. Then somebody changes one line of the program. What do you know now?}{Almost nothing about the new version. The ten runs belong to the old one.}
+\question{Your repository contains a drawing of a wheel holder and no licence. May the next group print it?}{The safe answer is: ask first. Without a licence the rights stay with the author. Laws know exceptions, but they differ from country to country. Better add a licence, for example the CERN-OHL for the drawing.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E8.G1}{Motor and gear with reserves}
+You get the two numbers that a motor must have, and a rule for the choice that was tested on 48 lists of parts.
+
+\subsection{From the ramp to torque and turns}
+Both wheels together must push the robot up the slope and overcome the rolling resistance:
+\begin{equation}
+\ca{F}=m\,g\,(\sin\alpha+c_r) .
+\end{equation}
+With $m=2.07$\,kg, $g=9.81$\,m/s², a slope of $\alpha=4.99^\circ$ (10\,cm on 1.15\,m) and $c_r=0.02$ for rolling on a hard floor, this is $20.3\cdot(0.0870+0.02)=2.17$\,N. The value of $c_r$ is our assumption. One wheel with the diameter $d$ and the speed $v$ then needs
+\begin{equation}
+\ca{M}=\frac{F}{2}\,\frac{d}{2}\qquad\text{and}\qquad n=\frac{60\,v}{\pi\,d} ,
+\end{equation}
+with $M$ in newton metres and $n$ in turns per minute. For 0.35\,m/s a wheel of 65\,mm needs 35\,mNm and 103\,rpm, one of 80\,mm needs 43\,mNm and 84\,rpm, and one of 120\,mm needs 65\,mNm and 56\,rpm. So the wheel works like a gear: a larger one trades turns for torque.
+
+One thing is left out, the torque that makes the robot faster. With a soft start of one second the acceleration is 0.35\,m/s², and this takes $2.07\cdot0.35=0.72$\,N, one third of the force on the ramp. On the flat floor there is enough reserve for it. A robot that has to start \emph{on} the ramp needs both at the same time.
+
+\subsection{The line of a motor}
+The torque of a small motor falls in a straight line with its turns, from the stall torque down to zero at the turns without load (\see{A4.1}). Both ends of the line are almost proportional to the voltage. \figref{motorline} shows the middle motor. At 12\,V (the data sheet) and at 11.1\,V (our battery) the point that the ramp needs lies below the line, so the motor can do it. With a pack of 7.4\,V the point lies above the line. The robot still climbs, but slower than 0.35\,m/s. With the stall torque $M_\text{held}$ and the turns $n_0$ without load, both at the voltage of the battery, the line is
+\begin{equation}
+\frac{\ca{M}}{\ca{M_\text{held}}}+\frac{n}{n_0}=1 .
+\end{equation}
+A point below the line has a sum of less than 1.
+
+\fig[.68]{G1_motor.png}{The line of the middle motor for three voltages, and the point that the ramp needs. Calculated from the data sheet, without friction in the gears.}{motorline}
+
+A motor at its limit has another disadvantage. A wheel that already gets full power cannot become faster, so the robot can turn only when the program makes the \emph{other} wheel slower. With 0.258\,m/s on the right and 0.204\,m/s on the left it still turns with $(0.258-0.204)/0.18=0.30$\,rad/s. But a simple program does not think of this. Ours asks for small differences around 0.35\,m/s, for example 0.38 and 0.32\,m/s. With the pack of 7.4\,V the motors reach only about 0.26\,m/s on the ramp. So both wheels turn at their limit, and the robot does not turn at all. In the simulation 54 of 60 robots with this motor and this pack arrived when the program asked for 0.35\,m/s, and all 60 when it asked for 0.25\,m/s. Driving more slowly is often the cheapest repair for a robot that seems too weak.
+
+\subsection{A rule, and how good it is}
+So the rule asks for a sum of at most 0.85. With $U$ for the voltage of your battery and $U_\text{sheet}$ for the voltage in the data sheet it reads
+\begin{equation}
+\frac{\ca{M}}{\ca{M_\text{held}}}+\frac{n}{n_0}\le0.85,\qquad \ca{M_\text{held}}=\ca{M_\text{sheet}}\,\frac{\cp U}{U_\text{sheet}},\quad n_0=n_\text{sheet}\,\frac{\cp U}{U_\text{sheet}} .
+\end{equation}
+We compared it with all 48 combinations of four motors, three wheels and four batteries. We call a combination strong when at least 19 of 20 random robots can drive up the ramp with 0.35\,m/s; 19 of the 48 are strong. This is a short calculation with motor and battery only, without steering and without the protection board. “Strong” does not mean that the list can be built: some of these motors do not allow the voltage of the battery. \tabref{rules} shows how often some rules are right.
+
+\begin{tabbox}{Six rules for the choice of a motor, compared with 48 lists of parts. Own calculation, 20 random robots for each list.}{rules}{Lrrr}
+\hd{Rule} & \hd{Right for} & \hd{Weak, called strong} & \hd{Strong, called weak}\\\midrule
+Enough torque & 19 of 48 & 29 & 0\\
+Twice the torque & 22 of 48 & 25 & 1\\
+Enough torque and enough turns & 35 of 48 & 13 & 0\\
+Both shares together below 100\% & 37 of 48 & 11 & 0\\
+\textbf{Both shares together below 85\%} & \textbf{43 of 48} & 4 & 1\\
+Both shares together below 70\% & 39 of 48 & 3 & 6\\
+\end{tabbox}
+
+Three of the four weak lists that the rule still calls strong have the fast motor and the four small cells. The rule knows nothing about the internal resistance, so check the voltage dip as well. We chose the 85\% with the same 48 lists, and then we tested the rule once more with 200 other random robots for each of the 48 lists: it was right for 41, with 0.35\,m/s and also with 0.25\,m/s. For another shop it is a good proposal and no law.
+
+Many guides give two separate reserves, for example twice the torque and 1.5 times the turns. In our test this was right for 41 lists. But it is not safe: a motor that has exactly these reserves needs $1/2+1/1.5=117$\% of its line, and cannot do the job.
+
+\deeptopic{E8.G2}{Battery and voltage dip}
+You get the largest power that a battery can give, and a way to measure its internal resistance with two readings.
+
+\subsection{More current is not always more power}
+A converter, or a motor whose speed is held by a program, takes a fixed \emph{power}, as long as it has enough voltage to work with. If the voltage falls, they take more current, and the voltage falls further. The power that arrives is $P=UI=(U_0-RI)\,I$. Solved for the current this gives
+\begin{equation}
+\ca{I}=\frac{U_0-\sqrt{U_0^2-4RP}}{2R}\qquad\text{and}\qquad P_\text{max}=\frac{U_0^2}{4R} .
+\end{equation}
+A second solution, with a plus in front of the root, belongs to a larger current and a lower voltage. There the battery loses more power inside itself than it gives, so the smaller current is the normal case. For $P>P_\text{max}$ the root has no real value: there is no current that brings this power, and the voltage breaks down. The four small cells give at most $36/4.4=8.2$\,W, at 2.7\,A and only 3.0\,V (\figref{power}). Our computer does not even reach this point. It starts again at 4.5\,V, and there 6.1\,W arrive.
+
+\fig[.64]{G2_power.png}{Power that arrives from four small cells, over the current. Own calculation with 6.0\,V and 1.10\,Ω.}{power}
+
+For the pack of 11.1\,V with 0.20\,Ω the formula gives 154\,W. This is only a number, because the protection board switches off at 5\,A. With the middle motors Bookworm takes 3.3\,W on the ramp and 1.7\,W on the flat floor, computer included. At the largest power a battery turns the same amount into heat inside itself. This is close to a short circuit, so never try it out with a pack.
+
+\subsection{Two readings}
+Read voltage and current twice: once at rest, when only the computer works, and once while the motors work hard. Then
+\begin{equation}
+R=\frac{\cp{U_\text{rest}}-\cp{U_\text{load}}}{\ca{I_\text{load}}-\ca{I_\text{rest}}} .
+\end{equation}
+In the simulator we hold both wheels at full power. The healthy robot then shows 11.09\,V at 0.05\,A and 10.73\,V at 1.84\,A, so $R=0.36/1.79=0.20$\,Ω. The robot with the bad plug shows 10.11\,V at 0.05\,A and 1.79\,V at 0.47\,A, which gives 20\,Ω. One number finds bad plugs, thin wires and old batteries.
+
+\begin{careful}[Not by hand]
+Holding a wheel is a test for the simulator only. On a real robot never hold a wheel that has power, and do not let the robot push against a wall. Fingers are caught, and motor and driver can be damaged within seconds. Never connect plus and minus directly to “measure the largest current”. Under 18 do all measurements on the battery together with an adult.
+\end{careful}
+
+On a real robot, put a small power meter between battery and robot. It shows volts and amperes. Read it at rest, and again while the robot drives up the ramp with its load. Our robot takes only about 0.3\,A there. A good battery loses 0.06\,V at this current, which is too little for an exact value of $R$. But a plug with 1\,Ω more costs 0.3\,V more, and this you see. Write both readings on sheet 4 and compare them some weeks later.
+
+\deeptopic{E8.G3}{Calibrating the wheels}
+You get the derivation of the string formula, a comparison of four methods, and the way of the result into the program.
+
+\subsection{Where the formula comes from}
+Both wheels turn at the same rate, and the right one is larger by the share $e$. The robot then drives a circle to the left with the radius $\rho=b/e$, where $b$ is the distance between the wheels. The exact value for the middle of the axle is $b\,(2+e)/(2e)$; for 0.5\% both give about 36\,m. In the middle of a string of length $L$ the arc of such a circle is $s=L^2/(8\rho)$ away from the string, as long as $s$ is much smaller than $L$. Put $\rho$ into this equation:
+\begin{equation}
+\cs{s}=\frac{L^2}{8\rho}=\frac{e\,L^2}{8\,b}\qquad\Rightarrow\qquad\ct{e}=\frac{8\,b\,\cs{s}}{L^2} .
+\end{equation}
+The distance to the side after the way $x$ is $y\approx e\,x^2/(2b)$. For 0.5\% and 6\,m this is 50\,cm. The length of the string helps twice. An error of 1\,mm at the ruler means 0.016\% with a string of 3\,m, and 0.14\% with one of 1\,m.
+
+\subsection{Four methods}
+We let 4,000 random robots calibrate themselves and then drive 6\,m (\figref{methods}). Their wheels differ from the data sheet with a spread of 0.4\% each, the floor turns the robot a little at random, and it is put down by hand with a spread of 0.6°. These are our assumptions.
+
+\fig[.70]{G3_methods.png}{How far half of the robots go to the side after 6\,m, and how many stay within 30\,cm. Own simulation with 4,000 random robots.}{methods}
+
+Pushing the robot 1\,m finds a wheel that is 2\% too small, but it is too rough for half a per cent. One string test is enough for this task. The square of Borenstein and Feng, driven in both directions, is as good [\citeref{borenstein1996}]. It needs ten drives in our version, and it also finds the distance between the wheels, about which the string says nothing. Take it for a robot that turns much (\see{B1.2}, \deeper{B1.G5}). For each robot we took the middle one of three string tests, and from the square we used only the difference of the wheels. With one string 3,997 of the 4,000 robots stayed within 30\,cm to the side, with three strings all of them, with the squares 3,990, after the push 3,186, and without calibration 1,551. Even robots with perfect wheels are 5\,cm beside the line in the middle case; this comes from the floor and from the hand that puts the robot down.
+
+\subsection{Into the program}
+Two factors change the direction of the robot and keep the average size of its wheels:
+\begin{equation}
+f_\text{left}=\frac{2}{2+e},\qquad f_\text{right}=\frac{2+2e}{2+e} .
+\end{equation}
+For $e=0.005$ they are 0.9975 and 1.0025. Then check the way itself: drive 3\,m by the counters, measure with a tape, and multiply both factors by the measured way divided by 3\,m. At the end check with \emph{another} drive than the one that gave you the numbers; otherwise you only see your own number again. Calibrate again after new wheels, with another load and on another floor.
+
+\deeptopic{E8.G4}{Timing on a small computer}
+You see how waiting for an echo changes the speed of a robot, and four ways to avoid it.
+
+\subsection{A program that waits for sound}
+A distance sensor with sound sends a click, and a simple program waits for the echo. For a wall at the distance $d$ this takes
+\begin{equation}
+t=\frac{2d}{c}=\frac{2\cdot4\,\text{m}}{343\,\text{m/s}}=23.3\,\text{ms} .
+\end{equation}
+So the time of one round depends on the room (\figref{echoloop})! With 1.5\,ms for all other work, which is our assumption, one round takes 3.8\,ms near a wall at 0.4\,m and 24.8\,ms at 4\,m.
+
+\fig[.92]{G4_loop.png}{Above: the program waits for the echo of a wall at 4\,m. Below: a round every 10\,ms.}{echoloop}
+
+\subsection{What this does to the wheels}
+Many first programs calculate the speed as “counts since the last round, divided by 10\,ms”, and change it into metres per second (one count is 0.17\,mm of way in our example). If the round really takes 24.8\,ms, the program sees 2.48 times as many counts and believes that it is 2.48 times as fast. The controller brakes until the believed speed is right, and the robot drives with 0.14\,m/s in place of 0.35. At 2\,m from the wall it drives 0.27\,m/s. At 0.4\,m the rounds are short, and the program wants 0.91\,m/s. Our middle motor ends at 0.49\,m/s, so it gives everything that it has. This is the dangerous case, because it is fastest directly in front of the wall. The numbers are calculated for a controller that reaches its goal exactly, and for a planned round of 10\,ms. Our program 3 uses 20\,ms.
+
+Four habits help. \emph{Measure the time} of each round and divide by the real one. \emph{Make appointments}: the next round begins 20\,ms after this one began, not 20\,ms after it ended. If a round was too long, begin again from now and do not make the next rounds shorter. \emph{Do not wait}: end the waiting after 6\,ms, which is enough for 1\,m, or let the echo report itself with an interrupt. Do not ask too often either: the data sheet of the common sensor wants more than 60\,ms between two questions, so that an old echo does not answer a new one [\citeref{sparkfun_hcsr04}]. Program 3 asks every 80\,ms. And print the longest round once a minute, so that you notice when something has become slow. \see{D4.4} explains loops with appointments, and \seel{A6} shows what a delay does to a controller.
+
+\deeptopic{E8.G5}{Noise and earth in the wiring}
+You see why a sensor can jump when the motors start, and you get six habits for quiet wires.
+
+\subsection{One shared wire makes a wrong voltage}
+Every wire has a small resistance. The current of the motors flows back to the battery through the black wire and lifts the far end of this wire by
+\begin{equation}
+\Delta U=\ca{I}\,R_\text{wire}=1.8\,\text{A}\cdot0.1\,\text{Ω}=0.18\,\text{V} .
+\end{equation}
+A sensor that shares the wire has a zero that is not zero any more (\figref{earth}). The computer measures from the common point near the battery, so it sees the sensor 0.18\,V too high. (If computer and sensor both sat at the same end of the shared wire, the error would cancel.) At 3.3\,V this is an error of 5.5\% of the range, and it disappears as soon as the motors stop. The 0.1\,Ω is our own example. A wire of 0.1\,mm² has 35\,mΩ on 20\,cm, one of 0.75\,mm² has 4.7\,mΩ, and two plugs add more. If the sensor has a black wire of its own, only its 0.02\,A flow there, and the error is 2\,mV.
+
+\fig[.92]{G5_earth.png}{Left: motors and sensor share one thin wire to the minus side. Right: each one has its own wire, and they meet near the battery.}{earth}
+
+\subsection{Counts that are not there}
+The counter of a wheel sends short pulses, 2,090 per second in our example with 1,500 counts for one turn. A motor wire beside it can add a few false ones. Fifteen false counts are already 1\% of a turn. The test is easy: put the robot on a block, wheels in the air, and run only the right motor. The left counter must stay still.
+
+Six habits cost almost nothing. Twist the two wires of each motor around each other. Keep motor wires and sensor wires apart, and let them cross at a right angle. Let all minus wires meet at one point near the battery. Put the capacitor that the data sheet of the driver asks for close to the driver; it must be made for the voltage of your battery, and one that is connected the wrong way round can burst. Tie each cable to the frame 3\,cm behind its plug. And test for noise before you look for a mistake in the program. The theory behind these habits is in \deeper{E4.G3} and in the book of Ott [\citeref{ott2009}].
+
+\deeptopic{E8.G6}{Printed parts that fit}
+You get a way to add up small errors, and a test piece that gives you your own numbers.
+
+\subsection{Four parts in a row}
+Plate, holder, motor and wheel sit in a row, and each one may be 0.2\,mm too large or too small. This is our example; simple printers reach $\pm0.5$\,mm (\see{A5.2}), and printing services publish tables of their own [\citeref{protolabs_tolerances}]. How far can the wheel be from its place? In the \textbf{worst case} the errors add up. Mostly some of them cancel, and a common estimate is the root of the sum of the squares:
+\begin{equation}
+t_\text{worst}=\sum_i t_i=0.8\,\text{mm},\qquad t_\text{root}=\sqrt{\textstyle\sum_i t_i^2}=0.4\,\text{mm} .
+\end{equation}
+We tried it with 200,000 random robots, every size inside the limits equally likely. In 92 of 100 robots the wheel is within 0.40\,mm, and in 95 of 100 within 0.45\,mm (\figref{chain}). So the root does not mean “always”, and its share depends on how the errors are spread. For something that must never touch, such as wheel and frame, take the worst case. For the rest, the root is often enough. The formula with the root only holds when the errors are independent of each other. If your printer makes \emph{all} holes too small, nothing cancels.
+
+\fig[.62]{G6_chain.png}{Four parts in a row, each one with $\pm0.2$\,mm. Own calculation.}{chain}
+
+\subsection{Print a test piece first}
+A holder may take three hours, a test piece ten minutes. Print holes of 3.0, 3.2, 3.4 and 3.6\,mm in a row and try your own M3 screw; printed holes come out smaller than drawn. Print only the hub of the wheel, 5\,mm high, in three sizes. Lay each part so that the force goes along the layers, because layers break apart most easily. For screws that you open often, use a nut in a pocket or a brass insert. The insert is pressed in with a hot iron: wear glasses, and do it with an adult if you are under 18. Write the results on the wall beside the printer. They are valid for this printer and this plastic. And keep parts of PLA away from hot motors and out of a car in summer, because PLA gets soft at about 60\,°C.
+
+\deeptopic{E8.G7}{Planning tests}
+You can say before a test how often a bad robot will pass it, and how many runs you need.
+
+\subsection{What a test lets pass}
+A robot has the real share $p$ of good runs. A test has $n$ runs and is passed with at least $c$ good ones. If the runs do not influence each other, the chance to pass is
+\begin{equation}
+P(\text{pass})=\sum_{k=c}^{n}\binom{n}{k}\,\cs{p}^{\,k}(1-\cs{p})^{n-k} .
+\end{equation}
+\tabref{passes} compares three tests that all ask for 90\% good runs. The longer test refuses the bad robot better. It has a price: a robot of exactly 90\% passes none of the three reliably. A test makes two kinds of mistakes: a bad robot passes, or a good one fails. So say first which robot is bad enough to fail and which one is good enough to pass, for example 80\% and 96\%. For these two more runs help: the bad one passes less often and the good one more often. For the robot that lies exactly at 90\% nothing helps; each of the three tests stays close to a coin.
+
+\begin{tabbox}{How often a robot passes three tests. Calculated.}{passes}{Lrrr}
+\hd{The robot really works in} & \hd{“9 of 10”} & \hd{“18 of 20”} & \hd{“27 of 30”}\\\midrule
+70\% of all runs & 15\% & 4\% & 1\%\\
+80\% & 38\% & 21\% & 12\%\\
+90\% & 74\% & 68\% & 65\%\\
+96\% & 94\% & 96\% & 97\%\\
+\end{tabbox}
+
+\subsection{How many good runs in a row?}
+If all $n$ runs were good, a robot with the share $p$ had the chance $p^n$ to reach this. Below 5\% we say with 95\% confidence that the robot is better than $p$, if nothing has changed between the runs:
+\begin{equation}
+\cs{p}^{\,n}\le0.05\qquad\Rightarrow\qquad n\ge\frac{\ln0.05}{\ln \cs{p}} .
+\end{equation}
+This gives 14 runs for 80\%, 29 for 90\%, 59 for 95\% and 299 for 99\%. A quick rule says the same from the other side: no failure in $n$ runs still allows a failure rate of about $3/n$ [\citeref{hanley1983}]. If you allow one failure, 46 runs are needed for 90\%.
+
+Decide the number of runs before the first one. Whoever stops after a good series will always find one. After a change of the robot the count starts at zero, and this is the mathematical reason for freezing the version. The interval for a test that is already finished is in \deeper{E4.G10} [\citeref{clopper1934}].
+
+\deeptopic{E8.G8}{From the simulator to the robot}
+You spend your first hour of measuring on the numbers that count.
+
+\subsection{Which numbers first?}
+We took 400 random robots with plastic motors and a pack of 7.4\,V and asked how fast they can climb the ramp at full power. Most of them reach between 0.27 and 0.63\,m/s. The simulator with data sheets says 0.55\,m/s for all of them and is wrong by 26\% on average. Then we told it one true number at a time (\tabref{backtable}). These numbers are exact, so the table shows the best case: the order of the work, and not the result of your afternoon.
+
+\begin{tabbox}{Average error of the predicted speed on the ramp, in per cent of the real speed, if a number is known exactly. Own calculation with 400 random robots.}{backtable}{P{36mm}Lrr}
+\hd{Known number} & \hd{How to measure it} & \hd{Alone} & \hd{One after the other}\\\midrule
+Nothing, only data sheets & & 26\% & 26\%\\
+Friction of \emph{both} gears & Current of each motor, wheel in the air & 16\% & 16\%\\
+Weight & Kitchen scale & 19\% & 13\%\\
+Voltage of the battery & Multimeter, directly before the run & 29\% & 8\%\\
+Rolling on the floor & Pull with a spring scale, motors not connected & 23\% & 4\%\\
+Internal resistance & Two readings, \see{E8.G2} & 23\% & 1\%\\
+\end{tabbox}
+
+The friction is really two numbers, one for each motor. If you measure only the left motor and use its number for both, then friction, weight and voltage together give an error of 11\% and not 8\%.
+
+Look at the line of the battery. Alone, the correct voltage makes the prediction \emph{worse}, 29 in place of 26\%. Before, its error had cancelled a part of another one. So do not throw a measured number away because the result got worse. Measure the next one.
+
+The order depends on our assumptions about how much the parts differ. For your robot do the same calculation: change one number of the simulator at a time, by as much as you do not know it, and look how much the answer moves. Measure the number with the largest effect first. \see{C2.3} explains this for robots in general.
+
+\subsection{What a controller hides}
+\tabref{hides} compares the list for 118 euros as it is on paper with 60 random robots of this list. The simulator predicts the time of the trip well, because the controller holds the speed. The differences of the parts do not disappear, they show up in the current: the worst robot needs almost twice as much as the robot on paper. Choose the battery for the third column. Do not choose the driver or the fuse with this table, because in these runs nothing was blocked. If a wheel gets stuck, its motor takes the held current, in this list up to 2.1\,A with a full battery. The driver should allow this. Ours allows only 1.3\,A for a long time, so it has to limit the current, and the program must stop when a wheel does not turn. The battery does not help here, because one stuck wheel stays below its limit. The fuse protects the wire, so choose it for the wire, together with a person who knows it. And write the numbers of your real robot into the empty one.
+
+\begin{tabbox}{The list for 118 euros, as on paper and as 60 random robots. Own simulation with the exercise.}{hides}{LrrP{28mm}}
+\hd{} & \hd{As on paper} & \hd{60 random robots} & \hd{Your robot}\\\midrule
+Time for the whole way & 18.8\,s & 18.6 to 20.6\,s & \\
+To the side at the end & 1\,cm & $-16$ to $+15$\,cm & \\
+Lowest voltage & 7.2\,V & 6.3 to 8.0\,V & \\
+Largest current & 1.4\,A & 1.4 to 2.6\,A & \\
+\end{tabbox}
+
+\deeptopic{E8.G9}{Open hardware and licences}
+You can say whether your robot is open, and choose one of three licences with a reason. This is an overview and no legal advice.
+
+\subsection{What “open” means}
+The Open Source Hardware Association has written a definition [\citeref{oshwa_definition}]. In our own words, four of its points matter most for a first robot. Everybody may study, change, build, pass on and sell the thing. The files are given in the form that is best for changing: the file of the drawing program, the circuit board, the parts list, and not only a picture. The author may ask to be named, and a changed copy may need another name. And no group of people and no kind of use is left out.
+
+The second point is the one that is forgotten most often. A folder that contains only STL files can be printed, but hardly changed. Add the original drawing. OpenBot is an example of a small robot whose body files and guides are open, under the MIT licence [\citeref{openbot_site}]. Open does not mean without price, and it does not mean without responsibility. Whoever sells a robot also meets the rules for product safety, batteries and radio. They are not part of this chapter.
+
+\subsection{P, W or S}
+The CERN Open Hardware Licence, version 2, comes in three kinds [\citeref{cern_ohl}; \citeref{choosealicense_cernohl}]. In all three kinds others keep your notices, and whoever passes on a \emph{changed} design adds a note with the date and a short description of the change. With \textbf{P} (permissive) this is nearly all, and they may do what they like. With \textbf{S} (strongly reciprocal) a changed design stays under the same licence. Whoever passes on a product made from it gives the complete design files, or tells the people where these files can be found; this place should stay open for at least three years. \textbf{W} (weakly reciprocal) asks the same for your design, but it may be one part of a larger product whose other parts stay closed. “Reciprocal” means: what you get, you also give.
+
+Take P if as many people as possible shall use your design. Take S if you want improvements to stay open for everybody. Nobody has to send them to you. A licence for programs is not the best choice for a drawing, because the licences for hardware also speak about products that are built. In every case read the text itself, and ask your school or university who owns the work of students.
+
+\deeptopic{E8.G10}{Planning weeks with chance}
+You see the small model behind the 89\% and the 58\% of \see{E8.1}, and you can put in your own jobs.
+
+For each job we take the planned time and multiply it by a random factor (\figref{job}). Half of the factors are above 1.3, one of ten is above 2.3, and about one job of four is faster than planned. In numbers it is a lognormal distribution with the median 1.3 and a spread of 0.45 in the logarithm. This is our own assumption, a little kinder than the 1.64 of the study with the students.
+
+\fig[.60]{G10_job.png}{How long a job really takes, compared with its plan. Own assumption.}{job}
+
+The planned times are, in weeks: sentence 0.7, order 0.3, parts travel 2.5, program in the simulator 3, build 1.5, first start 0.5, version 1 on the floor 1.5, version 2 another 2, tests 1, of which version 1 needs half. Parts and program run beside each other, and the longer one of the two decides. A computer plays this 40,000 times (\tabref{weeks}).
+
+\begin{tabbox}{What a late order costs. “Ready” means built and tested. Own calculation, 40,000 random semesters.}{weeks}{Lrrr}
+\hd{Ordered not before} & \hd{Version 1: half need more than} & \hd{Version 1, ready after 12, 14 weeks} & \hd{Version 2, ready after 12, 14 weeks}\\\midrule
+week 1 & 10.8 weeks & 70\%, 89\% & 16\%, 45\%\\
+week 3 & 11.7 weeks & 56\%, 83\% & 7\%, 30\%\\
+week 5 & 13.5 weeks & 22\%, 58\% & 0\%, 8\%\\
+week 7 & 15.5 weeks & 2\%, 22\% & 0\%, 1\%\\
+\end{tabbox}
+
+The first line shows how a plan without reserve fails: the planned times add up to 7.5 weeks, and half of the groups need more than 10.8. Week 12 is the week in which we want to freeze the version. All weeks in the first column are the \emph{earliest} weeks for the order; it goes out later when the sentence is not ready. The step from week 1 to week 3 costs little for version 1, because the work in the simulator fills this time anyway. So one week of thinking is cheap. Four weeks of discussion move the end by 2.7 weeks. They cost one third of the chances for version 1, and almost all for version 2.
+
+The longest chain of jobs that depend on each other is called the \term{critical path} [\citeref{kelley1959}]. Only a shorter job \emph{on} this chain brings the end nearer. Try it: make one job half as long in \code{E8_numbers.py} and calculate again. In a real group the factors are not independent, because whoever is late once is often late again. Then the good and the bad semesters lie further apart than in our model.
+
+\begin{sources}
+\source[Build a robot in the simulator, step by step]{webots_tutorials}
+\source[A small open robot with parts list and programs]{openbot_site}
+\source[Small robots and a small town for teaching]{paull2017}
+\source{buehler1994}
+\source{kelley1959}
+\source{openimpulse_jga25}
+\source{pololu_25d}
+\source{pololu_4885}
+\source{seeed_jga25}
+\source{adafruit_3777}
+\source{pololu_3691}
+\source{pololu_4036}
+\source{ti_drv8876}
+\source{pico2_page}
+\source{pico2w_datasheet}
+\source{rpi_zero2w}
+\source{rpi_power}
+\source{notebookcheck_pi2026}
+\source{sparkfun_hcsr04}
+\source{micropython_machine}
+\source{pololu_3415}
+\source{energizer_e91}
+\source{hse_indg249}
+\source{ul_3dprint2020}
+\source{govuk_ebike}
+\source{borenstein1996}
+\source{clopper1934}
+\source{hanley1983}
+\source{ott2009}
+\source{protolabs_tolerances}
+\source{oshwa_definition}
+\source{cern_ohl}
+\source{choosealicense_cernohl}
+\source{choosealicense_none}
+\source{osi_mit}
+\source{osi_bsd3}
+\source{apache2}
+\source{ccby4}
+\source{robocup_site}
+\source{robocupjunior}
+\source{dha2026}
+\source{webots_github}
+\end{sources}

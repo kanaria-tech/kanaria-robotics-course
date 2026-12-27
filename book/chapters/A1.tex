@@ -1,0 +1,852 @@
+% Chapter for lecture A1 (single deck)
+\lecture{A1}{}{What a robot is}{The first lecture. It needs no knowledge at all}{A1}
+Look at the six machines above. Each of them is a real product or research platform: a robot on wheels with one arm, a robot with four legs, a drone, a humanoid, an industrial arm, and on the floor a small teaching robot that weighs one kilogram. Which of them would you trust alone in your home, and why? Most people answer with a worry. It could fall over. It could break something. It could watch me. Keep your own answer in mind. At the end of this chapter you will know the technical name of most of these worries.
+
+This chapter introduces the main questions of robotics. It asks what counts as a robot, opens one and names every part, explains why robots are still hard to build, looks at who buys them, and ends with a method for understanding a robot that you have never seen before. You need no knowledge of robots, electronics or programming to read it.
+
+\answersbox{
+\ans{A1.1}{What counts as a robot, and since when?}
+\ans{A1.2}{What is inside one?}
+\ans{A1.3}{Why is it still so hard?}
+\ans{A1.4}{Who uses robots, and for what?}
+\ans{A1.5}{Can you read a robot you have never seen?}}
+
+\subsection{How the book works}
+
+\textbf{Two layers.} The main text is for somebody who starts from zero. School mathematics is enough. The part “Go deeper” at the end of each chapter holds formulas, proofs and special cases for readers who want them. A violet number in the text, like the one of \deeper{A1.G1}, shows the way there. You can skip every one of these sections and still follow the book.
+
+\textbf{Words.} A new word is printed in \textbf{bold} where it appears first, and it is explained right there. If you forget one, the glossary on page~\pageref{app:glossary} has it, with the Turkish term.
+
+\textbf{Exercises.} You learn by trying. Most chapters end with a simulated robot on your own computer, and every exercise has the same three steps: \emph{predict} what will happen, \emph{run} it, and \emph{compare}. You change numbers with sliders in your browser. You can also change the program, but you do not have to. A simulated robot cannot be broken.
+
+\textbf{What you need.} A computer, the free simulator, paper and a pencil. Lecture A0 repeats the school mathematics that we use and writes the first lines of a program with you.
+
+\textbf{Dates.} Most of this book is made to last. Laws, prices, products and versions change, so the text says when we read them. If such a date is old, open the source before you rely on the fact. The tables on page~\pageref{app:living} show which sections grow old, and how often somebody should look at them again.
+
+\textbf{A good order.} The chapters are sorted by subject, from the body to people and society. For a first journey another order is better, because each step then needs only what came before (\tabref{order}). You are at step 1.
+
+\begin{tabbox}{A good order for a first journey. The project of E8, a robot of your own, runs beside the lectures from the first week.}{order}{lP{47mm}L}
+\hd{Step} & \hd{What it is about} & \hd{Lectures}\\\midrule
+1 & Your first robot & A1, A0, C2 part 1, A3 part 1, B1 part 1\\
+2 & Bodies and motion & A3 part 2, A4, A5, A2, A6, B1 part 2\\
+3 & Programs that find the way & C1, D0, C2 part 2, C0, C3, C4 part 1, C5, C4 part 2, C7, C6, C8, C9\\
+4 & Arms and hands & B2 part 1, D1, B2 part 2, B3, B4\\
+5 & Robots that learn & D2 part 2, D2 part 1, D3, D5, D6, D4\\
+6 & People and products & E1, E2, E3, E6, E7, E4, E5, E8\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{A1.1}{What counts as a robot, and how did we get here?}
+
+Is a washing machine a robot? A lift? A surgical robot that a doctor steers? Decide before you read on, and write down one sentence for each. The reasons are more interesting than the answers.
+
+A \term{robot} is a machine with a body that does three things again and again. It \cs{\textbf{senses}}: a \term{sensor} turns something in the world into a number, for example a distance. It \ct{\textbf{decides}}: a program uses the number to choose what comes next. And it \ca{\textbf{acts}}: an \term{actuator}, usually a motor, moves something. This gives us a simple test with three questions. The test is a first filter, not the whole answer.
+\begin{itemize}
+\item \cs{\textbf{Does it measure the world?}} A wind-up toy does not. It runs the same way in an empty room and at the edge of a table.
+\item \ct{\textbf{Does the measurement change what comes next?}} An electric drill has a motor and a switch, but all the decisions are yours.
+\item \ca{\textbf{Does it change something real?}} A chatbot reads and answers, but nothing in the room changes.
+\end{itemize}
+
+\begin{tabbox}{Eight machines, put to the test.}{verdict}{lcccL}
+\hd{Machine} & \hd{Senses} & \hd{Decides} & \hd{Acts} & \hd{Result}\\\midrule
+Washing machine & a little & a little & yes & It checks the water, but its steps stay the same\\
+Lift & yes & yes & yes & Few people call it a robot\\
+3D printer & a little & a little & yes & It checks its heat, but the shape comes from a file\\
+Chatbot & no & yes & no & Has no body\\
+Robot vacuum & yes & yes & yes & A robot\\
+Remote-controlled car & no & no & yes & You decide\\
+Surgical robot & yes & a little & yes & The surgeon decides. Still counted as a robot\\
+Self-driving car & yes & yes & yes & A robot by our test\\
+\end{tabbox}
+
+There is no sharp line in \tabref{verdict}. A simple washing machine measures the water and closes the valve, so it reacts a little, but the order of its steps never changes. Newer ones weigh the laundry and choose the programme, and then their row changes. The lift measures who calls and how heavy the load is, it chooses the next floor, and it moves people. It passes every question, but hardly anybody calls it a robot. With the surgical robot a person decides every movement, and still the industry counts it as a robot. So the three questions find machines that react to the world. Whether we call such a machine a robot also depends on its purpose, and on how much it does without a person. The official definition, and what the statistics count, is in \deeper{A1.G1}.
+
+\subsection{The idea is old, the word is from 1920}
+
+For many centuries people have built machines that move by themselves. Al-Jazari\idx{al-Jazari} worked in Diyarbakır. His book, finished in 1206, describes water clocks, automatic servants and a boat with mechanical musicians [\citeref{aljazari1974}]. The word \emph{robot} is much younger. It comes from the play \emph{R.U.R.} by Karel Čapek, published in Prague in 1920, and from \emph{robota}, the Czech word for forced labour [\citeref{capek1920}]. In the play the robots rebel, so the fear is as old as the word.
+
+Al-Jazari's musicians play the same tune in an empty hall. They cannot react. The missing idea is \term{feedback}. It means that you measure what you have done, compare it with what you want, and correct. Engineers used it early: a part called a governor held the speed of steam engines, and in 1868 James Clerk Maxwell calculated when such a machine is stable [\citeref{maxwell1868}]. In 1948 Norbert Wiener made one science of it for animals and machines, because both measure their error and correct it [\citeref{wiener1948}]. Around the same time the brain researcher W.~Grey Walter built two small electric “tortoises” in Bristol. With one light sensor, one touch sensor and two vacuum tubes they found a light and drove around obstacles [\citeref{walter1950}].
+
+How little is needed to make a machine look alive? In 1984 the brain researcher Valentino Braitenberg\idx{Braitenberg vehicle} described tiny cars that existed only on paper [\citeref{braitenberg1984}]. Two light sensors are wired straight to two motors. More light means a faster wheel. The car has nothing else. With straight wires, the sensor nearer to the lamp speeds up the wheel on its own side, and the car turns away. With crossed wires it turns towards the lamp (\figref{braiten}). People who watch it say “it is afraid” or “it attacks”. These words are ours. Inside there is only a wire. Remember this when you see a robot film on the internet, and look at the loop first.
+
+\fig[.70]{topic1_brait.png}{Two sensors, two motors, two wires. Both cars start in the same place and look in the same direction. Only the wires differ. The paths are computed from the wheel speeds; imagine that the lamp hangs above the floor.}{braiten}
+
+\subsection{The first factory robots repeated a stored movement}
+
+In 1961 the robot arm Unimate\idx{Unimate} started work in a car factory of General Motors in New Jersey, where it took hot metal parts out of a casting machine [\citeref{spectrum_unimate}]. Its way of working is still in use and is called \term{teach and repeat}. A person moves the arm to each point once. The arm stores the points and repeats them all day.
+
+\fig[.72]{topic1_teach_and_repeat.png}{Teach and repeat, shown with a modern arm. The movement is the same in both pictures. On the right the part lies 6\,cm away from its place, and the hand stays empty.}{teach}
+
+Such an arm does not look (\figref{teach}). There are two ways to repair this: make sure that the part always lies in its place, or give the robot eyes. Industry chose the first way for a long time. Factories were built around the arm, with every part in its place and no person near it. It works very well, as long as the world keeps its promise.
+
+\subsection{Think first, or react first?}
+
+In the laboratories two schools argued about how a robot should use its brain. The robot Shakey\idx{Shakey}, built at the Stanford Research Institute between 1966 and 1972, stood for the first one [\citeref{sri_shakey}]. It looked at the room, made a map and a plan, and only then moved. Such a robot can solve a puzzle with several steps. The weak point: while it thinks, the world moves on. A method for finding the shortest way that was invented in this project, A* (say “A star”), is still used by route planners today [\citeref{hart1968}]. You will meet it in \see{C5.1}.
+
+In 1986 Rodney Brooks at MIT turned the order around [\citeref{brooks1986}]. His robots worked with simple rules that connect sensors to motors: avoid obstacles, wander, explore. All rules run at the same time. Such a robot is quick and hard to surprise, but good reactions alone do not make a plan. When you carry a full cup through a crowded room, you do both: you choose the way before you start, and you react when somebody steps back. Most robots today also do both, with quick reactions below and slower plans above. How such a program is built is in \deeper{A1.G3}.
+
+\subsection{From 1997: robots leave the prepared world}
+
+In 1997 the rover Sojourner drove on Mars [\citeref{nasa_pathfinder}]. A radio signal needs several minutes for this distance, so nobody can steer a rover like a toy car. It had to avoid rocks by itself. In 2004 the research agency of the US Department of Defense, DARPA, sent cars without a driver through a desert. No car finished, and the best one stopped after 12 of 229\,km [\citeref{darpa_grandchallenge}]. In the second race, 19 months later, the car Stanley from Stanford arrived after 212\,km and won [\citeref{thrun2006}]. What had changed was mostly software: the car could estimate, from uncertain measurements, where the ground was safe, and it learned a part of this from examples while it drove. In 2012 Amazon announced that it would buy Kiva, a maker of warehouse robots, for about 775 million dollars [\citeref{amazon_kiva}]. These robots carry whole shelves to the people. The robot does the walking, and the person does the picking.
+
+\subsection{From 2012: learning from examples works much better}
+
+Engineers used to write most rules by hand. In \term{machine learning} the computer finds the rules in many examples. The idea is older, but now it made a large step. In 2012 a program that had learned from photos could name what is in a picture much better than all others in a contest [\citeref{krizhevsky2017}]. In 2019 the four-legged robot ANYmal walked with rules that it had learned in simulation [\citeref{hwangbo2019}]. In 2020 the company Waymo opened taxi rides without a driver to the public, in one part of the Phoenix area [\citeref{waymo2020}]. In 2023 the program RT-2 turned a camera picture and a sentence into movements of a robot arm [\citeref{zitkovich2023}].
+
+The loop stays the same through all of this: sense, decide, act. Learning is a new way to fill the middle part. Part~D of this book is about it.
+
+\subsection{The body decides what a robot can do}
+
+\begin{figure}[htbp]\centering\sffamily\scriptsize\setlength\tabcolsep{1.5pt}
+\begin{tabular}{@{}ccccccc@{}}
+\includegraphics[width=.136\linewidth]{s14_a.png}&\includegraphics[width=.136\linewidth]{s14_b.png}&\includegraphics[width=.136\linewidth]{s14_c.png}&\includegraphics[width=.136\linewidth]{s14_d.png}&\includegraphics[width=.136\linewidth]{s14_e.png}&\includegraphics[width=.136\linewidth]{s14_f.png}&\includegraphics[width=.136\linewidth]{s14_g.png}\\[-1pt]
+Arm & Wheels & Four legs & Humanoid & Drone & Arm on wheels & Hand
+\end{tabular}
+\caption{Seven bodies. All of them are real machines, drawn from the models that their makers published.}\label{f:A1:bodies}\end{figure}
+
+Each body in \figref{bodies} is good at something and pays for it. An arm is exact, but only within its reach. Wheels are good on floors and lost at the first stair. Four legs climb stairs, but they need more energy, even for standing. A humanoid fits rooms and tools that were made for people, and it can fall. A drone goes nearly anywhere, for a short time. An arm on wheels brings the arm to the work. A hand with many joints can hold many shapes. There are also boats, submarines, soft robots, robots that you wear, and swarms. No body is the best one. Ask which body is best for a job. For a chemical plant with stairs you would choose legs, and for one without stairs wheels.
+
+\subsection{A tidy world is easier than a clever robot}
+
+Before the shape comes another question: how much does the robot know about its world before it starts? A welding arm works in a \term{structured world}. Everything has its place, and each part is where it was yesterday. A home is unstructured. Chairs move, children run, and the cat sleeps on the charger. A second question is how many different jobs the robot has. “Help in the kitchen” sounds like one job, but it is hundreds. Most robots that earn money today do one job, and many of them do it in a tidy world.
+
+This gives a useful habit for the whole book. Before you ask “which method?”, ask “can we make the world simpler?”. A line on the floor or a marker on a shelf can replace months of programming.
+
+\subsection{Autonomy comes in steps}
+
+\term{Autonomy} means doing a job without the help of a person. It is not a switch that is on or off. \tabref{steps} shows four steps. To find the step, ask who acts, who watches, and who helps when something goes wrong.
+
+\begin{tabbox}{Four steps of autonomy. The steps are ours, made for all kinds of robots.}{steps}{lP{52mm}L}
+\hd{Step} & \hd{What it means} & \hd{Example}\\\midrule
+1\enspace You steer & You do everything. The machine follows & Toy car with a remote control\\
+2\enspace It helps & It does a part. You watch all the time & Drone that holds its place while you steer\\
+3\enspace It calls you & It works alone. You must be ready when it calls & Delivery robot with a person at a screen\\
+4\enspace It copes alone & Nobody must be ready. In trouble it stops safely by itself & Taxi without a driver, in a mapped area\\
+\end{tabbox}
+
+The second step is hard for people. The machine does nearly everything, but the person should still watch all the time. People get bored and look away. On the fourth step the robot may still need help to go on with its work. A robot vacuum that hangs on a cable stands still and beeps. Nothing bad happens until you come. To be safe and to finish the job are two different things. The car industry has six levels of its own, which are explained in \deeper{A1.G2}.
+
+\begin{careful}[Three questions for every “autonomous” robot]
+Autonomous \textbf{at what}? \textbf{Where and when}? And \textbf{what if it cannot go on}? The answers are called \term{task}, \term{domain} and \term{fallback}. Engineers also say \emph{operational design domain}\idx{operational design domain} for the list of conditions in which a machine was built and tested. A robot vacuum cleans the floor (task) of one flat, dry floor (domain), and it stops, beeps and waits when it is stuck (fallback). A surgical robot moves instruments very steadily, in an operating room, and if it stops, the team goes on by hand. It has little autonomy and great value. More autonomy is not always better.
+\end{careful}
+
+\subsection{A requirement is a promise that can be checked}
+
+“The robot drives safely” sounds good. But how would you test it? A \term{requirement} says what must happen, where, how well and how often, so that two people who test it come to the same answer. Here is one for our small robot:
+\begin{quote}
+In a room with boxes 30\,cm high (\emph{where}), the robot drives for two minutes (\emph{what}) and touches nothing (\emph{how well}), in 10 of 10 tests, each time with the boxes in other places (\emph{how often}).
+\end{quote}
+In the exercise you will test it in ten rooms. The sentence still has a hole: a robot that stands still touches nothing, too. A better version also says how far the robot must drive; the exercise asks for at least 10\,m. Write such a sentence down before you build. Afterwards it is easy to call any result a success. \see{E4.1} is about requirements for a whole robot.
+
+\subsection{Safe means: people stay unhurt, also on a bad day}
+
+On a good day most robots look safe. But a sensor can break, and a child can run in front of the robot. \term{Safety} means that the danger for people stays small enough even then. Engineers first make a list: what can hurt whom, and how badly? Then they work in a fixed order, which we tell here in our own words [\citeref{iso12100-2010}]:
+\begin{enumerate}
+\item \textbf{Less danger by design.} Light, slow, soft, round, no gap for a finger. What is not there cannot hurt.
+\item \textbf{Add protection.} It stops when a person is close or when a sensor falls silent. A person can also reach a button that stops it. This stop button is an additional measure: it helps only if somebody sees the danger in time, so it replaces no other protection.
+\item \textbf{Warn and explain,} with signs, lights and training. This is the weakest step, because people forget, are tired or cannot read the sign.
+\end{enumerate}
+Our small robot is light and slow, and this helps. But its list is not empty. A wheel can pull in hair or a finger, a battery can burn, and the robot can fall from a table onto a foot. “Safe” never means “no danger at all”. Somebody must decide how small is small enough (\see{E3.1}). For every robot, ask three questions: who can be hurt, what if a part fails, and how does it stop?
+
+One rule holds from the first day. Before anybody touches a robot to clean it, to repair it or to change a part: robot down on a support, power disconnected, checked. “Checked” means that somebody tries to start it, and nothing moves. An emergency stop is not enough, because the energy is still connected (\see{A5.7}).
+
+% ------------------------------------------------------------------
+\topic{A1.2}{What is inside one?}
+
+A robot does not make one big plan and then close its eyes. It goes round a \term{loop} (\figref{loop}). \cs{Sense}: how far is the box? \ct{Think}: is that too close? \ca{Act}: drive on, or turn. “Think” is the usual short word for “decide”. Then the \textbf{world} answers. The robot has moved, and perhaps a person has stepped in. So the next round starts with a new measurement.
+
+\fig[.56]{topic2_loop.png}{The loop that every robot in this book runs. The colours keep their meaning: teal for sensing, violet for thinking, orange for acting, and amber for power.}{loop}
+
+The small robot of our exercise does about 16 rounds per second. This is the rhythm of the simulated program; a real scanner may need longer for one turn. At its speed of 0.13\,m/s it moves less than one centimetre in one round. If it did only one round every ten seconds, it would drive 1.3\,m between two looks. The loop is useful because a mistake in one round can be corrected in the next.
+
+\begin{ailink}
+If you know machine learning: this is the loop of an agent and its environment, with other words. Observation, policy, action, next state. For a robot, the box called “environment” is made of floors, friction and people (\see{D2.1}).
+\end{ailink}
+
+\subsection{One kilogram of robot}
+
+We take a real robot apart, a TurtleBot3 Burger. It is small, but it has every kind of part that a large robot has. It is also included in the simulator Webots, so you can drive one this week without buying anything.
+
+\begin{tabbox}{TurtleBot3 Burger in numbers. Data: \citeref{tb3_manual}. The average power is our own calculation.}{tb3}{lP{38mm}L}
+\hd{Property} & \hd{Value} & \hd{What it means}\\\midrule
+Size & $14\times18\times19$\,cm & Fits on a sheet of paper\\
+Weight & 1\,kg & You can lift it with one hand\\
+Top speed & 0.22 metres per second & Much slower than walking\\
+Battery & 20 watt-hours & Drives for up to two and a half hours\\
+Computers & Two small ones & One for the map, one for the motors\\
+Average power & 8 watts & About as much as an LED lamp\\
+\end{tabbox}
+
+The last line of \tabref{tb3} comes from a division. A battery holds energy, counted in watt-hours. \term{Power} is energy per time, and its unit is the watt. Twenty watt-hours in two and a half hours are $20/2.5=8$ watts on average. This is all that the robot has for its motors, its scanner and its two computers.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,lab/.style={align=left,text width=38mm,anchor=west},lbl/.style={align=right,text width=38mm,anchor=east},ln/.style={grey,line width=.5pt}]
+\node[inner sep=0] (r) at (0,0) {\includegraphics[height=88mm]{s21_a.jpg}};
+\node[lab] at (30mm,39mm) {\cs{\textbf{Laser scanner}}\\measures the distance to the walls all around};
+\draw[ln] (29mm,39mm)--(11mm,39mm);
+\node[lbl] at (-30mm,14mm) {\ct{\textbf{Small computer}}\\finds the way and talks to you by radio};
+\draw[ln] (-29mm,14mm)--(-3mm,13mm);
+\node[lab] at (30mm,-8mm) {\ct{\textbf{Control board}}\\tells the motors how fast, at a steady rhythm};
+\draw[ln] (29mm,-8mm)--(10mm,-8mm);
+\node[lbl] at (-30mm,29mm) {\textbf{Plates}\\the skeleton, with holes for new parts};
+\draw[ln] (-29mm,29mm)--(-12mm,25mm);
+\node[lab] at (30mm,-26mm) {\cp{\textbf{Battery}}\\the heavy part sits low};
+\draw[ln] (29mm,-26mm)--(5mm,-30mm);
+\node[lbl] at (-30mm,-28mm) {\ca{\textbf{Two motors}}\\turn the wheels and hold the speed. A sensor inside counts how far};
+\draw[ln] (-29mm,-28mm)--(-7mm,-29mm);
+\node[lab] at (30mm,-39mm) {\ca{\textbf{Wheels}}\\here a number becomes motion};
+\draw[ln] (29mm,-39mm)--(18mm,-36mm);
+\end{tikzpicture}
+\caption{TurtleBot3 Burger, taken apart in the computer and coloured by role.}\label{f:A1:anatomy}\end{figure}
+
+Look at the places of the parts in \figref{anatomy}. The laser scanner sits on top, because nothing blocks its view there. The battery sits low, so that the robot does not fall over. The sensor inside a motor that counts how far the motor has turned is called an \term{encoder}. The \term{control board} is a very small computer that does a few simple jobs at a fixed rhythm. It sends the wanted speeds to the motors. The motors of this robot are small units with an encoder and a tiny controller inside, so they hold the speed by themselves [\citeref{xl430_manual}].
+
+Two things flow through a robot: numbers and energy. Numbers flow from the sensors to the computers, and as commands to the motors. Energy flows from the battery to all of them. When a robot does not move, look at the connections first. In our experience it is often a loose plug or an empty battery.
+
+\subsection{Fast jobs and slow jobs}
+
+When you touch a hot plate, your hand pulls back before you have thought about it. When you plan a way through the city, you take your time. Robots have both kinds of jobs. Holding the speed of the wheels or stopping at the edge of a stair must happen many times per second, always at the same rhythm. Drawing a map of the flat or choosing the way to the kitchen may take a second.
+
+A slow job must never hold up a fast one. If the map needs half a second longer than usual, the wheels must still keep their speed. That is why many robots, like ours, have two computers. This is common, but not necessary: one computer is enough if the urgent job may interrupt the others (\deeper{A1.G3}). In our robot the fastest job, holding the wheel speed, runs even further down, inside the motors.
+
+\subsection{The robot does not see a room, it sees distances}
+
+A \term{laser scanner} sends out light and measures the distance to the first thing that the light hits. The left side of \figref{scan} shows a room. The right side shows everything the robot knows about it. Cover the left side with your hand and try to describe the room.
+
+\fig[.80]{topic2_scanner.png}{Left: a room, seen from above, with the light rays of a laser scanner. Right: what the robot has measured so far.}{scan}
+
+You will notice three things. Behind each object there is a shadow. There the robot has measured nothing, and “not measured” is different from “empty”. The walls are fuzzy, because each distance is a little wrong; in our simulation by about 2\,cm. And the picture cheats: to draw the points in the right place, we used the true position of the robot. A real robot does not know it. It must find the map and its own position together (\see{C4.2}).
+
+\subsection{Two wheels are enough}
+
+Our robot has no steering wheel. It has two motors, one for each wheel, and a small support that rolls along. With the same speed on both sides it goes straight. If both turn forward and one is faster, the robot drives a curve towards the slower wheel. If they turn equally fast in opposite directions, it turns on the spot (\figref{wheels}). It can never slide sideways: to reach a place beside it, it must turn and drive. So the program has to choose only two numbers in each round. You can play this with a friend: hold a broomstick between you, and let one of you walk faster. The formulas are in \deeper{A1.G5}, and other kinds of wheels are in \see{B1.1}.
+
+\fig[.62]{topic2_wheels.png}{Everything that this robot does on the floor comes from two wheel speeds. The numbers say how fast the wheels turn, in radians per second (\see{A1.G5}).}{wheels}
+
+\subsection{One rule is enough to drive through a room}
+
+The first program of this course has one rule. Is something ahead closer than half a metre? Then turn. If not, drive.
+
+\fig[.60]{topic2_rule.png}{The rule at work, seen from above. Teal: the part of the view that counts as “ahead”.}{rule}
+
+The robot does not know where it is. It has no map and no goal. Still it finds its way between the boxes, because it looks again 16 times per second (\figref{rule}). A simple rule, repeated often, can do a lot. The program has nine lines, and \deeper{A1.G4} reads them one by one.
+
+\subsection{When does the robot stop?}
+
+A loop goes on for ever. Somebody has to say when it ends. This is the \term{stopping condition}, and every robot needs one before it starts. There are three kinds.
+\begin{itemize}
+\item \textbf{The job is done.} The floor is clean, or two minutes are over.
+\item \textbf{The robot is stuck.} The wheels turn, but the picture stays the same. For example: after three tries, stop and call a person. Without such a rule the robot pushes against a wall until its battery is empty.
+\item \textbf{It is dangerous.} A person is too close, or a sensor falls silent. Then the robot stops first and asks later. The robot measures the distance, but people choose the limit.
+\end{itemize}
+For a robot on the floor, standing still is usually safe. For a drone in the air it is not, so it needs another plan (\see{C6.7}).
+
+\subsection{Looking while you move is better than a perfect start}
+
+Two equal robots should follow a line. No robot is perfect: on both, the right wheel is 3\% too fast. The first one drives in \term{open loop}. It follows its plan and never checks the result. After 4 metres it is about 1.5 metres beside the line. The second one drives in \term{closed loop}, which is another name for feedback. It measures again and again how far it is from the line and where it points, and steers back. It ends 2 centimetres beside the line (\figref{loops}).
+
+\fig[.68]{s27_a_f173.png}{The same robot with the same defect. The upper one trusts its plan, the lower one looks at the result. Computed with the data of TurtleBot3 for 20 seconds at 0.2\,m/s. The distances to the side are drawn smaller than they are.}{loops}
+
+\begin{tryit}
+Walk ten steps in a straight line with your eyes closed, in a place without steps or cars, and with a friend beside you. Then do it with your eyes open. The legs are the same. The difference is feedback.
+\end{tryit}
+
+The second robot does not remove its defect. It does not even know it. It corrects the effect, and this also works for worn tyres and a low battery. A toaster with a timer is an everyday example of open loop, a fridge that measures its temperature one of closed loop. How strongly a robot should steer back is the subject of lecture A6.
+
+A robot can be closed loop in one thing and open loop in another. The factory arm of \figref{teach} measures the angles of its joints and corrects them all the time. But it does not measure where the part lies. For its job it is open loop.
+
+\subsection{Feedback cannot repair everything}
+
+The scanner of our robot looks straight ahead, about 17\,cm above the floor. It sees a box, so the robot stops. (The program of this picture stops 25\,cm before anything that the scanner sees. The robot of the exercise turns at half a metre.) At a step down the light meets nothing. For the robot this means that the way is free (\figref{blind}).
+
+\fig[.62]{topic2_blind_spot.png}{The same program in two places. What is not measured cannot be corrected.}{blind}
+
+There are four cases in which feedback does not help:
+\begin{itemize}
+\item \textbf{The error is not measured.} This is the step in the picture. A second sensor that looks down would help.
+\item \textbf{The measurement comes too late.} More about this in \see{A1.3}.
+\item \textbf{The motor is too weak} to correct the error.
+\item \textbf{The mistake cannot be undone.} In the air, turning the wheels does not help. Broken glass stays broken.
+\end{itemize}
+A bad plan belongs on this list, too. A robot that follows the wrong line perfectly arrives in the wrong room. So a robot needs both, a reasonable plan and feedback.
+
+\subsection{Change the body, and the jobs stay the same}
+
+A drone and a robot arm look very different from our small robot. But they have the same jobs to do (\tabref{jobs}). If you have understood the loop once, you can read any robot.
+
+\begin{tabbox}{The same jobs in three bodies. Each cell names one typical part, not all of them.}{jobs}{lP{36mm}P{36mm}L}
+\hd{Job} & \hd{Small robot} & \hd{Drone} & \hd{Robot arm}\\\midrule
+\cs{Sense} & Distance to the walls & Tilt and height & Angle of each joint\\
+\ct{Think fast} & Hold the wheel speed & Stay level & Follow the path\\
+\ct{Think slowly} & Find a way to the kitchen & Fly around a tree & Choose where to grasp\\
+\ca{Act} & Two wheels & Four propellers & Six joints and a hand\\
+\cp{Energy} & Battery for hours & Battery for minutes & A socket in the wall\\
+Skeleton & Plates and spacers & Light frame & Stiff metal tubes\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{A1.3}{Why is it still so hard?}
+
+In 1997 a computer beat the world champion in chess [\citeref{campbell2002}]. To fold a towel is still a task for research (December 2026). In 1988 the robot researcher Hans Moravec described this: what a small child does easily is often very hard for a machine [\citeref{moravec1988}]. It is now called \term{Moravec's paradox}. His explanation is evolution. Animals have practised seeing and moving for hundreds of millions of years, and chess is new. Take a key out of a full bag without looking, and then try to explain how you did it. You will find it hard. What we cannot describe, we cannot easily program. This is one reason to let robots learn from examples (\see{D2.3}).
+
+The simple loop meets four enemies in the real world: \textbf{noise}, \textbf{delay}, \textbf{contact} and \textbf{rare events}.
+
+\subsection{Noise: the longer it drives, the less it knows}
+
+\term{Noise} means small random errors. Wheels slip a little. A measurement is a little too long or too short. In \figref{noise}, 260 equal robots drive the same ten metres. They only count the turns of their wheels, and each one thinks that it is on the line. At the end, half of them are more than 60\,cm away from it.
+
+\fig[.66]{topic3_spread.png}{Each dot is one simulated robot. The dark robot is the place where all of them think they are. The errors in this simulation were chosen by us; real robots can be better or worse.}{noise}
+
+Look at the shape of the cloud. It is a thin curved band. The robots know quite well how far they have driven, but not how far to the side they are. More counting does not help. The robot must look at the world again: at a wall, a door or a sign. How to combine the counting and the looking is the subject of \see{C3.3}.
+
+\subsection{One degree is enough to miss the door}
+
+Why does the cloud grow to the side? \figref{degree} shows a robot that is turned by only one degree too far. You would not see it. But after 10 metres the robot is 17\,cm beside its path, and in a narrow door it hits the frame. One degree costs 1.7 centimetres for every metre. A small error in direction becomes a large error in place, if the way is long enough. How errors add up over a long way is in \deeper{A1.G6}.
+
+\fig[.74]{topic3_one_degree.png}{One degree, ten metres, and a door.}{degree}
+
+\subsection{Delay: late information makes the robot swing}
+
+\term{Delay} is the time between measuring and reacting. Engineers also call it latency. The three robots in \figref{delay} have the same rule: go to the line, faster when it is far away. Only the age of their measurement differs. With fresh data the robot arrives calmly. With data that is 0.3 seconds old it goes a little too far and comes back. With data 0.9 seconds old it corrects an error that is long gone, and each swing is larger than the last one.
+
+\fig[.68]{topic3_delay.png}{The same rule with fresh and with old data. Left: the robot and its goal line. Right: its position over six seconds, with the same scale for all three.}{delay}
+
+You know this from the shower in a hotel. You turn the tap, nothing happens, you turn more, and then the water is too hot. There are two ways to help: use fresher data, or react more gently. To measure more often is not enough if each measurement is still old when it is used. In the shower we do the second. How much delay is allowed depends on the rule and on the robot. For the simple rule in the figure the limit is 0.78 seconds; for another robot it is another number. \deeper{A1.G7} calculates it and says under which conditions it holds.
+
+\subsection{During the delay, the robot drives blind}
+
+A delay is often the sum of many small times. Light falls into the camera (33\,ms), a program finds the objects in the picture (50\,ms), another one decides (20\,ms), messages travel (10\,ms), and the motor reacts (30\,ms). These are example values of ours. Together they make 143 milliseconds, about 0.14 seconds. In this time every robot drives on without knowing what has happened (\figref{blinddrive}).
+
+\fig[.62]{topic3_driven_blind.png}{How far a robot drives in 0.143 seconds: speed times time.}{blinddrive}
+
+\begin{example}[Worked example: how far must a warehouse robot see?]
+It drives 1.5\,m/s. In 0.143\,s it drives $1.5\cdot0.143=0.21$\,m blind. Then it brakes. If its speed falls by 1.5\,m/s in every second, the braking takes one second. The average speed during this second is half of 1.5\,m/s, so it needs another 0.75\,m. Together $0.21+0.75=0.96$\,m. The robot must see at least one metre ahead, and it needs some reserve.
+\end{example}
+
+\subsection{Contact: the same grip lifts one box and not the other}
+
+Both hands in \figref{contact} get the same commands: the same way up and the same force. Both boxes weigh one kilogram. Only the surface is different. \term{Friction} is the force between two surfaces that works against sliding. On the smooth box it is too small. The fingers slide up along the box, and it stays on the table.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=40mm]{topic3_grip_low.png}\hspace{10mm}\includegraphics[height=40mm]{topic3_grip_high.png}
+\caption{The same commands and the same force of 12 newtons per finger, in a physics simulation [\citeref{todorov2012}]. Newton is the unit of force; 12 newtons are the weight of 1.2\,kg. Left: smooth surface. Right: rough surface.}\label{f:A1:contact}\end{figure}
+
+You cannot see friction in a photo. You feel it when you touch. If a cardboard box gets wet, the program is the same and the robot is the same, and now it may lose the box. Why not squeeze harder? Try that with an egg. Touching something is difficult for a second reason. Before the contact the force is zero, and a moment later it can be large. How hard a hand must squeeze is in \deeper{A1.G8}, and robots that feel the force and give way are in \see{B2.3}.
+
+\subsection{Rare events: 99\% can mean ten failures a day}
+
+A robot arm takes parcels from a box. It succeeds 99 times out of 100; this is its \term{success rate}. For an exam that would be excellent. But it works all day and takes 1,000 parcels. So we expect about ten failures a day (\figref{picks}). If each one needs a person, somebody walks there ten times.
+
+\fig[.74]{topic3_thousand_picks.png}{One day of work with a success rate of 99\%: 1,000 attempts, about 10 failures.}{picks}
+
+Ten is an average. If the attempts do not influence each other, most days have between 4 and 17 failures. A failure is no disaster if the robot notices it and tries again. What costs money is a failure that needs a person. So ask two questions about every success rate: how often does the robot try, and how many of the failures need a person? A robot vacuum starts once a day, and for it 99\% means one failure in about three months.
+
+\subsection{100 good tests do not prove 99\%}
+
+You test a robot 100 times, and it never fails. Is it 99\% reliable? You do not know yet. A robot that fails 2 times in 100 can pass this test, too: it happens about one time in eight. The \term{rule of three} says what such a test shows. After a number of good tests without one failure, the failure rate may still be up to 3 divided by the number of tests (\tabref{three}).
+
+\begin{tabbox}{The rule of three [\citeref{hanley1983}], with 95\% confidence.}{three}{P{46mm}P{50mm}L}
+\hd{Good tests, no failure} & \hd{Failure rate may be up to} & \hd{So it works at least}\\\midrule
+30 & 10\% & 90\%\\
+100 & 3\% & 97\%\\
+300 & 1\% & 99\%\\
+3,000 & 0.1\% & 99.9\%\\
+\end{tabbox}
+
+\begin{careful}[The rule has conditions]
+It holds only if no test failed, if the tests do not influence each other, and if place and task are the same as later at work. A hundred tests on one tidy table say nothing about a kitchen. A film of one success shows that a thing is possible. It does not show how often it works, so ask how many attempts are behind the film.
+\end{careful}
+
+Where the rule comes from, and why test drives alone can hardly show that a car is safe, is in \deeper{A1.G9}.
+
+\subsection{Long jobs multiply small failures}
+
+To make tea takes about 20 steps: find the kettle, hold it, open the tap, and so on. Each step works 95 times out of 100. How often do you get tea? All 20 steps must work. If they do not influence each other, we multiply: $0.95\cdot0.95\cdots=0.95^{20}=0.36$. In about two of three tries there is no tea. With 99 of 100 per step it is 0.82 (\figref{steps}). If one bad cause can spoil several steps together, the number changes.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.52\linewidth]{topic3_long_jobs.pdf}
+\caption{How often a long job works, for three success rates of a single step. The steps do not influence each other.}\label{f:A1:steps}\end{figure}
+
+What helps most is to notice a failed step and to try it again. With a second try that works just as often, the tea works in 95 of 100 cases. A robot that never checks its own steps cannot do this.
+
+\subsection{What helps against the four enemies}
+
+Much of this book consists of answers to these four enemies (\tabref{enemies}). When a method seems complicated, ask which enemy it was made for. One answer helps against all of them: make the job easier. A mark on the floor, a tray with fixed places or a slower speed can be worth more than a new program.
+
+\begin{tabbox}{Four enemies, and what helps.}{enemies}{lP{70mm}L}
+\hd{Enemy} & \hd{What helps} & \hd{Where to read}\\\midrule
+Noise & Measure again, and combine several sensors & \see{A3.3}, \see{C3.3}\\
+Delay & Shorter ways, gentler reactions, two levels of thinking & \see{A2.6}, \see{C1.6}, lecture A6\\
+Contact & Feel the force, and give way & \see{A4.5}, \see{B2.3}\\
+Rare events & Test a lot, notice failures, stop safely & \see{C6.7}, \see{E3.2}\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{A1.4}{Who uses robots, and for what?}
+
+Every 52 seconds a factory somewhere in the world gets a new robot. The International Federation of Robotics counted about 603,000 new industrial robots in 2025, 59\% of them in China, and 5.1 million at work at the end of the year [\citeref{ifr2026industrial}]. An \term{industrial robot} is, simply said, an automatic arm for industry that can be programmed for different jobs and has three or more axes. In the same year makers reported almost 6,900 humanoid robots [\citeref{ifr2026service}]. For each of them, factories got 87 robots that you rarely see in the news. The two numbers come from two different surveys, so 87 compares sizes; it is not an exact ratio.
+
+A \term{service robot} works for people outside of factory production. In 2025 about 250,000 were sold to companies, where they carry goods, clean halls and bring food to tables. Another 15,300 were sold for medicine, and 34 million for the home, mostly for floors and lawns [\citeref{ifr2026press}, page 28]. Read the small print, too: only 238 of 1,001 makers gave numbers, and the result was not scaled up. So the real numbers are higher. In another year other makers answer, and the federation itself warns against comparing the years. For every statistic ask who was asked, what was counted, and what was left out.
+
+\subsection{Six places}
+
+For each place we ask the same three things: what is the job, why a robot, and what is hard (\tabref{places})? In a factory or a warehouse the world was prepared for the robot. On a farm, in a home or after an earthquake, nothing is prepared.
+
+\begin{tabbox}{Six places where robots work.}{places}{P{24mm}P{36mm}P{40mm}L}
+\hd{Place} & \hd{Job} & \hd{Why a robot} & \hd{What is hard}\\\midrule
+Factory & Weld, paint, load machines & Good quality at three in the morning, too & Every new product needs new work\\
+Warehouse & Carry shelves and parcels & People walk less & To grasp a million different things\\
+Hospital & Hold and move instruments & Steady hands through small openings & Proof that it is safe, and trust\\
+Farm & Milk, weed, harvest & Too few people at harvest time & Mud, sun, soft fruit, no two plants alike\\
+Home & Clean floors, cut grass & Few people like the job & Every home is different, and the price must be low\\
+Rescue and defence & Search, clear explosives & Keep people out of danger & No radio, no map, and hard questions of right and wrong (\see{E3.3})\\
+\end{tabbox}
+
+Milking robots work well because the cow comes to the robot. Again, the world was made simpler. Soft fruit is still hard. If you know somebody who has worked in a harvest, ask what would confuse a robot there.
+
+\subsection{A robot is bought when it pays for itself}
+
+A buyer asks after how many years the robot has earned its price. This is the \term{payback time}.
+
+\begin{example}[Worked example: the same robot, two factories]
+The numbers are invented and round. A robot with its hand, fence and programs, together called a robot cell, costs 100,000 euros. It saves 50,000 euros a year and needs 8,000 for service. It has earned its price after $100{,}000/(50{,}000-8{,}000)=2.4$ years. In another factory it works only half as much and saves 25,000 euros. There it needs $100{,}000/(25{,}000-8{,}000)=5.9$ years. The same robot pays back fast in one place and slowly in the other. Whether six years are too long depends on how long the product is made and how long the robot lasts.
+\end{example}
+
+The saving is often the work of people. Sometimes they get better work, and sometimes they do not. \see{E3.3} returns to this question. What changes when you count interest, breakdowns and new products is in \deeper{A1.G10}. When to buy and when to build is the question of \see{E4.3}.
+
+% ------------------------------------------------------------------
+\topic{A1.5}{Can you read a robot you have never seen?}
+
+A mechanic opens the bonnet of a car. You can read a robot with seven questions and its manual, without a screwdriver. Reading a machine to learn why it was built in this way is called a \term{teardown}, even if nothing is taken apart.
+\begin{enumerate}
+\item \textbf{What is the job, and where?} Task, domain, fallback.
+\item \textbf{What does it sense?} What would go wrong without each sensor?
+\item \textbf{Where does it think?} What must be fast, and what may be slow?
+\item \textbf{How does it act?} Count the motors.
+\item \textbf{What feeds it?} Battery energy divided by running time is the average power.
+\item \textbf{What holds it together?} Material, weight, and the place of the heavy parts.
+\item \textbf{Whom does it talk to?} People, an app, other robots.
+\end{enumerate}
+The order is important. If you start with the parts, you describe a robot without understanding it. At the end, ask one more question: what did they leave out, and why?
+
+\subsection{An example: a robot vacuum}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.50\linewidth]{s46_a.png}
+\caption{A robot vacuum, taken apart. The model was drawn for this course. From top to bottom: laser scanner, cover, circuit board, battery, dust bin and fan, a bumper with switches, wheels and brushes.}\label{f:A1:vac}\end{figure}
+
+Count the motors in \figref{vac} before you read on. There are six: two for the wheels, two for the brushes, one for the fan, and one that spins the laser. Many people find four. \tabref{vactable} gives the full reading. Its third column is the important one. A list of parts without reasons is not yet an answer.
+
+\begin{tabbox}{Our own model of a robot vacuum, read with the seven questions. Size, battery and running time are assumed values.}{vactable}{lP{56mm}L}
+\hd{Question} & \hd{What we find} & \hd{Why}\\\midrule
+1\enspace Job & Clean one flat, every day, alone & If it cannot go on: stop, beep, wait\\
+2\enspace Senses & Laser scanner, bumper, sensors that look down & Map; low things; stairs\\
+3\enspace Thinks & One computer for the map, one for the motors & The map can wait. The stairs cannot\\
+4\enspace Acts & Six motors: 2 wheels, 2 brushes, fan, scanner & Only two of them move the robot\\
+5\enspace Energy & 50 watt-hours for 2 hours: 25 watts & Probably most of it for the fan\\
+6\enspace Skeleton & Plastic, 35\,cm wide, 10\,cm high & Low enough for the space under a sofa\\
+7\enspace Talks to & A phone and its charging station & You can start it from work\\
+\end{tabbox}
+
+\subsection{Four choices, and how to test a guess}
+
+Why is it round, when rooms have corners? Why does the laser sit on top, where it makes the robot higher? It has a laser, so why does it need a bumper, too? And why do some sensors look down? Find your own reasons first. We were not in the room when the designers decided, so our answers in \tabref{choices} are guesses. Each guess comes with a test. A guess that you cannot test is only an opinion. If you try one at home, switch the robot off before you put tape or paper on it, and test on the floor, far from any stairs.
+
+\begin{tabbox}{What the designers probably thought, and how you could check it.}{choices}{P{27mm}P{66mm}L}
+\hd{Choice} & \hd{Probable reason} & \hd{Test}\\\midrule
+Round & It can always turn on the spot, even between the legs of a chair & Let it drive into a narrow dead end\\
+Laser on top & Only there the view is free on all sides & Cover half of it with paper and watch the map\\
+Bumper as well & The laser misses low things and glass. The switch feels them & Put a low box in its way\\
+Looking down & A fall cannot be undone. So this check comes first, and one broken sensor must not be enough & Cover one sensor with dark tape, far from any stairs. It should refuse to drive\\
+\end{tabbox}
+
+\begin{tryit}[Your turn: take one apart on paper]
+This is work on paper; nobody opens a real robot. Choose one: the four-legged Spot, the arm UR5e, a camera drone, a robot vacuum or a lawn mower. Find the maker's manual or data sheet and answer the seven questions. Write the page number behind every value, and a question mark behind every guess. Then finish one sentence: “The best decision in this robot is … because …”. An AI assistant is welcome, but it sometimes invents numbers. Check each of its values in the maker's document.
+\end{tryit}
+
+\begin{keyidea}
+A robot goes round a loop of sensing, deciding and acting. The loop is simple, and the real world makes it hard.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{your first loop}{A1_first_loop}
+The small robot of this chapter drives through a room with wooden boxes. Its program is the one rule from \see{A1.2}. You check the promise from \see{A1.1}, without its hole: in two minutes the robot drives at least 10\,m and touches nothing. Then you change one number at a time.
+
+\textbf{Guess before you open the world.} The first run starts by itself, with half a metre as the distance at which the robot turns. Does it touch a box in two minutes? Write down yes or no, and your reason.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.46\linewidth}\includegraphics[width=\linewidth]{exercise_panel_predict.png}\end{minipage}\hfill
+\begin{minipage}[c]{.46\linewidth}\includegraphics[width=\linewidth]{exercise_panel_run.png}\end{minipage}
+\caption{Parts of the control panel. Left: the question before the run. Right: the way of the robot from above, and how far the way ahead was free, for a run with other numbers than in the six experiments. The picture from above is only for you. The robot does not know it.}\label{f:A1:panel}\end{figure}
+
+This is your first exercise, so here is the way that all of them work.
+\begin{enumerate}
+\item \textbf{Guess.} The first question stands in the file README of the exercise. Answer it before you open the world, because the first run starts by itself.
+\item \textbf{Open the world.} You need Webots and Python 3; both are free. In Webots choose File, then Open World, and take \code{worlds/first_loop.wbt}.
+\item \textbf{The page opens.} A control panel appears in your browser. If it does not, copy the address behind “Control panel:” from the console of Webots.
+\item \textbf{Predict, then run.} Choose an experiment, say what you expect (\figref{panel}, left), and press Run. The button Fast makes two minutes pass in a few seconds.
+\item \textbf{Compare.} Each run becomes one line in the table of results.
+\item \textbf{Change the program,} if you like. The page never changes your file. The same values stand at the top of \code{controllers/first_loop/first_loop.py}. If you change one of them there, save the file and press “Back to the values in the program”: the run then uses your numbers. The buttons of the experiments always use the numbers of \tabref{exp}, also if you have changed the file.
+\end{enumerate}
+Values that are marked “live” in the panel change at once, while the robot drives.
+
+\begin{tabbox}{Six experiments. Cover the last column until you have written down six guesses.}{exp}{P{45mm}P{36mm}L}
+\hd{What you change} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace Nothing (the run that starts by itself) & Does it touch a box in two minutes? & No. It drove 14.6\,m\\
+2\enspace It turns later:\newline\codet{STOP\_AT = 0.15} & Braver, or stuck? & It touched a box after 16\,s and stayed there. 5.6\,m driven\\
+3\enspace It drives faster:\newline\codet{CRUISE = 6.67}, \codet{STOP\_AT = 0.3}. Then again with old data: \codet{DELAY = 20} & Which of the two runs gets stuck? & Fresh data: 22.8\,m, no touch. Data 1.3\,s old: it touched a box after 10\,s and stayed there, 2.4\,m driven\\
+4\enspace Empty room, right wheel 3\% slower:\newline\codet{BOXES = False}, \codet{RIGHT\_WHEEL = 0.97}, \codet{SECONDS = 10} & How far beside the line is it after ten seconds? & 14\,cm to the right, turned by $13^\circ$, 1.3\,m driven\\
+5\enspace It lists its parts:\newline\codet{LIST\_DEVICES = True}, \codet{SECONDS = 10} & How many sensors, how many motors? & Six sensors and two motors\\
+6\enspace It turns at 25\,cm, in ten other rooms:\newline\codet{STOP\_AT = 0.25}, \codet{ROOM = 1} to \codet{10} & In how many of the ten rooms does it keep the promise? & In only 4 of 10. In the other six it touched a box\\
+\end{tabbox}
+
+We measured these values in Webots R2027a, with two simulated minutes per run and ten seconds for experiments 4 and 5. Small differences on another computer are normal. The panel says “touched something” at the first contact higher than 3\,cm above the floor, and it names what was touched, a box or the wall. It says “stuck” if the robot stays within 5\,cm and turns by less than $20^\circ$ for at least five seconds. The time beside the word is the beginning of this rest, and the word goes away if the robot gets free again. The promise is checked after two minutes. “Driven” counts every small movement: in experiment 2 the robot trembles beside the box for the rest of the time and ends only 2.1\,m from its start.
+
+\textbf{Why does the robot of experiment 2 get stuck?} The rule looks at a narrow part of the view. At half a metre this window is 34\,cm wide. At 15\,cm it is only 10\,cm wide, but the robot is 18\,cm wide. So its sides are not protected. A better window is in \see{A1.G4}. The program also has no rule for being stuck, so the robot goes on pushing. This is the second kind of stopping condition from \see{A1.2}, and now you know why it is needed.
+
+\textbf{Why does old data hurt in experiment 3?} With \code{DELAY = 20} the program uses the scan from 20 steps ago. (In the first 1.28 seconds there is none of this age, so it uses its very first one.) In 1.28 seconds the robot drives $0.22\cdot1.28=0.28$\,m blind. It turns when something is 0.30\,m away. But this distance is measured from the scanner, and the front of the robot is 6.5\,cm ahead of the scanner. So nothing is left. After the first touch it turns, but now the scanner is only 6\,cm away from the box. It sees nothing that is nearer than 12\,cm. So the rule finds the way free, and the robot pushes against the box until the end.
+
+\textbf{Does experiment 1 prove the requirement?} No. It was one run in one room, and we promised 10 of 10, each time with the boxes in other places. Experiment 6 shows the difference. At 25\,cm the robot keeps the promise in the rooms 2, 3, 6 and 10, and it touches a box in the other six. It drives more than 10\,m in all of them. Whoever tests only room 2 says “it works”. With the normal value of 50\,cm, and also at 30\,cm, our robot kept the promise in all ten rooms. This is no proof either: by the rule of three, the failure rate may still be up to $3/10=30\%$. What a series of good tests shows, and what not, is in \see{A1.3} and \deeper{A1.G9}.
+
+\begin{takehome}
+\home{A1.1}{A robot senses, decides and acts, again and again. How much it decides by itself differs from robot to robot.}
+\home{A1.1}{Do not ask “is it autonomous?”. Ask: what for, where, and what if it cannot go on?}
+\home{A1.2}{The loop runs again and again. Looking again corrects errors, but only those that the robot can measure.}
+\home{A1.3}{Noise, delay, contact and rare events make robots hard. Before you trust a success rate, ask how often the robot tries.}
+\home{A1.4}{Most robots work where the world was prepared for them.}
+\home{A1.5}{Seven questions help you to read any robot. Start with the job, not with the parts.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A fridge keeps the temperature. Is it a robot? Use the test with three questions.}{It senses the temperature, it decides (cooling on or off), and it acts: cooling changes something real. So it passes our test, but the test is only a first filter. The purpose of a fridge is not to move itself or other things. Few people call it a robot, and neither does the official definition in \see{A1.G1}.}
+\question{“The robot avoids people well.” Turn this into a requirement that you can test.}{For example: “In a corridor 2\,m wide with three walking people, the robot drives 20\,m and never comes closer than 0.5\,m to a person, in 20 of 20 tests.” A good answer says where, what, how well and how often. To repeat the test, also write down how fast the people walk and where they start.}
+\question{Both wheels turn forward, the left one faster. Where does the robot go?}{It drives a curve to the right, towards the slower wheel.}
+\question{A toaster with a timer: open loop or closed loop? How do you notice it?}{Open loop. Nothing in the toaster looks at the bread. If the bread is frozen, it stays pale.}
+\question{A shoe, 10\,cm high, lies in front of our small robot. What does the scanner see, and what can happen?}{The scanner sees nothing, because its light passes 17\,cm above the floor. The robot drives on. It may push a light shoe away, or get stuck at a heavy one. What is not measured cannot be corrected. A bumper or a second sensor lower down would help.}
+\question{A robot drives 2 metres per second. Its delay is 0.1 seconds. How far does it drive blind?}{Speed times time: $2\cdot0.1=0.2$\,m, that is 20\,cm. The way it needs for braking comes on top.}
+\question{A robot passes 30 tests without a failure. Do these tests show that it is 99\% reliable?}{No. By the rule of three its failure rate may still be up to $3/30=10\%$ (with 95\% confidence), and this holds only if the tests are independent and under the same conditions as the later work.}
+\question{Each of 5 steps works 9 times out of 10. The steps do not influence each other. How often does the whole job work?}{All steps must work, so we multiply: $0.9^5=0.59$, about six times out of ten. If they do influence each other, these numbers are not enough to know the result. It can be anything between 0.5 and 0.9: 0.9 if all steps always fail together, and 0.5 if in every bad job exactly one step fails.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A1.G1}{What the standard calls a robot}
+This section gives the official definition and shows what the statistics count. The vocabulary standard ISO~8373 calls a robot a “programmed actuated mechanism with a degree of autonomy to perform locomotion, manipulation or positioning” [\citeref{iso8373-2021}]. Compare it word by word with our test.
+\begin{itemize}
+\item \textbf{Programmed}: somebody wrote its rules, or it learned them from examples.
+\item \textbf{Actuated mechanism} is “it acts”: moving parts and motors.
+\item \textbf{A degree of autonomy} holds “it senses” and “it decides”. The standard explains autonomy as doing the intended task from the current state and from sensing, without a person stepping in. How much of it is enough, the sentence leaves open.
+\item \textbf{Locomotion, manipulation or positioning}: the purpose is to move itself, to handle things or to place them. Our three questions do not ask for this. It is the reason why a fridge falls out, although it senses, decides and acts.
+\end{itemize}
+A definition in a standard has a purpose. People who write contracts and safety rules must mean the same thing.
+
+The same standard says what an \emph{industrial robot} is. In our own words: an arm that works automatically, can be programmed again and used for several purposes, has three or more programmable axes, stands still or on a moving base, and is used for automation in industry. A machine with one axis is not an industrial robot.
+
+The statistics depend on which machines are counted. \tabref{counted} shows the choice of the International Federation of Robotics. So “the number of robots in the world” is the result of a decision. The numbers of \see{A1.4} should always be read together with this table.
+
+\begin{tabbox}{What the robot statistics count, in our own words, after the press presentation [\citeref{ifr2026press}] and the report on service robots [\citeref{ifr2026service}]. The first line follows ISO 8373.}{counted}{P{62mm}L}
+\hd{Counted} & \hd{Not counted}\\\midrule
+Automatic arms for industry, for different jobs, with three or more axes (industrial robots) & Programs without a body, such as chatbots and “software robots”\\
+Robots for transport, cleaning or farming (service robots) & Machines that are only steered from a distance\\
+Medical robots, also when the surgeon steers & Cars without a driver\\
+Robots for the home & Household machines such as washing machines\\
+\end{tabbox}
+
+\deeptopic{A1.G2}{Levels of autonomy, for cars and for robots}
+This section explains the levels of the car industry and the question that separates them. The standard SAE~J3016 describes driving automation in six levels, from 0 to 5. Its newest edition appeared in September 2026 [\citeref{saej3016-2026}]. \tabref{sae} tells the levels in our own words. The standard defines technical words. What is allowed on a road is decided by the law of each country.
+
+\begin{tabbox}{Six levels for cars, told by the roles of the car and the person. Our own words, no text of the standard.}{sae}{lP{58mm}L}
+\hd{Level} & \hd{The car} & \hd{The person}\\\midrule
+0 & Warns, or helps for a moment & Drives\\
+1 & Helps with steering or with speed & Drives, watches, and does the rest\\
+2 & Helps with steering and speed & Drives, and watches all the time\\
+3 & Drives, in stated conditions & Must take over when the car calls, or when it has an obvious fault\\
+4 & Drives, and reaches a safe stop by itself, in stated conditions & Is not needed there\\
+5 & Drives wherever a person could. None exists (December 2026) & Is a passenger\\
+\end{tabbox}
+
+The large step lies between 2 and 3. At level 2 the person drives, even if the hands do nothing. At level 3 the car drives, but the person must be ready to take over. A level belongs to a function in its conditions, not to a car. The same car can have a function of level 2 on the motorway and none in the city.
+
+The levels were written for cars on roads. They do not fit a robot vacuum or an arm. The questions behind them fit every robot (\tabref{who}).
+
+\begin{tabbox}{The same three questions for four robots.}{who}{P{32mm}P{28mm}P{36mm}L}
+\hd{Robot} & \hd{Who acts?} & \hd{Who watches?} & \hd{Who helps?}\\\midrule
+Robot vacuum & The robot & Nobody & You, when it beeps\\
+Delivery robot in a hospital & The robot & One person for many robots & This person, from a distance\\
+Welding arm behind a fence & The robot & The fence and its switches & A technician, after it has stopped\\
+Surgical robot & The surgeon, through the robot & The surgeon & The surgeon and the team\\
+\end{tabbox}
+
+In the four steps of \see{A1.1}, the vacuum is on step 4: it stops safely, and nobody has to be ready. The delivery robot is on step 3, because a person at a screen is ready to help. The welding arm copes alone, but only because its world is prepared. A robot can also change its step during one job: step 3 in the hall, and step 1 when a person steers it into the lift. \see{C6.4} shows how the makers of self-driving cars work with this, and lecture C9 is about these cars.
+
+\deeptopic{A1.G3}{How robot programs are layered}
+This section shows how many robot programs are organised, and what each layer gives to the next one. A common shape has three layers (\tabref{layers}). Goals and commands go down. Measurements go up, and so does the message “I cannot”.
+
+\begin{tabbox}{Three layers. The rates are orders of magnitude from our own experience, not measurements of a product.}{layers}{lP{54mm}P{38mm}L}
+\hd{Layer} & \hd{What it says} & \hd{How often} & \hd{More in}\\\midrule
+\ct{Plans} & “Go to the kitchen, through the hall.” & About once per second, or when needed & \see{C5.1}\\
+\ct{Skills} & “Follow the corridor.” “Pass the door.” & About 10 times per second & \see{C6.2}\\
+\ca{Reflexes} & “Hold the wheel speed.” “Stop at the stairs.” & 100 to 1,000 times per second & \see{A2.5}\\
+\end{tabbox}
+
+Each layer works without waiting for the one above. If the plan is late, the robot still does not fall down the stairs. Brooks built his robots from reactive layers only and called this \emph{subsumption}: a higher layer can take over the output of a lower one [\citeref{brooks1986}]. Later, many groups joined both schools, with reactions below, plans above, and something in the middle that starts and stops the skills. Many robots that learn have a similar shape today, with a large network that answers a few times per second and a small fast one below it (\see{D3.7}).
+
+\subsection{Why reflexes should not wait for plans}
+A program that draws a map needs 20 milliseconds for each scan, but now and then it needs half a second. These are example values. If the same loop also checks for stairs, the robot drives $0.22\cdot0.5=0.11$\,m in this half second without looking. There are two solutions. One is a second computer for the reflexes. It has another advantage: when the large computer crashes, the small one can still stop the motors. The other is one computer on which the urgent job may interrupt the others.
+
+A system that always gives its answer before a fixed limit is called \term{real-time}. The word is often misunderstood as “very fast”. A loop that runs a thousand times per second on average, but sometimes pauses for a tenth of a second, is fast and not real-time. \see{C1.6} shows how a control board and a large computer share the work.
+
+\deeptopic{A1.G4}{The first program, line by line}
+This section reads the program of the exercise and shows where sense, think and act stand in it. It is shortened: the control panel, the switches for the experiments and the measuring from above are left out. The language is Python. Everything behind the sign “\#” is a remark for people, so nine lines do the work.
+
+\begin{lstlisting}
+while robot.step(64) != -1:      # one round
+
+    # SENSE
+    scan = lidar.getRangeImage() # 360 distances
+    ahead = min(scan[160:200])   # the closest of the 40 in front
+
+    # THINK
+    if ahead < 0.5:              # half a metre
+        l, r = 1.5, -1.5         # turn on the spot
+    else:
+        l, r = 4.0, 4.0          # drive
+
+    # ACT
+    left.setVelocity(l)
+    right.setVelocity(r)
+\end{lstlisting}
+
+The first line waits until 64 milliseconds of simulated time have passed. It gives back $-1$ when the simulator is closed, and then the loop ends. The scanner gives one distance per degree. They run from behind over the left side to the front, and on over the right side. The middle of the view lies between the numbers 179 and 180. So \code{scan[160:200]} are the 20 distances to the left of the middle and the 20 to the right, together a slice of 40 degrees. \code{min} takes the smallest, which is the most careful choice. The last two lines set the wheel speeds in radians per second; 4.0 of them are 0.13 metres per second on the floor.
+
+Three numbers decide how this robot behaves:
+\begin{itemize}
+\item \textbf{0.5 metres: when it turns.} Smaller means that it comes closer and sees less of what is beside it. Below 0.12 metres the rule never works, because the simulated scanner cannot measure anything nearer. We tried 0.10: the robot never turned.
+\item \textbf{160 to 200: what counts as “ahead”.} With a narrower window the corners of the robot touch the boxes. With a wider one it turns in front of open doors.
+\item \textbf{64 milliseconds: how often it looks.} Longer means that it drives further between two looks.
+\end{itemize}
+The window has the shape of a slice of cake. The program compares the length of the light ray, and all rays of the length $d$ end on an arc. This arc is $2\,d\sin20^\circ$ wide: 34\,cm at half a metre, and 10\,cm at 0.15\,m.
+
+\subsection{A window as wide as the robot}
+Experiment 2 fails because this slice is too narrow near the robot. A better question for each of the distances is: does this point lie in the way of the robot? A point at the distance $d$ and the angle $\alpha$ lies $d\cos\alpha$ ahead and $d\sin\alpha$ to the side. Half of the robot is 9\,cm wide. When it turns on the spot, its back corner swings out to 11\,cm. With one more centimetre as a reserve, everything within 12\,cm to each side is in its way (\figref{windowpic}):
+
+\Needspace{10\baselineskip}
+\begin{lstlisting}
+from math import cos, sin, radians
+
+ahead = 3.5                       # as far as the scanner can see
+for i in range(90, 270):          # everything in front
+    a = radians(179.5 - i)        # positive: to the left
+    if abs(scan[i] * sin(a)) < 0.12:             # is it in the way?
+        ahead = min(ahead, scan[i] * cos(a))
+\end{lstlisting}
+
+\fig[.66]{G4_window.png}{A box whose corner is 8\,cm beside the middle and 19\,cm ahead. Dashed: the way of the robot. The robot turns at 20\,cm. The outermost ray of the slice meets the box only at 24\,cm, so the robot drives on.}{windowpic}
+
+The half in 179.5 is there because no ray points exactly ahead: numbers 179 and 180 lie half a degree to the left and to the right. These lines replace the one with \code{min(scan[160:200])}. We ran the exercise with both windows (\tabref{window}). With the new one the robot turned only 15\,cm before a box and still touched nothing. This was one run in one room, so it shows that the idea can work, and not how often. The rule is the same, but the lines change two things: which points count, and that the distance is now measured straight ahead.
+
+\begin{tabbox}{Two minutes in the room with boxes, with the narrow and the wide window. One run each in Webots R2027a.}{window}{P{34mm}P{50mm}L}
+\hd{It turns at} & \hd{Slice of 40 degrees} & \hd{12\,cm to each side}\\\midrule
+0.5\,m & 14.6\,m, no touch & 14.6\,m, no touch\\
+0.3\,m & 14.5\,m, no touch & 14.4\,m, no touch\\
+0.2\,m & 5.6\,m, touched a box after 16\,s, stuck & 13.7\,m, no touch\\
+0.15\,m & 5.6\,m, touched a box after 16\,s, stuck & 14.0\,m, no touch\\
+\end{tabbox}
+
+\deeptopic{A1.G5}{Two wheels: the equations}
+This section calculates the path of a robot with two driven wheels and compares it with the exercise. The wheel radius is $r$, and $L$ is the distance between the wheels. The right wheel turns with $\omega_R$ and the left one with $\omega_L$, in radians per second. One full turn is 6.28 radians. If the wheels do not slip, each one moves over the floor with $r\,\omega$. The point in the middle moves with the average. The difference turns the robot, because in each second one wheel gets further ahead than the other, at the distance $L$:
+\begin{equation}\label{e:A1:diff}
+v=\frac{r}{2}\,(\ca{\omega_R}+\ca{\omega_L}),\qquad \Omega=\frac{r}{L}\,(\ca{\omega_R}-\ca{\omega_L}).
+\end{equation}
+Here $v$ is the speed of the robot and $\Omega$ its turn rate, positive to the left. Dividing the two gives the radius $\rho$ of the curve:
+\begin{equation}\label{e:A1:radius}
+\rho=\frac{v}{\Omega}=\frac{L}{2}\cdot\frac{\ca{\omega_R}+\ca{\omega_L}}{\ca{\omega_R}-\ca{\omega_L}} .
+\end{equation}
+Three cases deserve a look. With equal speeds $\Omega$ is zero and the robot drives straight ahead; the radius has no value. At the same average speed, a smaller difference gives a larger circle. The difference alone does not decide: 1 and 1.5\,rad/s are closer together than 4 and 5, but their radius is only 0.40\,m and not 0.72\,m. With equal speeds in opposite directions $v$ is zero and it turns on the spot. If both are zero it stands. No pair of speeds moves it directly to the side. The formulas hold on a flat floor, for wheels that do not slip and are equally large. \citeref{lynch2017} derive them in chapter 13, together with those for other vehicles. TurtleBot3 has $r=33$\,mm and $L=160$\,mm [\citeref{turtlebot3}].
+
+\begin{tabbox}{Three pairs of wheel speeds, calculated for TurtleBot3.}{pairs}{lrrL}
+\hd{Left, right (rad/s)} & \hd{Speed} & \hd{Turn rate} & \hd{Path}\\\midrule
+4 and 4 & 0.13\,m/s & 0 & Straight ahead\\
+4 and 5 & 0.15\,m/s & $12^\circ$ per second & Curve to the left with a radius of 0.72\,m\\
+1.5 and $-1.5$ & 0 & $-35^\circ$ per second & Turns to the right on the spot\\
+\end{tabbox}
+
+\textbf{Check with the data sheet.} The maker gives a top speed of 0.22\,m/s and a top turn rate of 2.84\,rad/s [\citeref{tb3_manual}]. From the speed, \eqref{e:A1:diff} gives $2\cdot0.22/0.16=2.75$\,rad/s, which is 3\% less.
+
+\textbf{Check with the simulator.} In experiment 4 the wheels turn at 4.0 and 3.88\,rad/s. The turn rate is $-1.42^\circ$ per second, so after ten seconds the robot should have turned by $-14^\circ$, and its place beside the line should be about $\frac12\,v\,\Omega\,t^2=-16$\,cm. The minus sign means to the right. The simulator says $13^\circ$ and 14\,cm to the right. The robot needs a moment to reach its speed, and its wheels slip a little. These are likely reasons; we did not separate them. A model that is right within 10 to 15\% is good enough to plan a test, but not to park.
+
+\deeptopic{A1.G6}{How position errors grow}
+This section shows how fast a robot loses its place when it only counts wheel turns. This way of navigating is called \term{dead reckoning} or odometry. There are two kinds of error. With a \textbf{constant} error the robot always turns a little to the same side, for example because one wheel is larger. After the distance $s$ its direction is wrong by $b\,s$. The error to the side is the sum of all these directions along the way, so after the distance $d$
+\begin{equation}\label{e:A1:const}
+y=\int_0^d b\,s\,\mathrm ds=\tfrac12\,b\,d^2 .
+\end{equation}
+Twice the distance gives four times the error. A \textbf{random} error comes from small slips in both directions, which partly cancel. The direction then has the standard deviation $\sigma\sqrt{s}$, and the error to the side has
+\begin{equation}\label{e:A1:random}
+\sigma_y=\sigma\sqrt{\frac{d^3}{3}} .
+\end{equation}
+The reason for $d^3/3$: the directions at the ways $s$ and $t$ have the covariance $\sigma^2\min(s,t)$, and summing this over both from 0 to $d$ gives $\sigma^2d^3/3$. Twice the distance gives $2^{1.5}=2.8$ times the error. Both formulas are for a straight way and small angles, and the angles are in radians: $1^\circ=0.0175$.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.52\linewidth}\includegraphics[width=\linewidth]{G6_errors.pdf}\end{minipage}\hfill
+\begin{minipage}[c]{.44\linewidth}\sffamily\footnotesize\renewcommand\arraystretch{1.2}
+\begin{tabular}{@{}rrrr@{}}\toprule
+\hd{Distance} & \hd{Constant} & \hd{Random} & \hd{Together}\\\midrule
+1\,m & 0.5\,cm & 2\,cm & 2\,cm\\
+5\,m & 12\,cm & 24\,cm & 27\,cm\\
+10\,m & 48\,cm & 67\,cm & 82\,cm\\
+20\,m & 192\,cm & 189\,cm & 270\,cm\\\bottomrule
+\end{tabular}\end{minipage}
+\caption{Typical errors to the side for $b=0.55^\circ$ per metre and $\sigma=2.1^\circ$ after one metre, the values that we chose for \figref{noise}. These are typical values (one standard deviation) for a group of robots, each with its own constant error. “Together” is the square root of the sum of the squares.}\label{f:A1:grow}\end{figure}
+
+On a short way the random part is larger, and on a long way the constant part. With our values they are equal after 19 metres (\figref{grow}). The simulation with 260 robots gave a standard deviation of 88\,cm after ten metres, where the formula says 82; a random sample is never exact. The 60\,cm of \figref{noise} are another measure, the median: half of the robots are further away. The simulation moves in steps of 7.7\,cm and also gives each step a random length error of 5\%.
+
+The two parts need different answers. The constant part can be measured and removed. This is \term{calibration}: drive a long line, measure the error, and correct the wheel size in the program. The random part stays, and only a new look at something known removes it. \see{B1.2} treats both in detail.
+
+\deeptopic{A1.G7}{Delay: when does a loop become unstable?}
+This section finds a limit for the delay, shows where it comes from, and says why it holds for one kind of robot only. The rule of \figref{delay} is: the speed is $K$ times the distance that is left. The position is $x$, the goal is $x^*$, and the measurement is old by the time $\tau$ (say “tau”):
+\begin{equation}\label{e:A1:dde}
+\dot x(t)=\ct{K}\,\bigl(x^*-x(t-\cs{\tau})\bigr).
+\end{equation}
+For this model only the product of $K$ and $\tau$ counts:
+\begin{equation}\label{e:A1:limits}
+\ct{K}\cs{\tau}\le\tfrac1e\approx0.37\quad\text{no overshoot},\qquad\qquad \ct{K}\cs{\tau}<\tfrac{\pi}{2}\approx1.57\quad\text{stable}.
+\end{equation}
+Here $K$ is positive, the goal stands still, and the robot stood still before the start, so all old measurements are equal. The first limit needs this condition about the start; the second one does not. Between the two limits the robot goes too far and swings, but the swings get smaller. With $K=2$ per second the limits are 0.18 and 0.78 seconds, rounded down, because a limit must not be exceeded. A robot that reacts half as strongly may have twice the delay.
+
+\fig[.52]{G7_delay.pdf}{Solutions of \eqref{e:A1:dde} for $K=2$ per second. The numbers at the curves are $K\tau$. Own calculation.}{ktau}
+
+\subsection{Where the limit comes from}
+The error $e=x^*-x$ follows $\dot e(t)=-K\,e(t-\tau)$. Try a solution that grows or shrinks like $e^{st}$. It fits if
+\begin{equation}\label{e:A1:char}
+s=-\ct{K}\,e^{-s\cs{\tau}} .
+\end{equation}
+At the edge of stability the swing keeps its size, so $s$ has no real part: $s=\mathrm i\omega$. Then $\mathrm i\omega=-K\,e^{-\mathrm i\omega\tau}$. Compare the sizes on both sides: $\omega=K$. Compare the angles: $\frac{\pi}{2}=\pi-\omega\tau$, so $\omega\tau=\frac{\pi}{2}$. Both together give $K\tau=\frac{\pi}{2}$. One swing takes $2\pi/\omega$, so the delay at the limit is a quarter of a swing. The correction pushes at the wrong moment.
+
+Is this the first edge? Without a delay the only solution of \eqref{e:A1:char} is $s=-K$, and the loop is stable. When $\tau$ grows, solutions reach the edge at $K\tau=\frac{\pi}{2}$, then at $\frac{5\pi}{2}$, $\frac{9\pi}{2}$ and so on, and each time they cross to the unstable side. So $\frac{\pi}{2}$ is the first edge, and behind it the loop never becomes stable again. For the other limit put $u=-s\tau$. Then \eqref{e:A1:char} becomes $u\,e^{-u}=K\tau$. The left side is never larger than $1/e$, its value at $u=1$. So a real solution, one without a swing, exists only up to $K\tau=1/e$. \citeref{astrom2021} explain the method for all kinds of loops.
+
+\subsection{Another robot has another limit}
+Equation \eqref{e:A1:dde} assumes that the speed follows the command at once, that the speed has no upper limit, that the delay is constant, and that the robot measures all the time. No real robot is like this (\tabref{limits}).
+
+\begin{tabbox}{The limit of the delay for $K=2$ per second in other models. Own calculation; the second and the fourth line are checked by simulation.}{limits}{P{49mm}P{30mm}L}
+\hd{Model} & \hd{Limit} & \hd{What it shows}\\\midrule
+The speed follows at once & 0.78\,s & The simple formula\\
+The wheels need 0.2\,s to follow & 0.64\,s & Every slow part takes away some of the reserve\\
+It looks only every $h$ seconds and has no other delay & $h$ below 1\,s & Rare looks alone can make it swing, too\\
+The speed is at most 1\,m/s, the goal is 1\,m away & 0.78\,s & With a delay of 0.9\,s it swings without an end, 0.65\,m to each side\\
+\end{tabbox}
+
+For the second line, add a lag with the time constant $T$ between command and speed. At the edge, $\omega\sqrt{1+\omega^2T^2}=K$ and $\omega\tau=\frac{\pi}{2}-\arctan(\omega T)$. With $K=2$ per second and $T=0.2$\,s this gives $\omega=1.87$ per second and $\tau=0.647$\,s. In the simulation the swings shrink at 0.62\,s and grow at 0.68\,s. In the third line the robot uses each measurement until the next look. The error is then multiplied by $1-K\,h$ in every step, and it shrinks only if $K\,h<2$. In the fourth line the limit is the same as in the first, because near the goal the robot is slow enough. With a delay of 0.9\,s the robot goes 0.65\,m too far, comes back, goes 0.65\,m too far on the other side, and so on. If the goal is only 0.1\,m away, the swings start small and grow until they have the same size. So the speed limit does not cause the swing; it only keeps it from growing further.
+
+The idea holds for all of them: more delay needs a gentler reaction. The number must be found for each robot, and it needs a reserve. How large the reserve must be, you find by testing with the real delay and with a longer one. Lecture A6 goes on from here.
+
+\begin{ailink}[Why a slow network cannot hold the steering wheel]
+Large networks need time for each answer. If an answer takes half a second, the loop around it must react gently, no matter how good the answers are. This is one reason why robots with large networks have a small fast loop below (\see{D3.7}).
+\end{ailink}
+
+\deeptopic{A1.G8}{Contact: friction and stiffness}
+This section calculates how hard a hand must squeeze, and why touching hard things is risky. In \figref{squeeze} two fingers press on a box, each with the force $F$. Friction can carry at most $\mu F$ per finger. The number $\mu$ (say “mu”) belongs to the pair of surfaces: rubber on glass has another $\mu$ than steel on glass. $\mu F$ is the largest force that friction can give before the box begins to slide. While it slides there is still friction, often a little less. Together the fingers must carry the weight $m\,g$, with $g=9.81$\,N/kg:
+\begin{equation}\label{e:A1:grip}
+2\,\mu\,\ca{F}\ge m\,g .
+\end{equation}
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.42\linewidth}\includegraphics[width=\linewidth]{G8_friction.png}\end{minipage}\hfill
+\begin{minipage}[c]{.52\linewidth}\sffamily\footnotesize\renewcommand\arraystretch{1.2}
+\begin{tabular}{@{}lrr@{}}\toprule
+\hd{Box of 1\,kg, 12\,N per finger} & \hd{$\mu=0.25$} & \hd{$\mu=0.60$}\\\midrule
+Friction can carry & 6.0\,N & 14.4\,N\\
+Weight & 9.8\,N & 9.8\,N\\
+Result & slides out & stays\\\bottomrule
+\end{tabular}\end{minipage}
+\caption{The two boxes of \figref{contact} as a calculation.}\label{f:A1:squeeze}\end{figure}
+
+The smallest $\mu$ that holds this box is $9.81/24=0.41$. A real hand needs a reserve. With a safety factor of 2 and $\mu=0.60$ each finger must press with $2\cdot9.81/(2\cdot0.60)=16.4$\,N. If the hand also accelerates upwards with $a$, the weight stays $m\,g$, but the fingers must carry $m\,(g+a)$. This simple law, called Coulomb friction\idx{Coulomb friction}, is a good first model for dry, hard surfaces. For soft or wet ones it is only a rough guess. \see{D1.2} uses it to choose grasps.
+
+\subsection{One millimetre can cost 100 newtons}
+Press your finger into a cushion. One millimetre more changes almost nothing. Press against a table, and the force rises at once. The \term{stiffness} $k$ says how many newtons one more millimetre costs:
+\begin{equation}
+\Delta\ca{F}=k\,\Delta x .
+\end{equation}
+Take 1\,N per millimetre for a soft pad and 100\,N per millimetre for a stiff arm on a hard surface; both are example values. An error of one millimetre then costs 1\,N on the pad, the weight of a bar of chocolate, and 100\,N on the hard surface, the weight of ten kilograms. Arm, hand and surface work like springs in a row, $1/k=1/k_1+1/k_2+\dots$ Two parts with 100\,N per millimetre each give 50 together. If one part is much softer than the others, it alone decides. The formula holds for small ways, on which the force grows evenly. A stiff arm that only knows positions can break things or hurt somebody. There are two ways to help. The robot can measure the force, or it has a soft part that gives way without any sensor. A robot that gives way is called \term{compliant}; \see{B2.3} builds one.
+
+\deeptopic{A1.G9}{How many tests are enough?}
+This section shows where the rule of three comes from, what it means for cars, and how much a second try helps. Let $p$ be the chance that one attempt fails. If the attempts are independent, $n$ of them in a row work with the chance $(1-p)^n$. Which $p$ is so large that this would happen only 5 times out of 100? This value is our limit:
+\begin{equation}\label{e:A1:three}
+(1-p)^n=0.05\quad\Rightarrow\quad p=1-0.05^{1/n}\approx\frac{3}{n} .
+\end{equation}
+The approximation uses $\ln0.05=-3.0$ and $\ln(1-p)\approx-p$ for small $p$. It is good even for few tests: 30 tests give 9.5\% (rule: 10\%), 100 tests 2.95\% (3\%), and 300 tests 0.99\% (1\%) [\citeref{hanley1983}].
+
+“95\% confidence” needs care. It belongs to the method, not to this one robot. The method has three steps: say before the start how many tests there will be, count the failures, and read the limit that belongs to this count. No failure gives the limit of \eqref{e:A1:three}, one failure gives a higher limit, and two an even higher one. If many people work like this, the true failure rate is not above their limit in at least 95\% of the series, in the long run. Take a robot that fails 4 times in 100. It passes 100 tests without a failure in only $0.96^{100}=1.7\%$ of all series. Only in these does the method give a limit that is too low, about 3\%. Whoever reports only the series without a failure breaks the rule. The 95\% also do not say that this robot is good with a probability of 95\%. If a failure happens, $3/n$ is no longer the limit. With one failure in $n$ tests the limit is about $4.7/n$, and with two $6.3/n$. These are approximations for many tests and rare failures.
+
+\subsection{275 million miles}
+In 2013, 1.09 people died per 100 million miles on the roads of the United States. How far must cars without a driver go to show, with 95\% confidence, that they are not worse? If the risk is the same on every mile, the rule of three gives $3/(1.09\cdot10^{-8})=275$ million miles without a single death. A hundred cars that drive day and night at 25 miles per hour need 12.5 years for this [\citeref{kalra2016}]. A new study with data of 2023 counts cars in deadly crashes, 1.58 per 100 million miles, and arrives at 190 million miles [\citeref{morgan2026}]. The two studies count different things, people and cars, so their results cannot be compared directly. The new study also asks a harder question: suppose that the cars are 20\% better than people. How far must they drive to show it? The answer is 4.4 billion miles if we accept that the test finds the difference only every second time (50\% power), and 8.9 billion miles for 80\% power.
+
+After a large change in the program, the old miles prove less. So test drives alone can hardly show that a car is safe. Simulation shows rare cases as often as you like. Near misses happen more often than accidents, so counting them gives an answer earlier. A safe design has fewer ways to fail. And somebody must watch the cars after the start (\see{E3.2}).
+
+\subsection{A second try}
+One try works with the chance $q$. With a second try, the step fails only if both tries fail:
+\begin{equation}\label{e:A1:retry}
+q_{\text{step}}=1-(1-q)^2 .
+\end{equation}
+For $q=0.95$ this is $1-0.05\cdot0.05=0.9975$. The tea with its 20 steps now works in $0.9975^{20}=95\%$ of the cases, not in 36\% (\figref{retry}). Two conditions are hidden here. The robot must notice the failure, and the second try must work just as often, although the first one has failed. This is often not true, because the cause is still there. A second try with the same picture and the same plan often fails in the same way, so change something. And a broken glass gives no second try.
+
+\fig[.50]{G9_retry.pdf}{How often a long job works if each step works 95 times out of 100, without and with a second try.}{retry}
+
+\deeptopic{A1.G10}{Payback, with less simple numbers}
+This section adds interest to the payback time and lists what the simple formula leaves out. The robot costs $C$. It saves $S$ per year, after service. Money that comes later is worth less today, because of the interest $i$ per year, for example 0.08. A saving after one year is worth $S/(1+i)$ today, after two years $S/(1+i)^2$, and so on. The robot is paid when the sum of these values reaches $C$, after $n$ years:
+\begin{equation}\label{e:A1:pay}
+S\,\frac{1-(1+i)^{-n}}{i}=C\quad\Rightarrow\quad n=\frac{-\ln(1-i\,C/S)}{\ln(1+i)} .
+\end{equation}
+
+\begin{tabbox}{The robot cell of \see{A1.4} in thousand euros. Invented numbers: price 100, service already taken off. Each saving comes at the end of its year.}{interest}{Lrrr}
+\hd{Case} & \hd{Simple} & \hd{$n$ with 8\% interest} & \hd{Paid at the end of}\\\midrule
+Two shifts, saves 42 a year & 2.4 years & 2.7 & year 3\\
+One shift, saves 17 a year & 5.9 years & 8.3 & year 9\\
+\end{tabbox}
+
+The good case hardly changes. The weak case becomes much weaker (\tabref{interest}). If $S$ is not larger than $i\,C$, here 8, the logarithm has no value, and the robot never pays for itself. Without interest the answer is $C/S$. The formula knows money only at the end of each year. So 2.7 and 8.3 are values between two payment days. They are good for comparing cases, but the robot has paid only on the next payment day, at the end of year 3 and of year 9. If the savings come in evenly during the year, another formula holds, $t=-\ln\bigl(1-C\ln(1+i)/S\bigr)/\ln(1+i)$. It gives 2.6 and 7.8 years.
+
+The formula still leaves out four things. The arm is only a part of the price: hand, fence, programs, training and installation belong to it, so ask for the price of the whole cell. The robot does not always run. If it stands still for one day in ten, it saves 45 and not 50, but the service still costs 8. So 42 becomes 37, and with one shift 17 becomes 14.5. The product changes, and a cell that was built for one part must pay before this part goes out of use. And some gains have no price tag, such as fewer injuries and steady quality. Work out the case once with your hopes and once with half of them. If only the first one pays, wait.
+
+\begin{sources}
+\source[A textbook with exercises; the files of its text are open on GitHub. More free courses: page~\pageref{app:courses}]{correll2022}
+\source[Motion and arms, free PDF]{lynch2017}
+\source[Feedback, free PDF]{astrom2021}
+\source{aljazari1974}
+\source{capek1920}
+\source{maxwell1868}
+\source{wiener1948}
+\source{walter1950}
+\source{devol1961}
+\source{spectrum_unimate}
+\source{sri_shakey}
+\source{hart1968}
+\source{braitenberg1984}
+\source{brooks1986}
+\source{moravec1988}
+\source{nasa_pathfinder}
+\source{campbell2002}
+\source{darpa_grandchallenge}
+\source{thrun2006}
+\source{amazon_kiva}
+\source{krizhevsky2017}
+\source{hwangbo2019}
+\source{waymo2020}
+\source{zitkovich2023}
+\source{ifr2026press}
+\source{ifr2026industrial}
+\source{ifr2026service}
+\source{tb3_manual}
+\source{xl430_manual}
+\source{hanley1983}
+\source{kalra2016}
+\source{morgan2026}
+\source{iso8373-2021}
+\source{iso12100-2010}
+\source{saej3016-2026}
+\source{webots_github}
+\source{todorov2012}
+\source[Models of the robots in the pictures]{menagerie}
+\source[Model of TurtleBot3]{turtlebot3}
+\end{sources}

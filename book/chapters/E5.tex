@@ -1,0 +1,294 @@
+% Chapter for lecture E5 (single deck), the last chapter of the book
+\lecture{E5}{}{Where do robots work?}{Fields, factories, hospitals, other planets, and your first job}{E5}
+A robot drives slowly over a bed of lettuce.\idx{weeding robot} In front it has a camera, at the back a bar with twelve nozzles. The camera sees a green spot. A small network says: 88 percent sure, this is a weed. Two seconds later the plant arrives at the nozzles, and the robot must decide. If it is wrong in one direction, a weed stays and takes a few cents from the harvest. If it is wrong in the other direction, a lettuce dies.
+
+In the chapters before this one we built a robot from the motor up to the language model. Now we ask a different question: where does it work, and who pays for it? The answer is never “where the technology is best”. It is always the place where the help is worth more than the mistakes cost. In a field a mistake costs a lettuce, in a factory a minute, in a hospital the health of a person, and on Mars the whole mission (\tabref{mistakes}). The same motors, cameras and networks become completely different robots because of this one number.
+
+This is also the last chapter of the book. At the end we go back to the weeding robot and find the whole course inside it.
+
+\answersbox{
+\ans{E5.1}{In the field: how sure is sure enough?}
+\ans{E5.2}{In the factory: when does a robot pay?}
+\ans{E5.3}{In the hospital: is the patient better off?}
+\ans{E5.4}{In space, under water, after a disaster: what if nobody can help?}
+\ans{E5.5}{Dual use: what do the rules say, and what can you decide?}
+\ans{E5.6}{And you: how can you begin?}}
+
+\begin{tabbox}{What does a normal mistake cost? The table is a simplification, and every row has exceptions.}{mistakes}{P{17mm}LP{40mm}P{43mm}}
+\hd{Place} & \hd{A normal mistake} & \hd{What it costs} & \hd{So the engineer pays for}\\\midrule
+Field & lettuce taken for a weed & less than a euro, but 60,000 times & speed and a low price\\
+Factory & the gripper drops a part & minutes in which the line stands & reliability, quick repair\\
+Hospital & the instrument slips & the health of a person & proof; a human has the last word\\
+Mars & a wheel gets stuck & the mission; nobody can go there & two of everything, careful driving\\
+Living room & it eats a sock & a little patience & a low price and easy use\\
+\end{tabbox}
+
+Before we visit these places, one look at the numbers (\figref{sold}). Most robots do not look like a robot from a film. They look like a vacuum cleaner. In 2025 more than 34 million robots for the home were sold, about 600,000 arms for factories, and almost 250,000 professional service robots, nearly half of which carry things. And the full-size humanoids\idx{humanoid} that fill the news? About 7,000. Attention in the media is a very biased sample. If you train your picture of the world on headlines, you get a wrong prior.
+
+\fig[.48]{s04_chart1.pdf}{Robots sold in 2025. The axis is logarithmic: each step to the right is ten times more. Data: IFR, World Robotics 2026.}{sold}
+
+% ------------------------------------------------------------------
+\topic{E5.1}{In the field}
+
+A factory is built for the robot. A field is not. In a factory the lamps always give the same light, ten thousand parts are identical, the floor is flat, and a technician comes in five minutes. In a field there is noon and evening, mud and slopes, no two plants are the same, and they grow. There are only a few days in spring in which weeding helps. And a square metre is worth very little, so an expensive arm that saves one lettuce per minute will never pay. Field robots answer this in similar ways. Many bring their own light, a cover with lamps, so that the camera sees a small factory. They take satellites for the map and a camera for the row (\see{A3.8}). And they are simple in mechanics and clever in seeing.
+
+Our robot finds green spots, measures the size and the colour of each spot, and gives the two numbers to the smallest network that exists, a \term{logistic regression} with only three weights:
+\[ p=\sigma\bigl(21.2-0.95\cdot\text{diameter}-14.7\cdot\text{colour}\bigr). \]
+Here $\sigma$ squeezes any number into the range from 0 to 1, and $p$ says how sure the network is that this is a weed (\figref{cam}). It was trained with 3,680 plants from simulated beds, and one look is right in 94\,\% of the cases. Real leaves need a much larger network. But all the questions that follow stay the same.
+
+\fig[.66]{s07_a.png}{The bed from above. The frame is the camera picture, with the certainty of the network at each plant: teal means lettuce, orange means weed. On the left the bar with the nozzles, 0.9\,m behind the camera. Blue: here it has sprayed.}{cam}
+
+\subsection{How sure is sure enough?}
+
+94 percent sounds good. But the network does not spray. \emph{You} decide from which certainty on the robot sprays, and this number is called the \term{threshold}. With a low threshold almost every weed is hit, and many lettuces, too. With a high one the lettuces are safe, and more weeds stay. Now give both mistakes a price. A weed that stays costs 10 cents of harvest, a dead lettuce 60. With the usual threshold of 0.5 the mistakes cost 490 cents in this bed. With 0.86 they cost 190 cents (\figref{cut}). It is the same camera and the same network.
+
+\fig[.94]{s08_a_strip.jpg}{Every dot is a plant. Right of the line the robot sprays, and a black ring marks a mistake. Threshold 0.50: 7 lettuces and 7 weeds are wrong, 490 cents. Threshold 0.86: 1 lettuce and 13 weeds, 190 cents.}{cut}
+
+Where does 0.86 come from? Let \cs{$p$} be the certainty that the plant is a weed, \ca{$M$} the price of a missed weed, and \ck{$K$} the price of a killed plant. If the robot sprays, it loses $K$ with the probability $1-p$. If it does not spray, it loses $M$ with the probability $p$. So spray if
+\begin{equation}\label{e:E5:cut}
+\cs p\,\ca M>(1-\cs p)\,\ck K\qquad\Rightarrow\qquad \cs p>\frac{\ck K}{\ck K+\ca M}.
+\end{equation}
+For lettuce this is $60/70=0.86$: do not touch it unless you are very sure. For a cheap crop, where a plant is worth 2 cents, it is $2/12=0.17$: when in doubt, spray. Nothing has changed in the network, only the price list. You meet the same formula in medicine, in spam filters and in cars. Somebody has to write down the two prices. If nobody does it, the program uses 0.5, and this is an answer, too.
+
+\begin{ailink}[Three different things]
+The training loss, the accuracy and the money are three different things. The accuracy counts both mistakes as equal, and that is why it is best near 0.5 and useless for the decision. The formula has one condition: the network must be honest. If it says 0.8, it must be right in 80 percent of such cases. This is called \term{calibration of a network}. Large networks are often too sure of themselves.
+\end{ailink}
+
+\subsection{Two weeks later it is a different world}
+
+The network was trained when the lettuces were 20\,cm wide. It learned a simple rule: small means weed. Another farmer plants two weeks later. It is the same field, the same robot and the same program, and it kills 55 of 99 lettuces instead of 3 (\figref{young}). Nobody made a programming mistake, and the network was sure of itself. This is a \term{distribution shift} (\see{D2.3}). The certainty only says how well a plant fits the training data. It does not say whether the training data fit the field.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.44\linewidth]{s10_a.jpg}\hspace{5mm}\includegraphics[width=.44\linewidth]{s10_b.jpg}
+\caption{Left: a bed like the ones that the network knows; 3 of 99 lettuces are hit. Right: a bed that was planted two weeks later, after the robot has passed. Red plants are lettuces that were too small.}\label{f:E5:young}\end{figure}
+
+The repair does not need more data. The farmer knows where the lettuces were planted: in rows, every 30\,cm. A green spot at such a place is much more likely a lettuce, and a spot between the places is much more likely a weed. This is Bayes' rule (\see{C3.2}), four lines of code. With the planting plan the robot kills 5 instead of 55, and it finds more weeds as well. Knowledge about the world is often cheaper than more data. And the robot could notice the problem itself: normally it sprays 40 times in a bed, now 90 times. An alarm on the number of actions is the cheapest monitor that exists.
+
+\begin{example}[Worked example: one giant, or many small ones?]
+The area per hour is width times speed. A sprayer that is 36\,m wide and drives 20\,km/h does 72 hectares per hour. Our robot does $1.5\,\text{m}\cdot0.5\,\text{m/s}\cdot3600\,\text{s}=2700\,\text{m}^2=0.27$ hectares. You would need 267 of them to be as fast. But a better question is how many days you have. The small robot does not get tired. In 20 hours a day it does 5.4 hectares, in ten days 54. For 100 hectares in ten days \emph{two} small robots are enough. The question was wrong, not the robot.
+\end{example}
+
+There are other ways to remove a weed: cut it below the surface, or burn it with a laser. One rule holds for all of them. The more exact the tool, the better the eye must be. Spraying everywhere forgives every mistake of the camera, because it does not look at all. In our bed the spots need 39\,ml of liquid, the whole bed 1,200\,ml. Weeding robots are only one kind of robot on farms. Milking robots\idx{milking robot} have been everyday machines for decades. The most common robot function is steering by satellite, although nobody calls a tractor a robot. Harvesting soft fruit behind leaves is still one of the hardest tasks that we know.
+
+\begin{tryit}[Choose a crop]
+The Çukurova plain grows citrus fruit, cotton, maize, peanuts, and vegetables under plastic. Choose one crop and one job. What does each of the two mistakes cost? How many days do you have? Who does the job now, and would this person be glad about the robot? A good first task is boring, heavy or dangerous, and its mistakes are cheap.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E5.2}{In the factory}
+
+Here robots have worked for more than sixty years. They are not clever, but they are punctual. At the end of 2025 about 5.08 million \textbf{industrial robots}\idx{industrial robot} were in use. Of the 603,307 new ones of that year, 59\,\% went to China, and the electronics and car industries took almost half. These industries make many identical products under high time pressure, and this is exactly what a classic robot can do.
+
+\subsection{When does a robot pay?}
+
+By hand, every piece costs the same. A special machine is almost free per piece, but somebody has to build it first. The robot stands in the middle: programming and a gripper for one product cost a fixed sum, and then each piece is cheap,
+\begin{equation}
+\text{cost of one piece}=\frac{\ca{\text{programming}}}{\text{pieces}}+\cg{\text{running cost}} .
+\end{equation}
+Take 2.00 euros by hand, 0.40 euros running cost with the robot, and 20,000 euros for the programming. (These are example prices.) The robot is cheaper from $20{,}000/(2.00-0.40)=12{,}500$ identical pieces on.\idx{break-even point} If the programming costs only 5,000 euros, about 3,100 pieces are enough (\figref{pieces}). Most companies do not make a million identical pieces. They make 500, and next week something else. That is why industry looks with such interest at everything that makes the changeover cheaper: demonstrations instead of code (\seel{D2}), language instead of code (\seel{D3}), simulation instead of standing time (\seel{C2}). All of them attack the same term of the formula. But a learned program must be tested. If the tests cost 15,000 euros, nothing is won.
+
+\fig[.64]{s16_a.png}{Cost of one piece, with logarithmic axes. With cheaper programming the robot (teal) beats hands from 3,100 pieces on. Only near a million pieces does the special machine win.}{pieces}
+
+There are four ways to tell a robot its new job. \emph{Teach} it\idx{teaching by hand}: move the arm by hand and save points, an hour for a simple job, and everything must stay where it is. \emph{Simulate} it: program and test on a computer, and then learn that the real table stands 4\,mm further left. \emph{Show} it many times and train a network, good for cables, cloth and bags. Or \emph{say} it in words, which takes minutes, and nobody knows in advance when it fails. Real projects mix them. One sentence keeps the mixture healthy: do not use a network where three saved points are enough.
+
+\begin{careful}[Four questions for every humanoid video]
+For every humanoid that was sold in 2025 there were 86 new robot arms. The idea is good: our stairs, doors and tools are made for human bodies. The open questions are battery, falling, hands, and a safety standard that is not finished. So do not ask whether a video is real. Ask: Who controls it, a program or a person with a headset? How often did it work, one good run out of how many? How fast is it, real time or four times faster? And would a conveyor belt do the same?
+\end{careful}
+
+A robot cell never works alone. Somebody plans it, connects it, programs it, checks its safety, repairs it at three in the morning, and asks the data why it stops more often on Mondays. The most important user of your software is the \emph{operator}\idx{operator}, who wears gloves, stands in the noise and has twelve seconds. “Exception in thread 4” does not help this person. “Gripper is empty. Is there a part in the box?” does. Write your error messages for this moment.
+
+% ------------------------------------------------------------------
+\topic{E5.3}{In the hospital}
+
+Here the robot works on the most valuable object that we know, so it gets the smallest freedom of all. In almost all systems of our time the “surgical robot”\idx{surgical robot} is a very good tool and not a robot doctor. The surgeon sits at a console and moves two handles, and the computer translates. It makes the movement \emph{smaller}: the hand moves 20\,mm, the instrument 4\,mm, and an error of the hand shrinks with it. And it makes the movement \emph{smoother}. Every hand trembles a little, about ten times per second, while the planned movement is slow, so a low-pass filter\idx{tremor filter} can separate the two (\see{A3.3}). In a simulated example an error of 0.51\,mm in the hand became 0.02\,mm at the instrument. The price is a delay of 0.14\,s. Smooth means late.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.47\linewidth}\centering\includegraphics[width=\linewidth]{s22_a.png}\end{minipage}\hfill
+\begin{minipage}[c]{.47\linewidth}\centering\includegraphics[width=\linewidth]{s21_a.png}\end{minipage}
+\caption{Left: the hole in the skin is a fixed point, so the hand goes to the right and the tip to the left. Right: the trembling path of the hand, and the smaller and smoother path of the instrument (our own simulation).}\label{f:E5:hole}\end{figure}
+
+Small wounds heal faster, so the instruments go through holes of about eight millimetres. The hole is a fixed point in the skin, a \term{remote centre of motion}. If the hand goes to the right, the tip goes to the left, and how far depends on the depth (\figref{hole}). A person needs months of training for this mirrored movement; for the robot it is a little geometry (\seel{A2}). The hole also takes away two degrees of freedom, and a small wrist inside the body gives them back. The computer turns picture and movement so that the surgeon can forget the mirror. This is perhaps the greatest help of all.
+
+How much may such a machine do alone? Researchers proposed \term{levels of autonomy} for medical robots, as for cars. At level~0 the robot only translates. At level~1 it guides, for example with a virtual wall that protects a nerve. At level~2 it does one step alone, such as cutting a bone along a plan, while the surgeon watches. At level~3 it proposes and a person chooses, and level~4, deciding under supervision, is research. Level~5 does not exist. Robots cut bone first for a good reason. Bone keeps still, but soft tissue moves while you look at it.
+
+\subsection{Is it better? Ask for evidence}
+
+A new machine is impressive. But is the patient better off? Medicine has a good method for this question, the \term{randomised trial}: chance decides who is operated with the robot and who without, and then you count. If the surgeon decided, perhaps the easier patients would get the robot, and we would compare patients, not methods. A review from January 2026 combines 13 such studies about bowel cancer with 2,965 patients. With the robot, the surgeon had to change to a large cut about half as often (risk ratio 0.52, interval 0.35 to 0.78). For complications there was no clear difference (0.95, interval 0.76 to 1.19; an interval that contains 1 decides nothing). And the operation took 39 minutes longer. So the honest answer is neither yes nor no. It is another question: better in what, for whom, and at which price? The success rates of learned robots need the same thinking (\see{D2.9}).
+
+The robot in the operating theatre is famous. Most robot work in a hospital happens elsewhere: a machine picks the right box from thousands in the pharmacy, a cart carries laundry and blood samples, a trainer moves the legs of a patient in the right pattern a thousand times. Boring, heavy, a thousand times the same: these are the best first jobs for a robot, in every place.
+
+And the way to a patient is long. A web page can go online today and be repaired tomorrow. A medical robot passes from the question through models of silicone, a risk file, a study with an ethics committee and the approval by an independent body, and after the sale every incident is collected. Software alone can be a medical device, too. A network that keeps learning after the approval is no longer the device that was approved.
+
+% ------------------------------------------------------------------
+\topic{E5.4}{Where nobody can help}
+
+The camera shows a cliff in front of the rover, and you press the red button. When does the rover stop? Mars is on average 225 million kilometres away, and light needs
+\begin{equation}
+t=\frac{d}{c}=\frac{225\ \text{million km}}{300{,}000\ \text{km/s}}=750\,\text{s}=12.5\ \text{minutes}
+\end{equation}
+for one way. The distance changes, and at times it is 20 minutes. Then the picture is 20 minutes old, and the button needs 20 minutes more. The rover fell long ago, or it stopped by itself. A careful driver who moves one metre, waits for the new picture and moves the next metre reaches 130 metres per hour on the Moon, with a delay of 2.6 seconds. With 40 minutes for question and answer it is one and a half metres per hour.
+
+\subsection{Wait, or decide on its own?}
+
+Two simulated rovers have the same wheels and the same speed (\figref{mars}). The first one asks the Earth before every step of five metres. The second one looks at the stones and finds its way itself. After six hours the first one has driven 45 metres, the second one 648. This is no clever trick. It is the loop of the first chapter, sense, think, act, but now complete and on board. The Earth still decides \emph{where to}, and the rover decides \emph{how} (\see{C6.1}). Good leadership works the same way.
+
+\fig[.60]{s29_a.png}{Six hours on Mars, simulated. Above: ask the Earth before every step, 45 metres. Below: decide on board, 648 metres.}{mars}
+
+The real rover Perseverance\idx{Perseverance} drove more than 90\,\% of its way without a driver on the Earth. On 11~October 2026 it had covered 45.22\,km, a record outside the Earth, in 2,006 Martian days. That is only about 22.5 metres per day, because it is not a race. In December 2025 it followed two routes that a generative AI model had proposed from pictures taken from orbit, and before it moved, a digital twin had checked more than 500,000 values. You know this pattern: the clever part proposes, a simple and tested part has the last word (\see{E3.6}).
+
+\subsection{Under water, and behind thick walls}
+
+A few metres below the surface there is neither GPS nor radio. Robots talk with sound, which is 200,000 times slower than light. And they count their own way, like a person with closed eyes. This is \term{dead reckoning} (\see{B1.2}). In a simulation the compass is wrong by 1.5 degrees, and a slow current pushes the robot by 4\,cm per second. After 53 minutes it is 145 metres away from the place where it thinks it is (\figref{water}). It never notices the mistake. In its own map it has done perfect work. The simple repair is to come up from time to time and ask the satellites. Then the error stays below 31 metres.
+
+\fig[.54]{s31_a.png}{A search in nine lanes, 4.8\,km long. Dashed: where the robot thinks it is. Solid: where it really is. Four corrections by satellite keep the error small.}{water}
+
+In a damaged building people must not go in before it is safe. A small robot may look, listen and draw a map. Its enemy is not the stairs but the radio, because thick walls swallow the signal after a few rooms. Simple solutions are often the best: a cable, or a second robot that stays at the corner and passes the signal on. And one rule belongs in every such robot. If the connection is lost, drive back the way you came. Trained dogs and experienced people still find people faster than any robot. The robot goes where nobody may go.
+
+\begin{tryit}[Which robot would you send?]
+Four missions: the water under kilometres of ice on a distant moon; an oil pipe, 60\,cm wide and 40\,km long; a reactor hall, where radiation destroys cameras within hours; a forest fire at night, with smoke and fire planes in the same air. Choose one. Which body? Which sensor? How does the robot talk to you? What does it decide alone? And what does it do when the connection is lost? In all four cases it must know what to do when it is alone.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E5.5}{One part, many uses}
+
+A camera module does not know who bought it. The same part works on a farm, in a car, in a hospital, with a rescue team, on a spacecraft and in an army. Technology that can serve civil and military purposes is called \term{dual use}. This section does not want to convince you of an opinion. An engineer should know that there are rules, know the main arguments, and have thought about a position of their own.
+
+\subsection{What do the rules say?}
+
+There are three levels, and this is an overview, not legal advice. The first is \emph{export}\idx{export control}: may this part, program or drawing leave the country? Many states keep lists of controlled goods. In the European Union it is Regulation 2021/821, with a list that was updated in 2025, and Türkiye has its own rules. A file that you send abroad can be an export, too, so ask before you send. The second level is \emph{product and AI law}. The AI Act of the European Union leaves out systems that are used only for military, defence or national security purposes. Other rules apply there. The third is \emph{international law}. Humanitarian law applies to every technology. About special rules for weapons with much autonomy the states have talked for more than ten years. In November 2026, 128 states agreed to work on them until 2028. No special rules are binding yet.
+
+\subsection{What do people argue about?}
+
+Some people see good reasons to work on defence technology. A country must be able to protect itself. Robots can keep people away from danger. If others develop something, we must understand it, and civil technology often profits. Other people see good reasons to refuse or to limit it. Decisions about life belong to humans only. If war becomes easier, it may happen more often. Technology spreads, also to the wrong hands, and money and talent are missing elsewhere. Both lists are used in the public debate, and neither is “the answer”. The special contribution of an engineer is a precise question: which decision exactly does the machine make, and who can stop it?
+
+\subsection{What can you decide yourself?}
+
+Different people decide differently, for good reasons. But it is better to decide than to slide into something. Ask what a project is for, who the customer is, and whether the purpose can change later. Know that open source can be used by everybody for everything. Say doubts early, when they are still easy to discuss, and look for company: colleagues, an ethics committee, a professional society. And you may change your mind, in both directions. The same questions exist in other fields, for example in surveillance, face recognition or advertising for children.
+
+\begin{tryit}[Draw your line on a quiet day]
+Write one sentence for yourself: “I work on \ldots, I do not work on \ldots” Nobody collects it. It is easier to keep a line that was drawn before somebody makes an offer.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E5.6}{And you?}
+
+There is no single way into robotics. There are many, and most of them begin with a small project that runs. If you think that you do not know enough mechanics for it, you are in good company, and many of the open jobs in robotics are software jobs.
+
+In May 2026 about 30,000 industrial robots worked in Türkiye, according to the Minister of Industry and Technology. The strategy for 2030 wants more than 200,000. That means $(200{,}000-30{,}000)/4=42{,}500$ new robots per year, while all of Europe installed 73,054 in 2025. A target is not a forecast, so calculate before you believe. But every new robot needs somebody who plans it, connects it, programs it and repairs it. And robots are not only bought. \tabref{tr} shows five examples of what is built in the country.
+
+\begin{tabbox}{Five examples from Türkiye, state December 2026. They were chosen because their facts could be checked. This is no ranking and no recommendation.}{tr}{P{37mm}P{27mm}LP{19mm}}
+\hd{Company} & \hd{Where} & \hd{What it builds} & \hd{Chapters}\\\midrule
+Milvus Robotics & Ankara & mobile robots for halls, 100\,kg to 2\,t & C4, C5, E1\\
+Altınay & Istanbul & industrial arms for 40 and 80\,kg & A4, B2\\
+Karsan with ADASTEC & Bursa, Istanbul & a bus that drives itself & C3, C6, E3\\
+BAMA Teknoloji & Ankara & a trainer for walking again & A4, E2\\
+AKINROBOTICS & Konya & a humanoid, 128\,cm, 42\,kg & B1, D2\\
+\end{tabbox}
+
+What do people do all day in such a company? \emph{Perception} looks at pictures, mostly at those where the detector fails. \emph{Navigation} is maps, filters and paths. \emph{Robot software} makes all parts work together. \emph{Robot learning} is data first, then training, then honest tests. \emph{Simulation} builds a second world in which robots may crash. \emph{Control} is where mathematics meets the motor. \emph{Testing and safety} thinks of what can go wrong and is allowed to say no. The \emph{field engineer} brings robots to life at the customer and learns fastest. In a small company one person does four of these jobs, and that is a good place to begin. If you want to learn only two things of this book really well, take ROS~2 (\seel{C1}) and simulation (\seel{C2}). They appear in almost every job.
+
+\subsection{Show something small that runs}
+
+Four projects say more than a grade, and each of them starts from an exercise that you already have. \emph{A map of failures}: run an exercise 200 times with random changes, draw where it fails, and explain why. \emph{One task, two methods}: a rule against a trained network, with the same tests and honest intervals. \emph{A small gift to everybody}: repair one thing in an open-source project; even a better error message counts. \emph{Two minutes of video}: one robot, one task, your voice, real speed, and the failures, too. Add one sentence that nobody writes and everybody wants to read: “This is what does not work yet.”
+
+There are open doors in every year: student competitions such as TEKNOFEST, the TÜBİTAK programme 2209-A for projects of undergraduates, open-source projects with a “good first issue”, a semester in a laboratory abroad, an internship, a bachelor project with your own small question. The dates change every year. In December 2026, for example, the applications for the sea and underwater robots of TEKNOFEST were open until 10~January 2027. Check the official pages before you plan. And when you apply somewhere, do not write “I am interested in robotics”. Send 40 seconds of video.
+
+\begin{example}[An interview question: “Our robot stops, sometimes”]
+What do you do? Most people begin to guess: the battery, the network. Nobody expects the right answer. They want to see an order in your thinking. \emph{Ask}: since when, what was changed, always the same place? \emph{Look} at the log of the last minute before the stop. \emph{Repeat} it, if possible with recorded data. \emph{Halve} the system: where is the fault now? \emph{Prove} it: repair one thing, and add a test so that the fault stays away.
+
+A typical case, invented: the robot stops only between twelve and one. At lunch time 60 phones use the same Wi-Fi, and one message comes too late. The robot was right to stop.
+\end{example}
+
+\begin{keyidea}
+Ask what a mistake costs in this place, and the answer will tell you which robot to build, how sure it must be, and who has the last word.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{which weed?}{E5_which_weed}
+The robot of this chapter drives over ten metres of lettuce with 60 weeds and 99 lettuces. The program is complete, and it works. But as it is delivered, it is worse than doing nothing. Doing nothing costs 600 cents, and the program costs 1,359. Open \code{controllers/weeder/weeder.py}. You have five numbers, two prices and one short function:
+
+\begin{lstlisting}
+SPEED = 0.5     CUT = 0.5       # spray if surer than this
+LEAD = 0.0      NOZZLE = 10     ROWS = False
+MISS = 10       KILL = 60       # cents
+def decide(plant):
+    return plant.p > CUT
+\end{lstlisting}
+
+\begin{tabbox}{Seven experiments. From experiment 2 on LEAD is 0.15, and from experiment 3 on CUT is 0.87. One second of time and 10\,ml of liquid cost one cent each.}{exp}{P{40mm}LP{14mm}P{13mm}P{19mm}}
+\hd{Change in weeder.py} & \hd{Think first} & \hd{Missed} & \hd{Killed} & \hd{Cents}\\\midrule
+0\enspace nothing & Better than nothing (600)? & 49 & 14 & 1,359\\
+1\enspace\codet{LEAD = 0.15} & How far does it drive in 0.15\,s? & 14 & 10 & 769\\
+2\enspace\codet{CUT = 0.3}, \codet{0.7}, \codet{0.87} & What does the formula say? & 10, 15, 19 & 14, 6, 3 & 970, 539, 398\\
+3\enspace\codet{SPEED = 0.25}, then \codet{1.0} & Is slow always better? & 19, 19 & 3, 8 & 421, 688\\
+4\enspace\codet{NOZZLE = 30}, then \codet{5} & Who stands beside the weed? & 19, 19 & 21, 2 & 1,486, 336\\
+5\enspace\codet{ROWS = True} & What does the farmer know? & 7 & 1 & 159\\
+6\enspace\codet{KILL = 2}, \codet{CUT = 0.87}, \codet{0.17} & If a plant costs almost nothing? & 19, 10 & 3, 17 & 224, 164\\
+7\enspace\codet{young\_bed.wbt}, then \codet{ROWS} & Does the network know them? & 24, 4 & 55, 5 & 3,572, 369\\
+\end{tabbox}
+
+\tabref{exp} lists the experiments. Four of these runs tell the story of the whole chapter (\figref{four}). At 1,359 cents the liquid lands behind the weeds, always at the same distance, because the valve needs 0.15\,s to open. A constant error is good news: it is repaired with one number. At 769 the liquid lands at the right place, but the robot sprays too easily. At 398 it knows what a mistake costs. At 159 it knows what the farmer knows. Nobody trained a better network. The threshold only exchanges one mistake for the other, so it moves you along a curve. New information makes both mistakes smaller. It moves the curve.
+
+\fig[.66]{s52_a.png}{The same bed, the same camera and the same network, four times. Red: lettuces that were hit. Blue: liquid. Brown: weeds that were hit.}{four}
+
+\begin{takehome}
+\home{E5.1}{Ask how sure the robot is, and what each mistake costs. Then choose the threshold.}
+\home{E5.2}{A robot pays when there are many identical pieces, or when changing it over is cheap.}
+\home{E5.3}{In medicine the question is not “can it?”, but “is the patient better off?”}
+\home{E5.4}{The farther away the robot is, the more it has to decide on its own.}
+\home{E5.5}{Most robot parts can serve many purposes. Know the rules, and know your own limits.}
+\home{E5.6}{Build something small that runs, and show what does not work yet.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A missed weed costs 20 cents, a dead plant 30. From which certainty on should the robot spray?}{$K/(K+M)=30/(30+20)=0.6$. Spray if the network is surer than 0.6.}
+\question{A robot drives with 0.8\,m/s, and its valve needs 0.2\,s. How far behind the weed does the liquid land?}{$0.8\cdot0.2=0.16$\,m. The robot must open the valve 0.2\,s, or 16\,cm, earlier.}
+\question{A robot is 3\,m wide and drives 1\,m/s. How many hectares does it do per hour?}{$3\cdot1\cdot3600=10{,}800$\,m², or 1.08 hectares.}
+\question{By hand a piece costs 2.50 euros, with a robot 0.50 euros plus 8,000 euros for the programming. From how many pieces on does the robot pay?}{$8{,}000/(2.50-0.50)=4{,}000$ pieces.}
+\question{A study says: risk ratio 0.95, interval 0.7 to 1.3. What do you know now?}{The interval contains 1, so the study shows no clear difference in either direction. It does not prove that both methods are equal.}
+\question{Mars is 300 million km away. How long do you wait for an answer?}{One way takes $300\,\text{million}/300{,}000=1{,}000$\,s, both ways 2,000\,s, about 33 minutes.}
+\question{The network was sure, and it killed 55 young lettuces. Why was it so sure?}{It used the size as a sign for weeds, and small lettuces look like weeds to it. The certainty says how well a plant fits the training data, not whether the training data fit the field.}
+\question{Which exercise of this course could become your first project?}{A personal answer. Good is something small, with numbers, and with an honest list of what does not work.}
+\end{checkyourself}
+
+% ------------------------------------------------------------------
+\plainhead{The end of the course: one robot, all chapters}
+Look at the weeding robot once more, now without the field (\figref{whole}). Which chapters are hidden in it? The camera turns pixels into centimetres. The satellite receiver knows where the robot is, but only sometimes exactly. The nozzle bar must fire a little earlier than it seems, because every action comes late. The small network knows the beds of its training and nothing else. The solar roof has to last until the way home. And because the machine drives beside people, somebody has asked whether it can still stop. Some chapters are invisible, and they are in every robot: the messages between the programs (C1), the simulator in which it learned (C2), the second robot in the next bed (E1), the parts list (E4). The arm of the chapters B2 and D1 is missing. This robot has none, because it does not need one. That is engineering, too.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\sffamily\scriptsize,inner sep=.6mm},line cap=round]
+ \node[anchor=south west,inner sep=0pt] at (43,0) {\includegraphics[width=56mm]{s47_a.png}};
+ \foreach \y/\n/\c/\q/\px/\py in {43/Satellite receiver/{C3, C4}/{Where am I, and how sure?}/66.5/43.5,31.5/Solar roof/A5/{Does the energy last?}/52/38.5,20/Computer inside/D4/{Which loop runs where?}/50/33.5,8.5/Wheels and motors/{A4, B1}/{Force, gears, rolling}/55.5/9.3}{
+  \node[anchor=east,align=right] at (38,\y) {{\bfseries\color{ink}\n}\enspace{\bfseries\color{act}\c}\\[-.2mm]{\color{grey}\q}};
+  \draw[grey!70,line width=.5pt] (39,\y)--(\px,\py); \filldraw[fill=act,draw=white,line width=.4pt] (\px,\py) circle (.9);}
+ \foreach \y/\n/\c/\q/\px/\py in {43/Camera/{A3, C3}/{From pixels to centimetres}/78/35.5,31.5/Small network/{D2, D3}/{What does it know, and what not?}/80/33.5,20/Nozzle bar/{A2, C6}/{Every action comes late}/72/21.5,8.5/People beside it/{E2, E3}/{Can it still stop?}/92/5}{
+  \node[anchor=west,align=left] at (104,\y) {{\bfseries\color{act}\c}\enspace{\bfseries\color{ink}\n}\\[-.2mm]{\color{grey}\q}};
+  \draw[grey!70,line width=.5pt] (103,\y)--(\px,\py); \filldraw[fill=act,draw=white,line width=.4pt] (\px,\py) circle (.9);}
+\end{tikzpicture}
+\caption{One robot, the whole course. Next to each part stand the chapters where it was explained.}\label{f:E5:whole}\end{figure}
+
+\begin{tabbox}{Seven ideas that came back again and again.}{seven}{P{49mm}LP{25mm}}
+\hd{The idea} & \hd{In one sentence} & \hd{Chapters}\\\midrule
+1\enspace Everything comes late & Measure the delay, then include it. & A3, B2, C6, E5\\
+2\enspace How sure are you? & A number without its uncertainty is half an answer. & A3, C3, D2, E5\\
+3\enspace Twice as fast, four times as far & Braking distance grows with speed squared. & A5, E3\\
+4\enspace The clever part proposes & The simple part has the last word. & C6, D3, E3, E5\\
+5\enspace A network knows its training data & Outside of them it is wrong, and sure of itself. & D2, E3, E5\\
+6\enspace Knowledge is cheaper than data & First make the world simpler, then the robot cleverer. & C3, C6, E5\\
+7\enspace What does a mistake cost? & This decides about everything else. & E3, E5\\
+\end{tabbox}
+
+If you forget everything else, keep the seven sentences of \tabref{seven}. They are the course.
+
+And what will be old in five years? The names of the AI models, the versions of ROS~2 and Webots, prices, sales numbers, laws and dates, and the best robot of the year. Look these things up again when you need them. Nobody knows whether one big network will replace the chain of perception, planning and control, whether humanoids will stand in every home, and how much autonomy people will want. Serious researchers disagree, and you have seen both sides, so you can work in both worlds. But geometry and coordinate frames, friction, energy and braking distance, noise and uncertainty, the delay in every loop, and the habit of testing something before you trust it will still be true. Learn the first group quickly, and the last group well.
+
+Write down one prediction about robots, with your name and the date, and put it into an envelope. Open it in five years. Until then: build something small, find out where it fails, and tell others about it.
+
+\begin{sources}
+\item International Federation of Robotics: \emph{World Robotics 2026}, industrial robots and service robots, September 2026.
+\item \emph{Robotic and laparoscopic resection for colorectal cancer}, review of randomised trials. Cureus 18(1), 2026. G.-Z.~Yang and others: \emph{Medical robotics: levels of autonomy}. Science Robotics, 2017.
+\item NASA, 12 October 2026: Perseverance sets a distance record. JPL, 30 January 2026: first drive planned by AI. The AI model was Claude from Anthropic.
+\item Türkiye: TRT Haber, 6 May 2026; Daily Sabah, 30 May 2025; DonanımHaber, 25 May 2026; Anadolu Agency, 18 October 2026; OSTİM. TÜBİTAK 2209-A, call 2026; TEKNOFEST Mavi Vatan 2027.
+\item Dual use, state December 2026: Regulation (EU) 2021/821, with the update of its list, European Commission, 2025. Al Jazeera, 21 November 2026.
+\item The costs of the exercise were measured in Webots R2027a. The Mars, underwater and tremor pictures are our own simulations. Prices in E5.1 and E5.2 are examples. The descriptions of jobs, of farm robots and of the way to a medical approval come from general knowledge.
+\end{sources}

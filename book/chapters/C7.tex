@@ -1,0 +1,745 @@
+% Chapter for lecture C7 (single deck). Figures: source/C7/C7_book_pictures.py. Numbers: source/C7/ (see README.md there)
+\lecture{C7}{}{Which movement is the best?}{A price list, a plan for the next seconds, and what to do when the plan fails}{C7}
+You carry a bowl of soup through a busy café. It is very full. You walk quickly, because the guest is hungry, but not too quickly. You begin and stop gently. At the corner you see a colleague with a trolley, and before you have thought about it, you walk a little slower and let him pass. How did you find this movement? You had countless others to choose from. And how did you know, one second before the corner, that your first idea was no longer good?
+
+A robot waiter has to answer the same two questions, and it has to answer them with numbers. The picture above shows it with its bowl and with the piece of movement that it has chosen for the next moments. \figref{job} shows its place of work. The room is 8\,m long and 5\,m wide. The robot is a round machine on two wheels, 50\,cm wide. It brings soup from the kitchen around the counter to a guest, about 7\,m. If the soup tilts by more than 15$^\circ$, it runs over. A colleague rolls a trolley across the way and does not look. And somebody may have spilled water on the floor.
+
+\fig[.72]{opening_job.png}{The café of this chapter, seen from above. The robot knows this map, its own place, and where the trolley is at every moment.}{job}
+
+Many things are given to our robot for free. It knows the map, its own place and speed, and the place of the trolley, all without errors. How a robot finds these out is the subject of lectures C3, C4 and C8. Here we want to know only how to \emph{move}. \figref{many} shows 60 ways that all lead to the guest and touch nothing. On each of them the robot could also drive slowly, or quickly, or first one and then the other. So there is no end to the possible movements.
+
+\fig[.60]{opening_many.png}{Sixty ways from the kitchen to the guest. None of them touches anything.}{many}
+
+Two words will be kept apart. A \term{path} is a line on the floor. A \term{movement} is a line together with the time: it says when the robot is where. In books a movement is called a \term{trajectory}. \seel{C5_1} found paths, and \see{C5.5} made a finished path smooth and gave it a speed. In this chapter path and speed are found together. And this happens again and again while the robot drives.
+
+\answersbox{
+\ans{C7.1}{What does “best” mean, and who decides it?}
+\ans{C7.2}{What can the machine really do?}
+\ans{C7.3}{How does a computer find a whole movement?}
+\ans{C7.4}{Why plan again and again?}
+\ans{C7.5}{How does it notice that the plan is no longer good?}
+\ans{C7.6}{When is a simple controller enough?}}
+
+% ------------------------------------------------------------------
+\topic{C7.1}{What does “best” mean, and who decides it?}
+
+\figref{three} shows three movements for the empty café. One dot is half a second. Where the dots lie far apart, the robot is quick. Movement A needs 8 seconds, B needs 10, C needs 17. Which one is the best? Decide before you read on, and write down why.
+
+\fig[.66]{topic1_three_movements.png}{Three movements around the counter. One dot is half a second.}{three}
+
+Perhaps you asked what happens to the soup. In A it tilts by up to 20$^\circ$, so it runs over. In B it is 10$^\circ$, in C only 3$^\circ$. Perhaps you asked how close the robot comes to the counter: A keeps 9\,cm, C keeps 15\,cm. Now ask three people. The guest is hungry and wants A. The cook has carried the soup out carefully and wants C. The owner wants that nothing is touched, and takes C as well. All of them are right. “Best” means nothing before somebody has decided what counts, and how much.
+
+\subsection{A price list}
+
+A machine cannot argue. It needs one number for each movement, so that it can compare. The usual way to get one is a price list. \tabref{prices} shows ours. Every second of a movement costs points, and fewer points are better.
+
+\begin{tabbox}{The price list of our robot, for each second.}{prices}{P{47mm}LP{24mm}}
+\hd{What costs points} & \hd{Price} & \hd{Who asked for it}\\\midrule
+Waiting & $1\times$ metres still to go & the guest\\
+Pushing: speeding up, braking, bending & $3.5\times\text{push}\times\text{push}$ & the cook\\
+Being close: a gap under 40\,cm & $10\times\text{missing metres}\times\text{missing metres}$ & the owner\\
+\end{tabbox}
+
+The word \term{push} is our short word for acceleration. It is measured in metres per second, per second, written m/s$^2$. A push of 1\,m/s$^2$ makes the robot faster by 1\,m/s in every second. Braking and the push to the side in a bend count as well.
+
+Read the lines with an example. At the beginning the robot has about 7\,m to go. The first second costs about 7 points for waiting. Near the guest a second costs almost nothing. This makes the robot hurry at the beginning. In the second line the push is multiplied by itself. A push of 2 costs four times as much as a push of 1, so the program prefers several small pushes to one large one. In the third line, a gap of 30\,cm is 10\,cm too small. It costs $10\cdot0.1\cdot0.1=0.1$ points per second. A gap of 10\,cm costs 0.9.
+
+These are the three prices that you can change in the exercise. The program has some more, and they are fixed: a small one for quick changes of the turning, and steep ones for a gap under 10\,cm, for a speed above 1.5\,m/s and for more push than the assumed grip can give (\see{C7.3}).
+
+The program adds up all the points of a movement. In books the list is called the \term{cost function}\idx{cost function}. In lecture D2 the same thing has the opposite sign and is called reward: there, more points are better.
+
+\begin{example}
+Movement A collects 22.2 points for waiting. Its pushes, squared and added up over the time, give 5.33. Times 3.5, this is 18.7. Together 40.9 points. For B the sum is $29.4+3.5\cdot2.31=37.5$. For C it is $48.5+3.5\cdot0.83=51.4$. With this list B is the best of the three. (The points for being close are small here, and left out.)
+
+Now change only the price of pushing. With price 1, as for dry bread, A wins with 27.5 points against 31.7 and 49.3. With price 20, C wins with 65.1 points against 128.8 and 75.5. (The program calculates with more digits, so your last digit can differ by one.) The movements are the same as before. Only the list has changed.
+\end{example}
+
+The numbers of this example come from our own calculation with a simple model of robot and soup. They are added up at the beginning of each tenth of a second. The planner in \see{C7.3} adds up at the end of each tenth, and this makes each sum 0.7 points smaller, but B stays the best. Later in the chapter the same robot drives in the simulator Webots, which also calculates wheels and motors. There, movement B takes 9.9 seconds, and its soup tilts by 13$^\circ$ and not by 10$^\circ$. Where a result comes from Webots, the figure or table says so.
+
+Who writes the prices decides which movement is “best”. This is a decision of people. A program can carry it out, but it cannot make it. One more warning: compare points only under the same list. The 27.5 points of A with dry bread do not make it better than B with its 37.5 points for soup.
+
+\subsection{Show the curve, not the prices}
+
+Nobody can answer the question “what is a push worth to you?”. There is a better question. Let the program find the best movement for many prices of pushing, and draw for each one how long it takes and how far the soup tilts (\figref{curve}). Then ask: “Which point do you want?”
+
+\fig[.70]{topic1_curve.png}{Each point is the movement that our program finds for one price of pushing. Above 15$^\circ$ the soup runs over. Own calculation.}{curve}
+
+To the left it is quick and the soup tilts, to the right it is gentle and slow. No point of the curve wins on both sides. If nothing better than such a curve exists, it is called a \term{Pareto front}: on it, one wish gets better only if another one gets worse. Ours is an estimate, because we changed only one price. With other settings (four points for each metre at the end of the plan and a shorter plan) the program found 8.6 seconds with 10.5$^\circ$, and this lies below the curve. For a talk with the cook and the guest the curve is good enough. The curve also shows where patience helps. Between 9 and 10 seconds, one second of patience saves 5$^\circ$ of tilt. Between 17 and 23 seconds, six more seconds save only one degree.
+
+\subsection{A wish has a price, a limit has none}
+
+“Stay away from the counter” is a wish. A smaller gap costs more, but it is possible. “Do not touch the counter” is a limit. No price makes it good. The words of \see{C5.3} for these two were \emph{expensive} and \emph{not allowed}. In books a limit is called a \term{constraint}\idx{constraint}.
+
+The difference matters, because a price can be outvoted. If waiting is expensive enough, the program accepts any gap, also a gap of zero. Our program has not even a price for the tilt of the soup. It has only a price for strong pushes, and a strong push is what tilts the soup. That is why the soup can run over when this price is too small. So ask for every line of a price list: may this ever be weighed against time? “Do not drive over a foot” may not. What must never happen needs a limit. Limits bring a new problem of their own. Sometimes no movement keeps all of them, and then the program must be able to say so (\see{C7.5}). How limits look as formulas, and what a limit costs, is in \deeper{C7.G1}.
+
+\subsection{The program obeys the list, not your thoughts}
+
+Somebody forgets the first line, so the price of waiting is 0. The prices of pushing and of being close stay as they are. What will the robot do? Many people say that it will drive very slowly. The program is stricter than that. Standing still costs 0 points, and no movement can be cheaper. So the best plan is to stay in the kitchen for ever, and this is what the robot does. It does not move by one millimetre, and no part of the program reports an error.
+
+Small mistakes in the list are less dramatic. With a price of closeness that is ten times higher, the robot takes a wider bend, the smallest gap grows from 11 to 33\,cm, and the soup comes 0.8\,s later. A price that is a little wrong gives a movement that is a little strange. A missing price gives a movement that makes no sense. \see{D2.7} shows the same with robots that learn from rewards. After every change of the list, look at the movement and not only at the points.
+
+\subsection{Once on paper}
+
+With only two prices and a straight way, you can calculate the best movement without a search. Drive 4\,m, from rest to rest. Every second costs $\cp w=1$ point, and pushing costs $\ca c=1$ times push squared. Quicker means less waiting and more pushing. \figref{valley} shows both, and their sum. The sum is a valley with its lowest place at 4.9\,s. The formula for this place is
+\begin{equation}\label{e:C7:straight}
+\cp T=\sqrt[4]{36\cdot\frac{\ca c}{\cp w}\cdot d^{\,2}} .
+\end{equation}
+The fourth root means: take the square root twice. With our numbers $36\cdot16=576$. The square root of 576 is 24, and the square root of 24 is 4.9. If pushing costs 16 times as much, the best time only doubles. So a price that is a little wrong does little harm here. Where the 36 comes from is in \deeper{C7.G1}.
+
+\fig[.66]{topic1_valley.png}{Two prices and their sum for 4\,m straight on. The best time is 4.9 seconds.}{valley}
+
+On the real way the price of a second depends on the metres still to go, and there is a counter in the way. Then no short formula exists. The computer has to search. Before it can do that, it must know what the machine is able to do.
+
+% ------------------------------------------------------------------
+\topic{C7.2}{What can the machine really do?}
+
+A line on a map is patient. Motors, wheels, floor and soup are not. Look at \figref{same}. All three robots drive the same 4\,m, and one dot is again half a second. One of the three movements is impossible. Which one?
+
+\fig[.66]{topic2_same_line.png}{The same line, three movements.}{same}
+
+It is the one that looks most harmless. The dots of the first row lie evenly, so the robot drives 0.5\,m/s from the first moment on. But it stood still before. Its speed would have to jump, and for a jump one would need an infinitely strong push. An even speed is fine for the middle of a movement, but it needs a gentle start and a gentle end.
+
+\subsection{The motor}
+
+Our motors can push with at most 2\,m/s$^2$. To get easy numbers, allow only 1\,m/s$^2$ for a moment, and at most 1.5\,m/s. What is the quickest movement over 4\,m? Full push for 1.5\,s, top speed for 1.2\,s, full brake for 1.5\,s, together 4.2\,s (\figref{quickest}). This is the speed trapezoid of \see{A2.10}.
+
+\fig[.66]{topic2_quickest.png}{The quickest and the cheapest movement over 4\,m. The quickest one is always at a limit.}{quickest}
+
+There cannot be a quicker one. Suppose there was a moment in which neither the push nor the speed is at its limit. Then the robot could push a little more there, brake a little more later, and win time. So the quickest movement uses one limit completely at every moment. The same holds for an arm that has to follow a given line [\citeref{bobrow1985}], which \see{C5.5} uses. Engineers call the jump between full push and full brake “bang-bang”.
+
+The cheapest movement of equation~\eqref{e:C7:straight} takes 0.7\,s longer. It begins with the same push of 1\,m/s$^2$ and lets it fall evenly, through zero in the middle to full brake at the end. It has some reserve nearly everywhere. The quickest one has none. If the battery is weak or the floor a little worse than expected, it cannot be kept. This will come back in \see{C7.5}. Where the limits of a motor come from, current, heat and voltage, is explained in \see{A4.1} and \see{A4.4}.
+
+\subsection{The floor}
+
+Stand up and imagine that you start to walk on ice. Your legs are strong enough. The floor is not. The same is true for a wheel. The motor turns the wheel, the wheel pushes the floor back, and the floor pushes the robot forwards (\figref{floor}). The floor can give only so much. If the wheel asks for more, it slips. The strongest possible push is
+\begin{equation}\label{e:C7:grip}
+\ca a\le\ck\mu\cdot g .
+\end{equation}
+
+\fig[.62]{topic2_floor_pushes.png}{The motor turns the wheel, but it is the floor that pushes the robot.}{floor}
+
+The number $\ck\mu$ (say “mu”) is the \term{grip}. Its full name is coefficient of friction. It depends on both surfaces. $g=9.81$\,m/s$^2$ is the pull of the earth. On the dry floor of our café the grip is 0.6, so the limit is 5.9\,m/s$^2$. This is far more than the motors can use. On the wet and oily place at the end of the counter it is 0.05, close to ice, and the limit is 0.5\,m/s$^2$. There the floor decides, and not the motor. Both values are assumptions for our small world. The mass is missing in the formula: a heavier robot is held better, but it also needs more force, and the two cancel out.
+
+The floor does not care in which direction it pushes. Only the length of the push counts. A robot that drives 1.2\,m/s in a bend with a radius of 1.2\,m needs $1.2^2/1.2=1.2$\,m/s$^2$ to the side. If it also brakes with 2\,m/s$^2$, the two add up like the sides of a right-angled triangle: $\sqrt{2^2+1.2^2}=2.3$\,m/s$^2$. \figref{circle} shows this push inside the \term{friction circle} of each floor. On the dry floor there is plenty of room. On the slippery floor the arrow is far outside, and the robot slides. So brake before the bend, and not in it.
+
+\fig[.62]{topic2_grip_circle.png}{Braking in a bend. The same push on the dry and on the slippery floor.}{circle}
+
+How far does the robot roll until it stands? The distance $s$ depends on the speed $v$ and on the strongest push $\ca a$ that motor \emph{and} floor can give:
+\begin{equation}\label{e:C7:stop}
+s=\frac{v^2}{2\,\ca a} .
+\end{equation}
+At 1\,m/s on the dry floor the motor is the limit: $1/(2\cdot2)=0.25$\,m. On the slippery floor it is $1/(2\cdot0.49)=1.02$\,m, four times as far. Twice the speed needs four times the distance. Remember the 1.02\,m. A robot has to know them before it reaches the bend.
+
+\subsection{The soup}
+
+When the robot pushes, the surface of the soup tilts, as passengers lean back in a bus that starts. Under a steady push of 1\,m/s$^2$ it tilts by 5.8$^\circ$. About 6$^\circ$ for each 1\,m/s$^2$ is a useful rule for small pushes. Our bowl runs over at 15$^\circ$, and this needs a steady push of 2.6\,m/s$^2$, more than the motors have. So is the soup safe?
+
+It is not, because it does not take its new position quietly. Soup in a bowl swings like a pendulum. For our bowl, 20\,cm wide and filled 6\,cm deep, one calculates 1.9 swings per second. The formula is old, it was needed for the fuel in the tanks of rockets [\citeref{abramson1966}]. \figref{swing} compares two robots. Both end with the same push of 1\,m/s$^2$. The first one has it at once, and the soup swings beyond its new position, up to 10.7$^\circ$. The second one lets the push grow for half a second, and the soup reaches only 6.0$^\circ$.
+
+\fig[.66]{topic2_soup_swings.png}{The same push, sudden on the left and growing for half a second on the right. How quickly the swinging dies out is our own assumption.}{swing}
+
+The sudden push nearly doubles the tilt, and so a sudden push of 1.5\,m/s$^2$ is enough to spill. Why half a second? This is the time of one swing. A push that grows during one whole swing pushes the soup once at the right and once at the wrong moment, and the two effects nearly cancel out. \see{A2.10} uses the same idea against trembling arms. Robots that carry open liquids are a subject of research: in 2026 a group showed an arm that has to stop in an emergency with an open cylinder of water, 8\,cm wide, in its hand. When the stop was calculated with a model of the water, the tilt was 5 to 6$^\circ$. The same kind of stop, calculated without the water, gave 8 to 27$^\circ$ [\citeref{hynninen2026}].
+
+So “gentle” has two meanings: small pushes, and small changes of the push.
+
+\subsection{A model says what happens next}
+
+To compare movements, the program has to try them without moving. For this it needs a \term{model}: a calculation that gets the present place and speed and a push, and gives back place and speed a tenth of a second later.
+
+\begin{example}
+The robot is at 1.00\,m and drives 0.80\,m/s. It gets a push of 1.0\,m/s$^2$ for 0.1\,s. The new speed is $0.80+1.0\cdot0.1=0.90$\,m/s. The speed in the middle of the step is 0.85\,m/s, so the new place is $1.00+0.85\cdot0.1=1.085$\,m.
+
+The second number of the step works on the turning in the same way. The robot looks straight ahead and turns with 0.40\,rad/s (57.3$^\circ$ are 1\,rad). It gets a turn of 2.0\,rad/s$^2$. After 0.1\,s it turns with $0.40+2.0\cdot0.1=0.60$\,rad/s, and its heading has changed by $0.50\cdot0.1=0.05$\,rad, about 3$^\circ$.
+\end{example}
+
+Used 25 times in a row, the model shows the next 2.5 seconds. The model of our robot has five numbers instead of two: two for the place, the heading, the speed and the turning speed. It is seven lines of Python. A model can also be a large simulator (lecture C2) or a network that has learned from examples (\see{D3.8}). For planning, all of them do the same job: if I do this, then that happens. The model is the place where a machine can make mistakes without breaking a bowl.
+
+No model is complete. \tabref{leaves} lists what ours leaves out. Keep such a list for every model that you use. It tells you where the plan will fail first.
+
+\begin{tabbox}{What our model leaves out.}{leaves}{P{44mm}L}
+\hd{In the café} & \hd{In the model}\\\midrule
+The soup swings & The program knows only that strong pushes cost points\\
+The floor changes from place to place & One number for the grip, everywhere\\
+Motors need time & Each push is there at once\\
+People change their mind & The trolley goes on rolling as now\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C7.3}{How does a computer find a whole movement?}
+
+We have a price list and a model. Now the search begins. The first step is to write a movement as a row of numbers.
+
+\subsection{Fifty numbers}
+
+Cut the next 2.5 seconds into 25 steps of a tenth of a second. Each step gets two numbers: how strongly to push forwards or backwards, and how strongly to turn to the left or to the right. The first one is an acceleration in m/s$^2$, the second one a turning acceleration in rad/s$^2$. These are 50 numbers, and they are the whole plan (\figref{list}). Change one of them, and you have another movement.
+
+\fig[.68]{topic3_list.png}{A real plan of our robot at the start: 25 pushes and 25 turns.}{list}
+
+The places follow from the numbers. Begin at the place where the robot is, and use the model 25 times. Then ask the price list at every place and add up. The way is not finished after 2.5 seconds, so at the end each metre that is left costs 1.5 points more; \see{C7.4} explains why. Pushes go in, one number comes out. This is called a \term{simulated movement}\idx{simulation}, and the robot has not moved yet (\figref{run}). On our laptop one simulated movement takes about 0.05 milliseconds, that is 0.05 thousandths of a second.
+
+\fig[.66]{topic3_run.png}{The model turns the 50 numbers into 25 places. One dot is a tenth of a second.}{run}
+
+Could the computer try all plans? Allow only ten values for each number, which is very rough. Then there are $10^{50}$ plans, a 1 with fifty zeros. A computer that tests a billion of them per second needs $10^{41}$ seconds. The universe is about $4\cdot10^{17}$ seconds old. So the program does something else. It starts with one movement and asks what would make it a little better.
+
+\subsection{Nudge one number}
+
+Let the robot stand still, so that all 50 numbers are zero. It has 6.85\,m to go, all the time. Waiting costs $2.5\cdot6.85=17.1$ points, and the metres that are left at the end cost $1.5\cdot6.85=10.3$. Together this plan costs 27.4 points. Now raise the first push by a little, 0.01\,m/s$^2$, simulate again, and count. The points fall by 0.0067. So a push at the beginning is worth something. Do the same with the last push. The points hardly change, because no time is left in which this push could bring the robot forwards. \figref{nudge} shows the answer for all 25 pushes, divided by the size of the nudge. For the first push this is $-0.67$ points for each m/s$^2$. These answers are called \term{slopes}. They are the slopes of \see{D0.3}, where they told a learning program which number to change. A slope is true only for small changes. A whole push of 1\,m/s$^2$ in the first step saves 0.32 points and not 0.67, because the price of a push grows with its square.
+
+\fig[.66]{topic3_nudge.png}{The slopes: change of the points divided by the small nudge, for a push at each moment. An early push saves the most.}{nudge}
+
+Early pushes count most, because everything after them moves, too. If all 50 numbers are nudged one after the other, the program needs 51 simulated movements. There is a much cheaper way, with one run forwards and one backwards. You find it in \deeper{C7.G2}.
+
+\subsection{Change all of them, and repeat}
+
+The slopes say for each number: more or less, and how urgently. The program changes all 50 numbers at the same time, simulates the new plan, and asks for the slopes again. \figref{improve} shows this for the complete way to the guest, with a plan of 9 seconds and 180 numbers. The first guess (dashed) always drives in the direction in which the metres become fewer, and it turns too late. It costs 65.0 points. After one round it is 54.9, after eight rounds 38.2. The way changes as a whole. The program does not repair one corner after the other.
+
+\fig[.66]{topic3_improve.png}{A rough first guess (dashed), and the plan after eight rounds.}{improve}
+
+For the short plan of 2.5 seconds it is quicker still: from 27.4 points to 25.2 in the first round, 25.1 in the second, and after that hardly anything changes. The general name for this is \term{trajectory optimisation}. The special method of our program is called iterative LQR. It looks not only at the slopes, but also at how the slopes themselves change, and therefore it needs so few rounds. It is explained step by step in \deeper{C7.G6}.
+
+One danger has to be handled. The slopes are true only near the present plan. A large change can make the points worse, as a learning rate that is too large does in \see{D0.3}. Here the program can afford to test. It simulates the whole change. If the points do not fall, it takes 40\% of the change, then 40\% of that. If nothing helps, it stops. So the points of the plan can only fall, never rise. This has a practical side. Whenever the time runs out, the program holds the best plan that it has found so far. Such a plan still has to pass the check for touching, which comes below.
+
+\subsection{Another first guess, another valley}
+
+In \figref{valleys} a table stands in the way. One first guess passes it on the left, the other on the right. The program improves both. The left one ends with 13.7 points, the right one with 12.0. From the left it does not find the right. In between lies the table, and there everything is more expensive. “Finished” means only that the search has stopped. Our program stops when the last round won less than a thousandth of the points, when even a small part of the change no longer helps, or after eight rounds. None of this proves that it has reached the bottom of its valley. The plan of 9 seconds in \figref{improve} still wins 0.07 points in a ninth round, and after 30 rounds it has 37.4 points instead of 38.2.
+
+\fig[.66]{topic3_two_valleys.png}{Two first guesses (dashed) and what becomes of them. Each one ends in its own valley. The plans are 3.5 seconds long, and the points contain the price for the metres that are left.}{valleys}
+
+You know this from \see{C5.5}: a \term{local minimum} is the bottom of a valley, and another valley may be deeper. A solver reports success in both cases. It cannot know that there is a better place [\citeref{kelly2017}]. Some problems have only one valley. There, whoever reaches the bottom has the best answer. The most important family of this kind is in \deeper{C7.G3}.
+
+Our robot therefore improves three guesses for every plan. The first is the old plan, without the part that has been driven. The second goes down the map, always towards fewer metres. The third brakes and stands still. Plans that touch something are thrown away. Of the rest, the one with the fewest points wins. Only the first plan of a trip has no old plan, and starts from two guesses. On 20 trips with the trolley we counted all later plans: 1,972. The old plan won 859 times, the map 666 times, braking 447 times. Braking wins so often because it is only a first guess. After the improvement it can be a movement that waits a little and then drives.
+
+\subsection{How the limits get in}
+
+The search follows points, and a limit has no points. There are four ways to bring it in. The simplest one is to \textbf{cut}: the motor can give 2\,m/s$^2$, so a push of 2.7 becomes 2.0. This works only for numbers that the program chooses itself, and the search must know about it. If one cuts only at the end, the search is in general not efficient [\citeref{tassa2014}]. The second way is a \textbf{steep price}. In our program a gap under 10\,cm costs $500\times$ the missing metres squared. But a price can still be outvoted a little. The top speed, the turning speed and the grip of the floor have such steep prices, too. The third way is a \textbf{check} at the end: a finished plan that touches something is thrown away. Then perhaps no plan is left. Our program uses all three. It checks the places after each tenth of a second. Between two of them the robot could still touch a corner by about 1\,cm, and a more careful program would check the way between them as well. The fourth way are special programs, called \term{solvers}, that treat a limit as a wall. Many of them may break it a little during the search, and their finished answer keeps it up to a small tolerance. They need more work for each plan. Two other ways to write the same problem, which are often used with such solvers, are in \deeper{C7.G4}.
+
+For a wish, a price is right. For a limit, somebody must check at the end, whatever the method was.
+
+\subsection{Throwing dice}
+
+There is another way to find a plan, and it needs no slopes. Take the present plan. Change all 50 numbers at random, 300 times. Simulate each one. The new plan is the average of all of them, number by number, and the cheap ones count more in it (\figref{dice}). This method is called MPPI [\citeref{williams2017}]. \see{B1.7} uses it to follow a path.
+
+\fig[.62]{topic3_dice.png}{300 random changes of one plan. The 30 best are violet, the average is orange.}{dice}
+
+Which way is better? We let both work on one plan of our robot. Our program needed three rounds, and they took as long as about 60 simulated movements. The dice, with 500 movements in each round, were within half a percent of its result after two rounds, that is after 1,000 movements. So with a smooth price list slopes are much cheaper. But the dice need no smoothness. The points may jump, for example from “not touched” to “touched”. They can use a model that is a black box, and many movements can be simulated at the same time on a graphics chip. \deeper{C7.G7} compares them in detail. The hardest jumps come from touching things, with feet or with hands. They have their own section, \deeper{C7.G10}.
+
+% ------------------------------------------------------------------
+\topic{C7.4}{Why plan again and again?}
+
+The program can now find a good movement for the empty café. It takes 10 seconds, touches nothing, and the soup stays in the bowl. Let the robot carry out this movement exactly, and never look again. A colleague rolls the trolley across, and each time he starts at another moment. In how many of 100 trips will they meet?
+
+We tried 1,000 trips. In 838 of them, 84 of 100, the robot hit the trolley. The best way and the trolley need the same narrow place at the end of the counter, and at about the same time. Even without a trolley this does not work. If the robot stands wrongly by 2$^\circ$ at the start, it ends 12\,cm beside the place where the plan ended. If the left wheel is 1\% larger than the right one, it is 42\,cm. No wheel and no floor is exact to 1\%. \see{B1.2} shows how such errors grow. So there are two reasons to look again: the world changes, and small errors stay for the rest of the trip. The plan was the best one for the moment in which it was made.
+
+\subsection{Plan a piece, drive the first step, plan again}
+
+\figref{loop} shows the answer. \textbf{Measure:} where am I, how quick am I, and where is the trolley? \textbf{Plan:} find the best movement for the next 2.5 seconds, from here. \textbf{Drive} only the first tenth of a second of it, and throw the rest away. Then begin again. Our robot does this ten times per second.
+
+\fig[.52]{topic4_loop.png}{Model predictive control. The plan is 2.5 seconds long, and only its first tenth of a second is driven.}{loop}
+
+This is called \term{model predictive control}, in short \textbf{MPC}. The name says what it does. It calculates with a model, it predicts, and it controls, because a new measurement comes back in every round. Compare it with the PD controller of \see{A2.5}. PD looks at the error now. MPC looks at the error now and at the next 2.5 seconds, with the limits. The length of the plan is called the \term{horizon}. It moves along with the robot, like the horizon in front of a walker.
+
+Is it a waste to throw away 24 of 25 steps? No. The rest of the plan tells what the first step will lead to. Without it, the robot could not know that it is worth braking now for the bend that comes in two seconds.
+
+\subsection{How far must it look ahead?}
+
+The trolley stays away, and only the length of the plan changes. Guess first: what happens with a plan of 0.5 seconds, 1 second, 4 seconds? \figref{look} shows what we measured in the simulator. With 0.5 seconds the soup does not arrive. The robot starts slowly: after two seconds it drives 0.25\,m/s, and with the delivered plan it would be 1.2\,m/s. It sees the end of the counter too late and takes the bend 1.3\,m too wide. After 40 seconds, when the guest leaves, it is still beside a table on the right. With 1 second it drives past the guest twice, and is not back in time either. With 1.5 seconds it needs 16 seconds, with 2.5 seconds 10. With 4 seconds it needs 10.5, a little more, because it sees the end of the trip earlier and brakes more gently, and each plan takes twice as long to calculate.
+
+\fig[.66]{topic4_look.png}{Time until the soup is served, for plans of different length. Own runs in Webots, empty café.}{look}
+
+Why does a robot with a short plan start so slowly? A push costs points now. It saves points later, when the robot is nearer to the guest. A plan that ends before “later” sees mostly the costs. Learning to swim is similar: the first week is only trouble, and somebody who plans one week ahead will never begin. \figref{pays} shows the account for a good start, a push of 1\,m/s$^2$ for 1.2 seconds. This start pays only if the plan is longer than about 2.2 seconds. The number belongs to this one start. Weaker pushes pay in shorter plans, too, and so the robot does move, but slowly.
+
+\fig[.62]{topic4_pays.png}{What a good start wins or loses, compared with standing still, for plans of different length.}{pays}
+
+\begin{careful}
+This is a typical mistake with such a controller. The robot stands still or hardly moves, all numbers look right, and people search for an error in the program. Ask first: does the plan see the reward? Either it is too short, or the price of waiting is too low.
+\end{careful}
+
+\subsection{What comes after the end of the plan?}
+
+The trip takes 10 seconds and the plan ends after 2.5. Somebody has to tell the plan which end is a good one. Our robot has a map of the metres still to go (\figref{map}). It is the wave of \see{C5.1}. It starts at the guest and runs through the whole room, around the counter and the tables, and it is calculated once before the start. Where the plan ends, each metre that is left costs 1.5 points. So the plan ends at a place from which the rest is short.
+
+\fig[.66]{topic4_map.png}{The metres still to go, for every place in the café. The arrows point along the shortest way.}{map}
+
+The straight line from the kitchen to the guest is 3.4\,m long, and the counter lies across it. The map knows this and says 6.9\,m. Without the map, a plan of 2.5 seconds would drive towards the counter and stay there. So the far part is rough, and the near part is exact.
+
+This price at the end is called \term{terminal cost}\idx{terminal cost}. The best number for it would be the fewest points from this place to the goal, the \term{cost to go}. Ours is only an estimate of it. A better estimate can replace a longer plan: with 8 points for each metre, a plan of only 1 second needs 9.3 seconds for the trip instead of 25.4 (own calculation without Webots). How the cost to go is calculated, and why the well-known LQR controller is a special case, is in \deeper{C7.G5}.
+
+\subsection{The old plan is the best first guess}
+
+Ten plans per second sounds like ten times the work. But a tenth of a second later the world is nearly the same, and so is the best plan. Take the old plan, remove the step that has been driven, and add a zero at the end (\figref{warm}). This is called a \term{warm start}. We counted the rounds of improvement until a plan was within 1\% of its best: 3.8 on average with the guess from the map, 0.15 with the old plan. In most cases the old plan was good enough at once. The robot does not solve ten new problems per second. It corrects one plan ten times.
+
+\fig[.64]{topic4_warm.png}{The old plan, moved by one step, is the first guess for the next plan.}{warm}
+
+A warm start stays in its old valley. That is why our program always improves two other guesses, too.
+
+\subsection{A plan may change its mind}
+
+Now the colleague stops, goes on, and stops again. \figref{mind} shows three moments of one trip. At first the plan is long. Then the trolley stands in the way, and the plan becomes short: the robot slows down from 1.2 to 0.3\,m/s. A second later it finds the gap between counter and trolley, and goes.
+
+\fig[1]{topic4_mind.png}{Three moments of one trip, after 2.0, 4.1 and 5.0 seconds. The violet dots are the plan at this moment.}{mind}
+
+No line of the program says “slow down” or “go now”. Both follow from the price list, the model and a new measurement. \see{C6.2} writes such decisions down as states with names. Here they have no names, and this has a price: nobody can ask the robot what it is doing. Often both are combined. A program with names decides what to do, and the planner finds the movement for it.
+
+\subsection{How often must it plan?}
+
+The colleague stops now and then, and the robot brings 100 bowls. With a plan every 0.1 seconds, 95 bowls arrive full. With a plan every 0.5 seconds it is 89, every second 66, every 2 seconds 35. With a single plan of 2.5 seconds, after which the robot brakes and stands, no bowl arrives (\figref{often}).
+
+\fig[.62]{topic4_often.png}{Bowls that arrive full, of 100. The trolley stops now and then. Own runs in Webots.}{often}
+
+Between two plans the robot carries out the old one and does not react. In one second the trolley rolls up to 1.1\,m, and the robot drives about 1\,m. Our plans keep about 10\,cm of room. So here is a rough rule: plan again before the world has moved by the room that you keep. At 1\,m/s this is a tenth of a second. The need for new plans comes from the surprises. If the trolley rolls evenly, one plan per second is enough in 97 of 100 trips.
+
+Why did 5 of 100 bowls not arrive \emph{full}, although the robot planned ten times per second? We recorded these five trips. It is the same story each time. The trolley stands still, the robot is already on its way through the gap, and then the colleague goes on. The robot has to brake with up to 2\,m/s$^2$, and the soup runs over. Four of these bowls were served, but not full. In the fifth trip the robot also touched the trolley. With a plan of 4 seconds all 100 bowls arrived full, in 10.3 seconds on average.
+
+\subsection{It began where things move slowly}
+
+The idea is fifty years old, and it did not begin with robots. It was made for power plants and oil refineries. A refinery changes over minutes and hours, so a computer of the 1970s had time to calculate. And the profit lies close to the limits: the hotter the oven the better, but never above the limit. A survey of 2003 counted more than 4,600 applications. Of those that could be assigned to an industry, about two thirds were in refineries [\citeref{qin2003}].
+
+Then the computers became quick, and people found better ways to calculate. Rockets that land again calculate their way on board, with a program that is a relative of ours [\citeref{blackmore2016}]. In 2018 the four-legged robot MIT Cheetah 3 planned the forces of its feet while it ran [\citeref{dicarlo2018}]. The humanoid Atlas uses MPC [\citeref{atlas_mpc}], and the navigation system of ROS 2 contains an MPC driver for robots on wheels [\citeref{nav2_mppi}].
+
+% ------------------------------------------------------------------
+\topic{C7.5}{How does it notice that the plan is no longer good?}
+
+A robot that makes good plans is dangerous on the day on which its model is wrong. A robot that notices it can still brake.
+
+\subsection{A plan is a promise}
+
+The plan does not only say what to push. It also says where the robot will be after each tenth of a second. This is a promise, and the robot can check it. It costs nothing, because the numbers are in the plan already. In \figref{promise} the floor is slippery, and the plan does not know it. The robot wants to turn to the left around the counter. The floor cannot give the push to the side, so the robot slides straight on. One second later it is 27\,cm beside the promised place. We call this distance the \term{miss}.
+
+\fig[.62]{topic5_promise.png}{The promised place after one second, and the real one. The miss is 27\,cm.}{promise}
+
+The miss has a direction, too. Here it points to the outside of the bend, and this is a hint at the reason. A plan can go bad in three ways, and each of them needs its own answer (\tabref{illness}). A fourth one, an error about the own place, belongs to \see{C8.1}.
+
+\begin{tabbox}{Three ways in which a plan goes bad.}{illness}{P{24mm}LL}
+\hd{Reason} & \hd{What happened} & \hd{What helps}\\\midrule
+The world & The colleague stops, although the plan expected him to go on & Plan again, soon\\
+The model & The floor holds less than the plan assumes & Change the assumption. A new plan alone does not help\\
+The clock & The plan was ready too late, and the robot is no longer where it begins & Plan from the place where the robot will be\\
+\end{tabbox}
+
+\subsection{The world: a guess about people}
+
+The planner knows where the trolley is and how quickly it rolls. It assumes that it goes on like this. This is the simplest guess about others, and \see{E2.2} shows how long one may trust it for a walking person. It is often good for one second and often wrong for three. In \figref{colleague} the trolley stops, and two seconds later it is far from the expected place. The robot can compare here as well: the expected and the real place of the trolley. If the difference is large, the old plan was made for a world that no longer exists.
+
+\fig[.62]{topic5_colleague.png}{The plan expected the trolley at the pale places. It stopped instead.}{colleague}
+
+People do more than roll and stop. They react to the robot, and they can go left or right. \see{C6.4} has more about such guesses. Whoever plans beside people plans with a guess about people.
+
+\subsection{The model: a new plan with the old mistake}
+
+The floor at the end of the counter has a grip of 0.05. The plan assumes 0.6 everywhere. The trolley crosses, and the robot plans again every tenth of a second, always from its real place. Does this save the soup? After \see{C7.4} many people say yes.
+
+Only 42 of 100 bowls arrive. In the other 58 trips the robot slides into the trolley. If the plan assumes 0.05, 93 of 100 arrive, because the robot slows down before the bend (\figref{slippery}). In the bad case, too, each new plan starts from the right place. But it promises again that the robot can brake with 2\,m/s$^2$, and the floor gives 0.5. So every plan trusts a brake that the floor does not have, and the robot starts to brake too late. The dangerous part is that its plan looks perfect at every moment.
+
+\fig[.82]{topic5_slippery.png}{Two robots on the same slippery floor. The plan of the left one assumes a grip of 0.6, the plan of the right one 0.05.}{slippery}
+
+\begin{keyidea}
+Planning again repairs small errors. It does not repair a limit that the model does not know.
+\end{keyidea}
+
+How does the robot find out? By the miss. In \figref{miss} the robot follows one plan and measures how far it is from its promise. On the dry floor this stays under 1\,cm. On the slippery floor it is 4.5\,cm after 0.4 seconds, 7\,cm after 0.5 seconds and 27\,cm after one second. After 1.1 seconds the robot touches the trolley. So a simple alarm works: more than 5\,cm. This lies above the normal errors and below the 10\,cm of room that the plans try to keep. It comes after half a second, and then there is little time left.
+
+\fig[.66]{topic5_miss.png}{The miss while the robot follows one plan, on both floors. The dashed part is only calculated: the robot has already touched the trolley.}{miss}
+
+There is a trap in it. A robot that plans again every tenth of a second starts each plan at its real place, and so the miss goes back to zero every time. It never sees more than a few millimetres. To notice an error, one must follow one plan for a moment and see whether it comes true. If the plan changes in the meantime, start the model at an old place and give it the pushes that the robot has really made since then. After this the comparison is fair again.
+
+\subsection{A watchman with two questions}
+
+Put a small function beside the planner. It asks two questions, ten times per second. Is the robot where the plan promised? If it is more than 5\,cm away, plan again at once and assume ice, that is a grip of 0.05. Is the trolley where the plan expected it? If it is more than 10\,cm away, plan again at once; the floor is not to blame. To see what this is worth, we let the robot plan only every second, or every two seconds, and made 100 trips for each case (\tabref{watchman}). On the slippery floor the trolley crosses without stopping. Each trip begins with an assumed grip of 0.6.
+
+\begin{tabbox}{Bowls that arrive full, of 100, with and without the watchman. Own runs in Webots.}{watchman}{Lrr}
+\hd{Situation} & \hd{without} & \hd{with}\\\midrule
+Slippery floor, the trolley crosses, a plan every second & 30 & 41\\
+The same, and the robot remembers the floor for the next bowls & 30 & 76\\
+Dry floor, the colleague stops now and then, a plan every second & 66 & 87\\
+The same, a plan every 2 seconds & 35 & 75\\
+\end{tabbox}
+
+When the colleague stops, a new plan at once helps a lot. On the slippery floor the watchman helps only a little on the same trip: 41 bowls instead of 30. The reason is in \figref{miss}. The alarm comes after half a second, and then the robot already slides. What it has learned is worth more on the next trips. If it keeps the lower grip for the bowls after this one, 76 of 100 arrive. (This was one series of 100 bowls that began with the wrong assumption.)
+
+In the exercise you write this function yourself. Our version assumes ice until the end of the trip. When a robot may trust the floor again, and how one can estimate the grip from the miss, is in \deeper{C7.G9}.
+
+\subsection{The clock: thinking takes time}
+
+The robot measures its place, and then it calculates. A real robot drives on in the meantime. If a plan takes 0.2 seconds and the robot drives 1\,m/s, it is already 20\,cm further when the plan is ready (\figref{late}). The plan begins at a place where the robot no longer is. The trolley has rolled on as well. Old data are also the subject of \see{A6.3}, where they make an arm swing.
+
+\fig[.64]{topic5_late.png}{The plan is made for the place where the robot was measured. When it is ready, the robot has moved on.}{late}
+
+There is a cheap repair. The robot knows what it will do while it thinks, namely the next steps of the old plan. With the model it can calculate where it \emph{will be} when the new plan is ready, and start the plan there. \figref{latebars} shows the effect. With plans that are 0.2 seconds late, 11 of 100 bowls arrive full without this repair, and 91 with it. With 0.4 seconds it is none against 84.
+
+\fig[.68]{topic5_late_bars.png}{Bowls that arrive full, of 100, when each plan comes late. Own calculation without Webots, the colleague stops now and then.}{latebars}
+
+Being late is bad. Not knowing that you are late is worse. Two conditions belong to the repair. One must know how long a plan takes, and this time must not vary much. If it does, stop the search after a fixed time and take the best plan so far, if it touches nothing. How programs become quick enough is the subject of \deeper{C7.G11}.
+
+\subsection{Plan B}
+
+Sometimes the plan is not ready in time, or every plan would touch something. What do the wheels do in the next tenth of a second? There must always be an answer. The worst program is one that waits: the last command stays, and the robot drives on. \figref{planb} shows a usual order. If the plan is not ready, ask whether the old one is still free after the new measurement, and drive its next step. If it is not free, if it is used up, or if no new plan is allowed, brake. This \term{plan B} is written before the robot starts, and it needs no search. In our exercise it is only a simple rule: brake as strongly as the assumed grip allows. In a bend a part of the grip is already used, so less is left for braking (\see{C7.2}). Nobody checks whether the robot stops in time. This is good enough for soup. It is no protection for people.
+
+\fig[.60]{topic5_plan_b.png}{What to do when there is no good plan in time.}{planb}
+
+Braking is a good plan B for a slow robot on the ground. It is not one for a drone, for a robot on two legs in the middle of a step, or for a car on the motorway. Each machine needs its own. A stronger idea is to accept a new plan only if a safe end fits behind it. Then there is always a way out (\deeper{C7.G8}). And because a planner can also crash as a program, a separate and very simple watchman should be able to stop the machine. \see{E3.5} and \see{E3.6} treat this layer.
+
+\subsection{Keep some room}
+
+The quickest movement is always at some limit (\see{C7.2}). With prices a movement keeps some distance from the limits, but wherever it is worth it, the search goes up to the last bit of grip, room or time that the model allows. If the model promises a little too much, the plan fails there. So one lets the plan assume a little less than one has measured. This is called a \term{margin}. \tabref{margin} shows what it costs and what it brings.
+
+\begin{tabbox}{Brave and careful plans. Bowls that arrive full, of 100, and mean time of the bowls that were served. The trolley crosses, own runs in Webots.}{margin}{Lll}
+\hd{The plan assumes} & \hd{Dry floor, grip 0.6} & \hd{Slippery floor, grip 0.05}\\\midrule
+grip 0.6 (brave) & 100, 10.3\,s & 42, 11.0\,s\\
+grip 0.05 (careful) & 99, 12.0\,s & 93, 12.3\,s\\
+\end{tabbox}
+
+Too brave costs bowls. Too careful costs time. Which one is right for a café in which the floor is wet once a year, or every day? This is again a question of \see{C7.1}. Somebody must decide what a broken bowl is worth.
+
+% ------------------------------------------------------------------
+\topic{C7.6}{When is a simple controller enough?}
+
+Planning again and again is clever, and it is also expensive. Before you build it, build the best simple method that you can, and compare.
+
+\subsection{The simple waiter}
+
+Our simple robot calculates the best movement for the empty café once, before the start. This takes about one second, and it uses our planner. After that it needs no planner any more. Then it follows this movement like a film. Ten times per second it chooses one of five speeds for the film, from full speed to stop. For each speed it looks 4.5 seconds ahead along its line and takes the quickest one with which the trolley \emph{cannot} get in the way, even at its highest speed of 1.1\,m/s (\figref{two}). The robot does not guess what the colleague will do. It assumes the worst. If no speed is safe in this sense, it brakes. There is one exception. If it is already on the crossing, it drives on and leaves it, provided that the trolley, at its present speed, does not touch it during the next two seconds. Following a finished path is the subject of \see{B1.7}.
+
+\fig[.82]{topic6_two_ways.png}{The same moment for both robots, after 5.3 seconds. The simple one waits until the crossing is free, the planner takes the gap.}{two}
+
+We tried to make it good. Its movement comes from the same planner with the same price list. It changes its push slowly, over about one swing of the soup. Before we added this, it spilled 6 of 100 bowls, because it changed quickly from braking to speeding up (\see{C7.2}). What do you expect from it now? \figref{bars} shows the result.
+
+\fig[.68]{topic6_bars.png}{The simple robot and the planner in three situations. Own runs in Webots, 100 bowls for each case with a trolley.}{bars}
+
+In the empty café both need 10 seconds. Planning again brings nothing there. When the trolley crosses, the planner is 4 seconds quicker, and when the trolley stops now and then it is 7 seconds quicker. But in these 100 trips the simple robot brought all bowls full, and the planner lost 5 of 100 when the colleague stopped now and then. With a plan of 4 seconds the planner also reached 100. So its settings matter as much as the choice of the method. A result of 100 of 100 is no promise for the next trip: even a robot that loses 3 of 100 bowls in the long run has a series without any loss in about one of twenty cases.
+
+Which robot would you buy? For a café with ten trips per hour, the simple one is enough. For a kitchen with 200 trips per hour, 5 seconds each time are 17 minutes per hour. When you read that a new method beats “a simple method”, look at how much care the simple one received.
+
+\subsection{What the planner costs}
+
+A planner needs a \textbf{model}, and the model must stay right when tyres wear and loads change. It needs \textbf{computing}, always in time. It needs more \textbf{tests}: the simple robot stays on one line and only changes its speed, while the planner does something new in each situation. In 5 of 100 trips the soup ran over, and one needs many trips to see this at all. And it is hard to \textbf{explain}. “The sum was 0.3 points lower” is a poor answer to “why did it drive to the left?”. These costs are worth it when the best movement changes all the time, or when the machine works close to its limits.
+
+\subsection{Between both: a short rule}
+
+If the model is linear, the prices are squares and there are no limits, the best answer can be calculated in advance. It is a short rule. Take a robot on a line that shall stop at the place 0. The prices are 1 for the place squared and 0.5 for the push squared (this is a small example, not the price list of the café). The rule, with rounded numbers, is
+\begin{equation}\label{e:C7:lqr}
+\ca{\text{push}}=-1.3\cdot\cs{\text{place}}-1.6\cdot\cs{\text{speed}} .
+\end{equation}
+This is \term{LQR}, the linear quadratic regulator of \see{A2.9}. Two multiplications replace the whole search. But LQR knows no limits. In \figref{line} the robot is 1.7\,m in front of the line on the slippery floor and drives 1.2\,m/s. LQR wants to brake more strongly than the floor allows. Its push is cut at 0.5\,m/s$^2$, and the robot passes the line by 27\,cm (with the rounded numbers of the equation it would be 29\,cm). A plan of 4 seconds that knows this limit brakes earlier and passes it by 12\,cm. For it, a place behind the line is only expensive. A plan that also has the line as a limit stops there. This is the difference between a wish and a limit from \see{C7.1}. Far from the limits all of them do the same. Near a limit, looking ahead wins.
+
+\fig[.66]{G5_line.png}{Stopping at a line on the slippery floor. LQR learns too late that the floor does not give what it asks for.}{line}
+
+\subsection{Which method for which job?}
+
+Before the table there is one question: can somebody be hurt? Then a separate protection is needed, whatever method moves the robot, also for a fixed movement (\see{E3.5}). After that, read \tabref{which} from the top, and stop at the first line that fits. This is the rule of \see{A2.9}: take the simplest one that does the job.
+
+All four lines have to weigh the next push against what comes later. PD does it with two numbers that a person has chosen: the correction grows with the error and with the speed at which the error changes. LQR calculates these numbers from a model and prices. MPC calculates the next seconds and estimates the rest. The learned controller has the experience of many trials instead.
+
+\begin{tabbox}{Choosing a method.}{which}{P{45mm}P{39mm}L}
+\hd{The situation} & \hd{Take} & \hd{Because}\\\midrule
+The way and the world stay the same & a fixed movement, and a stop & calculated once, tested once\\
+Small errors around a known state & PD or LQR & two or three multiplications are enough\\
+Limits are near, and the world changes & MPC & it looks ahead and knows the limits of its model\\
+The model is too hard to write or too slow & a learned controller & the search happened before, in many trials\\
+\end{tabbox}
+
+The learned controller of the fourth line has practised in simulation, with very many trials (\see{D2.1}). It answers at once, without a search. In 2023 such a controller won drone races against human champions [\citeref{kaufmann2023}]. But nobody can change its price list in the evening. A new job usually needs a new training. The methods can be combined, for example a learned model inside MPC (\see{D3.8}).
+
+In a real robot several planners work in layers (\figref{layers}). The map covers the whole café and changes rarely. The planner of this chapter covers the next 2.5 seconds, ten times per second. The motor controllers follow the speeds, a hundred times per second or more. Each layer gives the next one a goal, and each is quicker than the one above it. The far part may be rough, the near part must be exact.
+
+\fig[.62]{topic6_layers.png}{Three layers. The upper ones look further, the lower ones are quicker.}{layers}
+
+This is also the answer to the question at the beginning. How does a robot find a good movement among a million? It does not search among a million. It asks three smaller questions, one after the other, and it asks them again and again. And it knows that a plan is no longer good, because every plan makes a promise.
+
+% ------------------------------------------------------------------
+\subsection{Exercise: the full bowl}
+
+The exercise is the café of this chapter in the simulator Webots. You need Webots and Python, and no other package.
+
+\textbf{Guess first,} because the first run starts by itself. The robot drives with a full bowl to the guest, a colleague rolls a trolley across its way, and both want to pass the same place. What will the robot do: stop and wait, drive faster and go first, or change its way and its speed a little? And does the bowl arrive full? Write it down. Then go to the folder \code{C7_full_bowl} of the exercises, open the world \code{full_bowl.wbt}, and press play if the simulation is paused. A control panel opens in your browser (\figref{panel}). There you change the prices, the length of the plan, the time between two plans and the grip that the plan assumes. In the 3D view the violet dots on the floor are the plan at this moment, and the bars at the top are the same plan as numbers: the pushes and turns that are still to come.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.51\linewidth}\includegraphics[width=\linewidth]{exercise_world.jpg}\end{minipage}\hfill
+\begin{minipage}[c]{.46\linewidth}\includegraphics[width=\linewidth]{exercise_panel.png}\end{minipage}
+\caption{The café in the simulator, and the map in the control panel: the way of the first trip and a sample of its plans, one for each half second.}\label{f:C7:panel}\end{figure}
+
+There are eight experiments (\tabref{exp}). Write your prediction down before each run. A button drives one bowl in the experiments 1 to 3 and in the empty room of experiment 6, and ten bowls everywhere else. Our table counts 100 bowls wherever there is a trolley. With ten bowls, two or three more or fewer are normal: in our 100 bowls with one plan per second, the ten groups of ten had between 4 and 9 full bowls.
+
+\begin{tabbox}{Eight experiments. Cover the last column until you have written down your guesses. Full: served, and the soup never tilted by more than 15$^\circ$.}{exp}{P{40mm}P{43mm}L}
+\hd{Experiment} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace As delivered, the trolley crosses & Who goes first? & 100 of 100 full, 10.3\,s (9.7 to 13.6). It changes way and speed a little\\
+2\enspace Price of pushing 0.5, 3.5, 12, no trolley & How does the movement change? & 6.9\,s and 25$^\circ$; 9.9\,s and 13$^\circ$; 19.2\,s and 5$^\circ$\\
+3\enspace Look ahead 0.5, 1, 4\,s, no trolley & Which plans bring the soup in time? & Not there after 40\,s; not there after 40\,s; 10.5\,s\\
+4\enspace It stops now and then; a plan every 0.1, 1, 2\,s & How many bowls arrive full? & 95, 66 and 35 of 100\\
+5\enspace Slippery floor; the plan assumes 0.6 or 0.05 & Does planning again save it? & 42 and 93 of 100\\
+6\enspace The simple way: no trolley; it crosses; it stops now and then & How much slower is it? & 10.0\,s; 14.1\,s; 17.1\,s. 100 of 100 full in both cases with a trolley\\
+7\enspace Your own watchman & Does it notice in time? & Ours: \tabref{watchman}\\
+8\enspace Your own price list & Is it quicker than ours with \code{LUCK} 1 and with \code{LUCK} 2, and are all 20 bowls full? & Measure our list first\\
+\end{tabbox}
+
+\needspace{9\baselineskip}
+In experiment 7 you write a function of a few lines. It is asked ten times per second and gives back two answers: plan again at once, and which grip the next plan shall assume. As delivered it never raises an alarm.
+\begin{lstlisting}
+def watch(miss, trolley_miss, grip):
+    """Is the plan still good? Asked ten times per second."""
+    return False, grip       # What belongs here?
+\end{lstlisting}
+
+\textbf{What this small world leaves out.} The robot is told where it is and where the trolley is. A real one must find out, with errors. The simulator waits until a plan is ready, and the world does not. The colleague does not look, talk or jump aside. The soup is one swinging number and not a liquid, its bowl is drawn a little too large, and the floor has two places with one grip each. So the numbers belong to this small world. The kinds of mistakes are the same in the large one. The 100 bowls were driven before the last small corrections of the program. Ten bowls of each case were driven again with the present one and agree with the first ten of the old. Do not use the settings for a robot among people: lectures E2 and E3 show what has to protect them.
+
+\begin{takehome}
+\home{C7.1}{“Best” is a price list, and people write it. What must never happen is a limit and has no price.}
+\home{C7.2}{Motor, floor and soup set the limits. A model says what a push will do.}
+\home{C7.3}{Start with a guess, and improve all numbers together, down into a valley. Another start can end in another one.}
+\home{C7.4}{Plan a piece, drive the first step, plan again. The plan must see what a push is good for.}
+\home{C7.5}{A plan is a promise. Compare it with what happens, and have a plan B.}
+\home{C7.6}{Build the simple one first. Plan again where the world changes and limits are near.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A robot has 5\,m to go. The price of waiting is 1 per second and metre, the price of pushing 3.5. It pushes with 2\,m/s$^2$. How many points per second does it pay at this moment?}{$5\cdot1+3.5\cdot2\cdot2=5+14=19$ points per second. The push is squared.}
+\question{A robot drives 1.5\,m/s. The floor can give 0.5\,m/s$^2$. How far does it need to stop? And if only the motor with 2\,m/s$^2$ were the limit?}{$1.5^2/(2\cdot0.5)=2.25$\,m. With the motor as the limit it would be 0.56\,m.}
+\question{Place 2.00\,m, speed 0.60\,m/s, push $-1.0$\,m/s$^2$. Where is the robot after 0.1\,s, and how quick?}{The speed is $0.60-0.10=0.50$\,m/s. The middle speed is 0.55\,m/s, so the place is $2.00+0.055=2.055$\,m.}
+\question{A plan needs 0.3\,s until it is ready. The robot drives 0.8\,m/s. How far is it from the place where it measured?}{$0.3\cdot0.8=0.24$\,m. If it does not calculate ahead, the plan begins 24\,cm behind the robot.}
+\question{A robot with a planner stands still, and the program reports no error. Name two possible reasons.}{The plan is too short to see what a push is good for. The price of waiting is missing or too small. Also possible: the price at the end of the plan is missing, or every plan touches something and is thrown away.}
+\question{The search for a movement reports “finished”. Is this the best movement?}{Not always. It is the best plan that this search has found before it stopped. It may have stopped a little early, and another first guess can lead to a better valley. Only if the problem has a single valley, and the search has really reached its bottom, is the answer the best.}
+\question{Each new plan looks perfect, but in every bend the robot slides to the outside. Does it help to plan twice as often? What does?}{It may help a little: in our runs 42 of 100 bowls arrived with ten plans per second, and 30 with one. But the model assumes too much grip, and the next plan assumes the same. Compare plan and reality, and lower the grip that the plan assumes. Driving more slowly or keeping more room also helps. Both are margins.}
+\question{A robot carries closed boxes at night through an empty hall, always the same way. Which method do you take?}{A fixed movement and a sensor that stops the robot. Nothing changes there, so planning again brings little. The separate stop is for the night on which somebody is in the hall.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C7.G1}{“Best” as a formula: cost, limits, the price of a limit}
+You get the problem of this chapter in the form in which books and solvers write it, one solution on paper, and the price of a limit. With the state $\cs{x_k}$ (what the model needs to know, here five numbers), the input $\ca{u_k}$ (here push and turn), $N=25$ steps and $\Delta t=0.1$\,s the problem reads
+\begin{equation}\label{e:C7:ocp}
+\min_{\ca{u_0,\dots,u_{N-1}}}\;\sum_{k=0}^{N-1}\ell(\cs{x_k},\ca{u_k})\,\Delta t+\ct{\ell_N}(\cs{x_N})\quad\text{so that}\quad \cs{x_{k+1}}=f(\cs{x_k},\ca{u_k}),\quad \ck{h(\cs{x_k},\ca{u_k})\le0} .
+\end{equation}
+$\ell$ is the stage cost, our price list. $\ct{\ell_N}$ is the terminal cost, 1.5 points for each metre that is left. $f$ is the model, and $\ck h$ collects the limits. In our program only the motor limits are kept exactly (push at most 2\,m/s$^2$, turn at most 8\,rad/s$^2$). Top speed, turning speed, the grip of the floor and the gap are steep prices, and touching is checked at the end. The tilt of the soup is not in the problem at all. The formula charges a step at its beginning, as most books do. Our program charges it at its end; this means only that $\ell(f(\cs{x_k},\ca{u_k}),\ca{u_k})$ stands in the sum. This is an \term{optimal control problem} in steps of time. MPC solves it again at each measurement. From one problem to the next only $\cs{x_0}$ changes, together with the forecast of the trolley. In continuous time the sum becomes an integral, and the conditions for the best solution are known as Pontryagin's principle.
+
+\textbf{On paper.} Drive the distance $d$ from rest to rest in the time $T$, with the smallest $\int a^2\,dt$. The Euler-Lagrange condition is that the fourth derivative of the place is zero. With the four conditions at the ends, $x(t)=d\,(3s^2-2s^3)$ with $s=t/T$. The push is a straight line in time, from $+6d/T^2$ to $-6d/T^2$, and its cost is $12\,\ca c\,d^2/T^3$. So
+\begin{equation}
+J(\cp T)=\cp{w\,T}+\frac{12\,\ca c\,d^2}{\cp T^3},\qquad \frac{dJ}{dT}=w-\frac{36\,c\,d^2}{T^4}=0 .
+\end{equation}
+This gives equation~\eqref{e:C7:straight}. At the best time the pushing costs exactly a third of the waiting, here 1.63 and 4.90 points. If the change of the push is priced instead of the push itself, the sixth derivative is zero. This is the minimum jerk movement of \see{A2.G14}.
+
+\textbf{What a limit costs.} The best movement begins with a push of 1.0\,m/s$^2$. Now a motor allows only 0.8. The new best movement drives at the limit at first, then its push falls in a straight line, and at the end it brakes at the limit (\figref{limit}, on the left). It takes 5.01\,s and costs only 0.02 points more. With a limit of 0.5 it takes 5.81\,s and costs 0.35 points more. A tempting mistake is to keep the shape of the old movement and to drive it more slowly, until its first push is 0.8. This takes 5.48\,s and costs 6.65 points. It keeps the limit, but it is not the best movement, because a new limit also changes the shape.
+
+At a limit the search would like to go on to the forbidden side, and the wall has to push back. How strongly it pushes is a number, the \term{multiplier} $\ck\mu$ (in this section $\ck\mu$ is not the grip). The conditions of Karush, Kuhn and Tucker put this into four statements:
+\begin{equation}\label{e:C7:kkt}
+\nabla J(\ca u)+\ck\mu\,\nabla h(\ca u)=0,\qquad \ck\mu\ge0,\qquad h(\ca u)\le0,\qquad \ck\mu\,h(\ca u)=0 .
+\end{equation}
+The slope of the cost and the push of the wall cancel out. A wall only pushes and never pulls. The limit is kept. And a wall that is not touched does not push. The multiplier says how much the best points fall if the limit is raised a little. In \figref{limit}, on the right, the curve falls. The multiplier is its slope with the opposite sign, so it is positive or zero. At 0.8\,m/s$^2$ it is 0.25 points for each m/s$^2$, at 0.5 already 2.6, and from 1.0 on it is zero. Raise the limit from 0.50 to 0.51, and you save about $2.6\cdot0.01=0.026$ points. Economists call it a shadow price. For an engineer it answers whether a stronger motor is worth its money.
+
+\fig[.72]{G1_limit.png}{Left: the best push over time, without a limit and with a limit of 0.5\,m/s$^2$. Right: the fewest points for each limit. How steeply this curve falls is the price of the limit.}{limit}
+
+\deeptopic{C7.G2}{Slopes of fifty numbers for the price of two runs}
+You see how a program gets all 50 slopes without 50 simulations. A push at step $k$ changes the state after step $k$, and this change travels through all later steps. Nudging follows this influence forwards, once for each push. The other way asks at the end first: what would a small change of the state here do to the points? Then it goes back step by step and carries the answer along (\figref{sweep}). The answer is a list of five numbers, $\ct{\lambda_k}$ (say “lambda”), called the \term{adjoint} or co-state:
+\begin{equation}
+\ct{\lambda_N}=\frac{\partial\ell_N}{\partial\cs x},\qquad
+\ct{\lambda_k}=\frac{\partial\ell}{\partial\cs{x_k}}\Delta t+A_k^{\mathsf T}\ct{\lambda_{k+1}},\qquad
+\frac{\partial J}{\partial\ca{u_k}}=\frac{\partial\ell}{\partial\ca{u_k}}\Delta t+B_k^{\mathsf T}\ct{\lambda_{k+1}} .
+\end{equation}
+$A_k$ and $B_k$ are the slopes of the model with respect to the state and to the input. In our program one run forwards takes 0.04\,ms and one run backwards 0.06\,ms, about one and a half times as long. Nudging all 50 numbers takes 2.3\,ms. Both give the same slopes. The largest difference is 0.0024, where the largest slope is 3.0, and it comes from the map of the metres still to go: our program gives its direction the length 1. With the exact slope of the map the difference is $10^{-8}$. With more pushes in each step the backward run becomes a little more expensive, and so does the simulation. So also for 5,000 unknowns all slopes cost as much as a few runs, and not as much as 5,001.
+
+\fig[.68]{G2_sweep.png}{One run forwards for the places, one run backwards for the slopes.}{sweep}
+
+The same calculation is called backpropagation in a neural network (\see{D0.G4}). The states are the layers, the pushes are the weights. Programs for machine learning do it automatically for every calculation, under the name reverse-mode automatic differentiation. If you write it by hand, compare it with nudging at a few places. A wrong sign gives no error message, only a search that becomes slow or stops early.
+
+\textbf{The second slope for free.} Slopes say in which direction to go. How far to go depends on how the slopes themselves change. If the points are a sum of squares, $J=\sum_i r_i(\ca u)^2$, there is a good estimate that needs only first slopes:
+\begin{equation}
+\nabla J=2\sum_i r_i\nabla r_i,\qquad \nabla^2J\approx2\sum_i\nabla r_i\,\nabla r_i^{\mathsf T} .
+\end{equation}
+This is the Gauss-Newton method. It leaves out the bend of each part $r_i$, which is allowed when the parts are small or nearly straight. With it the first plan of our robot goes from 27.41 to 25.17, 25.11 and 25.11 points in three rounds.
+
+What does this win over the plain slopes of \see{D0.3}? There, each round changes the numbers by the slope times a fixed step, and somebody has to choose the step. \tabref{steps} shows what happens. With the best step, plain slopes need only a few rounds here. The table counts rounds, not work. Our small test program nudges every number and simulates 101 movements in each round of plain slopes. With a backward run it would be about two and a half, and a round of iterative LQR takes as long as about 20. But a step that is a little larger lets the points explode, and a careful one needs many rounds. Gauss-Newton calculates the step, for each number and for each plan.
+
+\begin{tabbox}{Rounds until a plan is within a thousandth of the best one. First guess: no push at all.}{steps}{Lrr}
+\hd{Method} & \hd{Robot at the start} & \hd{Robot in the bend}\\\midrule
+Plain slopes, step 0.1 & 42 & 78\\
+Plain slopes, step 0.6 & 6 & 11\\
+Plain slopes, step 1.0 & never & never\\
+Iterative LQR & 2 & 2\\
+\end{tabbox}
+
+\deeptopic{C7.G3}{The quadratic program}
+You meet the problem that computers solve most quickly and most surely. If the points are a square of the unknowns, the model is linear and all limits are straight walls, problem~\eqref{e:C7:ocp} becomes a \term{quadratic program}, in short QP:
+\begin{equation}
+\min_{\ca u}\;\tfrac12\,\ca u^{\mathsf T}H\,\ca u+q^{\mathsf T}\ca u\qquad\text{so that}\qquad \ck{l\le C\,\ca u\le h} .
+\end{equation}
+An equation is a limit with $l=h$. If $H$ has no negative directions (it is positive semidefinite), there is only one valley. Such a problem is called convex, and its bottom is certainly the best. The best allowed point often lies at a wall (\figref{walls}). QPs share the forces among the feet and joints of a walking robot (\see{B4.G5}). They also stand inside methods for curved problems: replace the problem near the present plan by a QP, solve it, and repeat. This is sequential quadratic programming. The arm planner TrajOpt of \see{C5.5} belongs to the same family: it solves one convex problem after the other [\citeref{schulman2013}]. MIT Cheetah 3 simplifies its model on purpose until every plan is one convex QP [\citeref{dicarlo2018}].
+
+\fig[.62]{G3_walls.png}{A quadratic program with two unknowns. The rings are places with equal points.}{walls}
+
+\begin{example}
+Take the 4\,m again, with the fixed time 4.9\,s and 49 pushes. The points are push squared, and two equations say “arrive after 4\,m” and “stand still”. Without limits the best plan costs 1.633, nearly the exact 1.632. Now allow at most 0.9\,m/s$^2$ and 1.15\,m/s. The best plan costs 1.670 (\figref{profile}). The push stays at its wall at the beginning, the speed stays at its wall in the middle, and the rest of the movement changes as well: between the start and the middle, and again between the middle and the end, the new plan is a little quicker than the old one. So it makes up for what it loses at the walls. If one only cut the old plan at the limits, the robot would not arrive at 4\,m. So limits belong into the search and not behind it.
+\end{example}
+
+\fig[.66]{G3_profile.png}{The same 4\,m without limits (grey) and with limits (violet).}{profile}
+
+\textbf{How a solver works.} The free solver OSQP repeats three easy steps, a method called ADMM [\citeref{stellato2020}]. In a short form it reads
+\begin{equation}
+\ca u\leftarrow(H+\rho C^{\mathsf T}C)^{-1}\bigl(C^{\mathsf T}(\rho z-\ck y)-q\bigr),\qquad z\leftarrow\text{cut}\bigl(C\ca u+\ck y/\rho\bigr),\qquad \ck y\leftarrow\ck y+\rho\,(C\ca u-z) .
+\end{equation}
+(This is a simplified form. OSQP adds a small regularisation, scales the problem, and changes $\rho$ while it runs.) First forget the walls and solve a linear system. As long as $\rho$ does not change, its matrix stays the same and has to be factorised only once. After a change of $\rho$ it is done again. Then cut the values at the walls. Then let $\ck y$ remember how much was cut, so that it pushes harder in the next round. During the rounds only $z$ is always inside the walls, and $C\ca u$ can lie a little outside. At the end $\ck y$ holds the multipliers of equation~\eqref{e:C7:kkt}, with a sign: positive at an upper wall, negative at a lower wall, and either of the two for an equation. Our own version, 40 lines of Python with numpy, needed 31 rounds and 0.5\,ms without limits, and 212 rounds and 3.1\,ms with limits. A second program confirmed the result. Starting from the old answer saved only 12 of 210 rounds here, much less than for the curved problem of \see{C7.4}. So measure the value of a warm start for your own problem.
+
+What if no answer exists? With at most 0.8\,m/s$^2$ and 1.1\,m/s the 4\,m need 5.01\,s. If 4.9\,s are demanded, our small version runs for 20,000 rounds and finds nothing. To stop after many rounds proves nothing. OSQP looks for a proof: a direction $v$ with $C^{\mathsf T}v=0$ and $h^{\mathsf T}v_+ + l^{\mathsf T}v_-<0$, up to a small tolerance ($v_+$ are the positive entries of $v$, $v_-$ the negative ones). If such a $v$ exists, no $\ca u$ can keep all limits, and OSQP reports “infeasible” [\citeref{stellato2020}]. So a good solver has three answers: finished, not finished in time, impossible. A robot needs a reaction to each of them. Other families are active-set methods, which gain much from a warm start, and interior-point methods, which need few but expensive rounds.
+
+\deeptopic{C7.G4}{Shooting, multiple shooting, collocation}
+You see three ways to turn the same movement into a list of unknown numbers (\figref{waysthree}). In \term{shooting} only the pushes are unknown, and the model gives the places. The name comes from cannons: choose, look where it lands, correct. In \term{multiple shooting} the way is cut into pieces, and the state at the start of each piece is unknown, too. In the beginning the pieces do not fit together. In \term{collocation}\idx{collocation} all states and all pushes are unknown, and the model becomes a list of equations. In the last two the plan may break the laws of the model during the search. The solver closes the gaps while it improves the points.
+
+\fig[.66]{G4_three.png}{Three lists of unknowns for the same movement.}{waysthree}
+
+This brings two advantages. One can begin with a guess of places, “around the left side of the table”, without knowing the pushes for it. And long movements of unstable machines become possible. A light stick of 1\,m that stands on its end, with a weight at its top, shows why. A small tilt, at rest at the beginning, grows like $\cosh(3.13\,t)$. After one second it is 11 times as large, after 2.5 seconds 1,258 times. The last places react wildly to the first pushes, and the slopes become huge. Cut into five pieces of half a second, each piece grows only by 2.5. The same happens in very deep neural networks and in learned models that are used many steps in a row (\see{D3.8}). Our robot on wheels has no such growth, so shooting is good enough for it.
+
+Collocation needs a rule for the way between two neighbours. The simplest one is the trapezoid rule. With the step $h$ and the model as a rate of change, $\dot{\cs x}=f(\cs x,\ca u)$,
+\begin{equation}
+\cs{x_{k+1}}-\cs{x_k}=\frac h2\,\bigl[f(\cs{x_k},\ca{u_k})+f(\cs{x_{k+1}},\ca{u_{k+1}})\bigr] .
+\end{equation}
+\tabref{colloc} shows how it converges for our 4\,m. Each equation touches only two neighbours, so nearly all entries of the matrix are zero. Good solvers use this, and only therefore are the many unknowns no problem. The tutorial of Kelly shows four complete examples with program code [\citeref{kelly2017}]. After the search, always simulate the plan with a finer model. A plan can satisfy all equations at the points and still cut a corner between them.
+
+\begin{tabbox}{The 4\,m in 4.9\,s with collocation. Without limits, so that the exact answer is known.}{colloc}{Lrrr}
+\hd{Pieces} & \hd{Unknowns} & \hd{Entries that are not zero} & \hd{Cost}\\\midrule
+4 & 15 & 20\% & 2.048\\
+10 & 33 & 11\% & 1.695\\
+25 & 78 & 5\% & 1.642\\
+50 & 153 & 2.5\% & 1.635\\
+exact & & & 1.632\\
+\end{tabbox}
+
+\deeptopic{C7.G5}{Cost to go, and LQR as planning without limits}
+You see why a short plan can be as good as a long one if its end price is right. Let $\ct{V}(\cs x)$ be the smallest number of points from the state $\cs x$ to the goal. This is the cost to go, or value function. The best movement from here is the best first step, followed by the best movement from there. Bellman wrote this as
+\begin{equation}\label{e:C7:bellman}
+\ct{V_k}(\cs x)=\min_{\ca u}\Bigl[\ell(\cs x,\ca u)\,\Delta t+\ct{V_{k+1}}\bigl(f(\cs x,\ca u)\bigr)\Bigr]
+\end{equation}
+[\citeref{bellman1957}]. It is the equation of \see{D2.1} with costs instead of rewards. If $\ct V$ were known exactly, a plan of one step would be enough. The wave on the map of \see{C5.1} calculates it for a price list that knows only metres. For our robot a table of $\ct V$ would need $x$, $y$, heading, speed and turning speed. With 50 values each these are 312 million places, and the trolley adds more. MPC is a compromise: exact for 25 steps, and after that an estimate of $\ct V$. \tabref{endprice} shows how much the estimate matters. In Webots the plan of 1 second with the delivered price does not arrive within 40 seconds (\figref{look}). So a short plan near its limit reacts to small differences between two worlds.
+
+\begin{tabbox}{Time for the trip in the empty café with different prices at the end of the plan. Own calculation without Webots.}{endprice}{Lll}
+\hd{Points per metre at the end} & \hd{Look ahead 1\,s} & \hd{Look ahead 2.5\,s}\\\midrule
+0 & not there after 40\,s & 14.0\,s\\
+1.5, as delivered & 25.4\,s & 10.0\,s\\
+4 & 14.3\,s & 9.4\,s, but it spills\\
+8 & 9.3\,s & 9.0\,s, but it spills\\
+\end{tabbox}
+
+\textbf{Without limits there is a formula.} Take a linear model $\cs{x_{k+1}}=A\cs{x_k}+B\ca{u_k}$, the prices $\cs x^{\mathsf T}Q\cs x+\ca u^{\mathsf T}R\ca u$ and no limits. Then the cost to go is a square, too, $\ct{V_k}=\cs x^{\mathsf T}\ct{P_k}\cs x$. Put this into~\eqref{e:C7:bellman} and set the slope with respect to $\ca u$ to zero. The result is the \term{Riccati equation}:
+\begin{equation}
+K_k=(R+B^{\mathsf T}\ct{P_{k+1}}B)^{-1}B^{\mathsf T}\ct{P_{k+1}}A,\qquad
+\ct{P_k}=Q+A^{\mathsf T}\ct{P_{k+1}}(A-BK_k),\qquad \ca u=-K_k\,\cs x .
+\end{equation}
+It is calculated backwards, once and for all, because the state does not appear in it [\citeref{kalman1960control}]. For a robot on a line with $\Delta t=0.1$\,s, price 1 for the place and 0.5 for the push, the gains of the first step settle at 1.30 and 1.61 (\figref{gains}). This is rule~\eqref{e:C7:lqr}. The conditions, the stability of the result and the choice of $Q$ and $R$ are in \see{A6.G6}.
+
+\fig[.62]{G5_gains.png}{The two gains of the first step for plans of different length. After about four seconds they no longer change.}{gains}
+
+\textbf{The right end price.} A plan of 5 steps without an end price gives the weak gains 0.16 and 0.05. The same 5 steps with $\cs x^{\mathsf T}\ct P\cs x$ at the end give exactly 1.30 and 1.61. So with a linear model and squared prices, MPC without limits is LQR, if the end price is right. Near a limit the two differ, because LQR hopes for pushes that will be cut (\figref{line}). In practice one takes the $\ct P$ of LQR as the end price of the MPC. Near the goal the controller then behaves like LQR, and further away it knows the limits. For a linear model with straight limits and squared prices the best first push consists of pieces, and in each piece it is a linear function of the state plus a constant. For small problems all pieces can be calculated in advance and stored, which is called explicit MPC.
+
+\deeptopic{C7.G6}{Iterative LQR and differential dynamic programming}
+You see the method that drives the robot in the exercise, so that you can read \code{planner.py}. It has four steps. (1)~Simulate the present plan with the model. (2)~Go back from the last step to the first, and ask at each step how the push should change and how it should react to an error. (3)~Simulate again with the changes and the reactions; if the points do not fall, take a part of the change. (4)~Repeat until a round wins less than a thousandth, or after 8 rounds. Each round is an LQR problem around the present plan [\citeref{li2004}; \citeref{tassa2012}].
+
+Let $Q(\cs x,\ca u)$ be the price of one step plus everything that comes later, written as a square around the present plan. An index means a slope, two indices a bend. The lowest place of this square is at
+\begin{equation}
+\ca{\delta u}=k+K\,\cs{\delta x},\qquad k=-Q_{uu}^{-1}Q_u,\qquad K=-Q_{uu}^{-1}Q_{ux} .
+\end{equation}
+(In \see{C7.G5} the minus sign stood outside of $K$; here it is inside, as in most papers.) The fixed part $k$ improves the plan. The table $K$ brings the new simulation back towards the old plan if it drifts away. This is why the method can also plan for machines that would fall over. The bend with respect to the input is
+\begin{equation}
+Q_{uu}=L_{uu}+f_u^{\mathsf T}\ct{V'_{xx}}f_u\;\cg{+\;\ct{V'_x}\cdot f_{uu}} ,
+\end{equation}
+where $\ct{V'}$ belongs to the next step and $L$ is the whole price of this step, with $\Delta t$ inside. The grey term uses how the model itself bends. With it (and the same kind of term in $Q_{xx}$ and $Q_{ux}$) the method is \term{differential dynamic programming}, in short DDP. It is a close relative of Newton's method. Near the solution the number of right digits can double in each round, if all functions are smooth, whole steps are taken, and no limit changes between touched and not touched. Without these terms it is \textbf{iterative LQR}\idx{iterative LQR}, the Gauss-Newton version. Each round is cheaper, and $Q_{uu}$ is positive if pushing has a price that bends upwards and $\ct V$ bends nowhere downwards.
+
+In our robot $f_{uu}$ is zero, because the next state changes evenly with the push. The model bends in another place, where speed and heading are multiplied. Our model drives each step in the direction that the robot has in the middle of the step, $\bar\theta=\theta+\omega\,\Delta t/2$. The mixed bend of the next $x$ with respect to speed and heading is $-\Delta t\sin\bar\theta$. Both are states, so DDP would use it in $Q_{xx}$. The mixed bend with respect to push and heading is $-\tfrac12\Delta t^2\sin\bar\theta$, and it belongs to $Q_{ux}$. Our planner leaves out both. The work of a round grows evenly with the number of steps, and with the cube of the number of states and inputs.
+
+Three details decide whether it works. \textbf{Damping} (in books: regularisation): the squares are true only near the plan. A number on the diagonal of $Q_{uu}$ makes the change smaller and more careful. In the program it is called \code{stiff}. If a round fails, our program multiplies it by 30, after a success it divides it by 5. \textbf{Motor limits:} cutting the pushes only afterwards is in general not efficient [\citeref{tassa2014}]. Our program takes care of the limits inside the backward run. If the lowest place of the square lies outside of what the motors can do, the best allowed place lies on one of the four edges. The program calculates the lowest place on each edge and takes the best one. It is not enough to fix the push first and then the turn: in some of our test cases this gave full braking where full push was right. A number at its limit gets no reaction to errors. \textbf{Limits for places:} the method knows none. We use steep prices and a check at the end. More exact ways add multipliers or barriers, and then one is close to a general solver.
+
+\deeptopic{C7.G7}{Dice against slopes}
+You see both families on the same problem, counted in simulated movements (\figref{dicecount}). The situation is the third second of the trip, without the trolley. The first guess is “all pushes zero”: the robot rolls on at 1.05\,m/s. It costs 15.37 points. Iterative LQR reaches 14.29, 14.248 and 14.244 points in three rounds. One backward run with all its matrices takes as long as about 15 simulated movements, and all three rounds together take as long as 56. MPPI simulates 500 movements per round. Each one gets the weight $e^{-(J-J_{\min})/\lambda}$, and the new plan is the weighted average. The temperature $\lambda$ says how much better a movement must be to count more. MPPI reaches 14.33 points after one round and 14.252 (14.249 to 14.256 in ten repetitions) after 12 rounds. After two rounds, 1,000 movements, it is within half a percent of iterative LQR. So the slopes need about 20 times less work here. CEM, the cross-entropy method, takes the best 20 of 200 movements, and uses their mean and their spread for the next throw. It reaches 14.62 after one round and 14.270 (14.260 to 14.287) after 30.
+
+\fig[.68]{G7_dice.png}{One plan, three methods. The number of simulated movements is on a logarithmic scale, the shaded areas show ten repetitions.}{dicecount}
+
+For MPPI we tried 18 settings and show the best one. This matters: with four times the spread, the plan became worse than the first guess, 17.5 points instead of 15.4. The average of many wild movements is again a wild movement. The settings of CEM were tuned less. And the count is not the whole truth. On a graphics chip 500 movements can be simulated at the same time. A backward run cannot be divided in this way.
+
+Dice win when the points jump, when the model is a black box, and when contacts open and close (\see{C7.G10}). Slopes win when there are many pushes or joints and when limits for places must be kept exactly. Limits of the motors are easy for both: our MPPI cuts every throw at the limit, and an average of allowed pushes is allowed, too. For places this is not true. With several valleys dice can jump over a small hill, but the average of “left” and “right” leads through the table. \citeref{howell2022} compare several methods in the same simulator. A very simple sampler that keeps the best of some random movements does surprisingly well there, if each search begins from the old plan.
+
+\deeptopic{C7.G8}{The end of the plan}
+You see how a robot can plan itself into a corner, and what guarantees that it does not. A robot drives 1\,m/s towards a wall on the slippery floor and needs 1.02\,m and 2.04 seconds to stop. With a plan of 0.8 seconds it first sees the wall when it is 0.8\,m away (\figref{toolate}). There is still a plan that touches nothing: brake for 0.8 seconds, and be 16\,cm in front of the wall. But at its end the robot still rolls at 0.6\,m/s. A few steps later no plan is allowed any more. The property that we want is called \term{recursive feasibility}: if there is an allowed plan now, there is one at the next step, too. A longer plan helps, if it contains the whole stop. A better way is to demand that every plan ends in a state in which a known controller can go on for ever without breaking a limit, for example at rest in a free place. Then the old plan without its first step, plus “stay there”, is always an allowed plan for the next time. This holds only if the model is exact and nobody else changes the world.
+
+\fig[.64]{G8_too_late.png}{Above, the plan is shorter than the way that is needed to stop. Below, it is longer.}{toolate}
+
+\textbf{Does it reach the goal?} The robot throws away the end of every plan, so good plans do not guarantee a good movement. A sufficient condition uses the end price. Every plan must end in a region around the goal. In this region there must be a rule $\kappa$ (“kappa”) that keeps all limits, stays in the region, and lets the end price fall at least by what the step costs:
+\begin{equation}
+\ct{\ell_N}\bigl(f(\cs x,\kappa(\cs x))\bigr)-\ct{\ell_N}(\cs x)\le-\,\ell\bigl(\cs x,\kappa(\cs x)\bigr)\,\Delta t .
+\end{equation}
+The argument is short. Take the best plan of this moment, remove its first step, and add one step with $\kappa$ at the end. This is an allowed plan for the next moment. Its points are the old ones, minus the step that was driven, plus something that is zero or negative because of the condition. The best plan of the next moment is at least as good. So the best points fall at every step, and they are a Lyapunov function (\see{A6.G5}). Three more conditions are needed. There is an allowed plan at the start. The model is exact, and the best plan is really found. And only standing at the goal costs nothing: with all prices zero the inequality holds as well, and the robot may stay where it is. The result is that the robot comes as near to the goal as one likes. It says nothing about the time. There are three common ways to use this. End exactly at the goal: easy, but the plan must be long. Take the price of LQR and a region in which LQR breaks no limit: then short plans can be enough. Or take a long plan without a condition: this also works under some assumptions, and it is often used in practice [\citeref{mayne2000}; \citeref{rawlings2022}]. Our own end price fulfils no such condition. We have only tests.
+
+\textbf{Soft limits.} A solver that says “impossible” leaves the robot without a push. So one allows a limit to be broken by $\cp s$, at a high price:
+\begin{equation}
+\min_{\ca u,\;\cp s\ge0}\;J(\ca u)+\cp{\rho_1s+\rho_2s^2}\qquad\text{so that}\qquad h(\ca u)\le\cp s .
+\end{equation}
+If the problem is convex and can be solved with the hard limit, and if $\cp{\rho_1}$ is larger than the multiplier of the limit (\see{C7.G1}), the soft problem has the same solution. With several limits, give each one its own $\cp s$. If they share one, $\cp{\rho_1}$ must be larger than the sum of the multipliers. A square alone gives no such guarantee. With one limit whose multiplier is not zero, the soft answer always breaks it a little, because the square pushes back only when $\cp s$ is above zero. With several limits one cannot tell from the multipliers which of them are broken. This is why our plans can come a little closer than 10\,cm. Other limits stay hard, and if these contradict each other, there is still no answer. Soften wishes such as gaps and comfort. Do not soften what the machine cannot do, and do not treat “touch a person” as a price at all. Write $\cp s$ into the log. If it is often above zero, the limits or the model are wrong.
+
+\deeptopic{C7.G9}{When the model is wrong}
+You see what a wrong number in the model costs, and three ways to live with it. The real grip is 0.05. \figref{belief} shows what happens when the plan assumes other values. Between 0.04 and 0.06 all 100 bowls arrive. At 0.08 only 78 do. From 0.1 on it is about 62, no matter how large the error is, because the plan is then sure that the floor holds. So the error matters near the limit. With 0.03 the robot is so careful that it creeps through the crossing, meets the trolley more often, and brings 88. These are calculations without Webots. In Webots the same experiment gives 93 bowls for the right assumption and 42 for 0.6. The simulator is harder, because its wheels slip in more complicated ways. Do such a test for every number of a model that you had to guess.
+
+\fig[.64]{G9_belief.png}{Bowls that arrive full, for different assumptions about a floor with grip 0.05. The scale of the grip is logarithmic.}{belief}
+
+\textbf{A lasting error.} If something pushes all the time, a slope or the wind, a controller without memory of the error leaves an offset. The repair is an unknown disturbance $\ck{\hat d}$ in the model that is corrected with every measurement:
+\begin{equation}
+\cs{x_{k+1}}=f(\cs{x_k},\ca{u_k})+B_d\,\ck{\hat d},\qquad \ck{\hat d}\leftarrow\ck{\hat d}+L\,(\cs x_{\text{measured}}-\cs x_{\text{expected}}) .
+\end{equation}
+The table $B_d$ says how the disturbance acts on the state. If $\ck{\hat d}$ is an unknown push on a line and a step has 0.1\,s, it changes the place by $0.005\,\ck{\hat d}$ and the speed by $0.1\,\ck{\hat d}$. The next plan knows $\ck{\hat d}$ and works against it. The offset goes to zero if the measurements can tell the disturbance from the state, if there are as many disturbances in the model as measured values, if the plan aims at the push that holds the robot at the goal and this push touches no limit, and if the whole loop is stable and comes to rest. The last point is not automatic. For the push on a line the error of $\ck{\hat d}$ is multiplied in each step by $1-L B_d$. With $L=(0,\,5)$ this is 0.5, and the error dies out. With $L=(0,\,20)$ it is $-1$, and $\ck{\hat d}$ swings for ever. With $L=(0,\,30)$ it is $-2$, and the error grows. This is called offset-free MPC, and it does the same job as the I of PID (\see{A2.5}). The matrix $L$ can come from a Kalman filter (\see{C3.3}). More disturbances than measured values cannot be learned [\citeref{rawlings2022}].
+
+\textbf{Margins and tubes.} One can plan with less grip than measured. A more exact version calculates how far errors of a known size can carry the robot, and keeps this much away from every limit. The set of places where the robot can be is called a tube. Or one plans a single movement that is good for several possible floors at once.
+
+\begin{example}
+The plan asked for a push of 1.2\,m/s$^2$ to the side, and for no braking. The speed was right at the beginning. After 0.4\,s the robot is 5\,cm too far out. A push that is missing for the whole time $t$ gives the miss $\tfrac12\cdot\text{missing}\cdot t^2$. So $0.05=\tfrac12\cdot\text{missing}\cdot0.16$, and 0.625\,m/s$^2$ are missing. The floor gave $1.2-0.625=0.575$\,m/s$^2$. This is a grip of $0.575/9.81=0.06$, and the next plan can assume it. If the robot also brakes, one needs the miss in both directions, and the grip follows from the length of what the floor gave.
+\end{example}
+
+This is allowed only if the wheels really slipped. As long as the robot asks for less than the floor can give, it learns only that the grip is at least as large as what it used. To know the limit, it must touch it. A rule of thumb is to let the assumed grip fall at once when a miss is seen, and rise slowly when none is seen for a while. No miss is no proof that the floor has become better, so such a rule has to be tested. When it is worth doing something only to learn is a question of \see{C8.3}.
+
+\deeptopic{C7.G10}{Planning through contact}
+You see why planning is hard as soon as something is touched: feet, hands, and everything that is pushed. A finger shall push a cup by 5\,cm. The cup stands 10\,cm away. The finger moves by 3\,cm, and the cup does not move. The slope is zero, and a search with slopes stops before anything has begun (\figref{slope}). The reason stands in the conditions of contact. With the gap $\ck\varphi$ (“phi”) and the force $\ca\lambda$,
+\begin{equation}
+\ck{\varphi(\cs q)}\ge0,\qquad \ca\lambda\ge0,\qquad \ck{\varphi(\cs q)}\cdot\ca\lambda=0 .
+\end{equation}
+Bodies do not go through each other, a contact can only push, and one of the two is always zero: no gap, or no force. (Here $\ca\lambda$ is a force, not the adjoint of \see{C7.G2}.)
+
+\fig[.64]{G10_slope.png}{The points against the movement of the finger. Hard contact shows no way until the finger touches the cup.}{slope}
+
+There are four ways out. \textbf{Fix the order:} a person or a gait says which foot stands when. Then the rest is smooth, often even a QP [\citeref{dicarlo2018}]. Nothing new can happen. \textbf{Take the condition into the search}, so that it finds by itself what touches when [\citeref{posa2014}]. This is powerful, slow, and sensitive to the first guess. \textbf{Make the contact soft} in the model, so that a small force works already before the touch. In our example the slope at the beginning is then $-0.0007$ instead of 0, and it grows on the way. The price is that the plan assumes a force through the air, so one makes the contact harder from round to round. \textbf{Throw dice}, which need no slopes [\citeref{howell2022}]. \citeref{suh2022} show that slopes of simulators with contact can lead to worse results than dice even when they are exact. How feet and contacts are planned for a whole body is in \see{B4.G7}. The contact between our wheels and the floor never opens, and so one circle of grip was enough.
+
+\deeptopic{C7.G11}{Fast enough}
+You see how a planner becomes quick enough for a moving machine. With a warm start the old plan is nearly right. So do only one round, and drive. If a round is slow, because the machine is fast or the model large, the next measurement comes before a second round is finished, and it often brings more. We tried it with the colleague who stops now and then. The first plan of each trip was an ordinary one, and after that the old plan was the only first guess. One round per plan brought 94 of 100 bowls full, two rounds 92, and up to eight rounds 90 (own calculation without Webots). These differences are within the luck of 100 trips. The robot of this experiment has no check for touching at the end and no other first guesses, so the numbers say something about the rounds and not about the program of the exercise. One round takes 0.8\,ms, up to eight rounds take 1.3\,ms on average and 7.5\,ms at most. The method is known as \term{real-time iteration}. It also splits each round: most of the work is done before the measurement arrives, so that the answer comes almost at once [\citeref{diehl2005}]. After a large surprise the old plan is far from the new best one, and one round is not enough. A good program notices that the points do not fall as expected, and takes more rounds or another guess.
+
+\textbf{What makes a plan expensive?} One round grows evenly with the length of the plan, because the backward run does the same small calculation for each step. Longer plans often need more rounds as well (\tabref{time}). Divide the times by the rounds and by the steps, and you find about 0.03\,ms in every line. With the number of states the work grows with the cube, because matrices are multiplied and solved in each step. So a humanoid is hard, and a long plan is only slow. Coarse steps at the end help: 0.1\,s for the near part, 0.5\,s for the far part. A compiled language is much faster than plain Python. For the safety of a robot the longest time counts, and not the average.
+
+\begin{tabbox}{Time for one plan of our robot in plain Python on a laptop, at 50 moments of a trip through the empty café. Rounds: for all three first guesses together. Each plan was made five times, and the shortest time counts. In Webots a plan of 2.5\,s takes 16\,ms, because the simulator works at the same time.}{time}{Lrrrr}
+\hd{Look ahead} & \hd{Numbers} & \hd{Rounds} & \hd{Mean time} & \hd{Longest}\\\midrule
+0.5\,s & 10 & 7 & 1.0\,ms & 1.4\,ms\\
+1\,s & 20 & 8 & 2.3\,ms & 3.5\,ms\\
+2.5\,s & 50 & 13 & 9.6\,ms & 14\,ms\\
+5\,s & 100 & 21 & 34\,ms & 47\,ms\\
+10\,s & 200 & 24 & 87\,ms & 105\,ms\\
+\end{tabbox}
+
+\textbf{Which program?} For squares, a linear model and limits, look at a QP solver such as OSQP [\citeref{stellato2020}]. For a robot on wheels in ROS 2 there is the MPPI controller of Nav2, to which you bring only prices and settings [\citeref{nav2_mppi}]. To play with planners for robots in a simulator, look at MuJoCo MPC, which grew out of the work of \citeref{howell2022}. For curved models with limits everywhere, use collocation with a general solver. All of these were available free of charge in December 2026. We have not tested them for this chapter. Before you choose, write down four things: how many states there are, which limits, how much time you have for a plan, and what happens if there is none.
+
+\begin{sources}
+\source[Free to read online. Chapters 1 and 2 continue this chapter]{rawlings2022}
+\source[How to build your own trajectory optimiser]{kelly2017}
+\source{bellman1957}
+\source{kalman1960control}
+\source{abramson1966}
+\source{bobrow1985}
+\source{mayne2000}
+\source{qin2003}
+\source{li2004}
+\source{diehl2005}
+\source{tassa2012}
+\source{schulman2013}
+\source{posa2014}
+\source{tassa2014}
+\source{blackmore2016}
+\source{williams2017}
+\source{dicarlo2018}
+\source{stellato2020}
+\source{howell2022}
+\source{suh2022}
+\source{kaufmann2023}
+\source{hynninen2026}
+\source{atlas_mpc}
+\source{nav2_mppi}
+\item All pictures and measured numbers were made for this course, with the programs in the folder \code{source/C7} and with the exercise. The café is simulated. Its numbers do not describe a product.
+\end{sources}

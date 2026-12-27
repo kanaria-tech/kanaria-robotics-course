@@ -1,0 +1,1105 @@
+% Chapter for lecture C1, part 1.
+\lecture{C1}{part 1}{How do robot programs talk?}{ROS 2: nodes, frames, recordings}{C1_1}
+A small robot carries letters through a building. In the corridor it turns left at the corner, and in front of a box it stops. Its computer has five jobs, and all of them run at the same time (\figref{jobs}). The speed of the wheels is controlled 50 times per second. The laser measures ten times per second. The signs on the doors are read once per second, and one picture needs a long time. None of the jobs may wait for the others, because the robot is driving.
+
+Would you write all this as one program? Most robot builders write several small programs that send each other messages. Then a new question appears, and it is the subject of this chapter: how do many programs become one robot? The answer that many laboratories and companies use is called ROS~2. A large part of it is a set of agreements: about names, about the form of a message, about places, about time, and about what shall happen when a message is lost. When one of these agreements is broken, you often get no error message. The robot does nothing, or something strange.
+
+You do not need to have written a program that runs beside other programs. Each command and each line of code in the first three sections is explained. You should know what a coordinate frame is (\see{A2.1}). The exercise runs without ROS~2. All terminal output printed here is real; we recorded it with ROS~2 Lyrical Luth in December 2026.
+
+\fig[.62]{opening_jobs.png}{The mail robot of this chapter and its five jobs. Teal: sensing. Violet: thinking. Orange: acting.}{jobs}
+
+\answersbox{
+\ans{C1.1}{How do programs find each other and talk?}
+\ans{C1.2}{Where is what, and when was that?}
+\ans{C1.3}{What happened, and why does nothing arrive?}}
+
+% ------------------------------------------------------------------
+\topic{C1.1}{Many programs, one robot}
+
+The first idea is one loop: read the laser, look at the camera, decide, drive, and again from the start. For a small robot this works well. Then the camera part meets a strange picture and crashes, and in one big program \emph{everything} stops, also the control of the wheels (\figref{mono}). With five small programs one of them is gone, and it can be started again while the other four go on. Whether that is safe depends on what the lost program was for. The door signs can wait. The laser cannot, as we will see.
+
+\fig[.74]{opening_one_or_five.png}{The same crash in the camera program. Left: all parts live in one program, and the robot stands. Right: one small program is gone and starts again. The robot drives on, for a moment without its camera.}{mono}
+
+There are more reasons for small programs. Several people can work in parallel. The neural network can be written in Python and the fast loop in C++. A strong computer can look at the pictures while a small one turns the motors. Computer engineers know the discussion as “monolith or microservices”, and most of the arguments are the same. One program has advantages too: no message can get lost, and you can follow it step by step. Many programs must talk to each other, and this talking is a new source of mistakes.
+
+A program that does one job and talks to the others is called a \term{node}. Strictly speaking, a node is a part with a name of its own in the ROS network. Usually each node runs as a program (a process) of its own, and only then does a crash stay local. Several nodes can also share one process. This is faster, but one crash ends them all, and they may have to share one worker. In the first three sections, node and program mean the same, unless the text says otherwise.
+
+\subsection{Three ways to talk that you use every day}
+
+Think of three situations (\figref{ways}). \textbf{A notice board.} Somebody writes the departure of the next bus on it, and everybody who is interested reads. The writer does not wait for an answer and does not count the readers. \textbf{A question.} You ask one person “Which floor is this?” and get one answer. Until it comes, you wait. \textbf{An order.} “Bring this letter to room 12” takes minutes. In between you hear how far it is, at the end you hear how it went, and before that you can cancel.
+
+\fig[.80]{topic1_three_ways.png}{Three ways to talk. A notice board has one writer and many readers. A question has one answer. An order takes time, sends reports and can be cancelled.}{ways}
+
+Robot programs use the same three ways. In ROS~2 the notice board is called a \term{topic}, the question a \term{service} and the order an \term{action}. Nearly everything in this section is about these three words.
+
+\subsection{A topic is a notice board with a name}
+
+The laser program of the mail robot puts each new measurement on a board with the name \code{/scan}. This is called to \emph{publish}\index{publish and subscribe}. A program that wants the measurements reads the board: it \emph{subscribes} to \code{/scan}. One note on the board is a \term{message}. The two programs do not know each other. They only use the same name of the board. There is no central program in between either; at the start the nodes find each other in the network, and \seel{C1_2} shows how.
+
+\figref{graph} shows the whole robot. Read it from left to right. The \emph{laser driver} talks to the laser and publishes a scan ten times per second. A \term{driver} is a program that speaks the language of one device and turns it into standard messages. The \emph{navigator} reads the scan, decides, and publishes a speed on \code{/cmd_vel} (“commanded velocity”). The \emph{base driver} reads the speed, turns the wheels, and publishes how far the wheels have come on \code{/odom} (odometry, the counting of wheel turns from \see{B1.2}). The \emph{mapper} reads the same scans and draws a map. The \emph{vision} node reads the door signs and has no arrow yet. Remember it: in the exercise it makes the robot crash.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Latex,font=\sffamily\footnotesize,nd/.style={rounded corners=1.2mm,minimum width=25mm,minimum height=10mm,text=white,align=center},tp/.style={font=\ttfamily\footnotesize,fill=white,inner sep=1.5pt}]
+\node[nd,fill=sense] (l) at (0,0) {\textbf{laser\_driver}\\[-1pt]reads the laser};
+\node[nd,fill=think] (n) at (4.9,0) {\textbf{navigator}\\[-1pt]decides};
+\node[nd,fill=act] (b) at (9.8,0) {\textbf{base\_driver}\\[-1pt]turns the wheels};
+\node[nd,fill=think] (m) at (4.9,-1.75) {\textbf{mapper}\\[-1pt]draws a map};
+\node[nd,fill=sense] (v) at (0,-1.75) {\textbf{vision}\\[-1pt]reads door signs};
+\draw[->,thick,sense] (l) -- node[tp,above,text=ink] {/scan} node[below,text=grey] {10 per s} (n);
+\draw[->,thick,think] (n) -- node[tp,above,text=ink] {/cmd\_vel} node[below,text=grey] {10 per s} (b);
+\draw[->,thick,sense] (l.east) ++(.55,0) |- (m.west);
+\draw[->,thick,act] (b.north) -- ++(0,.75) -| node[tp,pos=.25,text=ink] {/odom} (n.north);
+\node[text=grey] at (7.35,.95) {50 per s};
+\end{tikzpicture}
+\caption{The mail robot: five nodes and three topics. Boxes are nodes, the names on the arrows are topics. The mapper was added later, and no other program had to be changed.}\label{f:C1_1:graph}\end{figure}
+
+Look for the main program in this picture. There is none. You can find the old loop of \see{A1.2} again, though: the laser driver senses, the navigator thinks, the base driver acts, the robot moves, and so the next scan looks different. New is that the loop runs through three programs. Every arrow costs time, and every box can stop. In our exercise a scan is about 0.16 seconds old when it arrives. At a speed of 1\,m/s the robot has driven about 16\,cm by then.
+
+The robot appears in two versions (\tabref{two}). The pictures of crashes and their times come from the exercise in the simulator Webots. The terminal output, the recording and the picture in RViz come from a smaller version for a real ROS~2. The ideas and the names are the same, the numbers are not. (After these recordings we corrected some details in the program of the small robot. The corrected version has not run with ROS~2 yet, and the recordings were not made again.)
+
+\begin{tabbox}{The two versions of the mail robot in this chapter.}{two}{P{42mm}LL}
+ & \hd{Exercise in Webots} & \hd{Version for ROS~2}\\\midrule
+What connects the nodes & \codet{tinyros.py}, 108 lines & ROS~2 Lyrical\\
+Way & around a corner, then a box & a straight corridor, then a box\\
+Speed & 1.0\,m/s & 0.3\,m/s\\
+Laser & in the middle, 19\,cm above the ground & 10\,cm in front of the middle, 17\,cm above the ground\\
+Limit of the safety stop & 0.6\,m & 0.6\,m in the code, 0.8\,m in the launch file\\
+\end{tabbox}
+
+A notice board makes it easy to join. A recorder that starts an hour later reads \code{/scan} too, and the laser driver is neither changed nor restarted. The same freedom has a weak side (\figref{scann}). A program that reads \code{/scann} opens a second board. The board stays empty, and there is no error message, because ROS~2 cannot know what you meant: perhaps the writer of \code{/scann} starts in a minute. Capital letters count as well, so \code{/scan} and \code{/Scan} are two boards. Copy names instead of typing them, and let your nodes print at the start which topics they use.
+
+\fig[.72]{topic1_misspelled.png}{One letter too many. The mapper reads a board on which no program writes, and it gets no error message.}{scann}
+
+\subsection{What ROS 2 is, and what it is not}
+
+ROS stands for Robot Operating System. The first version began at Stanford University and the company Willow Garage; ROS~2 is a new design for products as well as for research, on top of an industrial network standard [\citeref{macenski2022}]. It gives you three things. \textbf{The connection:} programs find each other by the name of a topic, on one computer or on several. \textbf{The forms:} a laser scan looks the same for every laser of every manufacturer. This is why a map program written in one country can run on a robot built in another. \textbf{The tools and packages:} programs to record, replay and measure, and ready programs for maps, navigation and arms. For the version of this course, 1,931 packages were listed as released on 26 December 2026 [\citeref{rosdistro}]. (We counted the public list; a repository without a list of its packages counts as one.) A new robot can start with the work of others.
+
+The name leads to four misunderstandings. ROS~2 is no operating system: it is a set of libraries and programs on top of Linux, Windows or macOS. It is not the brain of the robot: it carries messages, and the decisions are made by the programs that you write or install. It is no simulator: Webots and Gazebo are separate programs that can be connected to it. And it is not ROS~1. A tutorial with the words \code{roscore} or \code{catkin} is about the old system, whose support ended in May 2025 [\citeref{endoflife_ros1}]. The commands of ROS~2 begin with \code{ros2}.
+
+\begin{careful}[Which ROS 2?]
+A \term{distribution} is a set of versions that were tested together. A new one appears every May, and every second one is supported for five years. In December 2026 the ones with long support are Humble (until May 2027), Jazzy (until May 2029) and Lyrical (until May 2031) [\citeref{endoflife_ros2}; \citeref{lyrical_release}]. For a new project take the newest one with long support. For a robot that you have, ask first which distribution its driver supports. In a tutorial, look for this name at the top of the page before you type a command.
+\end{careful}
+
+\subsection{A message is a form with fixed fields}
+
+Think of a printed form at an office: name, date, address, each in its place. A message is such a form for programs. Every topic has a name \emph{and a type}. The type says which fields the form has, in which order, and what they mean. The type of \code{/scan} is \code{LaserScan}. \tabref{scan} shows one, filled in by our robot.
+
+\begin{tabbox}{The most important fields of a \texttt{LaserScan}, with the values of our robot.}{scan}{P{34mm}P{34mm}L}
+\hd{Field} & \hd{Our robot} & \hd{What it says}\\\midrule
+\codet{header.stamp} & 1798202218.66 & When it was measured, in seconds since 1 January 1970\\
+\codet{header.frame\_id} & \codet{laser\_link} & Where it was measured: the frame of the laser\\
+\codet{angle\_min} & $-3.14$ & Direction of the first beam in radians, here straight back\\
+\codet{angle\_increment} & 0.0175 & Step between two beams in radians: one degree\\
+\codet{range\_min}, \codet{range\_max} & 0.12, 8.0 & What this laser can measure, in metres\\
+\codet{ranges} & 2.41, 2.41, \ldots & 360 distances in metres\\
+\end{tabbox}
+
+Two fields are in nearly every message of a sensor: the \term{stamp} (when was it measured?) and the frame (from where was it measured?). Section \see{C1.2} is about these two. Why is the smallest distance in the form? This laser cannot measure closer than 12\,cm. A smaller number is no wall, and the reader has to know that.
+
+A base from one company, a laser from another, a map program from a university: they fit together, because all three use the same form. A written rule adds the units: metres, seconds, radians and kilograms, with $x$ forward, $y$ to the left and $z$ up [\citeref{rep103}]. What can happen without such a rule? In 1999 NASA lost the spacecraft Mars Climate Orbiter. One program wrote the impulse of the small engines, which is push times time, in pound-force seconds. Another read the numbers as newton seconds [\citeref{nasa_mco}]. One pound-force second is 4.45 newton seconds, so every push counted 4.45 times too little. No type can protect you from this, because a computer does not see that a number is in centimetres. If your sensor gives centimetres, convert once, in its driver. All programs behind it then get metres.
+
+Ready forms exist for lasers, pictures, speeds, positions and maps. Look there before you write your own. How to design a good one is shown in \deeper{C1.G2}.
+
+\subsection{Services: one question, one answer}
+
+“Which floor is this map?” “Switch the lamp on.” For a short request there are services. One node offers the service, the \emph{server}. Another node, the \emph{client}, sends a \emph{request} and gets exactly one \emph{response}. You can also ask from the command line. The next lines were typed while a small lamp node was running:
+
+\begin{lstlisting}[language={}]
+$ ros2 service call /lamp std_srvs/srv/SetBool "{data: true}"
+response:
+std_srvs.srv.SetBool_Response(success=True, message='lamp is on')
+\end{lstlisting}
+
+Read the command like a sentence. \code{ros2 service call} says that you want to call a service. \code{/lamp} is its name. \code{std_srvs/srv/SetBool} is the form: the package \code{std_srvs}, the kind \code{srv} for service, and the name \code{SetBool}. The last part fills in the form: the field \code{data} gets the value \code{true}. The answer has two fields, “success” and a text.
+
+The answer can come late, or never, because the other node has crashed. So the program that asks needs a plan for this case. There is no report in between, and no cancel. Ask a service only what can be answered at once: clear the map, start a calibration, give me the list of rooms. “Drive to the kitchen” is a bad service. The answer would come after two minutes, until then you would not know whether the robot is driving or broken, and you could not call it back.
+
+\subsection{Actions: long jobs that report}
+
+For long jobs there are actions. An action has a \emph{goal}, which says what you want. Its \emph{feedback} reports again and again how it is going. Its \emph{result} says once how it ended. Think of ordering food: the order, a dot on the map, and at the end delivered or not. Driving to a room, moving an arm and charging the battery are offered as actions in many robots. The navigation package Nav2, for example, reports the remaining distance and the estimated remaining time as feedback [\citeref{nav2_docs}].
+
+The client can cancel at any time. For a machine that moves, this is the most important difference from a service. But a cancel is a request, and the \emph{server} decides how to stop (\figref{cancel}). A robot at full speed cannot stand at once. It brakes, goes to a safe place if necessary, and then reports: cancelled. An arm first puts the glass down. Between “cancel” and “cancelled” the robot is still moving. Wait for the report before you count on a free corridor.
+
+\fig[.72]{topic1_cancel.png}{The client has asked for a cancel. The navigator brakes, and it reports “cancelled” when the robot stands. This is a sketch; speed and distances are chosen so that you can see the braking.}{cancel}
+
+\begin{careful}[Cancel is not an emergency stop]
+A message can come late or get lost, and the program that should react to it can be the one that has crashed. The red button on a robot must not depend on these messages: it cuts the power of the motors, or it starts a safe stop in special hardware. And even this button is only an additional measure. It helps if a person sees the danger in time, and it replaces no other protection. A stop message in a network protects nobody, whatever its name is. Lecture E3 treats the stop functions that protect people (\seel{E3}).
+\end{careful}
+
+\begin{tabbox}{Topic, service or action? Two questions decide: does somebody need an answer, and does it take longer than a moment?}{three}{P{33mm}LLL}
+ & \hd{Topic} & \hd{Service} & \hd{Action}\\\midrule
+Everyday picture & notice board & information desk & order with delivery\\
+Does an answer come? & no & one answer & reports, then a result\\
+How long? & a stream without end & a moment & seconds to minutes\\
+Can it be cancelled? & nothing to cancel & no & yes\\
+Who takes part? & many writers, many readers & one server, many clients & one server, many clients\\
+Mail robot & \codet{/scan}, \codet{/cmd\_vel}, \codet{/odom} & save the map & drive to room 12\\
+\end{tabbox}
+
+\begin{tryit}[Topic, service or action?]
+Decide for each case with the two questions, and give a reason: (1)~the temperature of a motor, twice per second; (2)~drive to the charging station; (3)~take one photo now; (4)~the angles of all joints, 500 times per second; (5)~pick up the red cup; (6)~“I have hit something!”
+
+\textbf{Answers.} (1)~and (4)~are topics: streams that several programs may read. (2)~and (5)~are actions: they take time, can fail and can be cancelled. (3)~is a service: short, exactly one answer. (6)~is a topic, although many people say “service, because it is important”. Several nodes must know it, and the sender must not wait for an answer. Important does not mean service. And for the protection of people a message alone is not enough: the bumper must also stop the motors directly.
+\end{tryit}
+
+\begin{ailink}
+When a language model controls a robot, the actions can be its tools. The model chooses a goal, reads the feedback and may cancel. The driving itself stays in the navigator. This idea returns in \see{C6.6}.
+\end{ailink}
+
+What an action is made of, and how to ask a service without blocking your own program: \deeper{C1.G3}.
+
+\subsection{Two programs: one speaks, one listens}
+
+The next two programs are written in Python. Their style is new for many readers. You do not write a loop with a pause. You say which function belongs to which event, and ROS~2 calls it: “when one second is over, then call \code{tick}”, “when a scan arrives, then call \code{on_scan}”. It is like a door bell. You do not stand behind the door all day and look whether somebody comes. A function that is called in this way is a \term{callback}. \tabref{pieces} explains the pieces that a beginner may not know.
+
+\begin{tabbox}{Five pieces of Python that appear in the two programs.}{pieces}{P{46mm}L}
+\hd{Piece} & \hd{Meaning}\\\midrule
+\codet{class Battery(Node)} & The plan of our node. It can do everything that a \codet{Node} of ROS~2 can do\\
+\codet{def \_\_init\_\_(self)} & A function that runs once, at the start of the node\\
+\codet{self} & This node itself. \codet{self.volts} is a number that it remembers\\
+\codet{ranges[160:200]} & A part of a list: the values number 160 to 199\\
+\codet{\# text} & A remark for people. The computer skips it\\
+\end{tabbox}
+
+\Needspace{20\baselineskip}
+The battery node publishes the voltage of the battery once per second. Follow the five letters.
+
+\begin{lstlisting}
+class Battery(Node):
+    def __init__(self):
+        super().__init__('battery')               # A
+        self.pub = self.create_publisher(
+            Float32, 'voltage', 10)               # B
+        self.create_timer(1.0, self.tick)         # C
+        self.volts = 12.6
+
+    def tick(self):
+        self.volts -= 0.01
+        self.pub.publish(Float32(data=self.volts))   # D
+
+rclpy.init()
+rclpy.spin(Battery())                             # E
+\end{lstlisting}
+
+\textbf{A} gives the node its name. \textbf{B} opens the topic \code{voltage}. Its form is \code{Float32}, one number, and up to 10 messages may wait. \textbf{C} orders a call of the function \code{tick} every 1.0 second. \textbf{D} fills in the form and publishes it; the voltage goes down by 0.01 each time, so that you see a change. \textbf{E} hands the control over: \code{spin} waits and calls \code{tick} when it is time. Without this line the program would end at once. Why not a loop that publishes and sleeps for one second? It works until the node must also listen to something, because while it sleeps, it hears nothing.
+
+The second node listens. It stops the robot in front of an obstacle. This is its callback for a scan:
+
+\begin{lstlisting}
+def on_scan(self, scan):
+    ahead = min(scan.ranges[160:200])            # A: beams 160 to 199 look ahead
+    cmd = Twist()                                # B: a new form, all speeds zero
+    if ahead > 0.6:                              # C: more than 0.6 m of space?
+        cmd.linear.x = 0.3                       #    then drive with 0.3 m/s
+    self.pub.publish(cmd)                        # D: publish on cmd_vel
+\end{lstlisting}
+
+In A1 this robot had a loop: sense, think, act, wait. Here the rhythm comes from the laser, because ROS~2 calls \code{on_scan} for every scan. \textbf{A} takes the smallest distance straight ahead. \textbf{B} makes a speed form, a \code{Twist}, in which all numbers are zero. \textbf{C} gives the robot a speed only if there is enough space. \textbf{D} publishes the form. If C did not happen, this is a stop. Write safety code in this order: the robot stands, unless there is a reason to drive. The function fits our simulated laser, which has 360 beams and an echo for every beam. A real laser has beams without an echo and beams that fail, and the program must know what the driver writes for them. And although the node is called \code{safety_stop}, it does not protect people. It is a small program that stops a robot before a box.
+
+Look at the form before you send commands to another robot. Our small robot listens to \code{Twist}. Many real drive controllers, also the one in \seel{C1_2}, want \code{TwistStamped}: a \code{Twist} with a header, and so with a time stamp [\citeref{ros2_diff_drive}]. If you send the wrong form, nothing arrives, although the name of the topic is right.
+
+Both programs, from the first line to the last, are in \deeper{C1.G1}. One question stays open for the moment: what does the robot do if no scan arrives any more?
+
+\subsection{Ask the running robot}
+
+While the robot drives, you can look into it from any computer in its network, without stopping a program. Two commands show who is there, and a third one shows whether data flow.
+
+\Needspace{17\baselineskip}
+\begin{lstlisting}[language={}]
+$ ros2 node list
+/base_driver
+/laser_driver
+/robot_state_publisher
+/safety_stop
+$ ros2 topic list -t
+/cmd_vel [geometry_msgs/msg/Twist]
+/odom [nav_msgs/msg/Odometry]
+/scan [sensor_msgs/msg/LaserScan]
+/tf [tf2_msgs/msg/TFMessage]
+...
+$ ros2 topic hz /scan
+average rate: 10.00
+  min: 0.095s max: 0.105s std dev: 0.002s
+\end{lstlisting}
+
+The first list has one line for each node. A name is missing? Then this program has not started, it has crashed, or it runs in another network. The second list shows the boards, and in brackets the form (\code{-t} means “show the types too”). The dots stand for topics that ROS~2 adds itself, such as \code{/rosout} for the log. Look for two names that are nearly the same, and for two forms in one pair of brackets: then writer and reader do not fit together. The third command counts the messages per second. Here the longest pause was 0.105\,s. For a safety function, look at the longest pause; the average can hide it.
+
+A fourth command, \code{ros2 topic echo --once /cmd_vel}, prints the content of one message. If a scan shows a wall at 0.00\,m in every direction, look at the laser and its cable first, and at your navigator later. The last two entries of the lists, \code{robot_state_publisher} and \code{/tf}, belong to \see{C1.2}.
+
+\subsection{One worker serves all callbacks of a node}
+
+A node can have several callbacks: one checks the distance, one looks for door signs. Who calls them? The part of ROS~2 that does it is the \term{executor}. Normally it has one worker, and this worker does one job after the other (\figref{worker}). If one callback needs a long time, all others wait. This mistake is hard to see in the code, because each function is correct. Only together are they dangerous.
+
+\fig[.68]{topic1_worker.png}{Three jobs wait for one worker. While it reads a door sign, the distance is not checked, although the two jobs have nothing in common.}{worker}
+
+We measured it with a small Python node. A safety check shall run every 100\,ms. A camera function runs once per second and takes 350\,ms; in our test it is a pause of this length (\figref{exec}). With one worker, the longest pause between two safety checks was 355\,ms. At a speed of 1\,m/s the robot drives $1\cdot0.355=0.36$\,m in this time before it looks again. Then we changed two things: the program got a second worker, and ROS~2 was told that both jobs may run at the same time. The camera was as slow as before, and the longest pause was 105\,ms, or 11\,cm. The second worker alone did not help. Without the permission the longest pause was 456\,ms, and \deeper{C1.G4} explains why.
+
+\fig[.78]{topic1_worker_measured.png}{Measured with ROS~2 Lyrical. Every teal line is one safety check, every violet block one run of the camera function. Above: one worker. Below: two workers, and the permission to run both jobs at the same time. The code of both functions stayed the same.}{exec}
+
+Three things help. Make the callback short and do the long work somewhere else. Or give the node a second worker and put the slow callback into a group of its own; the group is the permission. Or put the slow job into a program of its own; then a crash stays separate too. A second node alone is not enough, because two nodes in one program can share one worker. The rule is short: a callback returns quickly. In which order the worker takes the jobs, and how long a callback can wait, is in \deeper{C1.G4}.
+
+\subsection{Silence, and a watchdog that hears it}
+
+Back to the open question. In our exercise the laser driver dies 6.0 seconds after the start, while the robot drives towards a box at 1\,m/s. The navigator sends a command only when a scan arrives. No scan, no new command. The base driver still has the last command: drive. After 9.6 seconds the robot hits the box.
+
+Why is there no error message? The reader of a notice board sees an empty board. It cannot tell “there is no news” from “the writer is dead”. You have to build this difference yourself, and the program that notices the silence needs a clock, because no message comes to wake it up.
+
+Train drivers must press a pedal again and again. If they do not, the train brakes. A \term{watchdog} does the same with programs. In our robot the base driver measures the time since the last command. After 0.3 seconds without a command it stops the wheels, and the robot stands after 6.3 seconds, long before the box (\figref{dog}). The watchdog belongs close to the motor. There it notices a dead navigator and a broken network. It notices the dead laser driver only because our navigator falls silent too: it sends a command only when a scan arrives. A navigator that sends its last command again and again would hide the dead laser. So every node must also watch its own input, and \deeper{C1.G1} shows how. The watchdog notices silence and nothing else. Wrong commands that come in the right rhythm reach the wheels. Real drive controllers have such a time as a setting. In the controller for two wheels of the package ros2\_control it is called \code{cmd_vel_timeout}, and it is 0.5\,s if you change nothing [\citeref{ros2_diff_drive}].
+
+\fig[.74]{topic1_watchdog.png}{Two runs of the exercise. In both the laser driver dies after 6.0 seconds. Without a watchdog the robot drives on and hits the box after 9.6 seconds. With a watchdog of 0.3 seconds it stands after 6.3 seconds.}{dog}
+
+\begin{example}[Worked example: how long should a watchdog wait?]
+Commands come every 0.1\,s. A watchdog of 0.01\,s would brake between two normal commands. A watchdog of 5\,s would let the robot drive 5\,m at 1\,m/s. Three to five normal periods are a good start: 0.3 to 0.5\,s. Then check the distance. At 1\,m/s, 0.3\,s are 30\,cm, plus the way that the wheels need to brake. If this is too much for your corridor, send the commands more often or drive more slowly.
+\end{example}
+
+After the stop another question comes: should the robot drive on by itself when the commands come back? Ours does. Think of the person who stands in front of it at this moment. This watchdog is a rule in an ordinary program. It does not protect people, and \seel{E3} shows what does.
+
+\subsection{Parameters, launch files, namespaces}
+
+Our safety stop has the number 0.6 in its code. Is this the right distance? In the lab it may be, and in a hospital it is too close. Such a number becomes a \term{parameter}: it has a name and a first value, and you can change it while the robot runs.
+
+\begin{lstlisting}[language={}]
+$ ros2 param get /safety_stop stop_at
+Double value is: 0.6
+$ ros2 param set /safety_stop stop_at 1.0
+Set parameter successful
+\end{lstlisting}
+
+\code{get} reads the value and \code{set} writes a new one. \code{/safety_stop} is the node that owns the parameter, and \code{stop_at} is its name. “Double” is the type, a number with decimals. All parameters of a robot can stand in one text file: one file for the lab, one for the hospital, the same program. Read the parameter each time you need it, with \code{self.get_parameter('stop_at').value} in the place of 0.6. A program that copies the value at the start keeps the copy. The command line then says “successful”, and nothing changes.
+
+A robot with five nodes would need five terminals. A \term{launch file} is a list of what to start: nodes, their names, their parameters. One command starts all of them, and Ctrl-C stops all of them. The nodes start at the same time, so a good node waits until the others are there. For a simulation, the lines for the laser and the wheels change, and the rest stays the same.
+
+Now you buy a second mail robot. Both publish \code{/scan}, and each navigator gets the walls of both robots. It brakes for obstacles that are not there. A \term{namespace} is a first name for everything that belongs to one robot: \code{/robot1/scan} and \code{/robot2/scan}. It works like a folder, and it is given at the start of the program. In your code, write the topic as \code{scan}, without a slash. \code{/scan} with a slash would stay the same for both robots. The options, a complete launch file and a package are in \deeper{C1.G5}.
+
+\subsection{Everybody on the network can join}
+
+A new node only has to know the name and the type of the topic. This is practical in the lab. It also means that a stranger in the same network can read the camera and send speeds to the wheels (\figref{open}). ROS~2, as you install it, asks for no password and encrypts nothing. In 2017 and 2018 researchers searched the internet and found more than 100 computers with the older ROS~1 that anyone could reach. Some of them belonged to real robots [\citeref{demarinis2019}]. ROS~2 has security functions [\citeref{ros2_docs_security}], but they must be switched on. \deeper{E6.G7} shows how. Until then, keep robots in a network of their own, and never make them reachable from the internet. Never try a program with speed commands in a network with a robot that you do not want to move.
+
+\fig[.62]{topic1_open_network.png}{A stranger in the same network publishes on the same topic, and the wheels obey.}{open}
+
+% ------------------------------------------------------------------
+\topic{C1.2}{Where is what, and when?}
+
+“The box is one metre in front.” In front of whom? A place needs the point from which it is measured. On a moving robot it also needs a time. This section is about both.
+
+\figref{three} shows one box and three answers. The laser measures from itself. In its frame, \code{laser_link}, the box is at $(2.08, 0.43)$, in metres. The laser sits 10\,cm in front of the middle of the robot, so seen from the middle, \code{base_link}, the box is at $(2.18, 0.43)$. In the frame of the building, \code{map}, the robot stands at $(0.70, 0.55)$ and is turned by $20^\circ$. Turn the numbers by $20^\circ$, then add this place: the box is at $(2.60, 1.70)$. All three are right. When the robot drives, the first two answers change all the time. The third stays the same, and this is why a map is drawn in the frame \code{map}.
+
+\fig[.76]{topic2_three_answers.png}{One box, three answers. The robot stands at (0.70, 0.55) in the map and is turned by $20^\circ$.}{three}
+
+You met the mathematics in \see{A2.1}: a chain of poses.
+\begin{equation}\label{e:C1_1:chain}
+{}^{\text{map}}p=\ca{\T{\text{map}}{\text{base}}}\;\cs{\T{\text{base}}{\text{laser}}}\;{}^{\text{laser}}p
+\end{equation}
+Here $p$ stands for the numbers of the box in one frame, and $T$ is a pose, used as a \term{transform}: it turns and shifts these numbers into another frame. Read it from right to left: from the laser to the robot, then to the map. The teal pose is the mounting of the laser. It is measured once, with a ruler. The orange pose is the place of the robot, and it changes many times per second.
+
+\begin{example}[Worked example: the third answer by hand]
+From the laser to the middle of the robot: add the 0.10\,m of the mounting, $(2.08+0.10,\ 0.43)=(2.18, 0.43)$. Then turn by $20^\circ$, with $\cos 20^\circ=0.940$ and $\sin 20^\circ=0.342$, and add the place of the robot:
+\[
+x=2.18\cdot0.940-0.43\cdot0.342+0.70=2.60,\qquad
+y=2.18\cdot0.342+0.43\cdot0.940+0.55=1.70 .
+\]
+In ROS~2 you never multiply this by hand. A part of it called tf2 does it for you.
+\end{example}
+
+\subsection{The frames of a robot form a tree}
+
+\figref{tree} shows the frames of a mobile robot. Every arrow says where the child is, seen from the parent. The frame at the top, here \code{map}, has no parent. Every other frame has exactly one, and there are no circles. So there is one way between any two frames of the tree. From the laser to the map, the way has three arrows. The part of ROS~2 that keeps this tree and multiplies the arrows is \term{tf2}. Its first version is described in \citeref{foote2013}.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Latex,font=\sffamily\footnotesize,fr/.style={rounded corners=1.2mm,minimum width=23mm,minimum height=7mm,text=white,font=\ttfamily\footnotesize},nt/.style={text=grey,font=\sffamily\scriptsize,align=left}]
+\node[fr,fill=think] (m) at (0,0) {map};
+\node[fr,fill=act] (o) at (3.9,0) {odom};
+\node[fr,fill=ink] (b) at (7.8,0) {base\_link};
+\node[fr,fill=sense] (l) at (11.8,1.15) {laser\_link};
+\node[fr,fill=sense] (c) at (11.8,0) {camera\_link};
+\node[fr,fill=grey] (a) at (11.8,-1.15) {arm\_link\_1};
+\draw[->,thick] (m)--(o); \draw[->,thick] (o)--(b); \draw[->,thick] (b.east)--(l.west); \draw[->,thick] (b.east)--(c.west); \draw[->,thick] (b.east)--(a.west);
+\node[nt,anchor=north,align=center] at (1.95,-.45) {the localisation:\\changes slowly,\\may jump};
+\node[nt,anchor=north,align=center] at (5.85,-.45) {the base driver:\\changes smoothly,\\50 per second};
+\node[nt,anchor=south,align=center] at (8.6,.62) {the description of the robot:\\fixed, sent once};
+\node[nt,anchor=north,align=center] at (9.0,-.80) {description and\\measured joint angles};
+\end{tikzpicture}
+\caption{The tree of frames of a mobile robot, and the owner of each arrow. \texttt{map}: the building. \texttt{odom}: the place of the start, as the wheels remember it. \texttt{base\_link}: the middle of the robot. The names and their order are fixed in \citeref{rep105}.}\label{f:C1_1:tree}\end{figure}
+
+The practical question is who tells tf2 where the frames are. Each arrow has one owner. The localisation compares the scans with the map and owns the arrow from \code{map} to \code{odom}. The base driver counts the turns of the wheels and owns the arrow from \code{odom} to \code{base_link}. A ready program, \code{robot_state_publisher}, reads the description of the robot and owns the arrows to the sensors. They never change, so they are sent once. It also owns the arrows to the arm, for which it needs the measured joint angles. This is the tree of a complete robot. Our small robot has no localisation, and its arrow from \code{map} to \code{odom} is fixed and zero.
+
+Two mistakes are common. If the owner of an arrow is missing, the tree falls into two pieces, and no question across the gap has an answer. If an arrow has two owners, the robot in the picture jumps back and forth between two places. This happens, for example, when you add a camera that measures the way of the robot, and the wheels still publish the same arrow. \code{ros2 topic info /tf -v} lists everybody who publishes; for fixed arrows ask for \code{/tf_static}. And \code{ros2 run tf2_tools view_frames} draws the tree of a running robot into a file. It is a good first command for a robot that you do not know.
+
+\subsection{Why a robot keeps two positions}
+
+The wheels tell 50 times per second where the robot is. The answer changes smoothly, but small errors add up. \see{B1.2} showed this drift. The laser and the map correct the place, but only now and then, and each correction is a jump (\figref{odom}). A motor controller that follows a path sees such a jump as an error of 20\,cm from one moment to the next, and it steers hard. So controllers need smooth numbers, and a map needs corrected ones. ROS~2 keeps both [\citeref{rep105}].
+
+\fig[.78]{s25_a.png}{A simulated drive. Grey is the true path. The position from the wheels (teal) is smooth, but it drifts away. The corrected position (orange) stays near the truth and jumps at every correction (circles). Below: the error of both.}{odom}
+
+The frame \code{odom}\index{odom frame} is for the next metres: to brake, to avoid a box, to follow a short path. The position in it never jumps, but its error grows and grows. The frame \code{map}\index{map frame} is for the building: goals, rooms, the map itself. The position in it is corrected again and again, and at a correction it may jump. It can be wrong too, for example in a long corridor that looks the same everywhere, or after somebody has carried the robot away. But its error does not have to grow for ever. The arrow from \code{map} to \code{odom} is the correction: by how much are the wheels wrong until now?
+
+You do the same when you walk through a town and count your steps. Between two street signs you trust your steps. At a sign you correct your opinion about where you are. Your body does not jump. Only the number does. A typical mistake follows from this: a program stores the place of an obstacle in \code{odom} and uses it ten minutes later. By then the stored place has wandered away with the drift.
+
+\subsection{Ask for the moment, not only for the place}
+
+Measuring and sending take time. When your program gets a scan, it is perhaps 0.1 seconds old. In between, the robot has moved. The right question is: where was the laser \emph{when it measured}? The stamp in the message tells you when. If you take the newest position instead, all looks well while the robot stands. When it turns, the program draws the walls beside their place. In \figref{smear} the robot has turned to the left, stood still and turned to the right, and the map shows three rooms. It smears. It is like a photo from a train. If you write the name of the place under it one minute later, the name is right for you and wrong for the photo.
+
+\fig[.76]{topic2_late_pose.png}{The same room, the same laser, the same robot. It turns $90^\circ$ per second, to the left and to the right, and stands in between. Left: every scan is drawn with the pose at the time of the scan. Right: with the newest pose, which is only 0.1\,s younger; in the turns the walls stand $9^\circ$ beside their place.}{smear}
+
+\begin{example}[Worked example: how wrong is a wall after 0.1 seconds?]
+A robot turns $90^\circ$ in one second, and its scan is 0.1\,s old. In this time it turns $90\cdot0.1=9^\circ$. For small angles the error is the distance times the angle in radians. $9^\circ$ are $9\cdot\pi/180=0.157$\,rad. A wall at 3\,m appears $0.157\cdot3\,\text{m}=0.47$\,m beside its place (\figref{angle}). At 6\,m it is twice as much.
+
+Compare this with a robot that drives straight on at 1\,m/s. After 0.1\,s all walls are 10\,cm wrong, near and far alike. With a wrong angle the error grows with the distance.
+\end{example}
+
+\fig[.60]{topic2_late_angle.png}{The program draws the wall in a direction that is wrong by $9^\circ$. The error grows with the distance.}{angle}
+
+tf2 keeps the tree of the last ten seconds [\citeref{geometry2}]. You give it three things: to which frame, from which frame, and for which moment. For a moment in this time you get an answer, if tf2 was already listening. Otherwise you get an error, and this is better than a wrong number (\figref{moment}).
+
+\fig[.70]{topic2_moment.png}{The memory of tf2. Between two entries it calculates a value in between. It does not guess outside.}{moment}
+
+\Needspace{13\baselineskip}
+In a program the moment is one argument:
+
+\begin{lstlisting}
+try:
+    t = self.buffer.lookup_transform(
+        'map',                           # to which frame
+        scan.header.frame_id,            # from which frame
+        scan.header.stamp,               # for which moment
+        timeout=Duration(seconds=0.1))   # wait at most 0.1 s
+except TransformException as e:
+    self.get_logger().warning(str(e))
+    return                               # leave this scan out
+\end{lstlisting}
+
+Often the scan arrives before the matching frame. Then tf2 reports “extrapolation into the future”; to extrapolate means to guess a value outside the known range. Wait a moment, at most 0.1\,s, and leave the scan out if there is still no answer. “Extrapolation into the past” means that the question is older than the memory. “Does not exist” means a misspelled frame or a missing owner. If your data are 3.2 seconds in the future, waiting does not help: two computers have different clocks, and you must synchronise them (\see{A3.6}).
+
+\begin{careful}[The single worker again]
+While a callback waits for tf2, it can keep the only worker busy, and then the missing frame cannot come in. In our test no single scan out of 69 got its answer in this way. The repair is one argument, and it is in \deeper{C1.G6}.
+\end{careful}
+
+\subsection{One file describes the robot}
+
+Where is the laser? How big is the robot? Which wheel turns about which axis? One text file says it, the \term{URDF} (Unified Robot Description Format, see also \see{A5.6}). A robot is a set of \emph{links}, its stiff parts, and \emph{joints}, which connect them. A joint is fixed, or it turns, or it slides. Several programs read this file: \code{robot_state_publisher} takes the mounting of the sensors and publishes it as frames, the simulator takes the masses, the planner the shapes, the viewer draws the robot. If you move the laser, you change one number in one place.
+
+\fig[.60]{topic2_urdf.png}{The mail robot from the side. The laser sits 10\,cm in front of the middle and 17\,cm above the ground.}{urdf}
+
+\Needspace{9\baselineskip}
+This is the piece of the file that belongs to \figref{urdf}:
+
+\begin{lstlisting}[language=XML]
+<joint name="laser_joint" type="fixed">
+  <parent link="base_link"/>
+  <child  link="laser_link"/>
+  <origin xyz="0.10 0 0.17"/>
+</joint>
+\end{lstlisting}
+
+Every thing begins with \code{<name ...>} and ends with \code{</name>}, or with \code{/>} if nothing is inside. \code{type="fixed"} says that this joint does not move. \code{parent} and \code{child} are the arrow of the tree, from \code{base_link} to \code{laser_link}. \code{xyz} are the three steps from the parent to the child in metres: 0.10 forward, 0 to the side, 0.17 up. You can find the 0.10 again in \figref{three}, as the difference between 2.18 and 2.08.
+
+Measure the mounting with care. If the laser is turned by $2^\circ$ and the file says $0^\circ$, the error is $2^\circ=0.0349$\,rad. Times 5\,m this is 17\,cm: every wall at 5\,m stands 17\,cm beside its place, in every scan.
+
+\begin{tryit}[Write one line of a robot file]
+A camera sits 5\,cm behind the middle, 8\,cm to the right and 30\,cm up. What do you write after \code{xyz}?
+
+\textbf{Answer.} \code{xyz="-0.05 -0.08 0.30"}. Behind is $-x$. The axis $y$ points to the left, so to the right is $-y$.
+\end{tryit}
+
+\subsection{RViz draws what the programs compute}
+
+\term{RViz} is a program of ROS~2 that draws scans, maps, frames and planned paths in one 3D picture (\figref{rviz}). It is no simulator. If the robot computes a wrong position, RViz draws the wrong position. This makes it useful: before you change a line in your program, look at the data.
+
+\fig[.58]{s29_a.png}{A real recording in RViz. The red points are the scan, the small box is the robot, drawn from its URDF. It has stopped 0.8\,m before a box. The box itself is not drawn. You see its front, and nothing behind it, because the laser cannot look through it.}{rviz}
+
+The first setting in RViz is the \emph{fixed frame}, the frame that stands still in the picture. With \code{map} the robot moves through a fixed world. With \code{base_link} the robot stands still and the world moves around it. If the chosen frame does not exist, the picture stays empty. \tabref{wrong} lists what other wrong pictures tell you.
+
+\begin{tabbox}{What a wrong picture tells you.}{wrong}{P{45mm}LP{38mm}}
+\hd{What you see} & \hd{What it means} & \hd{Where to look}\\\midrule
+Nothing, only an error & A frame is missing, or the tree has a gap & The tree: \codet{view\_frames}\\
+The wall behind the robot appears in front & The laser is mounted differently from the file & Its joint in the URDF\\
+Side walls are sharp on a straight line, smeared in curves & New position with an old scan & The stamp in your question to tf2\\
+The robot jumps between two places & One arrow has two owners & \codet{ros2 topic info /tf -v}\\
+The robot slowly leaves the corridor & The wheels are smaller or larger than the program assumes & The parameters of the wheels\\
+\end{tabbox}
+
+\begin{tryit}[The two-minute test for a new robot]
+Before you write a program for a new robot, turn it once on the spot and look at its scans. (1)~In RViz, choose \code{odom} as the fixed frame and show the scan. (2)~Keep the points of the last 20 seconds; the setting is called “Decay Time”. (3)~Nobody stands near the robot, and the space around it is free. Now turn the robot slowly by $360^\circ$, then stop.
+
+\textbf{Thin lines:} the times and the wheels fit together. \textbf{The room twice:} the scans are late, or the program does not use the stamp. At $45^\circ$ per second and 0.1\,s the walls stand $4.5^\circ$ beside their place while the robot turns, and right again when it stands. Turn faster, and the angle grows. \textbf{Every wall a fan:} the wheels report a wrong angle. With 4\,\% too much, the error is $0.04\cdot360^\circ=14^\circ$ after one round, and the speed does not matter (\figref{spin}).
+
+Why \code{odom}? In this frame no localisation helps, and you see the plain result of the wheels and the stamps. The test has a gap: a laser that is mounted turned by some degrees turns all scans by the same angle, and the lines stay thin. To find this, drive two metres straight ahead towards a corner and look again.
+\end{tryit}
+
+\fig[.70]{topic2_spin_test.png}{The test, simulated: the robot stands, turns once with $45^\circ$ per second, and stands again. Left: all is well. Middle: the scans are used 0.1\,s late; the black points were drawn while the robot stood. Right: the wheels report 4\,\% too much turning. The gap in the wall is the shadow of the box.}{spin}
+
+% ------------------------------------------------------------------
+\topic{C1.3}{Record, replay, repair}
+
+A robot does something strange once a day, and never while you are watching. How do you find the reason? Aircraft carry a flight recorder for this. ROS~2 has one too.
+
+\subsection{A bag records the messages of a drive}
+
+A \term{bag} is a recording of all messages of the topics you choose, with the time of each message. It is a reader like any other: it subscribes to the topics and writes the notes into a file, so no other program has to be changed. Later you \emph{play it back}\index{replay}. The same messages appear on the same topics in the same rhythm. So you can test a new program with an old drive, at home and as often as you like.
+
+\begin{lstlisting}[language={}]
+$ ros2 bag record -o drive --topics /scan /odom /tf /tf_static /cmd_vel
+$ ros2 bag play drive --clock --remap /cmd_vel:=/cmd_vel_old
+\end{lstlisting}
+
+\code{record} writes until you press Ctrl-C, and \code{-o drive} is the name of the folder. After \code{--topics} stands the list. Do not forget \code{/tf_static}: it holds the mounting of the sensors, and without it the scans have no place. \code{play} sends the recorded messages again. \code{--clock} also sends the recorded time. Nodes that are started with the parameter \code{use_sim_time} set to true use it as their clock. Without it your node lives today and the messages come from yesterday, and tf2 reports a time difference of hours. \code{ros2 bag info drive} prints what is in a bag.
+
+\begin{careful}[A replay can move a real robot]
+\code{play} publishes real messages. If a robot is switched on in the same network and listens to \code{/cmd_vel}, it drives with the commands of yesterday. Three rules help. Replay on a computer that is in no network with a robot. Play only the topics that you need: \code{ros2 bag play drive --topics /scan} sends no speeds at all. If you need the old commands, give them another name, as in the last part of the second line above. A name can be forgotten, so it is no protection. If a robot must be connected, it stands on a support so that its wheels are in the air, the power of the motors is disconnected, and you have checked both. An emergency stop is not enough.
+\end{careful}
+
+We recorded a drive of 21.6 seconds: 2,253 messages, 1.2 megabytes. The robot had stopped 0.8\,m before a box. Then we asked the recording: when would it have stopped with a larger limit? With 1.5\,m after 15.3\,s, with 1.0\,m after 17.0\,s, counted from the first scan (\figref{bag}). The robot did not drive again.
+
+\fig[.76]{s32_a.png}{A recording of four topics, played back to a new program. The two coloured lines are the moments at which the program would have stopped.}{bag}
+
+\subsection{What to record, and what not}
+
+Look at the size first. One laser scan has 1,504 bytes. Ten per second are 54 megabytes per hour. A raw camera is different:
+\[
+1280\cdot720\cdot3\ \text{bytes}\cdot30\,\tfrac{1}{\text{s}}=83\,\tfrac{\text{MB}}{\text{s}}=299\ \text{GB per hour}.
+\]
+These are the pixels, times three bytes for each pixel, times the pictures per second. A card of 256\,GB is full after 51 minutes. If the card is too slow, messages are missing in the recording. So always record commands, odometry, frames, scans and error messages, because they are small (\figref{gb}). Record pictures compressed, or only when something happens. And start the recording before the test. After the first strange thing it is too late.
+
+\fig[.62]{topic3_gigabytes.pdf}{Gigabytes per hour of recording, calculated. Assumed: 100\,kB for a compressed picture and 200,000 points per second for the 3D laser.}{gb}
+
+A robot in a building with people also records faces, voices and habits. These are personal data, protected by law: in Türkiye by the law no.~6698 (KVKK) [\citeref{kvkk6698}], in the European Union by the GDPR [\citeref{eu2016-679}]. Ask four questions before the first recording. May I, and do I need it? Both laws ask for a legal basis and allow only the data that you need; for a test of the navigator the laser is enough. Do people know it? Tell them before: what you record, why, how long, and who is responsible. A sign on the robot helps. Who can open it? A recording with faces does not belong in a public folder. When is it deleted? Fix a date before you start. These questions are a start and no legal advice. Ask the data protection office of your university before you record people.
+
+\subsection{Replay: the recorded robot does not obey}
+
+A replay gives a new program the old scans, and you see what it \emph{would have} decided. Our new program with the limit of 1.5\,m says “stop” after 15.3\,s. But the recorded robot drives on, because on that day it did (\figref{replay}). From this moment the scans come from places where the new robot would not have been. Until the first different decision the recording fits. After it, you need a world that reacts.
+
+\fig[.72]{topic3_replay.png}{Above: the recorded drive. Below: the replay for a new program. Green is the part where the data fit, orange the part that shows a drive that would not have happened.}{replay}
+
+“When would the new program brake?” “Does it find the person in the picture?” These are good questions for a recording. “Does the robot reach its goal?” “Does it come out of the corner?” For these you need a simulator (\seel{C2_1}) or the real robot. \tabref{ways} compares the three. Each column has a weak row, and this is why you need all three. “Nearly” stands twice: a recording always holds the same data, but the player sends them with real pauses, and a slow reader can miss some (\see{C1.G7}). A simulator repeats a run only with the same settings on the same computer. A usual order is: first the recording, which takes minutes, then the simulator, then the robot.
+
+\begin{tabbox}{Three ways to test a new program.}{ways}{LP{26mm}P{26mm}P{36mm}}
+ & \hd{Recording} & \hd{Simulator} & \hd{Real robot}\\\midrule
+Are the sensor data real? & yes, of a real robot & no & yes\\
+Does the world react to the new program? & no & yes & yes\\
+Is every run the same? & nearly & nearly & no\\
+What does a run need? & a laptop & a laptop & the robot, time, people\\
+\end{tabbox}
+
+\begin{ailink}
+The same difference exists in robot learning. In \emph{open loop} the program sees recorded data. In \emph{closed loop} its own decisions change what it sees next. A network that imitates a driver can look good in open loop and leave the road in closed loop, because its small mistakes lead it to places that are not in the recording [\citeref{ross2011}]. More about this in \see{D2.3}.
+\end{ailink}
+
+How a recording is built inside, how to keep only the last minutes, and how to make a replay that gives the same result every time: \deeper{C1.G7}.
+
+\subsection{Lost or late? You choose for each topic}
+
+Networks lose messages, wireless ones above all. What shall happen then? With \term{best effort}, what is lost stays lost. The next message is already on its way. With \term{reliable}, what is lost is sent again, and the later messages wait. The holes are filled, but the data may come late (\figref{qos}). Think of a football match on the radio. If the reception fails for three seconds, you want to hear the match now, and not the three lost seconds. A voice message with an address must be complete, even if it arrives a minute later.
+
+\fig[.74]{s35_a.png}{A simplified simulation. Both sides lose the same messages. Best effort delivers 7 of 12. Reliable delivers all 12, some of them late.}{qos}
+
+This choice belongs to the \term{quality of service} of a topic (QoS in all manuals), the agreement on how carefully its messages are carried. Ask one question: does a new value come soon, and is the old one then useless? Yes: best effort. No: reliable. Laser scans and pictures for a screen are best effort, and so are joint angles that come 500 times per second. A map is sent once and every part of it is needed: reliable. So are a goal, an alarm, or “open the gripper”. For speed commands both are used, and neither is safe on bad Wi-Fi. The order is not the problem: from one writer, a reader never gets an older message after a newer one, with both settings [\citeref{ros2_qos_design}]. But with reliable, a “stop” waits until the lost messages before it have been sent again, so it can come late. With best effort, the “stop” itself can get lost, and only the next command helps. So both need a watchdog. It notices silence, and it does not notice a command that comes late. For that, the command needs a time stamp, as in \code{TwistStamped}. Reliable is no guarantee for your program: when the queue of the reader is full, a message is thrown away here too. If you must know that an order was carried out, use a service or an action, because they answer. If you choose nothing, ROS~2 takes reliable, with a queue of ten [\citeref{ros2_docs_qos}]. For sensors there is a ready set, \code{qos_profile_sensor_data}: best effort, with a queue of five.
+
+\subsection{How long may messages wait, and for whom?}
+
+A reader may be slower than the writer. Then messages wait in a \term{queue}, and its length is called the \term{depth}. A long queue sounds safe. For sensor data it is worse (\figref{queue}). We measured it: a scan comes every 0.10\,s, and the reader needs 0.15\,s for each one. When the queue is full, the oldest scan is thrown away. With a depth of 10 the reader works on scans that are 0.96 seconds old on average. At 1\,m/s the robot has driven 96\,cm in this time. With a depth of 1 they are 0.05 seconds old. Both readers handle the same number of scans. It is like a pile of newspapers: two arrive per day and you read one. If you always take the oldest, you read old news for ever.
+
+\fig[.68]{topic3_queue.png}{A long queue makes the robot act on old data. Measured with ROS~2 Lyrical and a Python node.}{queue}
+
+The queue of ten is full after about three seconds. In a test that lasts two seconds you do not see the problem. For a list of errors a long queue is right, because nothing must be missing.
+
+The second question is about readers that come late. A map server publishes the map once, when it starts. The navigator starts one second later. What does it get? With the first setting of ROS~2, nothing: the message was sent before there was a reader. This setting is called \term{volatile}, and it works like an announcement in a station. With \term{transient local} the writer keeps its last message and gives it to readers that come later, like a poster on the wall. Both sides must choose this setting, and the writer must still be running. Maps and the fixed frames on \code{/tf_static} use it. Here our picture of the notice board has its limit: a real board keeps the last note, and a topic does so only with transient local.
+
+\subsection{Both sides must agree on the settings}
+
+The writer offers a quality, and the reader asks for a quality. They are connected only if the writer offers \emph{at least} what the reader asks for (\tabref{match}).
+
+\begin{tabbox}{Who is connected with whom? All rows were tested with ROS~2 Lyrical.}{match}{LLP{30mm}}
+\hd{The writer offers} & \hd{The reader asks for} & \hd{Connected?}\\\midrule
+reliable & reliable & yes\\
+reliable & best effort & yes\\
+best effort & best effort & yes\\
+best effort & reliable & \ca{no}\\
+transient local & volatile & yes\\
+volatile & transient local & \ca{no}\\
+\end{tabbox}
+
+The fourth row is the classic case. The laser driver uses the ready set for sensors and offers best effort. Your reader changes nothing, so it asks for reliable. Both nodes run, the name is right, the type is right, and nothing arrives. The log has one warning, which is easy to miss when many nodes start at once:
+
+\begin{lstlisting}[language={}]
+[WARN] [safety_stop]: New publisher discovered on topic 'scan',
+offering incompatible QoS. No messages will be received from it.
+Last incompatible policy: RELIABILITY
+\end{lstlisting}
+
+The search is confusing, because \code{ros2 topic hz} shows ten messages per second. The tool looks at what is offered and asks for the same. Your node does not. \code{ros2 topic info /scan -v} prints the settings of every writer and every reader; compare the lines “Reliability”. The repair for a sensor topic is one word in the reader, \code{qos_profile_sensor_data}. All settings, and the exact rule for each one, are in \deeper{C1.G8}.
+
+\subsection{“My node gets nothing”: search in this order}
+
+Beginners search in their own code first. Often the reason is on an earlier step of \tabref{ladder}, and most steps take some seconds. Change one thing, look, and write it down. Then take the next step. The first three commands need the right network: a node in another network does not appear in any list. If you ask an AI assistant for help, give it the output of the first five steps, because it cannot see your robot.
+
+\begin{tabbox}{“My node gets nothing”: search in this order.}{ladder}{lP{56mm}L}
+ & \hd{Question} & \hd{Command}\\\midrule
+1 & Is the node alive? & \codet{ros2 node list}\\
+2 & Same name, same type? & \codet{ros2 topic list -t}\\
+3 & Does data flow? & \codet{ros2 topic hz /scan}\\
+4 & Do the settings match? & \codet{ros2 topic info /scan -v}\\
+5 & Does the content make sense, and is the stamp from now? & \codet{ros2 topic echo --once /scan}\\
+6 & Is there a way between the frames? & \codet{ros2 run tf2\_ros tf2\_echo map laser\_link}\\
+7 & Only now: your own code & \codet{self.get\_logger().info(...)}\\
+\end{tabbox}
+
+\begin{tryit}[Six cases for a robot detective]
+Sensors and motors are healthy in all six. What is a likely reason, and what do you look at first? A symptom can have several reasons; the answers name the one that we built in.
+
+(1)~The navigator never moves. The list of topics shows \code{/scan} and \code{/Scan}. (2)~The robot drives well, but it jerks as soon as a person is in the camera picture. (3)~The command line says “Set parameter successful”, and the robot still stops at the old distance. (4)~On the real robot with two computers tf2 reports: 3.2 seconds in the future. (5)~The first screen shows the map. The second one, started later, stays empty. (6)~Joystick and navigator run at the same time, and the wheels stutter: go, stop, go, stop.
+
+\textbf{Answers.} (1)~Two boards, because of a capital letter; \code{ros2 topic list}. (2)~The detector and the driving share one worker, and the detector needs longer when there is a person; \code{ros2 topic hz} shows long pauses. To be sure, print the run time of the detector. Give it a worker or a program of its own. (3)~The program copied the value at the start; read the code. (4)~Two clocks; compare \code{date} on both computers and synchronise them. (5)~The map was sent once, volatile; \code{ros2 topic info -v}. Both sides need transient local. (6)~Two writers on \code{/cmd_vel}: the joystick node sends zeros all the time; \code{ros2 topic info -v} shows both writers. One node in between must decide who drives.
+
+Only in case 4 did a program report an error. In the other five there was no error message.
+\end{tryit}
+
+\begin{keyidea}
+Many small programs become one robot when they agree about names, forms, places, times and settings. When one agreement is broken, there is often no error message, and you have to know where to look.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{the mail robot}{C1_1_mail_robot}
+Five nodes drive a robot along a corridor, around a corner and up to a box (\figref{sim}). You do not need ROS~2: the file \code{tinyros.py} plays its role, with the same names and in 108 lines. If you like to read programs, read it first; the real ROS~2 is easier to understand afterwards.
+
+Guess first, because the first run starts by itself. The robot drives 1\,m/s towards the box. Its rule says: if the free way ahead is less than 0.6\,m, stop. The distance is measured from the laser in the middle of the robot. How far before the box does the robot stop? Write down a number. Then open \code{worlds/mail_robot.wbt}; if the simulation is paused, press play. A board shows the five nodes, teal while they work, and the map that the mapper draws.
+
+\fig[.60]{exercise.png}{The mail robot in Webots, before the box. The board in the corner shows the five nodes and the map: orange the walls, violet the way of the robot.}{sim}
+
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The same numbers stand at the top of \code{controllers/mail/mail.py}. If you prefer the program, change them there, save the file and reload the world. \code{STOP_AT} is the limit of the navigator. If the shortest of the 20 beams around straight ahead is below it, the navigator orders a stop. It does not look to the side or behind, and it does not check while the robot turns at the corner. It gives one command for each scan that it reads, and a scan is 0.16\,s old when it arrives. The number \mbox{\code{VISION_TIME}} is the time that the vision node needs for one picture. Write down your prediction for each row of \tabref{exp} before you run it. Then look at two things: where the robot stops, and what the console says.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=84mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=84mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment~2 is open, before the run. Right: after the run. The curve at the bottom shows how much time has passed since the last command, orange for this run, grey for experiment~1. What do its peaks tell you?}\label{f:C1_1:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. Predict first, then run. Measured in Webots R2027a.}{exp}{P{43mm}P{46mm}L}
+\hd{Change} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace nothing & \codet{STOP\_AT} is 0.6\,m. Where does the robot stop? & 40\,cm before the box\\
+2\enspace\codet{VISION\_TIME = 0.6} & Reading signs has nothing to do with driving. Or has it? & Crash after 9.6\,s. The navigator waits up to 0.6\,s for the worker\\
+3\enspace as 2, and \codet{VISION\_ALONE = True} & What does a second worker change? & Stops 40\,cm before the box. The navigator never waits\\
+4\enspace\codet{LASER\_DIES\_AT = 6.0} & What does the robot do without a laser? & Crash after 9.6\,s. No node reports an error\\
+5\enspace as 4, and \codet{WATCHDOG = 0.3} & Where does it stop now? & On the way, 0.3\,s after the laser died\\
+6\enspace\codet{USE\_STAMP = False} & Does it drive differently? What happens to the map? & The same drive. The error of the map grows from 0.3 to 5.9\,cm\\
+\end{tabbox}
+
+Why does the robot stop at 40\,cm in the first run, although the limit is 60\,cm? The recording shows it. One scan says 0.66\,m. This is not less than 0.6, so the robot drives on. The next scan, 0.1\,s later, says 0.56\,m: stop. This scan is 0.16\,s old, the robot has driven 16\,cm since then, and $56-16=40$\,cm are left. There is no braking distance in this simulation, because the program moves the robot directly. A real robot needs even more space. It is the delay of \see{A1.3} again.
+
+In experiments 2 and 4 every node did its own job, and still the robot crashed, because of the connection between the nodes. No node reported an error. The console does say “the node laser\_driver has died” and “CRASH”, but these lines come from the simulator, which sees everything. A real corridor has no such observer.
+
+Experiment 6 shows the smeared walls of \see{C1.2} (\figref{maps}). The robot drives as before, because the navigator does not use the map. Only the map is bad, and this makes the mistake hard to find. The errors are largest at the corner, where the robot turns with 1.5\,rad/s: $1.5\cdot0.16=0.24$\,rad, almost $14^\circ$. In the scans of the turn the average error is 19\,cm, in the others 4\,cm. Along the straight parts there is an error too, 16\,cm in the direction of driving. You see it at the walls at the ends of the corridor. You do not see it at the side walls, because a side wall that is shifted along itself looks the same. This observation returns in \see{C4.6}: in a long corridor a robot cannot tell from its laser how far it has come.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.44\linewidth]{s43_a.png}\hfill\includegraphics[width=.44\linewidth]{s43_b.png}
+\caption{Same drive, same laser, two maps. Left: every scan is drawn from the place where the robot was when it measured, average error 0.3\,cm. Right: from the place where it was when the scan arrived, 5.9\,cm. On the right, every fourth point is more than 10\,cm wrong.}\label{f:C1_1:maps}\end{figure}
+
+The recording of experiment 1 comes with the exercise. Start \code{replay.py} in a terminal. It gives the recorded scans to the navigator again, with other values of \code{STOP_AT}. For 1.2\,m it says that the robot would stop at $x=4.00$\,m. That is in the corner, long before the box, because there the opposite wall is closer than 1.2\,m. Experiment 7 of the panel checks this in the simulation, and the robot stops at the same place. The first decision was predicted well. For a limit of 0.4\,m \code{replay.py} gives no answer: the navigator would still drive when the recorded robot stopped, and what comes later belongs to another drive. The program compares every command with the recorded one, and it says up to which second the recording fits. Your last run is in \code{recordings/last_run.jsonl}, and \code{replay.py} can play this file, too.
+
+Experiment 8 asks a question for you: with a limit of 0.6\,m, how fast may the robot drive so that it never touches the box? Calculate first. The scan is 0.16\,s old, the next one comes up to 0.1\,s later, and the robot itself needs 0.17\,m.
+
+\begin{takehome}
+\home{C1.1}{Many small programs talk through named topics. A stream is a topic, a short question is a service, a long job that can be cancelled is an action.}
+\home{C1.1}{A slow callback delays all others, and a dead node is silent. Give slow work its own worker, and give the motors a watchdog.}
+\home{C1.2}{A place needs a frame and a time. Ask where the sensor was when it measured.}
+\home{C1.3}{Record before you need it. If nothing arrives, check node, name, flow and settings before you read your own code.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Battery voltage, once per second: topic, service or action? Why?}{A topic. It is a stream, several nodes may read it, and no answer is needed.}
+\question{Why would you order “drive to the kitchen” as an action, and not as a service?}{It takes long, you want to hear how it is going, and you want to be able to cancel it.}
+\question{A slow callback blocks the safety check for 0.4\,s. The robot drives 0.5\,m/s. How far does it drive without a check?}{$0.5\cdot0.4=0.20$\,m.}
+\question{\codet{ros2 topic hz} shows 10 messages per second, your node gets nothing. What do you look at first?}{The settings: the reader asks for reliable, the writer offers best effort. The command line tool takes what is offered. \codet{ros2 topic info -v} shows both sides.}
+\question{A robot turns $60^\circ$ per second, and the program uses a position that is 0.2\,s too new. How wrong is a wall at 4\,m?}{$60\cdot0.2=12^\circ=0.209$\,rad, times 4\,m gives 0.84\,m.}
+\question{A raw camera has $640\times480$ pixels, 3 bytes for each pixel and 15 pictures per second. How much data does it make per minute?}{$640\cdot480\cdot3=921{,}600$ bytes per picture, times 15 is 13.8\,MB per second, times 60 is 829\,MB per minute.}
+\question{Why can a recording not say whether a new program reaches the goal?}{The recorded robot does not react. After the first different decision the data no longer fit the new program.}
+\question{You want to avoid a box one metre ahead. In which frame do you store its place, \codet{odom} or \codet{map}?}{\codet{odom}. It is smooth and precise for the next seconds, while \codet{map} can jump.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C1.G1}{Complete nodes, and their stages of life}
+You get two programs that you can start as they are, and the four states of a managed node. This is the battery node from the first line to the last:
+
+\begin{lstlisting}
+import rclpy
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from std_msgs.msg import Float32
+
+class Battery(Node):
+    def __init__(self):
+        super().__init__('battery')
+        self.pub = self.create_publisher(Float32, 'voltage', 10)
+        self.create_timer(1.0, self.tick)
+        self.volts = 12.6
+
+    def tick(self):
+        self.volts -= 0.01
+        self.pub.publish(Float32(data=self.volts))
+def main():
+    try:
+        with rclpy.init():             # and shut down at the end
+            rclpy.spin(Battery())
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass                           # a normal end
+if __name__ == '__main__':
+    main()
+\end{lstlisting}
+
+Start it with \code{python3 battery.py}, and read the topic in a second terminal with \code{ros2 topic echo /voltage}. The line \code{with rclpy.init()} starts ROS~2 and shuts it down at the end, also after an error. If your release does not accept it, call \code{rclpy.init()} at the start and \code{rclpy.shutdown()} at the end. Ctrl-C raises \code{KeyboardInterrupt}, and a stop signal from a launch file raises \code{ExternalShutdownException}. Both are normal ends. Create publishers in \code{__init__}, once. A publisher that is made inside a callback loses its first messages, because the readers need time to find it.
+
+\subsection{A safety stop that also hears the silence}
+The short version in \see{C1.1} does nothing when the laser dies. This one has a timer that checks how long ago the last scan was read. This is the complete file.
+
+\begin{lstlisting}
+from math import isnan
+
+import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
+
+class SafetyStop(Node):
+    def __init__(self):
+        super().__init__('safety_stop')
+        self.declare_parameter('stop_at', 0.6)
+        self.pub = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.create_subscription(LaserScan, 'scan',
+            self.on_scan, qos_profile_sensor_data)
+        self.last = self.get_clock().now()
+        self.create_timer(0.1, self.on_check)
+
+    def on_scan(self, scan):
+        self.last = self.get_clock().now()
+        good = [r for r in scan.ranges[160:200]
+                if not isnan(r)]
+        limit = self.get_parameter('stop_at').value
+        cmd = Twist()
+        if len(good) > 30 and min(good) > limit:
+            cmd.linear.x = 0.3
+        self.pub.publish(cmd)
+
+    def on_check(self):
+        age = self.get_clock().now() - self.last
+        if age > Duration(seconds=0.3):
+            self.pub.publish(Twist())          # silence: stop
+            self.get_logger().warning('no scan',
+                throttle_duration_sec=1.0)
+
+def main():
+    try:
+        with rclpy.init():
+            rclpy.spin(SafetyStop())
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+
+if __name__ == '__main__':
+    main()
+\end{lstlisting}
+
+The timer looks every 0.1\,s, so the silence is noticed 0.3 to 0.4\,s after the last call of \code{on_scan}. This is true only while the worker is free. A callback that keeps it busy delays the timer as well. The number \code{self.last} is the moment at which \code{on_scan} ran, taken from the node's own clock. So a wrong clock in the laser computer cannot hide the silence. But a scan that is old, because the network brought it late or because it waited for the worker, still counts as new. If the clocks of both computers are synchronised, compare the stamp in the scan as well, and order a stop when the scan is older than your limit. Both callbacks are in the same callback group, so they never run at the same time, and \code{self.last} needs no lock. We tested it with a laser program that dies after four seconds: the commands change from 0.3\,m/s to 0, and the log says “no scan” once per second.
+
+The list \code{good} leaves out beams that failed. The laser reports them as “nan” (not a number), and \code{isnan} from the module \code{math} finds them. Without this test, \code{min([nan, 2.0])} is nan and \code{min([2.0, nan])} is 2.0: the result depends on the order. With fewer than 31 good beams the robot stops. Two other special values stay in the list. “inf” means no echo, so the way is free up to the range of the laser. “$-$inf” means too near to measure. It is smaller than every limit, so the robot stops. Here is a trap: the test \code{r >= scan.range_min} looks tidy and removes nan as well, but it also throws away “too near”. We tried it with artificial scans: with a foot directly in front of the laser, the node still ordered 0.3\,m/s. Check what your laser sends for glass, for black surfaces and for things that touch it.
+
+A real robot needs more. The numbers 160 and 200 fit only our laser; for another one, calculate them from the fields \code{angle_min} and \code{angle_increment}. Take the smallest distance over an angle that fits the width of the robot. Let the limit depend on the speed: reaction time times speed, plus the braking distance. And keep the watchdog in the base driver, because if this whole node dies, only the driver can notice it. The opposite is also true. When the scans stop, this node goes on sending: zeros. So the watchdog in the driver hears its regular messages and does not know that the laser is dead. Each of the two finds something that the other one misses. None of this protects people. For that, you need certified devices (\seel{E3}).
+
+If the robot wants \code{TwistStamped}, three things change in this program. Import \code{TwistStamped} and create the publisher with it. Write \code{cmd.twist.linear.x} for the speed. And give each command, also the stop, the time of now: \code{cmd.header.stamp = self.get_clock().now().to_msg()}.
+
+\subsection{Managed nodes}
+A plain node works from the moment it starts. A \term{managed node}, also called lifecycle node, waits for orders and always tells its state (\figref{stages}) [\citeref{ros2_lifecycle_design}]. In \emph{configure} it reads its parameters, opens the device and reserves memory. In \emph{activate} it starts to publish. A manager can bring up a robot in order: first all drivers to Inactive, then all to Active. If one fails, the others stay silent. After an error a node can go back to Unconfigured and try again without a new process.
+
+\fig[.74]{G1_stages.png}{The four states of a managed node, and the orders that lead from one to the next.}{stages}
+
+The class is called \code{LifecycleNode}, in Python in the module \code{rclpy.lifecycle}, in C++ in the package \code{rclcpp_lifecycle}. From the command line, \code{ros2 lifecycle set /laser_driver configure} gives an order, and \code{ros2 lifecycle get /laser_driver} asks for the state. It is worth the extra code for drivers, and for nodes that must start in order or be switched off while the robot runs. The hardware and the controllers of ros2\_control have the same four states (\see{C1.4}).
+
+\deeptopic{C1.G2}{Designing a message}
+You learn to calculate the size of a message, to write a good type of your own, and to say how uncertain a value is.
+
+\subsection{What one scan costs on the wire}
+On the wire, a message is its fields in order, each at an address that fits its size. The coding is called CDR. A text costs its length plus $4+1$ bytes: four for the length and one zero at the end. So \code{laser_link} needs 15 bytes, and one empty byte follows, because the next number must start at a multiple of four. A list costs four bytes for its length. \figref{bytes} adds everything up:
+\[
+\underbrace{4}_{\text{coding}}+\underbrace{8+15+1}_{\text{stamp, frame}}+\underbrace{7\cdot4}_{\text{angles, times, limits}}+\underbrace{4+360\cdot4}_{\text{distances}}+\underbrace{4}_{\text{empty list}}=1{,}504\ \text{bytes}.
+\]
+
+\fig[.74]{G2_bytes.png}{One \texttt{LaserScan} with 360 distances and an empty list of intensities.}{bytes}
+
+We checked the number with \code{rclpy.serialization.serialize_message}, and it is the same. A \code{Twist} has 52 bytes, a \code{TransformStamped} with our names 100, a raw picture of $1280\times720$ pixels 2.76 million. A message larger than about 64\,kB does not fit into one packet of the network and is split. If one piece is lost, the whole message is lost (\see{C1.5}). So keep large messages inside one computer, or compress them.
+
+\Needspace{22\baselineskip}
+\subsection{A message type of your own}
+First look for a ready one with \code{ros2 interface list}. If there is none, write a small text file. This is a sign that the vision node has read:
+
+\begin{lstlisting}[language={}]
+# DoorSign.msg: one sign, read by the vision node
+std_msgs/Header header         # time and frame
+
+uint8 STATE_UNKNOWN = 0
+uint8 STATE_READ = 1
+uint8 STATE_COVERED = 2
+uint8 state                    # one of the names above
+
+string room                    # "" if not read
+geometry_msgs/Point position   # middle of the sign (m)
+bool position_valid            # false: do not use it
+float32 confidence             # 0 to 1, not calibrated
+\end{lstlisting}
+
+It follows five rules. Header first, if it is a measurement. The unit in the comment, SI units in the number. Names for states as constants, so that a reader need not guess what 2 means. A field of its own for “unknown”: a distance of 0.0 for “not measured” looks like an obstacle at the robot. And commands and states apart, on one topic for what is wanted and one for what is measured. Do not pack JSON into a string. No tool can plot it, and no type protects it. Put your types into a package that contains nothing else. Then other people can use them without your code.
+
+\subsection{How sure is the value?}
+Many messages have a \term{covariance}, a table that says how much the values scatter. The diagonal contains the squares of the standard deviations: a scatter of $\pm0.02$ gives 0.0004. The common mistake is to leave the zeros of a new message. In the type \code{sensor_msgs/Imu} the comment in the file says that nine zeros mean “unknown”, and that $-1$ in the first element means that this quantity is not measured at all. A filter that takes the zeros literally would trust the value without limit. Fill in an estimate.
+
+\subsection{When a type changes}
+Each type has a \term{type hash}, a fingerprint of its fields. For \code{LaserScan} it begins with \code{RIHS01_64c1}. Writer and reader with different hashes do not talk, and \code{ros2 topic info -v} shows both. One field more is a different type. So leave the old type as it is, make a new one beside it, and publish both for a while. The hash does not notice a new meaning. If you put centimetres where metres were, the fingerprint stays the same.
+
+\deeptopic{C1.G3}{Inside services and actions}
+You can predict what an action does when a message is lost or when two clients ask, and why a careless call blocks a node for ever.
+
+An action is made of parts that you know: three services and two topics (\figref{parts}) [\citeref{ros2_actions_design}]. \code{send_goal}, \code{cancel_goal} and \code{get_result} are services, \code{feedback} and \code{status} are topics. Their names are hidden, because they contain a part that starts with an underscore, such as \code{/deliver/_action/feedback}. \code{ros2 topic list} shows the topics with the option \code{--include-hidden-topics}, and \code{ros2 service list} shows the services with \code{--include-hidden-services}.
+
+\fig[.72]{G3_parts.png}{The parts of an action \texttt{/deliver}.}{parts}
+
+Feedback can get lost without harm. The result is asked for with a service, and if no answer comes within a time limit, the client knows that something is wrong. Each goal has an ID of its own, so one server can work for several clients. And another node can cancel too. What happens with a second goal is the decision of the server: reject it, queue it, or give up the first one. Write into the manual of your server what it does.
+
+\subsection{A goal ends in one of three ways}
+A goal is \codet{ACCEPTED}, then \codet{EXECUTING}. It ends as \codet{SUCCEEDED}, \codet{ABORTED} (the server gave up) or \codet{CANCELED} (somebody asked for it; the code writes it with one L). When somebody asks for a cancel and the server accepts it, the goal is \codet{CANCELING}, and in this state the robot can still move (\figref{states}). From there all three ends are possible, because the robot can arrive or fail while it is stopping. The server may also refuse a cancel, or a goal. A refused goal never gets a state; the answer to \code{send_goal} says no.
+
+\fig[.72]{G3_states.png}{The states of a goal, compared with the table of transitions in the source code of ROS~2 Lyrical.}{states}
+
+A good client is ready for five endings: rejected, succeeded, aborted, cancelled, and no answer because the server has died. An action has no time limit of its own, so the last one needs a timer. A good server checks \code{goal_handle.is_cancel_requested} in every step of its loop, brings the hardware into a safe state before it reports the end, and always ends the goal in one of the three states. If a cancel seems to do nothing, look at the workers. Often the server works in its only callback, and the cancel request waits for the same worker.
+
+\subsection{Ask without blocking}
+A callback must not wait for the answer of a service. The first version does it wrong, the second one right:
+
+\begin{lstlisting}
+def tick(self):                              # wrong
+    r = self.client.call(request)
+    self.use(r)                              # never reached
+
+def tick(self):                              # right
+    f = self.client.call_async(request)
+    f.add_done_callback(self.on_answer)
+
+def on_answer(self, f):
+    self.use(f.result())
+\end{lstlisting}
+
+In the first version \code{call()} waits. The answer arrives, but the executor must deliver it, and the executor is waiting inside \code{call()}. Each waits for the other. This is a \term{deadlock}. In our test the node printed “call 1” and then nothing more: no timer, no subscription, no error message. With \code{timeout_sec=5.0} the wait ends with a \code{TimeoutError}, after five seconds in which the node did nothing. In the second version \code{call_async} returns at once with a \emph{future}, a receipt for an answer that will come. The executor is free and calls \code{on_answer} later. The documentation gives the same advice [\citeref{ros2_docs_sync}]. Ask \code{service_is_ready()} first, because a request to a service that does not exist never gets an answer.
+
+Python also has the form \code{r = await self.client.call_async(request)} in an \code{async def} callback. It reads like the first version and does not block the worker. But a waiting callback still occupies its callback group (\see{C1.G4}), and in the standard group the answer cannot come in. We tested it: without a group of its own for the client, one question and no answer; with it, six questions and six answers.
+
+\deeptopic{C1.G4}{Executors and the timing of callbacks}
+You can estimate how long a callback waits in the worst case, and choose the executor that fits.
+
+The standard executor works in rounds (\figref{round}). It sleeps until something is ready. Then it asks the \emph{middleware}, the program library below ROS~2 that carries the messages, which entries are ready. It gets only yes or no for each topic, no order of arrival and no number of messages. Then it works off this list, at most one message for each subscription, in a fixed order: first the actions of all nodes, then node after node the timers, subscriptions, guard conditions, clients and services. Only after the last one does it look again [\citeref{casini2019}; \citeref{ros2_docs_executors}].
+
+\fig[.74]{G4_round.png}{One round of the standard executor in Python. The order of the list was read in the source code of rclpy (Lyrical).}{round}
+
+When is the message itself taken out of its queue? In Python only when its callback has its turn. So a message for a topic that was empty at the look must wait for the next round. A topic that is on the list and has not had its turn yet delivers what is in its queue at that moment, and with a queue of one this can be a message that is newer than the look.
+
+Two consequences are easy to miss. There is no priority: you cannot mark a callback as more important. And messages of two topics can be processed in another order than they arrived. If your program needs the order, compare the stamps.
+
+\subsection{Two workers help only if both jobs may run together}
+A \term{callback group} says which callbacks may run at the same time. In a \emph{mutually exclusive} group only one runs. In a \emph{reentrant} group any of them may run, even the same one twice. All callbacks of a node are in one mutually exclusive group until you say otherwise, so a second worker alone has nothing to do. There are two ways out. Give each job a mutually exclusive group of its own, as below. Or put both into one reentrant group; then the same callback can also overlap with itself, and its code must be ready for this.
+
+\Needspace{11\baselineskip}
+\begin{lstlisting}
+self.slow = MutuallyExclusiveCallbackGroup()
+self.create_subscription(Image, 'image', self.on_image, 1,
+                         callback_group=self.slow)
+...
+executor = MultiThreadedExecutor(num_threads=2)
+executor.add_node(node)
+executor.spin()
+\end{lstlisting}
+
+\fig[.74]{G4_gaps.png}{Four measurements of 20 seconds each: a safety check every 100\,ms and a slow job of 350\,ms once per second. ROS~2 Lyrical, Python. The picture shows 1.6 of the 20 seconds; the numbers on the right belong to the whole measurement.}{gaps}
+
+\figref{gaps} shows all four cases. Why is the gap with two workers and one group larger than with one worker? Once per second both timers are due at the same moment. If the check goes first, the gap is about 350\,ms. If the slow job goes first, the last check is already 100\,ms old, and the gap is $100+350=450$\,ms. This is the calculated value. The 456\,ms are the longest gap that we measured in 20 seconds; a real computer adds some milliseconds. With two workers the order changes by chance. With one worker it follows the order in which the timers were created: when we created the slow timer first, the gaps were 442 to 465\,ms. In Python one more effect appears. All threads share one lock of the interpreter, the GIL. A slow job in pure Python disturbs the second worker, and we measured 120 instead of 105\,ms. Work inside NumPy or PyTorch mostly frees the lock. As soon as two groups share a variable, you need a lock or another safe way to exchange it.
+
+\subsection{How long can a callback wait?}
+This is an estimate for the design. Assume one worker, a queue of depth 1, no actions, and an executor and other programs that cost no time. $C_j$ is the longest run time of callback $j$, with everything it waits for. The worst case is a topic that was empty at the look and gets its message right after it. Then the whole present round must finish, in which every callback runs at most once. In the next round the callbacks that stand before ours on the list run first:
+\begin{equation}
+w_i\le\underbrace{\sum_j C_j}_{\text{this round}}+\underbrace{\sum_{j\text{ before }i}C_j}_{\text{next round}}
+\end{equation}
+
+\begin{example}
+Camera 350\,ms, map 20\,ms, safety check 1\,ms, and the safety check was created last. This round: $350+20+1=371$\,ms. Next round, before us: $350+20=370$\,ms. Together the check waits at most 741\,ms. If the safety check is created first, the second line is 0, and the bound is 371\,ms. The larger number needs a new picture in every round. With one picture per second this does not happen, and the smaller number is closer to the truth.
+\end{example}
+
+This is our own derivation for a single node. It is no guarantee for a safety case, because the executor and the operating system need time too. \citeref{casini2019} analyse chains of callbacks over several nodes, with priorities of the operating system, for the executor of 2019. In practice, also measure. The age of the stamp at the start of a callback is one line of code; write its maximum into the log every minute.
+
+\begin{tabbox}{Which executor? State of December 2026. Sources: \citeref{lyrical_notes}; \citeref{ros2_docs_executors}.}{executors}{P{39mm}LP{48mm}}
+\hd{Choice} & \hd{Order of the callbacks} & \hd{Use it for}\\\midrule
+Single-threaded & Round by round, one worker & The first choice, short callbacks\\
+Multi-threaded & Round by round, several workers & One slow callback in a group of its own\\
+Events executor, C++ & In the order of arrival & Many small callbacks, 10 to 15\,\% less processor load\\
+AsyncNode, Python, experimental & asyncio decides at each “await” & Waiting for services or the web\\
+A process of its own & The operating system decides & Heavy work, safety, libraries that may crash\\
+\end{tabbox}
+
+No executor in \tabref{executors} knows priorities. If one callback must always win, give it a thread or a process of its own, and let the operating system prefer it (\see{C1.4}).
+
+\deeptopic{C1.G5}{Names, launch files, packages}
+You can put the same program into another robot, another network and another set of numbers without touching its code. Everything after \code{--ros-args} is read by ROS~2 and not by your program (\tabref{args}).
+
+\begin{tabbox}{Names and numbers at the start of a node. All lines were tested with the battery node and the safety stop.}{args}{P{50mm}LP{33mm}}
+\hd{You want to} & \hd{Write at the start} & \hd{Result}\\\midrule
+put a node into a namespace & \codet{--ros-args -r \_\_ns:=/robot1} & \codet{/robot1/voltage}\\
+rename a topic & \codet{--ros-args -r voltage:=power} & \codet{/power}\\
+rename the node & \codet{--ros-args -r \_\_node:=battery\_left} & \codet{/battery\_left}\\
+set one parameter & \codet{--ros-args -p stop\_at:=0.8} & \\
+load a file with parameters & \codet{--ros-args --params-file lab.yaml} & \\
+separate two groups in a lab & \codet{ROS\_DOMAIN\_ID=7} in front of the command & no contact\\
+\end{tabbox}
+
+A name without a slash, \code{scan}, is \emph{relative}: the namespace is put in front. \code{/scan} is \emph{absolute} and stays as it is. \code{~/state} is \emph{private} and becomes \code{/safety_stop/state}. Frames have no namespace. Two robots with a frame \code{base_link} in one tree get mixed up, so give each robot its own \code{/tf} topic, or use the parameter \code{frame_prefix} of \code{robot_state_publisher}. Nodes with a different domain ID do not see each other. The numbers 0 to 101 are safe on all systems [\citeref{ros2_docs_domain}].
+
+A number is no lock, because everybody can choose the same one. There is also a setting for the range of the search:
+
+\begin{lstlisting}[language={}]
+$ export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+$ unset ROS_STATIC_PEERS
+\end{lstlisting}
+
+Now the programs of this terminal look for others only on their own computer. This is no lock either. A program on another computer that has your address in its list, \code{ROS_STATIC_PEERS}, can still connect, and the middleware Zenoh does not read these two variables [\citeref{ros2_docs_range}, read in December 2026]. So a robot that must not move does not belong in the network in which you try a program with speed commands.
+
+A parameter file names the node, then the word \code{ros__parameters} with two underscores, then the values:
+
+\Needspace{6\baselineskip}
+\begin{lstlisting}[language={}]
+safety_stop:
+  ros__parameters:
+    stop_at: 0.6
+\end{lstlisting}
+
+\Needspace{16\baselineskip}
+\subsection{A launch file, complete}
+This file starts the ROS~2 version of the exercise: the simulated robot, the safety stop with its parameter, and the program that publishes the frames. We ran it with ROS~2 Lyrical in December 2026. After that we corrected \code{robot.py}, and the new version has not run with ROS~2 yet.
+
+\begin{lstlisting}
+from launch import LaunchDescription
+from launch.actions import ExecuteProcess
+from launch_ros.actions import Node
+
+urdf = open('post.urdf').read()
+
+def generate_launch_description():
+    return LaunchDescription([
+        ExecuteProcess(cmd=['python3', 'robot.py']),
+        ExecuteProcess(cmd=['python3', 'safety_stop.py',
+            '--ros-args', '-p', 'stop_at:=0.8']),
+        Node(package='robot_state_publisher',
+             executable='robot_state_publisher',
+             parameters=[{'robot_description': urdf}]),
+    ])
+\end{lstlisting}
+
+The function \code{generate_launch_description} returns a list of things to start. \code{ExecuteProcess} starts any command. \code{Node} starts a node of a package and takes parameters, names and new names for topics. With \code{respawn=True} a node is started again after a crash. This does not repair it, so write the crash into a log. Arguments make one file fit two cases: \code{use_sim:=true} on the command line, read with \code{LaunchConfiguration}. Do not try to start nodes in order with waiting times. Use managed nodes, or let each node wait for what it needs.
+
+\subsection{A package, and the commands around it}
+A \term{package} is a folder with a fixed form: \code{package.xml} with the name, the version and the packages it needs, \code{setup.py} with the list of nodes, the code, the launch files, the settings and the tests. A \emph{workspace} is the folder that holds your packages. Four commands bring a package to life:
+
+\begin{lstlisting}[language={}]
+$ rosdep install --from-paths src -y
+$ colcon build --symlink-install
+$ source install/setup.bash
+$ ros2 run mail_robot safety_stop
+\end{lstlisting}
+
+The first installs what \code{package.xml} asks for, the second builds, the third tells this terminal where the packages are, and the fourth starts a node. The third is needed in every new terminal. Without it, ROS~2 does not find your package. With \code{--symlink-install}, a changed Python file needs no new build. Other useful commands are \code{ros2 interface show} for the form of a message, \code{ros2 param dump} for all parameters of a node as a file, \code{ros2 topic pub --once} to send one message by hand, and \code{ros2 doctor} to check the installation.
+
+\deeptopic{C1.G6}{tf2: waiting, interpolation, stamps}
+You know why a lookup fails, how exact its answer is, and what to do with moving frames and wrong clocks.
+
+\subsection{A callback that waits for tf2 can block tf2}
+The transform often arrives some milliseconds after the scan, so \code{lookup_transform} has a timeout. But with one worker, the waiting callback keeps the listener from receiving the transform. It waits for nothing. We measured it with transforms that come 40\,ms after the scan and a timeout of 0.1\,s (\figref{waiting}). With one worker, 0 of 69 questions were answered. Then we gave the listener a thread of its own, and all 80 of 80 were answered, after 69\,ms on average:
+
+\begin{lstlisting}
+self.buffer = Buffer()
+self.listener = TransformListener(self.buffer, None, spin_thread=True)
+\end{lstlisting}
+
+\fig[.72]{G6_waiting.png}{The code of the callback is the same. Only the thread of the listener differs.}{waiting}
+
+There are ways without waiting. In Python, an \code{async def} callback can write \code{t = await buffer.lookup_transform_async(...)}; the listener then needs a callback group that this callback does not occupy. In C++, \code{tf2_ros::MessageFilter} keeps the scan and calls you when scan and transform are both there. Or keep the last scan in a variable and process it when the next one comes. You are one period late and never wait.
+
+\subsection{Between two entries tf2 takes a straight line}
+tf2 finds the two entries around the asked time $t$, at $t_0$ and $t_1$. The place is a point on the straight line between them, and the orientation is an even turn (slerp, \see{A2.7}):
+\begin{equation}
+s=\frac{t-t_0}{t_1-t_0},\qquad p(t)=(1-s)\,p_0+s\,p_1 .
+\end{equation}
+A robot in a curve drives an arc, so the line cuts a corner. Let the speed $v$ and the turning speed $\omega$ stay the same between two entries, and let $T$ be the time between them. Then the arc has the radius $r=v/|\omega|$ and the angle $|\omega|\,T$. Its height above the line is exactly $r\,(1-\cos(|\omega|\,T/2))$. Because $1-\cos x$ is never more than $x^2/2$, this is
+\begin{equation}
+e\le\tfrac18\,v\,|\omega|\,T^2 .
+\end{equation}
+For 1\,m/s, 1.5\,rad/s and 50 entries per second this is $\tfrac18\cdot1\cdot1.5\cdot0.02^2=0.075$\,mm. We asked the real tf2 at 4,000 moments, and the largest error was the same (\figref{chord}). At 10 entries per second we measured 1.87\,mm, and the bound says 1.88\,mm. At 2 per second we measured 46.3\,mm. This is the exact value, and the bound is 46.9\,mm. For $\omega=0$ the robot drives straight on, and the line is exact. Choose the rate from the error that you can accept. At 20 per second it is 0.47\,mm for this robot, less than the scatter of its laser, which is some millimetres. A higher rate still helps in another way: the newest entry is younger, and fewer questions have to wait. A drone or a legged robot shakes much faster, and there the shaking decides.
+
+\fig[.70]{G6_chord.png}{The true way is a curve, and tf2 takes a straight line between two entries. Drawn for two entries per second.}{chord}
+
+\subsection{Two moments in one question}
+A robot saw a cup two seconds ago, and it has driven on. Where is the cup now, seen from the gripper? A plain lookup asks about one moment and gives the wrong answer without an error. The long form has two times and a \emph{fixed frame} that did not move in between:
+
+\begin{lstlisting}
+t = self.buffer.lookup_transform_full(
+    target_frame='gripper', target_time=now,    # wanted: where, and when
+    source_frame='camera',  source_time=stamp,  # seen: where, and when
+    fixed_frame='odom', timeout=wait)           # stood still in between
+\end{lstlisting}
+
+For seconds take \code{odom} as the fixed frame, because \code{map} may jump between the two moments. For minutes take \code{map}. The cup must stand still in the fixed frame; for a moving thing you need its motion as well (\seel{C3_2}). The same call repairs the scan of a 3D laser that was moving while it measured: every point gets a source time of its own.
+
+\subsection{When tf2 refuses}
+Read the two times in the message and calculate the difference first. Its size tells the reason (\tabref{refuse}).
+
+\begin{tabbox}{Error messages of tf2, produced with ROS~2 Lyrical.}{refuse}{P{52mm}LP{44mm}}
+\hd{What the message says} & \hd{Likely reason} & \hd{What to do}\\\midrule
+Into the future, by less than 0.1\,s & The transform is still on its way & Timeout, own thread for the listener\\
+Into the future, by some seconds & Two computers, two clocks & Synchronise the clocks\\
+The times differ by hours, days or years & Recorded or simulated time against today & \codet{use\_sim\_time} in all nodes, \codet{--clock}\\
+Into the past, only at the start & The scan is older than the first entry & Leave out the first scans\\
+Not part of the same tree & One arrow is missing & \codet{view\_frames}\\
+\end{tabbox}
+
+Simulated time begins at 0 and today's clock counts from 1970, so there the difference is more than a billion seconds. The ten seconds of memory belong to one listener and begin when it starts.
+
+Frames that never move belong on \code{/tf_static}. They are sent once. When the listener has them, they are valid for every moment, and no lookup waits for them. If you publish such a frame ten times per second on \code{/tf}, a question for a new scan has to wait until an entry has come that is as new as the scan. Questions about older moments are answered at once. The time zero in a lookup means “the newest common time of all arrows on the way”. This is good for a display and wrong for a measurement.
+
+\deeptopic{C1.G7}{Bags in detail}
+You can open a bag without ROS, keep only the last minutes, and repeat a replay with the same result.
+
+The file format is \term{MCAP} [\citeref{mcap_spec}]. Messages stand in chunks, in the order in which they were received (\figref{mcap}). With the standard setting of ROS~2, an index at the end tells where each topic and each second is, so a reader jumps to minute 40 without reading the rest. The text of every message type is stored in the file. A program can therefore read it years later, without your package. If the robot loses power, the index is missing, and the tool \code{mcap recover} can rebuild it from the chunks.
+
+\fig[.74]{G7_mcap.png}{Inside an MCAP file.}{mcap}
+
+\Needspace{6\baselineskip}
+\begin{lstlisting}
+from mcap_ros2.reader import read_ros2_messages     # pip install mcap-ros2-support
+for m in read_ros2_messages('drive_0.mcap', topics=['/scan']):
+    print(m.log_time_ns, m.ros_msg.ranges[180])
+\end{lstlisting}
+
+Two times are stored for each message, when it was sent and when it was received. Neither is the time of the measurement; for that, use the stamp in the message. We measured the size with a second recording of the same kind, 1,356\,kB. With the setting \code{zstd_fast} it has 192\,kB, with \code{zstd_small} 152\,kB. The scans are simulated and contain less noise than real ones, so real data shrink less.
+
+\begin{tabbox}{Options of \texttt{ros2 bag record} for daily use, read in its help text and its documentation (Lyrical, December 2026) [\citeref{rosbag2_readme}].}{bagopt}{LP{88mm}}
+\hd{You want} & \hd{Option}\\\midrule
+only the last ten minutes, on the disk & \codet{--max-bag-duration 60 --max-bag-files 11}\\
+the fixed frames in every file of this ring & \codet{--repeat-transient-local /tf\_static=5}\\
+only the last megabytes, in memory, written on request & \codet{--snapshot-mode}, then call the service \codet{/rosbag2\_recorder/snapshot}\\
+small files & \codet{--storage-preset-profile zstd\_fast}\\
+less work while recording a lot of data & \codet{--storage-preset-profile fastwrite}, convert later\\
+requests, goals and results too & \codet{--all-services}, \codet{--all-actions}, with introspection\\
+\end{tabbox}
+
+The table shows two separate ways to keep only the end. The \emph{ring on the disk} keeps the last eleven files of 60 seconds. Why eleven? The newest file is not full yet. When it begins, the oldest one is deleted, so ten files would hold between nine and ten minutes. Start the ring in the morning, and stop it when something has happened.
+
+The ring has a trap. \code{/tf_static} is sent once, at the start, so it stands only in the first file, and the ring deletes this file. Then the scans have no place any more. The option \code{--repeat-transient-local} writes the last messages of such a topic again at the start of every file. Our robot has two programs that write to \code{/tf_static}, so one message is not enough; the number 5 leaves some room. Do the same for \code{/map}. We have read this in the documentation and the source code and have not run it, so test your ring: play one middle file alone and look at the tree of the frames. The \emph{snapshot}, the second way, keeps the messages only in memory, until a node calls the service, for example the watchdog after a stop. If you change nothing, the memory is 100\,MB. For our robot without a camera this is about half an hour. For one raw camera with 83\,MB per second it is 1.3 seconds. \code{--max-cache-size} and \code{--max-cache-duration} change it.
+
+The setting \code{fastwrite} leaves out the chunks, the index and the checksums. This makes lost messages less likely and does not exclude them. Convert the file afterwards with \code{ros2 bag convert}. The option \code{--max-bag-files} is new in Lyrical [\citeref{lyrical_notes}]. Services and actions can be recorded only if their \emph{introspection} is switched on, in the client and in the server. It has two steps: “metadata” records only the times, and “contents” also the data [\citeref{ros2_docs_record}]. Before you trust a recording, look at the number of lost messages that the recorder reports at the end.
+
+\subsection{Is a replay the same every time?}
+Two replays of the same bag are not the same run. The player sends the messages with real pauses, and your computer also has other work. We played our recording with 218 scans to a node that decides when to stop. At four times the speed, three runs received all 218 scans. At twenty times the speed, one of three runs received only 198. We did not measure why. A queue that ran over is a likely reason, and the time that the programs need at the start to find each other is another one. The decisions were the same, but only by chance.
+
+With the player, set \code{use_sim_time} in all nodes, use \code{--clock}, and move the old commands to another name with \code{--remap /cmd_vel:=/cmd_vel_old}. Otherwise old and new commands stand on one topic, and a robot that listens would drive. Count the received messages. If some are missing, look at the stamps: were they the first ones, the last ones, or some in between? For a test that must give the same result every time, do not use the player. Open the file in Python, take the messages in the order of the file, and call the function of your node for each one. There is no network, no executor and no clock, and it is faster than real time. This works only if your function takes the time from the messages. Automatic tests use this way (\see{C1.7}).
+
+\deeptopic{C1.G8}{Quality of service in detail}
+You can set every policy, predict whether two nodes connect, and calculate the age of the data in a queue. \tabref{qosall} lists the settings [\citeref{ros2_docs_qos}].
+
+\begin{tabbox}{All settings of a topic. The last column says whether writer and reader are compared when they meet.}{qosall}{P{27mm}LP{42mm}P{18mm}}
+\hd{Setting} & \hd{Question} & \hd{Choices (first setting in bold)} & \hd{Compared?}\\\midrule
+Reliability & May a message get lost? & \textbf{reliable}, best effort & yes\\
+Durability & Does a late reader get the last ones? & \textbf{volatile}, transient local & yes\\
+History, depth & How many may wait? & keep last $N$ (\textbf{10}), keep all & no\\
+Deadline & How long between two messages? & \textbf{none}, or a time & yes\\
+Lifespan & When is a message too old? & \textbf{never}, or a time & no\\
+Liveliness, lease & How does the writer show that it lives? & \textbf{automatic}, by topic; a time & yes\\
+\end{tabbox}
+
+For liveliness, ROS~2 itself says “system default”, and the middleware decides; Fast DDS takes “automatic”.
+
+\begin{lstlisting}
+q = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT,
+               deadline=Duration(seconds=0.3))
+self.create_subscription(LaserScan, 'scan', self.on_scan, q)
+\end{lstlisting}
+
+\subsection{Request and offer}
+The writer must offer at least what the reader asks for. For reliability and durability this is \tabref{match}. For times the rule is: the writer must promise at least as often as the reader demands, and “none” is less than every number. We tested 38 pairs of settings with real nodes in ROS~2 Lyrical and Fast DDS. An offer of 0.3\,s does not satisfy a demand of 0.1\,s, and an offer of “none” satisfies only a demand of “none”. For liveliness, “automatic” does not satisfy a reader that asks for “by topic”. Depth and lifespan are never compared.
+
+Here is a trap. You add a deadline to your reader, to notice a dead laser. The driver of the laser promises none. Now the two do not connect at all, and the robot is blind \emph{because of} the safety function. The most tolerant reader is best effort, volatile, without a deadline, with automatic liveliness and no lease. No writer is refused because of its settings. The most generous writer is reliable and transient local.
+
+\subsection{The age of data in a full queue}
+A writer sends every $T$. The reader needs longer than $T$ for each message, so after a while its queue of depth $N$ is always full. The messages in it have the ages $a$, $a+T$, \ldots, $a+(N-1)T$. Here $a$ is the age of the newest one. It lies between 0 and $T$. If the two rhythms are not coupled, $a$ is $T/2$ on average. The reader takes the oldest:
+\begin{equation}
+\text{age}\approx\bigl(N-\tfrac12\bigr)\,T .
+\end{equation}
+For $T=100$\,ms and $N=10$, 5 and 1 this gives 950, 450 and 50\,ms. We measured 956, 450 and 50\,ms (\figref{age}). How slow the reader is hardly matters for the age. It sets how many messages are lost, here one third for every depth, because ten come per second and $1/0.15=6.7$ are read. The difference of 3.3 per second fills the queue of ten in three seconds. With coupled rhythms, for example a reader that needs exactly $2T$ and starts together with the writer, $a$ is always the same, and the age is somewhere between $(N-1)\,T$ and $N\,T$.
+
+The slope at the beginning of the curve is another number. Every 0.15\,s the reader takes the next scan, and this one was measured only 0.10\,s after the scan before. So in 0.15\,s the age grows by 0.05\,s, which is one third of a second per second. After three seconds the scans are about one second old, and then the full queue throws the oldest ones away.
+
+\fig[.68]{G8_age.png}{The age of a scan when it is read. A scan every 0.10\,s, a reader that needs 0.15\,s. ROS~2 Lyrical, Python.}{age}
+
+Is a depth of 1 always right? For a stream of which only the newest matters, yes. If two messages can arrive close together and both are needed, as on \code{/tf} with several writers, 1 is too short. tf2 uses 100.
+
+\Needspace{12\baselineskip}
+\subsection{Let ROS 2 call you when something is wrong}
+\Needspace{9\baselineskip}
+A subscription can have callbacks for events:
+
+\begin{lstlisting}
+events = SubscriptionEventCallbacks(
+    deadline=lambda e: log.warning(f'late: {e.total_count} times'),
+    incompatible_qos=lambda e: log.error('settings do not match'))
+self.create_subscription(LaserScan, 'scan', self.on_scan, q,
+                         event_callbacks=events)
+\end{lstlisting}
+
+In our test the laser program promises a deadline of 0.3\,s and dies after 2.5\,s. From then on the reader is called every 0.3\,s: “late: 1 times”, “late: 2 times”, and so on. With a laser program that promises nothing, the second event comes at once, and no data. The events come through the executor. If the worker is busy, they wait like every callback.
+
+\begin{tabbox}{Four ways to notice silence.}{silence}{P{42mm}LL}
+\hd{Way} & \hd{Strong side} & \hd{Weak side}\\\midrule
+Own timer in the reader (\textcolor{think}{C1.G1}) & Works with every writer & Your own code\\
+Deadline & No own clock & The writer must promise it\\
+Liveliness, by topic & Also finds a node that hangs & The writer must report again and again\\
+Watchdog in the base driver & Finds a dead sender of commands and a broken network & Hears nothing if the sender goes on without new scans\\
+\end{tabbox}
+
+\begin{sources}
+\source{rep103}
+\source{rep105}
+\source{macenski2022}
+\source{foote2013}
+\source{nasa_mco}
+\source[File lyrical/distribution.yaml, commit 2470d29 of 24 December 2026]{rosdistro}
+\source{lyrical_release}
+\source{endoflife_ros2}
+\source{endoflife_ros1}
+\source[Feedback of NavigateToPose]{nav2_docs}
+\source[The setting cmd\_vel\_timeout]{ros2_diff_drive}
+\source{demarinis2019}
+\source{ros2_docs_security}
+\source{geometry2}
+\source{kvkk6698}
+\source{eu2016-679}
+\source{ross2011}
+\source{ros2_docs_qos}
+\source{ros2_qos_design}
+\source{ros2_docs_executors}
+\source{casini2019}
+\source{lyrical_notes}
+\source{ros2_docs_sync}
+\source{ros2_docs_domain}
+\source{ros2_docs_range}
+\source{ros2_actions_design}
+\source{ros2_lifecycle_design}
+\source{mcap_spec}
+\source{rosbag2_readme}
+\source{ros2_docs_record}
+\source[The tutorials, beginners first]{ros_docs}
+\source[Shows recordings in the browser]{foxglove}
+\source[To try ROS~2 without an installation: docker run -it ros:lyrical]{docker_ros}
+\source[The robot in the opening picture is Stretch by Hello Robot]{menagerie}
+\item All measurements and simulations were made for this course, with ROS~2 Lyrical and Webots R2027a (Cyberbotics).
+\end{sources}

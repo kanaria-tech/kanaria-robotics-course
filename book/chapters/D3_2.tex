@@ -1,0 +1,1064 @@
+% Chapter for lecture D3, part 2. Figures: source/D3/D3_part2_book_figures.py. Numbers: D3_part2_calculations.json,
+% _lemon_network.json, _pushing_repeated.json, _toy_vla_seeds.json and _webots_measurements.json in source/D3.
+\lecture{D3}{part 2}{What they cannot~do~yet}{Why it fails in my kitchen, and how to find out before you trust it}{D3_2}
+You have seen a film in which a robot folds a shirt. The table is clean, the light is good, and at the end the shirt lies there as in a shop. You would like to have this robot at home. But in your kitchen the same robot grasps the air beside the shirt. Why does this happen? And how could you have found out before you trusted it?
+
+The opening picture shows the same story with one arm and one lemon. The dashed circle is the place where the lemon always lay in the examples, about 1\,cm more or less beside the middle. We trained eight small networks with such examples. In test pictures with the same small spread they found the lemon in 98\% of the cases. Then we put the lemon 14\,cm to the side, and they found it in none. The light and the other things on the table changed in the same way in both tests.
+
+In \seel{D3_1} we built a \emph{vision-language-action model}, a VLA: a network that reads camera pictures and a sentence and answers with movements. It gives a whole piece of movement at once, a \emph{chunk}. Practising further with a few demonstrations of your own robot is called \emph{fine-tuning}. This chapter keeps the task of part~1, “Put the lemon into the blue bowl”, and asks what goes wrong, how you teach such a model your own task, and how you test it. \figref{kitchen} shows how much changes between a film and a kitchen. For a person it is the same task. For the network nearly every number of the picture is new.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{opening_film.jpg}\hfill\includegraphics[width=.485\linewidth]{opening_kitchen.jpg}
+\caption{Left: as in the film. Right: my kitchen in the evening. The lemon lies elsewhere, a tomato and some oranges are there, too, the light is weaker, and the camera stands at another place. The hand has gone to where the lemon used to be. Both pictures are from our computer model of the arm SO-101.}\label{f:D3_2:kitchen}\end{figure}
+
+Two kinds of numbers appear in this chapter. Our own come from small networks and simple simulations. They show \emph{how} an effect works, and only a test on a real robot can tell how large it is there. The numbers of companies and papers are statements of their authors, read in December 2026.
+
+\answersbox{
+\ans{D3.5}{Why does it work in the film and fail in my kitchen?}
+\ans{D3.6}{How do you teach a model your own task?}
+\ans{D3.7}{How can a slow network steer a fast hand?}
+\ans{D3.8}{Can a robot calculate what will happen?}
+\ans{D3.9}{How do you find out whether it works?}}
+
+% ------------------------------------------------------------------
+\topic{D3.5}{Why does it work in the film and fail in my kitchen?}
+
+We begin with two networks that you can test yourself in the exercise at the end of this chapter. A small arm looks at a table through a camera with $32\times24$ pixels, hears “Press the red block”, and presses. Both networks have about 4,600 parameters and the same structure. In the usual test both succeed in 20 of 20 trials. Which one would you buy?
+
+Now the block travels over the table (\figref{sweep}). Network C follows it and is never more than 11\,mm beside it. Network A stays within 5\,cm of the point at which the block used to lie, and in the worst picture it presses 165\,mm away from the block. The two learned from different pictures. For A the block had always been at one place, for C it had been everywhere. (C also had more pictures and a longer training. We come back to this at the end of the chapter.) The usual test had the same gap as the training of A, and so it found nothing.
+
+\fig[.80]{opening_sweep.png}{The block has moved to the lower edge of the table. Network A presses near the usual place, network C the block. Both networks see the coarse picture on the left.}{sweep}
+
+A is not a bad network. It does what its examples asked for. This is the first of four causes that explain most of this chapter: a rule that is too easy, a picture that is too old, two answers that do not fit together, and many steps in a row.
+
+\subsection{A network often takes the easiest rule that fits}
+
+Look at the three examples on the left of \figref{rules}. Two rules explain them equally well. Rule~1 says: go to the yellow thing. Rule~2 says: go to this point. The training rewards a rule only for being right on the examples, and on these examples both are. Rule~2 is easier, because it does not need the picture at all. Such a rule is called a \term{shortcut}: it is right in all examples for the wrong reason, and wrong as soon as something changes. \citeref{geirhos2020} collected many cases from the recognition of pictures, for example networks that recognised a cow mainly by the grass around it.
+
+\fig[.82]{topic5_rules.png}{Three examples cannot tell the two rules apart. A new place can.}{rules}
+
+Students know this effect. Whoever learns the answers of old exams by heart gets full marks in the old exams. The teacher notices it only with a new question. And the remedy is the same for students and for robots: change in the examples what will change later. If the lemon moves while you record, rule~2 is wrong in the examples, and only rule~1 is left. Not every network takes a shortcut, and few take a pure one. But the examples cannot tell the two rules apart, and then the training decides. Why it often finds the easy rule \emph{first} is calculated in \deeper{D3.G11}.
+
+The place is only one of the things that can stay the same by accident. \tabref{never} lists others. Cover the right column and guess before you read it.
+
+\begin{tabbox}{What never changed can hide a shortcut.}{never}{P{41mm}P{47mm}L}
+\hd{What was always the same} & \hd{The rule that may be learned} & \hd{What you see later}\\\midrule
+Place of the lemon & “Go to this point” & The hand closes beside the lemon\\
+The word: always “red” & “The word does not matter” & You say “blue”, it takes the red one\\
+The light of one afternoon & “This brown is the table” & It fails in the evening\\
+The camera, never touched & “This pixel is that place” & After a knock the hand misses every time\\
+No other things on the table & “The coloured thing is it” & It takes the orange\\
+The pose of the arm at the start & “After this comes that” & After a small slip it is lost\\
+\end{tabbox}
+
+You will need this list twice: before you record (\see{D3.6}) and before you test (\see{D3.9}). You cannot vary everything. What stays fixed is the limit of what you can promise, so write it down.
+
+\begin{tryit}[Try it: be network A]
+Close your eyes and reach for the light switch of your own room. It works every time. Now do the same in the room of a friend. Your hand goes to the place where your own switch is. In your room you never had to find out that you do not look.
+\end{tryit}
+
+\subsection{How far does the knowledge reach?}
+
+With our computer model of the table we can measure what happens between “at the usual place” and “somewhere else”. We trained 16 small networks to say where the lemon is, each with 300 pictures. For eight of them the lemon lay at its usual place, about 1\,cm more or less. For the other eight it lay anywhere on the free part of the table. The light, the cup, the tomato and the plate changed in both sets (\figref{sees}).
+
+\fig[.80]{topic5_sees.png}{The table as the networks see it. Orange circle: answer of a network that learned with one place. Teal circle: answer of a network that learned with many places. The numbers below are the errors in these three pictures.}{sees}
+
+\figref{distance} shows the result. With many places the answer is right in 99 to 100\% of the pictures at every distance. With one place it is right in 98\% of the pictures if the lemon lies as in the training, in 79\% at a distance of 4\,cm, in 27\% at 8\,cm and in none at 14\,cm. It does not fall at once, because the small movement of 1\,cm in the examples was enough to learn that the answer moves with the yellow pixels. The networks continue this rule for some centimetres, and then it breaks. At 14\,cm the answer is typically 7\,cm wrong: the hand stops about half way between the usual place and the lemon. No warning comes with the wrong answer.
+
+\fig[.68]{chart_distance.pdf}{Success of our own networks, mean of eight trainings each. On the far left: tests with places like those of the training, spread by about 1\,cm. On the axis: tests at exactly this distance. The light area reaches from the worst to the best of the eight networks with one place.}{distance}
+
+Look at the light area, too. At 6\,cm the worst of the eight networks has 0\% and the best one 95\%, although all eight were made with the same recipe. If somebody shows you \emph{one} network, you do not know which of the eight it is (\see{D2.9}). And if somebody tells you one success rate, ask how far the test was from the training.
+
+\subsection{Large models fall in the same way}
+
+Is this only a problem of small networks? \term{LIBERO} [\citeref{liu2023}] is a well-known \term{benchmark}, a fixed collection of tasks with which many models are compared. Its tasks are table tasks in simulation, and the usual test repeats the tasks of the training with tiny changes. Many models reach more than 90\%. In October 2025 a research group built LIBERO-PRO: the same tasks, but the things lie a little elsewhere. Two of three well-known models fell to zero (\tabref{pro}).
+
+\begin{tabbox}{LIBERO-PRO: success in simulation, 50 trials per task [\citeref{zhou2025}]. Statement of the authors.}{pro}{P{40mm}LL}
+\hd{Model} & \hd{Usual test} & \hd{Things moved}\\\midrule
+OpenVLA & more than 90\% & 0\%\\
+$\pi_0$ & more than 90\% & 0\%\\
+$\pi_{0.5}$ & more than 90\% & 38\% in one group of tasks\\
+\end{tabbox}
+
+A second group changed seven things one after the other and called its test LIBERO-Plus. With modest changes of the camera and of the start pose, success fell from 95\% to below 30\%. Changes of the words mattered little, because many models did not use the words [\citeref{fei2026}].
+
+Such results invite a wrong headline, “robot models understand nothing”. The numbers support less than that, and it is worth reading them slowly. They say that a high score can come from learned places, and that the usual test does not notice it. They do not say how the newest models do, because these are older ones, and they do not say what happens on a real table, because both tests are simulations. “More than 90\%” was true. It was the answer to an easy question.
+
+\begin{ailink}
+In a course about machine learning, training set and test set come from the same source. This is a sensible rule there, and the mathematics of generalisation needs it. A robot leaves the source of its data on the first day at work. For a robot a high score on such a test set says that it can repeat its training. A second test with changed places, words and light says whether it can do more.
+\end{ailink}
+
+\subsection{The second cause: the picture is old}
+
+A large network needs time for an answer, and the arm needs time to move. Meanwhile the world goes on. The \term{delay}, also called latency, is the age of the picture at the moment when the movement happens. The error is
+\begin{equation}\label{e:D3_2:late}
+\ca{\text{error}}=\cs{\text{speed}}\times\ct{\text{age of the picture}}.
+\end{equation}
+
+\begin{example}[Worked example: a lemon on a belt]
+A lemon travels at 10\,cm/s. The robot takes one picture, moves for 0.8\,s and closes its fingers. The error is $10\,\text{cm/s}\cdot0.8\,\text{s}=8$\,cm: it closes behind the lemon.
+
+A second robot takes a new picture every 0.2\,s, and each picture needs 0.2\,s until it has become a movement. When a new answer arrives, its picture is 0.2\,s old and the error is 2\,cm. Just before the next answer the picture is 0.4\,s old and the error 4\,cm.
+
+A real model: $\pi_0$ needs 73\,ms for an answer and uses half a second of it before it looks again [\citeref{black2025}]. The picture is then up to 0.57\,s old. At 10\,cm/s this is an error of almost 6\,cm.
+\end{example}
+
+The speed belongs to the world, so two remedies are left (\figref{late}). You can use younger pictures. Or you can calculate ahead: whoever knows the speed can say where the lemon \emph{will be}. The filters of \see{A3.6} do this. It works as long as the lemon keeps its speed. If somebody stops the belt, the calculation is wrong. The formulas for rate and delay are in \deeper{D3.G15}.
+
+\fig[.72]{topic5_late.png}{Three hands and one lemon on a belt. Looking more often makes the error smaller, calculating ahead removes it, as long as the belt keeps its speed. Own calculation.}{late}
+
+In most films of robots nothing moves by itself. The lemon lies still, and then even an old picture is right.
+
+\subsection{The third cause: two answers that do not fit}
+
+A VLA answers with a chunk, and while the arm uses this chunk the next one is calculated. The new chunk starts from an older picture. If it is played from its beginning, the arm jumps back to where it was when the picture was taken. In a small calculation we let a hand follow a moving target, with a calculation time of 0.3\,s. The largest step that is sent to the arm within a fiftieth of a second is then 86\,mm, on average over 1,000 examples. A small arm cannot do that. It would jerk, or a protection would stop it.
+
+\fig[.70]{chart_chunks.pdf}{One of the 1,000 examples. Orange: every new answer is played from its beginning. Violet: the part whose time is already over is skipped. Teal: skipped, and then slowly changed from the old to the new answer. No arm was simulated, these are the places that are sent to it.}{chunks}
+
+The first remedy is the right timing: skip the part of the new answer whose time is already over. This brings the largest step down to 33\,mm. A smaller jump is left, because every answer has its own small error. \textbf{Real-time chunking}\idx{real-time chunking} makes this one smaller, too [\citeref{black2025rtc}]. The movements that will be used up during the calculation are already decided, and the new answer is pulled towards them (\figref{chunks}). We tried only the idea: our program changes slowly from the old answer to the new one. The largest step that it sends then falls to 8\,mm. No arm was simulated, so this says nothing about how smoothly an arm would move. The real method changes the calculation inside the network. It pulls and guarantees nothing, and is explained in \deeper{D3.G12}. In the free software LeRobot you switch it on with one option, as we shall see.
+
+\subsection{The fourth cause: many steps in a row}
+
+To fold a shirt you find a corner, lift it, smooth it, turn the shirt, and so on. Take a simple case as a thought experiment: every step succeeds with 99\%, the steps do not influence each other, and one failure ends the task. Then 20 steps succeed with $0.99^{20}=82\%$ and 100 steps with only 37\% (\figref{steps}). For a task of 100 steps that succeeds nine times out of ten, each step would have to work in 99.9\% of the cases. This is why a film of ten seconds says little about an hour of housework.
+
+\fig[.50]{chart_steps.pdf}{A robot that is good in every step can still be bad at the whole task. Own calculation with independent steps and without a second try.}{steps}
+
+One can improve every step. Often it is cheaper to notice a failure and to try again. You do this whenever you put a key into a lock in the dark.
+
+\begin{example}[Worked example: one more try]
+A task has 20 steps, and each works in only 90\% of the tries. Without a second try the task succeeds with $0.9^{20}=12\%$.
+
+With one more try a step fails only if both tries fail: $0.1\cdot0.1=0.01$. That is 99\% per step and 82\% for the task. With two more tries per step it is 99.9\% per step and 98\% for the task.
+\end{example}
+
+Two conditions belong to this result. The robot must \emph{notice} that the step failed: the gripper is closed further than a lemon allows, or the lemon is still on the table in the next picture. And the world must still be in order, because an egg that has fallen cannot be grasped again. The calculation also assumes that the second try does not repeat the mistake of the first. A network that goes to the wrong place because of a shortcut will go there again.
+
+\subsection{What a “task horizon” says}
+
+Some authors measure how long the tasks are that a robot can do. The length of a task is the time that a practised person needs who steers the same robot. The robot works on many tasks of different length, and for each one the share of the necessary steps that it completed is written down, its progress. A curve is fitted to these points. The \term{task horizon} is the length at which the curve crosses 50\%.
+
+In December 2026 the company Physical Intelligence reported 8 seconds for its model $\pi_{0.5}$, 39 seconds for $\pi_{0.7}$ and 6 minutes and 53 seconds for $\pi_1$. We take these numbers from a news page [\citeref{uniteai2026}], because our program could not read the report of the company itself. For one company with the same tests such a growing number shows progress. It is easy to read more into it. \figref{horizon} shows two invented robots with the same task horizon of 100\,s. For tasks of 30\,s one reaches 99\% of the progress, the other 73\%. For tasks of ten minutes it is 0 against 18\%. One point does not give the curve.
+
+\fig[.66]{topic5_horizon.png}{Two invented robots. The task horizon is one point of the curve, and both have the same.}{horizon}
+
+\begin{careful}[Three wrong ways to read a task horizon]
+“The robot works for 6 minutes and 53 seconds until it fails.” No: the time is that of a person, and the time of the robot is not reported.
+
+“It finishes half of the tasks of this length.” No: half of the progress on average is something else than half of the tasks finished.
+
+“So we can calculate how often it finishes a task of ten minutes.” No: for this you need the whole curve. \deeper{D3.G10} in part~1 reads the claim word by word.
+\end{careful}
+
+\subsection{Does it help to predict the picture, too?}
+
+A usual VLA learns: in this picture, move like this. A \term{world action model} answers twice: move like this, and then the table will look like that (\figref{wam}) [\citeref{zhang2026wam}]. There is a reason why this could help. To predict the next picture, a network has to learn how things move, and it can learn this from films in which no robot appears. There are many more of these than recordings of robots. It also costs more calculation, and most pixels of a picture do not matter to the hand. Good results come mostly from the makers of such models so far, and the models differ in size, data and training at the same time. Which way is better is open. \deeper{D3.G19} compares four ways to couple the two.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.24\linewidth]{wam0.jpg}\hfill\includegraphics[width=.24\linewidth]{wam1.jpg}\hfill\includegraphics[width=.24\linewidth]{wam2.jpg}\hfill\includegraphics[width=.24\linewidth]{wam3.jpg}
+\caption{What a world action model has to predict: the camera picture now, and the pictures after one, two and three seconds. This is a drawing of the idea. We blurred pictures of our own computer model, and no such network was run.}\label{f:D3_2:wam}\end{figure}
+
+\subsection{What makes a task hard for a robot?}
+
+In December 2026 the robot researcher Nima Fazeli named four things that, in his words, no robot does reliably yet: shuffle a deck of cards, fasten a small button, change a diaper and dice an onion finely [\citeref{shao2026}]. This list will be out of date some day. The reasons behind it will last longer (\tabref{hard}).
+
+\begin{tabbox}{Five reasons why a task is hard. Examples with a star are from Fazeli's list.}{hard}{P{38mm}P{55mm}L}
+\hd{What makes it hard} & \hd{Why} & \hd{Example}\\\midrule
+Tight: millimetres decide & The network works with coarse pictures & fasten a small button *\\
+Soft: it changes its shape & The same cloth never lies the same way twice & change a diaper *, fold a shirt\\
+Hidden: the hand covers it & The camera sees nothing in the decisive moment & plug in a cable\\
+Force: too much, too little & A picture shows no force (\see{A3.7}) & dice an onion *, shuffle cards *\\
+Many steps in a row & Every step can fail & clear the table\\
+\end{tabbox}
+
+The small button has all five: it is tight, the cloth gives way, the fingers cover the hole, the thread breaks if you pull too hard, and there are six steps. The shirt of our question is soft, partly hidden and has many steps, but it needs little precision and little force. This makes it a good subject for films. Count the reasons for your own task. The more of them it has, the more trials you should plan.
+
+\begin{tabbox}{The four causes, and what helps.}{causes}{P{29mm}P{46mm}LP{19mm}}
+\hd{Cause} & \hd{What you see} & \hd{What helps} & \hd{Where}\\\midrule
+Easiest rule & goes to the usual place, ignores the word & change in the recordings what will change later & \see{D3.6}\\
+Old picture & always a little behind & look more often, calculate ahead & \see{D3.7}\\
+Answers do not fit & a jerk at regular times & skip what is over, pull the new answer to the old one & \deeper{D3.G12}\\
+Many steps & good at the start, fails later & check every step, try again & \see{C6.G10}\\
+\end{tabbox}
+
+This is the first half of an answer to the question of the beginning. The robot often fails in your kitchen because your kitchen did not occur in its examples.
+
+% ------------------------------------------------------------------
+\topic{D3.6}{How do you teach a model your own task?}
+
+You have a small arm, two cameras and an idea. This section is a recipe for a project or a thesis with free parts: the model \term{SmolVLA} [\citeref{shukor2025}] and the software LeRobot by Hugging Face [\citeref{lerobot}]. It has five steps: plan, record, look, train, run. The first three decide most of the result, and it is tempting to begin with the fourth.
+
+\begin{careful}[What we did and did not do]
+We did not run this recipe. We have no arm and no large graphics card here. The commands come from the documentation of LeRobot, version 0.7.1, read on 27 December 2026 [\citeref{lerobot_smolvla}]. They change with every version, so look at the present page before you type. The experiments in between are our own, made with small networks and drawn pictures.
+\end{careful}
+
+\begin{tabbox}{What you need. The number of evenings is our estimate, the time on the graphics card is from the documentation.}{need}{P{27mm}LP{42mm}}
+\hd{} & \hd{What} & \hd{Remember}\\\midrule
+Arm & for example the open SO-101: a light leader arm that a person moves, and the arm that copies it (\see{B2.5}) & calibrate both first\\
+Cameras & two USB cameras, one from outside, one at the wrist & fix them with screws\\
+Examples & about 50 demonstrations & one task, one sentence\\
+Graphics card & about 4 hours on a large card (NVIDIA A100) & a smaller card needs more time\\
+Software & LeRobot, free, Apache 2.0 (December 2026) & note the version\\
+People & one shows, one tidies up, one writes & about three evenings\\
+\end{tabbox}
+
+\subsection{SmolVLA: one part reads, one part moves}
+
+SmolVLA is small for a VLA: 0.45 billion parameters. Its upper part is a vision-language model that was trained with pictures and texts from the web. It reads the pictures of the cameras, each shortened to 64 tokens, and your sentence. Its lower part, the \emph{action expert}, has about 100 million parameters. It starts with random numbers and turns them in ten small steps into 50 movements, the flow matching of \see{D3.2}. The state of the arm goes in as well: five joint angles and the opening of the gripper. A small layer turns these six numbers into one more token for the upper part (\figref{smol}). The camera sees the arm, too, but the picture is small and the hand hides things, while the angles are measured directly.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,
+ b/.style={rounded corners=2pt,align=center,inner sep=4pt,text=white,minimum height=9mm},
+ ar/.style={-{Stealth[length=2mm]},line width=.8pt,grey}]
+\node[b,fill=sense,text width=27mm] (c1) at (0,18mm) {camera 1\\64 tokens};
+\node[b,fill=sense,text width=27mm] (c2) at (0,6mm) {camera 2\\64 tokens};
+\node[b,fill=grey,text width=27mm] (q) at (0,-6mm) {arm\\6 numbers};
+\node[b,fill=think,text width=27mm] (s) at (0,-18mm) {“Put the lemon\\into the blue bowl”};
+\node[b,fill=ink,text width=31mm,minimum height=45mm] (v) at (41mm,0) {vision-language model\\[3pt]stays as it is};
+\node[b,fill=act,text width=29mm,minimum height=45mm] (a) at (81mm,0) {action expert\\[3pt]learns your task};
+\node[align=center,text=ink] (o) at (114.5mm,0) {50 movements\\at once,\\6 numbers each};
+\foreach \n in {c1,c2,q,s}\draw[ar] (\n.east) -- (\n.east-|v.west);
+\draw[ar] (v.east) -- (a.west);\draw[ar] (a.east) -- (o.west);
+\end{tikzpicture}
+\caption{SmolVLA during fine-tuning with the settings of LeRobot. Drawn after \protect\citeref{shukor2025}, simplified.}\label{f:D3_2:smol}\end{figure}
+
+If you change nothing in the settings, the upper part is \term{frozen}: its parameters stay as they are. Only the action expert and the small layers around it learn your task. This saves memory, and the knowledge from the web cannot be overwritten. In \see{D3.3} we saw what happens otherwise. Our toy network was fine-tuned with all its parameters, and its success with the old robots fell from 98 to 21\%.
+
+Does it work? The authors tested three real tasks with a small arm and report a mean of 78\%. In a further test with one task the thing lay at places that were not in the recordings, and the success fell from 90 to 50\%. This is the effect of \see{D3.5} again, now with a real robot. All settings and results are in \deeper{D3.G13}.
+
+\subsection{Step 1: plan with four sentences}
+
+Write four sentences before you touch the arm.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{The task.} “Put the lemon into the blue bowl.” Use exactly these words in every recording and later on the robot. For the network “lemon in bowl” is another input.
+\item \textbf{Success.} “The lemon lies in the bowl after 20 seconds, and the bowl still stands.” Decide this before you see any result. Afterwards one tends to count half successes. The sentence is finished when a stranger can decide with it whether a trial was a success.
+\item \textbf{What will change later.} The place of the lemon, the light, other things on the table. Everything on this list must also change in the recordings.
+\item \textbf{What stays fixed.} The cameras, the bowl, the table. This is allowed, because a robot does not have to do everything. But write it down. In a paper this is called “limitations”, and the rules for machines ask for it as the “intended use” (\see{E3.4}).
+\end{enumerate}
+
+\subsection{Step 2: record, at many places}
+
+A person sits away from the robot and moves a small second arm, the \emph{leader}. Its motors are not driven, so it is only a handle with angle sensors. The robot arm, the \emph{follower}, copies its joints (\see{B2.5}), and the computer stores the pictures, the angles and the sentence. One such recording from the beginning to the end of the task is called an \term{episode}. The makers of SmolVLA recommend about 50 of them: five places of the thing, ten times each. They had tried 25 and were not content [\citeref{lerobot_smolvla}]. Choose the places so that the later ones lie between them, for example four corners and the middle (\figref{five}). Our networks of \see{D3.5} were right for some centimetres around their examples. Between the places there are examples on several sides, outside only on one. Go through the places in mixed order, so that the evening light does not belong to one place only. And make the last five recordings at other places than the first 45. They will be the test in step~4.
+
+\fig[.44]{topic6_five.jpg}{Five places for the lemon: the corners and the middle of the area where it may lie later. Picture from our computer model.}{five}
+
+\begin{careful}[Recording: the hand is at the leader and never at the robot]
+Nobody is within reach of the follower while it is switched on, also not the person at the leader. The follower copies every jerk of the hand, and at the start it goes to the pose of the leader at once. So put both arms into the same pose before you start: each one lies on its support. Nobody leads the robot arm itself by hand with a program of their own (\see{A2.4}).
+
+Move the lemon to its next place with the leader, too. After every recording the program gives you 60 seconds in which it stores nothing and the follower still copies. If a person must reach in, for a bowl that has fallen over: arm down on its support, power disconnected, checked. An emergency stop is not enough (\see{A5.7}). If the program ends because of this, start it again with \codet{--resume=true}. End every recording with the arm on its support, because at the end of the program the motors switch off and the arm sinks.
+\end{careful}
+
+Why not 50 times at the best place? And would more places be better? We tried it with the toy robot of part~1, always with 50 demonstrations (\figref{places}). With one place the success on the whole table was 4\%, with fifty places 59\%. Between five places (41\%) and ten places (46\%) the difference is small compared with the spread of the twelve trainings, so we cannot tell them apart.
+
+\fig[.76]{topic6_places.png}{The same number of demonstrations, spread over 1, 5, 10 or 50 places. Own small networks, twelve trainings for each bar. The thin line reaches from the lowest to the highest of the twelve.}{places}
+
+The toy has no grasping, so a repetition brings almost nothing new there. On a real arm every grasp is a little different, and repetitions show this. So take some repetitions, and as many places as you can. Then change the light and put other things on the table.
+
+A good demonstration is calm. The network copies everything, also your pauses. If you stop above the lemon to think, some seconds of pictures say “stand still here”, and later the robot freezes at the same point: standing still leads to the same picture, and the same picture to the same answer. Always go the same way around things, because the average of left and right leads through the middle (\see{D3.2}). Show the task from the start pose on the support until the hand is away from the bowl and back on the support. And check whether \emph{you} can do the task when you look only at the camera pictures. If you cannot, the network cannot do it either.
+
+One kind of irregularity is welcome. If the lemon slips and you grasp it again with the leader, keep the recording, because it shows how to come back (\see{D2.3}). Nobody puts the lemon back by hand while the arm is switched on. Which mistakes one should record on purpose, and how a person corrects a running robot, is the subject of lecture D5.
+
+\subsection{Step 3: look at your recordings}
+
+It is tempting to skip this step. It takes about half an hour for 50 recordings, and it is the cheapest half hour of the project. LeRobot has a program that shows the pictures of both cameras and the curves of all angles. Look at every episode. Is the lemon in both pictures? Did a camera move in the middle of the afternoon? Are there long pauses, or jerks in the curves? Does every episode carry the same sentence? Mark the places of the lemon as points on a sheet of paper. If they all lie in one corner, record again. Delete bad episodes, and write down which ones and why.
+
+Then make a test without any network, the \term{replay}. Put the lemon back exactly where it lay in one recording, with the power of the arm disconnected. Lay the arm on its support, as at the start of the recording. Everybody goes out of its reach. Then let the arm repeat the recorded angles:
+
+\begin{lstlisting}[language=bash]
+lerobot-replay \
+  --robot.type=so101_follower \
+  --robot.port=/dev/ttyACM0 \
+  --robot.id=my_arm \
+  --robot.max_relative_target=5 \
+  --dataset.repo_id=${HF_USER}/lemon_DATE \
+  --dataset.episode=0
+\end{lstlisting}
+
+If the lemon lands in the bowl, then arm, cables and recording are in order. If the arm grasps beside it, the same numbers no longer give the same movement, and no network can repair this. Look for a loose screw, a slipped gear, a wrong calibration or a wrong unit. Before you touch the arm for this: arm down on its support, power disconnected, checked.
+
+A replay does not see a hand, and it sends the first recorded pose at once. So the box “The first trial” below holds already here: nobody within reach, free table, limits. At the end the motors switch off. An arm that is not on its support then falls. Replay only recordings of your own arm. The numbers of another arm, or numbers that a network made, have to pass checks first (\deeper{D3.G16}).
+
+\subsection{Step 4: train}
+
+The training is one long command. It loads the finished model from the web, reads your recordings and changes the action expert.
+\Needspace{14\baselineskip}
+
+\begin{lstlisting}[language=bash]
+lerobot-train \
+  --policy.path=lerobot/smolvla_base \
+  --policy.repo_id=${HF_USER}/lemon_model \
+  --dataset.repo_id=${HF_USER}/lemon_DATE \
+  --rename_map='{
+    "observation.images.top":   "observation.images.camera1",
+    "observation.images.wrist": "observation.images.camera2"}' \
+  --dataset.eval_split=0.1 --eval_steps=1000 \
+  --batch_size=64 --steps=20000 --save_freq=5000 \
+  --policy.device=cuda \
+  --output_dir=outputs/train/lemon
+\end{lstlisting}
+
+\code{HF_USER} is your name at Hugging Face, where the model and the recordings are stored. The recordings get the date added to their name; use the complete name. The model expects cameras with the names \code{camera1} and \code{camera2}, and \code{rename_map} says which of your cameras is which. Without this line the program stops with an error. At the end the program uploads the finished model. If you do not want this, add \code{--policy.push_to_hub=false}; for the recordings the option is \code{--dataset.push_to_hub=false}. Think of it before you film a kitchen with people in it. Two numbers decide how long the training lasts. The \term{batch size} is the number of moments that the training looks at before it changes the parameters once. If the memory of the card is too small, take a smaller number. The \term{training steps} are the number of these changes. Three options are easy to forget. \code{--dataset.eval_split=0.1} keeps one tenth of the recordings back, the last five of 50. Without it all recordings are used for the training. \code{--eval_steps=1000} measures the error on these five after every 1,000 steps. \code{--save_freq=5000} saves the network four times and not only at the end.
+
+\begin{example}[Worked example: how often does it see each picture?]
+Five of the 50 episodes are kept back. The other 45, of 15 seconds with 30 pictures per second, are $45\cdot15\cdot30=20{,}250$ moments. 20,000 steps with 64 moments each are 1.28 million. So the network sees every moment
+\[\frac{20{,}000\cdot64}{20{,}250}\approx63\text{ times.}\]
+(With all 50 episodes in the training it would be 57 times.) Another page of the same documentation recommends 5 to 10 passes for models of this kind. For our data ten passes are about 3,200 steps, less than an hour instead of four. Which number is right for your task, only a test shows.
+\end{example}
+
+63 passes are a lot of repetition. More steps do not bring new places, new light or new things. Only new recordings do. During the training the program shows the \term{loss}, a number for how far the answers are from your recordings. It is tempting to wait until this number is as small as possible. \figref{recorded} shows why this is not enough. Our toy network learned from 25 demonstrations. The error on these 25 falls to almost zero. On 50 pictures that it never saw, the error stays at 3.4\,cm. The success at any place was 29\% after 100 steps and 33\% after 1,500. The network knows its recordings by heart. The usual word for this is \term{overfitting}.
+
+\fig[.68]{topic6_recorded.png}{The error on the own recordings says little about other pictures. Own small networks, mean of twelve trainings.}{recorded}
+
+So keep some episodes back and use them only to measure the error, as the command above does with five of the 50. They are called \term{kept-back recordings} or validation data. The program takes the last ones that you recorded. If they show a place that the network already knows, the error looks too small. This is why we recorded the last five elsewhere. This error is a better guide than the loss, and still no success rate. It compares single answers and does not see how small errors add up on the way to the bowl (\see{D2.3}). The last word belongs to the robot. \deeper{D3.G14} explains when to stop, and why the best of several saved models looks better than it is.
+
+\subsection{Step 5: run it, with nobody within reach}
+
+The robot, the cameras, the sentence and the \code{rename_map} must be the same as in the training. The command is shortened here; the dots stand for the lines of your own setup.
+
+\begin{lstlisting}[language=bash]
+lerobot-rollout --strategy.type=base \
+  --policy.path=${HF_USER}/lemon_model \
+  --robot.type=so101_follower \
+  --robot.port=/dev/ttyACM0 \
+  --robot.id=my_arm \
+  --robot.max_relative_target=5 \
+  --robot.cameras="{ top: {...}, wrist: {...} }" \
+  --rename_map='{...}' \
+  --task="Put the lemon into the blue bowl" \
+  --duration=30
+\end{lstlisting}
+
+\code{max_relative_target} limits how far a joint may be sent from the place where it is now. If you do not set it, there is no limit. The value 5 is our suggestion for a first trial. With the usual settings of this arm it means 5\textdegree{} for the five joints. The gripper has another scale, from 0 (closed) to 100 (open), and there it means 5 of these 100 parts. If the value is too small, the arm lags behind. It is no limit of the speed that a person could trust: with 30 commands per second, 5\textdegree{} each time are still up to 150\textdegree{} per second. If the network is slow on your computer, \code{--inference.type=rtc} switches on real-time chunking.
+
+\code{duration} ends the run after 30 seconds; without it the arm goes on until you stop it. Then something happens that nobody expects who reads only the command. The arm moves once more, by itself: it goes back in three seconds to the pose that it had at the start, straight and without looking. After that the motors switch off, and the arm sinks. The same happens if you stop the program with Ctrl+C. So start every run with the arm lying on its support, and nobody reaches in when the 30 seconds are over.
+
+\begin{careful}[The first trial]
+No person has planned the movements of a network, and it can give any answer. So the protection must hold for every answer and must lie outside the network. This list is for a small arm on a table. A larger robot, or one near other people, needs a risk assessment (\see{E3.1}).
+
+\emph{Distance:} while a network moves a real arm, nobody is within its reach, also not with a hand, a tool or a camera. Nothing in reach can break or hurt. Glasses on.\enspace
+\emph{A switch:} one person outside the reach only watches and can cut the power. Try the switch first, with the arm on its support, because without power the arm falls. The switch is an additional measure and replaces no distance.\enspace
+\emph{Limits:} small steps, low speed, low torque. They protect the lemon, the table and the arm, and no person.\enspace
+\emph{Between two trials:} arm down on its support, power disconnected, checked. An emergency stop is not enough. Only then somebody puts the lemon back. Everybody goes out of reach, and then the power comes back.\enspace
+\emph{Air first:} an empty table, then something soft, then the lemon.\enspace
+\emph{A list:} write down every trial, beginning with the first.
+\end{careful}
+
+\subsection{It does not work. Where do you look first?}
+
+It is tempting to start with the network. It is better to begin with the parts that take minutes to test, and to touch the network last, because a new training takes hours (\figref{search}). Start with the replay. Then lay a camera picture of today beside one of the recordings: same view, same brightness, cameras not exchanged? Then compare the command: same sentence, same names? Then put the lemon at a place of the recordings. If it works there and not elsewhere, the network has learned places, and you need more of them. Change one thing, try again, and write it down.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,
+ b/.style={rounded corners=2pt,align=center,inner sep=3pt,text=white,minimum height=17mm,text width=23.5mm},
+ ar/.style={-{Stealth[length=2mm]},line width=.8pt,grey}]
+\foreach \i/\c/\h/\t in {0/sense/Replay/does the arm repeat a recording?,1/sense/Picture/does the camera see what it saw then?,2/think/Command/{same sentence, same names?},3/think/Old place/does it work where you recorded?,4/act/Network/{only now: record more, train again}}{
+ \node[b,fill=\c] (n\i) at (\i*29.5mm,0) {\textbf{\h}\\[2pt]\scriptsize\t};}
+\foreach \a/\b in {0/1,1/2,2/3,3/4}\draw[ar] (n\a) -- (n\b);
+\node[text=grey,font=\sffamily\scriptsize] at (44mm,-12mm) {takes minutes};\node[text=grey,font=\sffamily\scriptsize] at (118mm,-12mm) {takes hours};
+\end{tikzpicture}
+\caption{Search from the simple parts to the difficult one.}\label{f:D3_2:search}\end{figure}
+
+\begin{tabbox}{What you see, and what it may mean. These are first guesses, no proofs.}{symptoms}{P{49mm}P{42mm}L}
+\hd{What you see} & \hd{It may be} & \hd{Try this first}\\\midrule
+beside the thing, always by the same amount & camera moved, calibration & replay; compare the pictures\\
+goes to the usual place & the easiest rule & record at more places\\
+stops in front of the thing & pauses in the recordings & cut or delete these recordings\\
+right direction, much too far & other units, or the scale of another data set & replay; degrees or radians?\\
+the gripper closes too early or too late & pictures and angles have different times & compare the time stamps in a recording\\
+a jerk at regular times & two chunks do not fit & \codet{--inference.type=rtc}\\
+good at noon, bad in the evening & light & a lamp; record in the evening, too\\
+does the same whatever you say & one sentence in the whole training & a second task with its own sentence\\
+\end{tabbox}
+
+\subsection{No arm?}
+
+There are three ways to try most of this without an arm. The exercise of this chapter has three networks and one simulated arm and needs only Webots. For recordings of others, the documentation uses a public data set with 50 real episodes, five places with ten episodes each; you can look at all of them in the browser and train with them. And LeRobot can train and test in simulated worlds such as LIBERO [\citeref{liu2023}] and Meta-World [\citeref{yu2020}], if you have a graphics card. Every data set has its own licence, so read it before you publish a model that was trained with it. Without an arm you can measure errors, and success in a simulation. Success on a real table needs a real table. For a thesis, take a question instead of “I fine-tuned a model”, for example: how many places does SmolVLA need in LIBERO?
+
+% ------------------------------------------------------------------
+\topic{D3.7}{How can a slow network steer a fast hand?}
+
+When you learn to drive a car, everything needs your full attention. Later hands and feet move by themselves, and you can think about the way. If a ball rolls onto the road, the foot brakes before you have thought about it. The psychologist Daniel Kahneman calls the two kinds of thinking \term{System 1}, fast and automatic, and \term{System 2}, slow and careful [\citeref{kahneman2011}]. Robot builders have borrowed the names for two networks that work together (\tabref{jobs}). It is a comparison. It does not say that a network thinks like a person.
+
+\begin{tabbox}{Two jobs, two speeds. The rates are typical values of the examples in \tabref{who}.}{jobs}{P{33mm}LL}
+\hd{} & \hd{Slow part} & \hd{Fast part}\\\midrule
+Job & reads the sentence, finds the things, chooses the next step & moves the hand, follows, corrects\\
+Needs & much knowledge: words, things, places & fresh pictures and angles\\
+Size & billions of parameters & millions\\
+Answers per second & about 1 to 10 & about 50 to 200\\
+Often called & System 2 & System 1\\
+\end{tabbox}
+
+The left job changes rarely: the sentence stays the same for the whole task. The right job changes all the time. One network can do both, as $\pi_0$ and SmolVLA do with their chunks, but then the arm does not look during a chunk. Dividing the work gives each piece of information to the part that is as fast as the information changes. In short, slow chooses, fast follows.
+
+\subsection{Two cups and one hand}
+
+We tried it in a small simulation. There are no networks in it, only two simple programs with the speeds of a slow and a fast one. Two cups move over a table, and a sentence says above which cup the hand should stay. In the middle of the time the sentence changes. The slow part takes one picture per second, and its answer arrives 0.4\,s later. It knows the right cup. The fast part looks 50 times per second, but it does not know the sentence. Alone, it goes to the nearest cup. When both work together, the slow part hands over which cup and where it was, and the fast part follows this cup as soon as it is within 14\,cm of the hand. Guess first: for how much of the time is each hand above the right cup?
+
+\fig[.80]{topic7_dual.png}{One of 200 random examples, seen from above. The yellow ring marks the right cup. The slow part trails behind, the fast part follows the wrong cup, both together are above the right one.}{dual}
+
+\fig[.46]{chart_dual.pdf}{Mean of 200 examples. The thin line contains 90\% of them.}{dualbars}
+
+The slow part alone is above the right cup in only 2\% of the time (\figref{dualbars}). Its answer is right, but the cup has moved on. The fast part alone reaches 48\%, and for this we let it see the whole table. (With a view of only 14\,cm it has 44\%.) It follows well, and half of the time it follows the wrong cup. Together they reach 74\%. The rest is lost mainly after the change of the sentence. The new sentence must wait up to one second for the next picture of the slow part, then 0.4\,s for the answer, and then the hand has to travel.
+
+\subsection{More answers do not make them younger}
+
+Can we not let the slow part answer more often? Two numbers are easily mixed up here. The \term{rate} says how many answers come per second. The delay says how old the picture is when its answer arrives. Think of a newspaper that comes ten times a day, each time with the news of last week. A computer can work like this. Several pictures are on the way at the same time, as in an assembly line. An answer comes out every 0.1\,s, and each one took 0.4\,s.
+
+We let the slow part answer ten times per second instead of once. Alone it now reaches 7\% instead of 2\%. \deeper{D3.G15} explains why it cannot gain more. Then we kept ten answers per second and changed the delay (\figref{delay}). With a delay of 0.1\,s the slow part alone reaches 28\%, without any delay 69\%. The fast part repairs most of what the delay costs, as long as it does not lose the cup. So if a seller says “our model runs at 30\,Hz”, ask how old the picture is when the arm moves. The useful answer is in milliseconds.
+
+\fig[.64]{chart_delay.pdf}{Ten answers per second, with different delays. Own simulation, 200 examples for each point.}{delay}
+
+\subsection{What does the slow part say to the fast one?}
+
+What one part hands over to the other is called the \term{interface}. \tabref{interface} shows four kinds, for the lemon.
+
+\begin{tabbox}{Four things that the slow part can hand over.}{interface}{P{25mm}P{39mm}LL}
+\hd{It hands over} & \hd{Example} & \hd{Good} & \hd{Bad}\\\midrule
+Words & “grasp the lemon” & a person can read it & coarse: where, how hard?\\
+A point & 21\,cm in front, 8\,cm to the left & can be drawn and checked & not enough for folding\\
+A picture & how it should look & many details & much calculation, may be wrong\\
+Hidden numbers & a list with some hundred numbers & carries most, learned together & no person can read it\\
+\end{tabbox}
+
+A person can check words and points by reading them. Hidden numbers carry more and cannot be read. In a factory, where somebody has to explain every stop, one may prefer words and points. For table tennis there is no time to read. The question who may decide what returns in \see{C6.6}.
+
+\subsection{Who builds robots like this, and where do the parts run?}
+
+\tabref{who} shows four examples. The pattern is old. A classical robot has a planner on top, a controller below it and the motors at the bottom (\see{C6.1}). New is that both parts are networks, and that they learned together what they hand over.
+
+\begin{tabbox}{Slow and fast parts, December 2026. Statements of the makers [\citeref{nvidia2025gr00t}; \citeref{figure2026}; \citeref{deepmind2026}].}{who}{P{38mm}LP{44mm}P{22mm}}
+\hd{Robot model} & \hd{Slow part} & \hd{Fast part} & \hd{Handed over}\\\midrule
+GR00T N1, NVIDIA, 2025 & 10 answers per second & 120 movements per second & hidden numbers\\
+Helix 02, Figure, 2026 & reads scene and sentence & 200 per second; a third part 1,000 & hidden numbers\\
+Gemini Robotics 2, Google DeepMind, 2026 & a model that plans & a VLA that moves & instructions\\
+A classical robot & planner, about 1 per second & controller, 100 to 1,000 per second & a path\\
+\end{tabbox}
+
+The fast part has to run on the robot, and so do the limits and the time limits of our own program. They protect things. The protection of people does not come from this program at all, and the emergency stop works without the program and without the network (\see{E3.1}). The slow part can be larger if it runs on a computer in the same room, some milliseconds away, or in a data centre, where the way there and back takes tens of milliseconds and sometimes seconds. But connections break, and a data centre receives pictures of your kitchen. \see{D4.3} compares the places, and \see{D4.4} explains how one measures the \emph{longest} delay and not only the mean.
+
+What should the fast part do when no new goal comes? The first answer is often “switch off”. Think of an arm that holds a cup of hot tea. Without power many arms fall. So every goal gets a time limit, and a person decides before the start what happens when it is over. For example: while the goal is younger than 0.5\,s, work as usual; up to 2\,s, slow down; after 2\,s, hold the position; after 10\,s, put the thing down, go to a safe pose and call a person. Then nobody has to notice the break. The goal simply becomes too old. The times and the reactions are examples. Holding the position can be wrong, too, for instance if a person is clamped. \see{E3.6} explains how such a protection is built.
+
+Test it, in this order. First let the slow part stop sending in a simulation. Then do the same with the real arm: nothing in the hand, nobody and nothing within reach, limits switched on, one person outside the reach at the switch. Stop the \emph{program} that sends the goals, and leave the cables of the arm alone. A motor cable that is pulled out is another failure, and the arm falls.
+
+% ------------------------------------------------------------------
+\topic{D3.8}{Can a robot calculate what will happen?}
+
+Before you push a glass towards the edge of a table, you know that it may fall. You have not tried it, and you have not calculated anything on paper. You carry a model of glasses and tables in your head. This section gives a robot a small part of this ability.
+
+\subsection{A model that answers “what if?”}
+
+A \term{world model} gets the state of the world now and a possible movement. It answers with the state afterwards:
+\begin{equation}\label{e:D3_2:wm}
+\ct{\text{next state}}=f(\cs{\text{state}},\ca{\text{movement}}).
+\end{equation}
+The state can be a few numbers, such as the place and the angle of a block, or a whole picture. The movement can be “push 5\,cm to the right”. The name became popular with a paper by \citeref{ha2018}. The idea is older: the formula that says how far a robot on wheels gets when its wheels turn a little (\see{B1.1}) is also such a function, only it was written down by people.
+
+Keep two questions apart. A VLA answers “What shall I do?” A world model answers “What happens if I do this?” It does not choose. To act, the robot needs a search in addition: ask the model about many movements and take the one with the best result.
+
+A simulator answers the same question as a world model. The difference is where the rules come from (\tabref{simwm}). For a robot arm made of metal, take the simulator. For dough, whose laws are hard to write down, a learned model may be the better choice. Mixtures are common: a simulator for the arm, and a learned part for the friction in its gears (\see{C2.3}, \see{D2.8}).
+
+\begin{tabbox}{Two ways to calculate the future.}{simwm}{P{33mm}LL}
+\hd{} & \hd{Simulator (Webots, MuJoCo)} & \hd{Learned world model}\\\midrule
+Where the rules come from & people wrote them down & from examples: before, movement, after\\
+What you must give & shape, mass and friction of every thing & many recordings\\
+Good for & metal, wheels, joints & cloth, dough, whole pictures\\
+In a new situation & the same laws still hold & can be wrong, without a warning\\
+\end{tabbox}
+
+\subsection{A robot learns to push}
+
+Here is a world model that is small enough to look into. A finger pushes a flat block with the shape of an L. Where does the block go, and how much does it turn? Try it with a book on your desk. Push it through its middle and it goes straight. Push it near a corner and it turns. You can predict both, and you probably cannot say with which formula.
+
+We let the finger make random pushes in the simulator MuJoCo. It starts 9\,cm from the middle of the block, on any side, and moves in a straight line, at most until 5\,cm behind the middle. Some of these pushes miss the block, and they are examples, too. We wrote down what was before, what the finger did and what came after. A small network learned from these examples. Then we asked it about pushes that it had not seen (\figref{learning}). After 30 examples it is typically wrong by 19\,mm, after 1,000 only by 3\,mm. The first hundred examples help most. But the error does not go to zero. Whether the finger just hits a corner or just misses it makes a large difference, and the network smooths over such jumps. With a real robot, 1,000 pushes would take many hours. The block would also have to come back to the middle again and again. If a person does it, the arm lies down on its support and its power is disconnected every time. It is better if the robot pushes the block back itself.
+
+\fig[.50]{chart_learning.pdf}{Typical (median) error for one new push. Own experiment, mean of six trainings. The thin lines reach from the best to the worst of the six.}{learning}
+
+\subsection{Try in the calculation, then do one thing}
+
+Now the block shall go to a certain place, the green outline in \figref{push}. The model does not know how to get there. It only answers “what if?”. So the robot does this:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+\item Ask the model what happens with 600 different pushes.
+\item Choose the push whose result is nearest to the goal.
+\item Do this one push, for real.
+\item Look where the block is now, and begin again.
+\end{enumerate}
+
+This is called \term{planning with a model}. With 100 random goals the block reached the goal in 85\% of the cases, closer than 1.5\,cm and $15^\circ$ within at most eight pushes. When it succeeded, it needed 3.3 pushes on average. No demonstration was needed for any of these goals. This is the great advantage over a network that copies demonstrations: a new goal needs no new training. The robot pays with calculation before every movement.
+
+\fig[.74]{topic8_push.png}{Seen from above: four pushes from the grey start (1) to the green goal. The block ends half a centimetre beside it.}{push}
+
+How many futures should it try? With one random push per step it reaches almost no goal, 2 of 600, because there is nothing to choose from. With 20 it reaches 63\%, with 100 it reaches 80\% (\figref{futures}). The model is the same in all bars. The model answers, and the search makes the plan. For our small network 600 questions take a moment. A model that calculates whole pictures needs much longer for each answer. This is one reason why such models often calculate with inner numbers instead of pictures (\deeper{D3.G16}). Better ways to search are in \deeper{D3.G17}.
+
+\fig[.50]{chart_futures.pdf}{The same model, with a different number of pushes to compare. Own experiment, 100 goals, mean of six trainings.}{futures}
+
+\subsection{Small errors add up}
+
+One predicted push is almost right: the median error of the best model is 3\,mm. Now the model must predict ten pushes in a row without looking, so that each prediction starts from the one before (\figref{drift}). After ten pushes it is typically wrong by 4.5\,cm and $31^\circ$. Two things make the error grow. Every step adds a new one. And a block that lies 5\,mm elsewhere is hit at another point, so it turns in another way. A prediction that moves away from the truth because nobody checks it is said to \term{drift}. The error does not grow in every single step. In the example of the figure it falls again after the third push and after the eighth one, because two errors can partly cancel. But the typical error grows with the number of steps. You know this from the wheels of \see{B1.2}, which count their turns and lose the way.
+
+\fig[.74]{topic8_drift.png}{One example. Black: where the block really is. Violet: where the model puts it if it never looks.}{drift}
+
+So look after every push. We compared two robots with the same model and the same goals. The first looks after every push and plans again. It reaches 85\% of the goals. The second looks only at the start. It then puts the finger where it \emph{believes} the block to be, and pushes until its own calculation says “arrived”. It reaches 21\%. In \figref{blind} the second robot stops after two pushes. Its calculated place lies on the goal, and the real block lies 3\,cm beside it. Here even a poor model with a look is better than a good model without one: with a model from only 30 random pushes, the looking robot reaches 52\%.
+
+\fig[.74]{topic8_blind.png}{Same model, same goal. Left: a look after every push. Right: one look at the start.}{blind}
+
+\subsection{Right picture, wrong force}
+
+In \figref{force} two blocks look the same. One weighs 0.2\,kg, the other 2\,kg. A finger that is as strong as necessary pushes both slowly, and both move in almost the same way. Our model learned with the light block only, and it predicts both movements with a typical error of 3\,mm. With the same pushes we had trained a second small network that predicts the force. It says 0.7\,N for both. For the light block this is right. For the heavy one we typically measured 6.8\,N, ten times more. What the networks get as an input does not show the difference, so they could not know it.
+
+\fig[.76]{topic8_force.png}{The same push with a light and a heavy block. The movement is predicted well for both, the force only for the block of the training. Own experiment in simulation. This is one of 281 test pushes, chosen because its errors are typical.}{force}
+
+\begin{example}[Worked example: how hard must the finger push?]
+On a table with the friction coefficient $\mu=0.35$ a slow push needs about the force $F=\mu\,m\,g$. For the light block this is $0.35\cdot0.2\,\text{kg}\cdot9.81\,\text{m/s}^2=0.69$\,N, for the heavy one 6.9\,N. The formula holds for a block that slides steadily and straight. Real pushes turn the block, and they begin and end. Still, the measured medians, 0.68 and 6.8\,N, are close to it.
+\end{example}
+
+A small arm that cannot push with 7\,N would stand still, although the prediction looked right. With an egg it is the other way round. The prediction looks right, and the egg breaks. Weight, friction, tension and temperature are not in a picture. A robot has to measure them, and a model that shall predict them must be trained with such measurements. \deeper{D3.G18} shows why the two movements are almost the same, and how a model can learn about force.
+
+\subsection{What world models are used for}
+
+Large world models predict inner numbers or whole films. There are three uses, and each needs its own check (\tabref{uses}).
+
+\begin{tabbox}{Three uses of world models. Numbers: statements of the authors [\citeref{assran2025}; \citeref{nvidia2025gr00t}].}{uses}{P{25mm}LP{42mm}}
+\hd{Use} & \hd{How, with an example} & \hd{Check}\\\midrule
+Plan & Ask “what if?” and take the best movement. V-JEPA 2 planned the movements of an arm after a training with less than 62 hours of robot recordings, on top of more than a million hours of video. & look after every step\\
+More examples & Generate new films from real recordings and train with them. For GR00T N1, 88 hours became 827 generated hours. & is the movement possible at all?\\
+Test & Try the robot program in the model first, for a first choice between versions. & does the order agree with real tests?\\
+\end{tabbox}
+
+All three share one weakness. If the model is wrong, the plan, the example or the test is wrong, too.
+
+Generated films look so good that you have to search for mistakes on purpose. Count the things in the first and in the last picture: is there a third cup? Does the cup move before the hand touches it, or does the hand go through the handle? Does a full bucket swing like an empty one? Does the film show a success although the grasp was wrong? Films of successes are more common than films of failures, and we suspect that this makes happy endings more likely. And the force cannot be seen at all. A better test than looking is measuring: give the model the movement of a real recording that it has not seen, and compare its film with what happened. We did the same with our new pushes.
+
+% ------------------------------------------------------------------
+\topic{D3.9}{How do you find out whether it works?}
+
+This is the second half of the question from the beginning: how do I find out \emph{before} I trust it? One film, one number or one list of winners is not enough. A good test changes one thing at a time and counts often enough.
+
+\subsection{A maker's own numbers}
+
+In July 2026 Google DeepMind published success rates for its model Gemini Robotics 2 (\figref{gemini}) [\citeref{deepmind2026}]. It is good that the company also shows its low values, because they teach something. The robot unscrews a light bulb in 92\% of the trials and screws one in in 36\%, with the same hands. To screw it in, one must hit the thread, and this is tight, hidden and needs the right force. So “How good is this robot?” has no single answer. A success rate belongs to a test.
+
+Read the small print of the figure, too. The two groups may not be compared with each other. The model is the same in both, but the robot had other hands. And each value of the first group is an average over several tasks of one kind, while each value of the second group belongs to one single task.
+
+\fig[.60]{chart_gemini.pdf}{One model, two groups of tests. Teal: picking things up with the whole body, robot Apollo 2 with Inspire hands, averages over several tasks. Violet: small jobs with the fingers, Apollo 2 with SharpaWave hands, single tasks. State of December 2026.}{gemini}
+
+The charts on the page also have thin lines, which reach from about 27 to 46\% for screwing in. Probably they are ranges, as we calculate them below, but the page does not explain them, and it does not say how many trials there were. If they are 95\% ranges, they fit to about 100 trials for each small job. This is our own estimate. We do not claim that the numbers are wrong. We only say what one needs in order to use them. How many trials? Which things, in which rooms? Who started the robot, and who counted?
+
+\subsection{Three places to test}
+
+A robot can be tested in simulation, on your own table, or by other people (\tabref{places3}). Use them in this order. Simulation is cheap and throws out what clearly fails, and your own table decides for your task.
+
+\begin{tabbox}{Where can you test?}{places3}{P{19mm}LLL}
+\hd{} & \hd{In simulation} & \hd{On your own table} & \hd{By others, blind}\\\midrule
+Trials & thousands & 20 to 100 & hundreds, by many people\\
+Good & exactly repeatable, nothing breaks & it is the real task & no wish for a certain result\\
+Bad & contact, light and things differ from reality & you hope for success & much work, tasks differ\\
+Use it to & throw out what clearly fails & decide for your task & compare models\\
+\end{tabbox}
+
+Whoever builds the robot and also counts the successes puts the lemon where it usually works, without any bad intention. Medicine has known this problem for a long time. In a \term{blind test} the person who counts does not know which model is running. RoboArena [\citeref{atreya2025}] works in this way with seven universities, each with its own tables and tasks. In a student project another group can test your robot, and a coin decides which version runs. How far a test in simulation can be trusted is the subject of \deeper{D3.G22}.
+
+A second question about a test is whether it is hard enough. On LIBERO four models report 97.1, 97.9, about 98 and 98.6\% (state of a survey of November 2026 [\citeref{kadam2026}]). Is the last one the best? The values differ by 1.5 points, and each group measured its own model. The test has reached \term{saturation}: all models are close to 100\%, and it can no longer tell them apart. RoboLab-120, a newer collection of 120 tasks in simulation, is harder. We know this from two models that were tested with both: $\pi_0$ and $\pi_{0.5}$ have more than 90\% in the usual test of LIBERO, and 5 and 28\% here (\figref{robolab}). Such a test can still tell models apart. Benchmarks often go this way: at first a test is hard, then many train for it, then it is too easy.
+
+\fig[.60]{chart_robolab.pdf}{Five of the models in the list of RoboLab-120, 7 December 2026 [\protect\citeref{robolab2026}]. Statement of the authors. The first one is a system in which a language model steers; the others give movements directly.}{robolab}
+
+\subsection{How much does “8 of 10” say?}
+
+You test ten times, and the robot succeeds eight times. That is 80\%. But if you repeat the test tomorrow, it may be 6 or 10. What is the \emph{true} success rate, the one that you would find after thousands of trials? A result does not tell this, but it tells which true rates fit to it. This is called the \term{range} (or confidence interval), here with 95\%: with many tests of this kind, about 95 of 100 such ranges contain the true rate.
+
+\fig[.66]{chart_ranges.pdf}{Orange: the result. Violet: the true rates that fit to it (Wilson interval).}{ranges}
+
+For 8 of 10 it reaches from 49 to 94\%, for 80 of 100 from 71 to 87\% (\figref{ranges}). Four times as many trials make the range about half as wide. A quick rule for values in the middle: plus and minus $1/\sqrt{n}$ for $n$ trials, so 10 points for 100 trials and 20 points for 25. And one success in one trial? Everything between 21 and 100\% fits to it, if the trial was fixed before it began. So a robot that fails three times out of four can have this result. A film that somebody chose from many tries gives no rate at all. It shows that the thing is possible. The formula of the range is in \deeper{D3.G20}. The range covers only chance. It does not know that the test was too easy or that somebody counted generously.
+
+\subsection{Which of two robots is better?}
+
+Robot B succeeds in 80\% of all tries, robot A in 70\%. These are the true rates, and in reality nobody knows them. We test both with ten tries each. In 22 of 100 such tests the worse robot is ahead (\figref{worse}), and in 18 more both are level. Even with 100 tries each, the worse one is still ahead in 4 of 100 tests. To show a difference of ten points one needs about 300 tries with each robot. For 60 against 80\%, about 90 are enough.
+
+How do you decide with real numbers? It is tempting to look whether the two ranges overlap. This rule is not reliable: two ranges can overlap although the difference is real. Ask for the difference itself. A test like the one in \see{D2.9} says how often two equally good robots would show such a difference or a larger one. For 8 of 10 against 6 of 10 this is 63\% of the cases. Chance explains it easily, so write: “We cannot tell them apart.” This is a result. It does not say that the two are equal, because with more tries a difference might appear.
+
+\fig[.50]{chart_worse.pdf}{How often the worse robot (70\%) is ahead of the better one (80\%). Own calculation with independent tries.}{worse}
+
+There is a fairer comparison than two separate tests. Let both robots do the same task in the same scene, one after the other, and let a coin decide who begins. A person who does not know the names says which one did it better. If the light is bad, it is bad for both, and most of what both have in common falls out of the comparison. From many such pairs one can calculate a strength for each robot, as for chess players. RoboArena made 612 comparisons between seven models. How many are needed? In our example with six invented models the order still changes after 50 pairs (\figref{arena}). Such a list says who is better and not how good. The first of six may still fail most of the time. \deeper{D3.G21} has the calculation.
+
+\fig[.64]{topic9_arena.png}{Six invented models after 200 comparisons in pairs. The bars are the calculated strengths, and the order is now the one that we had built in.}{arena}
+
+\subsection{Change one thing at a time}
+
+The most useful result of a test is a table, a \term{test matrix}: one change per row, one model per column, and in every field the successes and the trials. \tabref{matrix} is an invented example for two versions of the lemon robot. In the exercise you make such a table yourself, with real networks.
+
+\begin{tabbox}{One row, one change. Invented example: two versions of the lemon robot, successes in 20 trials.}{matrix}{P{52mm}P{17mm}P{17mm}L}
+\hd{What we change} & \hd{Version 1} & \hd{Version 2} & \hd{What it tells us}\\\midrule
+nothing (the usual test) & 19 & 18 & both work\\
+place of the lemon & 3 & 17 & version 1 has learned a place\\
+light: a lamp in the evening & 15 & 16 & perhaps a small loss for both\\
+camera turned by $5^\circ$ & 6 & 8 & both suffer\\
+one more thing: an orange & 8 & 17 & version 1 takes the orange in 7 trials\\
+the same scenes with the orange, and the word “the orange” & 7 & 1 & they take the lemon in 9 and in 16 trials, as before\\
+\end{tabbox}
+
+The rows come from the list “what was always the same” of \see{D3.5} and from the place where the robot will work. The first row is the usual test. If it fails, you need not go on. Then change one thing per row, because with two changes you do not know which one it was. The word needs special care. It can only be tested in a scene with both fruits, and there must be a row with the same scenes and the old sentence. Then the two rows differ only in the word. Also write down \emph{which} fruit the robot took, because “no success” can mean the lemon or nothing at all. A last row with everything at once shows a real evening. Mix the order of all trials if you can, because the light changes and the motors get warm. Read the table like a detective. Version 2 copes better with a lemon that moves. The last two rows belong together. With the new word both versions take almost the same fruit as with the old one, so nothing shows that they use the word. The 7 successes of version 1 are no proof: it took the orange just as often when nobody asked for it. In the usual test, with the lamp and with the turned camera the two values are too close, and we cannot tell the versions apart there. A mean over all rows would hide all this.
+
+Two robots with 80\% can still be very different in \emph{how} they fail. One stops and asks for help. The other sweeps a glass from the table. So write down for every failure what happened, and sort it. \emph{Harmless}: it missed the lemon and can try again. \emph{Needs a person}: the lemon rolled under the table. \emph{Dangerous}: something breaks, or somebody could be hurt. One dangerous event stops the test until the reason is found. Do not conclude too much from its absence: no accident in 20 trials still fits to a robot that has one in every seven trials. Safety cannot be shown with a few trials. People are protected by distance or a fence, or by functions of the maker that were built and tested for this, after a risk assessment (\see{E3.1}). A low speed or a small force alone protects nobody. And if the lemon lies under the table, nobody reaches for it while the arm is switched on: arm down on its support, power disconnected, checked, and then the lemon. Also count how often a person helped during a “success”. Which failures to record and to train with is a subject of lecture D5.
+
+\subsection{Eight questions for every success rate}
+
+Take these questions with you to every film, every page of a company and every paper, and to your own report.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+\item Which task, in which words?
+\item Were these things and places in the training?
+\item What was changed on purpose?
+\item When was it a success, and was this decided before?
+\item Who tested, and who counted? Did they know the names?
+\item How many trials, and with which range?
+\item How fast is the film, and did a person help?
+\item What happened when it failed?
+\end{enumerate}
+
+If the answer to number 2 is “yes”, the test may have measured only memory. \citeref{kressgazit2024} give more detailed advice for tests with robots.
+
+\begin{tryit}[Your own test, before you trust it]
+\textbf{1 Write} the sentence of success, and what will change in your kitchen.\enspace
+\textbf{2 Draw} the places by chance, with a grid on the table and a die. If you choose them yourself, you choose the easy ones.\enspace
+\textbf{3 Usual test}, 20 trials. Decide before you begin how many successes you need, for example 16, and do the same for every row of step 4. With fewer, stop and improve.\enspace
+\textbf{4 Matrix}: five changes, one per row, 20 trials each, in mixed order. Together with step 3 these are 120 trials. Between two trials somebody puts things back, and for this the arm lies on its support and its power is disconnected. With two minutes per trial you need four hours (our estimate). Take two afternoons.\enspace
+\textbf{5 Report} every row as “16 of 20 (58 to 92\%)”, the failures in words, the version and the date.\enspace
+\textbf{6 Again} after every change of the model, the camera or the program.
+
+All runs follow the box “The first trial” of \see{D3.6}, also the last one: a robot that succeeded 119 times can still give any answer the next time. 20 trials per row show large effects, such as 100 against 30\%. They do not show whether 80 or 85\% is better.
+\end{tryit}
+
+After these two afternoons you know more than from a film, because the test took place in your kitchen.
+
+\begin{keyidea}
+What never changed in the examples can hide a shortcut, and what never changes in the test will not be noticed. So change things on purpose, count often enough, and say how exact your number is.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{three networks for sale}{D3_2_honest_test}
+Three invented companies sell you a network for “Press the red block”. Each says: 100\% success. The networks are real. They are small, were trained for this exercise, and get pictures from a simulated camera. Which one do you buy?
+
+\textbf{Guess first,} because the first run starts by itself as soon as the world is open. Six tests are ready (\figref{scenes}): the usual one, blocks at other places, the word “blue”, a dark evening, an orange block on the table, and a turned camera. How many percent do you expect for each network in each test? Write down 18 numbers.
+
+Then open \code{worlds/honest_test.wbt} in Webots, and press play if the simulation is paused. It begins with the usual test, the one of the advertising. A control panel opens in your browser (\figref{panel}). Open an experiment, choose your answer, and press \textbf{Run}. A network answers with a place, and it is a success if this place is closer than 15\,mm to the middle of the named block. The arm only shows the answer. Forces and grasping are left out. The settings have the same names as those at the top of \code{controllers/buyer/buyer.py}. \code{NETWORKS} says which networks are tested, \code{TESTS} is a list of tests, \code{TRIALS} is the number of trials for each test and network, and \code{CLOSE} is the distance in millimetres below which an answer is a success. \code{SCENES} chooses other places of the blocks. In the fast mode 20 trials with all three networks take less than a minute. Nothing is collected and nothing is graded.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.56\linewidth]{exercise_panel_first.png}\hfill\includegraphics[width=.34\linewidth]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment 1. Right: a finished run. The grey square is the named block, and each mark is one answer of a network. Marks inside the circle are successes. The bars show the success of each test, and the thin lines are the ranges.}\label{f:D3_2:panel}\end{figure}
+
+\fig[.80]{exercise_scenes.png}{The six tests, one example scene each. The yellow ring marks the block that has to be pressed.}{scenes}
+
+Write down a guess for every line of \tabref{exp} before you run it. Cover the last column, and run the experiments before you read on.
+
+\begin{tabbox}{Six experiments. Predict first, then run. Every row starts from the settings as delivered: all three networks, the test “standard”, 20 trials, 15 mm.}{exp}{P{55mm}P{39mm}L}
+\hd{Change in buyer.py} & \hd{Think first} & \hd{What we measured: A, B, C}\\\midrule
+1\enspace nothing & Which one do you buy? & 100, 100, 100\%\\
+2\enspace\codet{TESTS = ["moved", "word"]} & What did A learn, what did B learn? & 15, 100, 100\%; then 0, 0, 100\%\\
+3\enspace\codet{TESTS} = the names of all six & For which customer is B good enough? & \figref{tests}\\
+4\enspace\codet{TESTS = ["stranger"]}, \codet{TRIALS} = 5, then 10, 20, 100 & When can you tell A and B apart? & \figref{stranger}\\
+5\enspace\codet{CLOSE = 8}, \codet{TRIALS} = 20, then 100 & Who leads the list now? Is it the best? & 100, 90, 85\%; then 97, 94, 92\%\\
+6\enspace\codet{TESTS = ["own"]}, \codet{OWN\_LIGHT} = 0.1; \codet{OWN\_TURN} = 15; \codet{OWN\_WORD} = "green" & Can you find something that C cannot do? & \tabref{own}\\
+\end{tabbox}
+
+\subsection*{Equal in the usual test, far apart in the others}
+
+All three passed the 20 standard trials. The first change separates them (\figref{tests}). A answers with a place near the usual one. When the blocks lie anywhere, it is right only if the red block lies there by chance, in 7 of 100 trials. B finds the red block everywhere, and also when you say “blue”. C fails only partly, with the turned camera. One value is strange: with the turned camera A looks better than B. The blocks stand at their usual places in this test, and A answers with a place near them, although the picture is turned. It is right for the wrong reason.
+
+\fig[.80]{chart_tests.pdf}{Three networks, six tests, 20 trials for each value. Measured in Webots with the exercise as it is unpacked.}{tests}
+
+Which one do you buy? That depends on the customer. B is enough for a customer who always wants the red block, has normal light, no orange things on the table and a camera that nobody can touch. C copes with the most changes, and it has limits, too, as we shall see. A is only for a place where nothing ever moves, although it passed the standard test like the others. A careful customer writes three things before looking at the numbers: what can change at my place, how many successes of 20 I need in each of these tests, and what a failure costs me. “I buy none of them” is a good answer, too.
+
+\subsection*{After 20 trials it looked clear, after 100 it did not}
+
+In experiment~4 an orange block lies on the table, too. After 5 trials A has 40\% and B none, after 20 trials it is 50 against 30\%. A looks better. After 100 trials it is 46 against 43\%, and we cannot tell them apart (\figref{stranger}). The ranges had overlapped all the time. After 20 trials A reached from 30 to 70\% and B from 15 to 52\%. The fairer look goes scene by scene, because all networks get the same scenes. In 17 of the 100 scenes A was right and B wrong, in 14 it was the other way round. If both were equally good, a difference of this size or a larger one would come in 72\% of all such tests (\deeper{D3.G20}). With other scenes the picture changes, too: in ten further sets of 20 scenes A was ahead five times and B three times. So decide how many trials you make before you see the first result.
+
+\fig[.56]{chart_stranger.pdf}{The same test with more and more trials.}{stranger}
+
+\subsection*{Two lists of winners from the same networks}
+
+In experiment~5 a success must be closer than 8\,mm. Now A leads the usual test with 100\%, before B with 90 and C with 85\%, and it has practised only the usual places. The mean of all six tests gives the opposite order (\figref{lists}). With 100 trials the first list shrinks to 97, 94 and 92\%. Between A and C, A alone is right in 7 scenes and C alone in 2, which is still too close to tell them apart. So the left list says more than its numbers show, and the choice of the test decided who stands on top. For every list of winners ask what was tested, what counted as a success, and what would change the order.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.38\linewidth]{chart_list_close.pdf}\hspace{10mm}\includegraphics[width=.38\linewidth]{chart_list_all.pdf}
+\caption{The same three networks, two lists. They answer different questions. 20 trials for each value.}\label{f:D3_2:lists}\end{figure}
+
+\subsection*{C has limits, too}
+
+Your own test has settings for the light, the camera and the word. More ideas can be written into the program, for example everything at once (number 7 of the panel; the lines stand in the README). \tabref{own} shows four such tests. C saw 1,500 pictures in which the place, the word, the light, the camera and the colours changed. It works when place, word, light and colours change at once, and it fails where its pictures ended. In the very dark room B is better than C, and we do not know why. Outside the training one cannot predict who fails. A and B saw 900 pictures each, always with the word “red”, A with the blocks at their usual places and B with the blocks anywhere. So C had more pictures, a longer training (2,100 instead of 1,500 steps) \emph{and} more variety. Which of these helped? The exercise cannot answer this, because three things were changed at once. If you buy a network, ask for its training pictures. They tell you where to look for failures.
+
+\begin{tabbox}{Own tests: successes in 100 trials.}{own}{LP{12mm}P{12mm}P{12mm}P{50mm}}
+\hd{Own test} & \hd{A} & \hd{B} & \hd{C} & \hd{Was it in the pictures of C?}\\\midrule
+place, word, light and colours at once & 4 & 29 & 100 & yes\\
+very dark, \codet{OWN\_LIGHT} = 0.1 & 0 & 57 & 0 & no: 0.35 to 1.35\\
+camera turned by $15^\circ$ & 9 & 0 & 0 & no: only a few degrees\\
+green block, no known word (“green”) & 0 & 0 & 2 & green blocks yes, a missing word no\\
+\end{tabbox}
+
+The last row needs care. The program of the exercise has numbers only for the words “red” and “blue”. For every other word the networks get zeros, the same for “green” as for “orange”. So this row does not show how a network understands a new word. It shows what the networks do with a green block on the table and \emph{without} a word that they know. The answers of A and B lie nearest to the red block in all 100 trials, as always. The answers of C lie nearest to the red block in 61 trials, to the blue one in 25 and to the green one in 14. A network always answers with a place, also when nobody has told it what to press.
+
+\begin{takehome}
+\home{D3.5}{A network often takes the easiest rule that fits its examples. Old pictures and long tasks make things worse.}
+\home{D3.6}{Record what will change later. Look at every recording, and keep some back for a test.}
+\home{D3.7}{The slow part chooses, the fast part follows. Ask how old the picture is.}
+\home{D3.8}{A world model answers “what if?”. It drifts, and it does not see the force: look after every step.}
+\home{D3.9}{Change one thing at a time, count often enough, write down the range. If you cannot tell two apart, say so.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{All 50 recordings were made with the lemon at one place. The success in the usual test is 100\%. What do you expect if the lemon lies 14\,cm further?}{It will probably miss. In our own test, eight small networks with 300 pictures each, all from one place, had 98\% in their usual test and 0\% at 14\,cm. Their hand stopped about half way. This is another robot and another number of examples, so it is a hint and no calculation.}
+\question{A cup moves at 5\,cm/s. The picture is 0.6\,s old when the hand arrives. How far beside the cup is it?}{$5\cdot0.6=3$\,cm.}
+\question{A task has 20 steps, each succeeds with 95\%, whatever happened before, and there is no second try. How often does the whole task succeed? What changes with one more try per step?}{$0.95^{20}=0.36$, about one time in three. With one more try a step fails with $0.05^2=0.0025$, and the task succeeds with $0.9975^{20}=95\%$, if the robot notices every failure and the tries are independent.}
+\question{60 recordings of 20 seconds with 30 pictures per second, all used for the training, 10,000 training steps with a batch of 32. How often is each picture seen?}{There are $60\cdot20\cdot30=36{,}000$ pictures and $10{,}000\cdot32=320{,}000$ examples, so about 9 times.}
+\question{The loss is almost zero, and the robot fails at new places. Train longer, or record more?}{Record more, at more places. More steps show the same pictures again.}
+\question{A seller says: “Our model gives 30 answers per second.” What do you ask next?}{How old is the picture when the arm moves? In milliseconds.}
+\question{A world model predicts a push very well, as you can see in its film. Why can the real arm still get stuck?}{The film does not show the force. The thing may be too heavy for the arm.}
+\question{Robot A has 9 of 10, robot B 7 of 10. Which one is better?}{We cannot tell them apart. Two equally good robots show such a difference or a larger one in 58\% of all such tests. The ranges alone, 60 to 98\% and 40 to 89\%, only show how little ten trials say.}
+\question{You fix one single trial in advance, and it succeeds. Which true success rates fit to this? And what if it is a film that somebody chose?}{Everything from about 21 to 100\%. A chosen film gives no rate. It only shows that the thing is possible.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{D3.G11}{Why a network takes the shortcut}
+This section shows with two parameters why the easy rule is often learned first. Let the lemon lie at $x$, measured from its usual place in units of 10\,cm. The network answers with $\hat y=w\,x+b$, and the right answer is $x$ itself, so $w=1$ and $b=0$ would be perfect. The shortcut is $w=0$: the answer does not depend on the picture.
+
+The places in the training have the mean 0 and the spread (standard deviation) $s$. The loss is half of the mean squared error,
+\begin{equation}
+L=\tfrac12\,\mathbb{E}\bigl[(w\,x+b-x)^2\bigr]=\tfrac12\bigl((w-1)^2\,\cs{s^2}+b^2\bigr),\qquad
+\frac{\partial L}{\partial b}=b,\qquad \frac{\partial L}{\partial w}=(w-1)\,\cs{s^2}.
+\end{equation}
+One step of gradient descent with the learning rate $\eta$ gives (\see{D0.3})
+\begin{equation}
+b\leftarrow(1-\eta)\,b,\qquad (w-1)\leftarrow(1-\eta\,\cs{s^2})\,(w-1).
+\end{equation}
+The two errors shrink independently of each other. The error of $b$ shrinks at the same speed whatever the pictures show. The error of $w$ shrinks with $s^2$, and this is small if the lemon always lay at about the same place.
+
+\begin{example}[Worked example: 100 steps]
+We start with $w=0$ and $b=0.5$ and take $\eta=0.5$. Then $b$ is halved in every step, and after 5 steps 3\% are left. The spread is 1\,cm, so $s=0.1$, and the factor of the other error is $1-0.5\cdot0.01=0.995$. After 100 steps
+\[0.995^{100}=0.61\]
+of it are left, so $w=0.39$. A lemon that lies 12\,cm beside the usual place is found at $0.39\cdot12=4.7$\,cm and missed by 7.3\,cm.
+\end{example}
+
+\textbf{Spread is worth more than patience.} Until 5\% of the error of $w$ are left, it takes 598 steps with a spread of 1\,cm, 66 steps with 3\,cm and 16 steps with 6\,cm. Three times the spread needs nine times fewer steps, because $s^2$ decides. So place the lemon far apart from the first recording on. Weak variation is learned late, and whoever stops the training early removes it again.
+
+\textbf{Limits of the calculation.} The model is linear and has no noise. A network with many layers can learn several rules at the same time and use the wrong one outside of its examples. If one could bring $x$ itself to the spread 1 before the training, the difference would disappear. With a picture this is not possible, because the place of the lemon is not one of the inputs. It is hidden in the pixels, and the usual scaling (\see{D3.G2}) works on the pixels and the movements. Which rule a real network learns first also depends on its structure and its start values. \citeref{geirhos2020} discuss this in general.
+
+\textbf{Two practical tools.} Cover the lemon in the picture. If the answer does not change, the network did not use it in this picture. And remove the information that the shortcut needs: in the picture of a camera at the wrist “the usual place on the table” is hardly visible.
+
+\deeptopic{D3.G12}{Continue an answer that has started}
+This section gives the formulas and settings of real-time chunking [\citeref{black2025rtc}]. A chunk has $H$ movements, for example 50. After $s$ of them the robot changes to the next chunk. The calculation of a chunk takes as long as $d$ movements. In this time the arm goes on with the old chunk, so these $d$ movements cannot be changed any more. The old chunk must also last until the new one is ready. This gives
+\begin{equation}
+\cs{d}\le \ca{s}\le H-\cs{d}.
+\end{equation}
+With 50 movements per second and a calculation of 100\,ms, $d=5$. With $H=50$ and $s=25$ the robot looks twice per second.
+
+\subsection{How much does the old chunk count?}
+
+The first $d$ movements must agree with the old chunk completely. Between $d$ and $H-s$ both chunks have an opinion, and the old one counts less and less (\figref{weights}):
+\begin{equation}
+\ct{W_i}=\begin{cases}1 & i<\cs{d}\\[2pt] c_i\,\dfrac{e^{c_i}-1}{e-1} & \cs{d}\le i<H-\ca{s}\\[4pt] 0 & i\ge H-\ca{s}\end{cases}\qquad\text{with}\quad c_i=\frac{H-\ca{s}-i}{H-\ca{s}-\cs{d}+1}.
+\end{equation}
+Why are the first $d$ movements not enough? With a small $d$ they say little about the plan, and the new chunk could pass the cup on the other side. The soft weights keep the plan.
+
+\fig[.54]{chart_weights.pdf}{Weight of the old chunk for each movement, with $H=50$, $s=25$ and $d=5$.}{weights}
+
+\subsection{How the flow is bent}
+
+The network is not trained again. It makes a chunk in small steps from noise to movement (\see{D3.G4}). At the time $\tau$ of the flow the unfinished chunk is $A^\tau$ and the network answers with the direction $v$. From both one can estimate the finished chunk, $\hat A^1=A^\tau+(1-\tau)\,v$. A second term now pulls this estimate towards $Y$, what is left of the old chunk:
+\begin{equation}
+v'=v+\min\!\left(\beta,\ \frac{1-\tau}{\tau\,r_\tau^2}\right)\bigl(\cs{Y}-\ca{\hat A^1}\bigr)^{\!\top}\operatorname{diag}(\ct{W})\,\frac{\partial \ca{\hat A^1}}{\partial A^\tau},\qquad r_\tau^2=\frac{(1-\tau)^2}{\tau^2+(1-\tau)^2}.
+\end{equation}
+Here $s$ movements of the old chunk are already over. The paper fills it up to $H$ movements, and the filled ones have the weight 0. One weight holds for all joints of a movement. The derivative says how the finished chunk changes when the unfinished one is changed. It is calculated backwards through the network, so every small step costs more time than before. Near $\tau=0$ the second expression in the minimum would become infinite, and then $\beta$ is taken. The authors use $\beta=5$ with 5 steps. The term is a pull and no guarantee: the new chunk comes near the old one and need not be equal to it.
+
+\subsection{What was measured}
+
+The authors added delays of 0.1 and 0.2\,s on purpose and compared three ways to use a slow network (\tabref{rtcm}).
+
+\begin{tabbox}{Three ways to use a slow network, tested with $\pi_{0.5}$ on six real tasks, 480 trials. Statement of the authors [\citeref{black2025rtc}].}{rtcm}{P{47mm}P{36mm}L}
+\hd{Way} & \hd{During the calculation} & \hd{With 0.1 to 0.2\,s more delay}\\\midrule
+Wait for the new chunk & the arm stands still & slower\\
+Average several overlapping chunks & the arm moves & swings; stopped by its protection\\
+Real-time chunking & the arm moves & no clear loss\\
+\end{tabbox}
+
+In LeRobot the method is switched on with three options that are added to the command of \see{D3.6}. We have not run it.
+
+\begin{lstlisting}[language=bash]
+  --inference.type=rtc \
+  --inference.rtc.execution_horizon=10 \
+  --inference.rtc.max_guidance_weight=10.0
+\end{lstlisting}
+
+The last value is $\beta$. The second one is the number of movements over which the old chunk is taken into account. There is also a way without extra calculation on the robot: train the network with a part of the chunk already given. Then it has to be trained again. SmolVLA has a simpler method that calculates while the arm moves. In a separate comparison its authors report 9.7 instead of 13.75\,s per task and a success of 73 instead of 78\%, without ranges [\citeref{shukor2025}].
+
+\deeptopic{D3.G13}{Inside SmolVLA, with its settings}
+This section lists what is trained in SmolVLA and what the authors measured. The upper part is SmolVLM2, a vision-language model with 500 million parameters, of which only the first 16 layers are used. Pictures are scaled to $512\times512$ pixels and shortened to 64 tokens each. The action expert has 75\% of the width. In every second layer the 50 movements look at each other, in the other layers they look at the inner numbers of the upper part. The state of the arm goes through a small layer into the upper part, as one more token. This layer is trained, too.
+
+\begin{tabbox}{Settings in the configuration file of LeRobot 0.7.1, read on 27 December 2026 [\citeref{lerobot}].}{settings}{P{52mm}P{22mm}L}
+\hd{Setting} & \hd{Value} & \hd{What it means}\\\midrule
+\codet{freeze\_vision\_encoder} & True & the part that sees is not changed\\
+\codet{train\_expert\_only} & True & only the action expert and small layers around it learn\\
+\codet{chunk\_size} & 50 & movements per answer\\
+\codet{n\_action\_steps} & 50 & how many are used before the next look\\
+\codet{num\_steps} & 10 & steps from noise to movement\\
+\codet{max\_state\_dim}, \codet{max\_action\_dim} & 32, 32 & smaller robots fill up with zeros (\see{D3.G6})\\
+\codet{optimizer\_lr} & 0.0001 & largest learning rate: reached after 1,000 steps, it falls to 0.0000025 until step 30,000\\
+\end{tabbox}
+
+Look at \code{n_action_steps}. With 30 movements per second, 50 movements are 1.7\,s without a look. A smaller value looks more often and costs more calculation. Or use real-time chunking. If you train with fewer steps than the default, shorten the curve of the learning rate, too.
+
+\fig[.60]{chart_smolvla.pdf}{Three tasks with the small arm SO-100: put into a box, stack, sort. SmolVLA and $\pi_0$ learned the three tasks together, ACT each task alone. Statement of the authors [\protect\citeref{shukor2025}].}{smolvla}
+
+\figref{smolvla} shows the means of three tasks. Behind them stand 75, 90 and 70\% for SmolVLA, 100, 40 and 45\% for $\pi_0$, and 70, 50 and 25\% for ACT, a small network without language (\see{D2.4}). The part of ACT that sees had practised before with ordinary photographs (ImageNet), and the part that moves started from zero. No part of it had seen another robot. Because it has no language, it was trained for each task alone. So this comparison changes two things at once, the practice before and the number of tasks per network. So $\pi_0$ was the best in the first task. SmolVLA had practised before with 481 data sets of the community, 22,900 recordings. Without this practice it reached 51.7\%. In a further test with one task, the newer arm SO-101 and a toy block, it had 90\% at the places of the training and 50\% at new ones, ACT 70 and 40\%.
+
+Read these numbers with care. The makers of SmolVLA made the test with their own arm, partial successes count, and the paper gives no ranges. That practice with other robots helps fits to part~1 (\see{D3.3}). The exact order of the models needs more trials and other testers.
+
+\deeptopic{D3.G14}{When do you stop the training?}
+This section helps you to choose one of the models that you save during the training. \tabref{three} shows three numbers for our toy network with 25 recordings. The loss on the recordings falls until the end. The error on other pictures is nearly level after 100 steps. The success still grows by a few points, and its spread over twelve trainings is much larger than this growth.
+
+\begin{tabbox}{Mean of twelve trainings, in brackets the lowest and the highest. Own small networks.}{three}{P{30mm}P{34mm}P{34mm}L}
+\hd{Training steps} & \hd{Error, recordings} & \hd{Error, other pictures} & \hd{Success}\\\midrule
+1 & 8.00\,cm & 7.96\,cm & 4\% (2 to 5)\\
+100 & 0.24\,cm & 3.61\,cm & 29\% (15 to 40)\\
+1,500 & 0.01\,cm & 3.40\,cm & 33\% (15 to 46)\\
+\end{tabbox}
+
+The loss is a mean over the recordings. That this mean goes to zero says nothing about places that are not in the recordings. For robots there is a second gap. Even a small error on kept-back pictures does not guarantee success, because errors add up during a movement and lead the arm to states that no recording contains (\see{D2.3}). In our toy longer training did not hurt. With real recordings it can.
+
+\subsection{The best of four looks too good}
+
+The usual advice is to save the model several times, to test each one, and to take the best. Suppose that all four saved models are equally good, 60\% each. With 20 trials each, the best of the four shows 71\% on average. Nothing became better. We picked the one that chance had favoured. For $c$ equal models with $n$ trials and the distribution function $F$ of the binomial distribution, the mean of the largest result is
+\begin{equation}
+\mathbb{E}\Bigl[\max_{i\le c}\hat p_i\Bigr]=\frac1n\sum_{k=0}^{n-1}\bigl(1-F(k)^c\bigr).
+\end{equation}
+This gives 71.1\% for the best of 4 and 76.4\% for the best of 10 with 20 trials each, and 65.0 and 67.5\% with 100 trials each. The results of the models are taken as independent here. If all are tested in the same scenes, good and bad luck are often partly shared: an easy scene is easy for all. Then the effect is smaller, and if all four always succeed and fail together, it is zero. How much smaller cannot be said in general. It depends on how often the models succeed and fail together. So choose with one set of trials, then measure the chosen model again with new trials, and report only the second number.
+
+A plan for \see{D3.6}: save the model every 5,000 steps (\codet{--save\_freq=5000}). Test the four in the same 20 scenes. Take the best one or, if several cannot be told apart, the one with less training. Then make 20 to 50 new trials for the report. The same effect appears when a planner chooses the best of many predicted futures (\deeper{D3.G17}).
+
+\deeptopic{D3.G15}{Rate, delay, and what the fast part repairs}
+This section turns the age of a picture into a formula and shows a limit of the fast part. Let $D$ be the delay from the picture to its answer, and $T$ the time between two answers. Just after an answer has arrived its picture is $D$ old. Just before the next one it is $D+T$ old. For a thing with the speed $v$ this gives
+\begin{equation}
+\ct{D}\le\text{age}<\ct{D}+\cs{T},\qquad \ca{e_{\max}}\approx v\,(\ct{D}+\cs{T}).
+\end{equation}
+More answers per second make only $T$ smaller. The delay stays. \tabref{period} shows this for the two cups of \see{D3.7}. With ten times more answers the slow part alone gains five points.
+
+\begin{tabbox}{Time above the right cup, with a delay of 0.4\,s. Own simulation, 200 examples for each value.}{period}{P{46mm}LLLLL}
+\hd{Time between two answers} & \hd{0.1\,s} & \hd{0.25\,s} & \hd{0.5\,s} & \hd{1\,s} & \hd{2\,s}\\\midrule
+Slow part alone & 7\% & 6\% & 4\% & 2\% & 2\%\\
+With the fast part & 80\% & 79\% & 77\% & 74\% & 66\%\\
+\end{tabbox}
+
+Measure $D$ on the real system from the event to the movement. It contains the exposure of the camera, the transfer, the waiting for the graphics card, the network, the bus and the motor. The longest value counts and not only the mean (\see{D4.4}). The best remedy after a shorter $D$ is prediction: with a known speed one calculates ahead by the age, and the error then depends on how much the speed changes.
+
+\textbf{What the fast part cannot repair.} Its camera sees only 14\,cm around the hand. If the cup jumps 30\,cm away, the hand usually has to wait for the slow part. The next picture comes after 0 to 1\,s, the answer 0.4\,s later, and the hand needs about 0.4\,s for the way. In sum this is 0.8 to 1.8\,s. This is an estimate and no lower limit: the cup also moves by itself, and sometimes it comes back into the view of the fast part. In the simulation the hand was above the cup again after 1.3\,s on average, in 90\% of the examples after 0.8 to 1.9\,s, and in the quickest one after 0.4\,s. So the slow part limits how fast the robot reacts to a new goal, and the fast part how well it follows an old one. Write down two times when you design a robot: how soon must it react to a disturbance, and how soon to a new instruction? Each part is chosen for its own time. If both parts correct the same error with different delays, they can work against each other. Classical control avoids this by making the inner loop several times faster than the outer one (\see{A2.G18}).
+
+\deeptopic{D3.G16}{How world models are trained}
+This section compares three kinds of state and shows what the training compares (\tabref{states}).
+
+\begin{tabbox}{Three kinds of state [\citeref{assran2025}; \citeref{hafner2025}; \citeref{wu2023}; \citeref{nvidia2026cosmos}].}{states}{P{34mm}LLP{33mm}}
+\hd{The state is} & \hd{Good} & \hd{Bad} & \hd{Example}\\\midrule
+a few numbers: place, angle & exact, quick, easy to check & somebody must measure them & our pushing robot\\
+inner numbers of a network & made from pictures, quick & no person can read them & V-JEPA 2, Dreamer\\
+pictures & a person can look at them & much calculation; looks good when it is wrong & Cosmos 3\\
+\end{tabbox}
+
+If you can measure the state, use the numbers. For cloth or a whole kitchen there is no short list of numbers. Dreamer learns inner numbers and trains its whole behaviour inside the model [\citeref{hafner2025}], and \citeref{wu2023} did this on real robots.
+
+\subsection{What the training compares}
+
+The training needs triples of state, movement and next state. With measured numbers the loss is the difference between the predicted and the measured next state:
+\begin{equation}
+\hat s_{t+1}=f_\theta(\cs{s_t},\ca{a_t}),\qquad L=\|\hat s_{t+1}-s_{t+1}\|^2.
+\end{equation}
+Our network predicts the \emph{change} of the state. The change is small, and seen from the block itself it does not depend on where on the table the block lies. (Our program uses absolute errors, divided by 3\,cm for the place and 0.5\,rad for the angle, so that both count about equally.) With pictures $o_t$, an encoder $E$ makes the inner numbers $z_t$, and the prediction is compared with the inner numbers of the next picture:
+\begin{equation}
+\ct{z_t}=E(\cs{o_t}),\qquad \ct{\hat z_{t+1}}=f_\theta(\ct{z_t},\ca{a_t}),\qquad L=\|\ct{\hat z_{t+1}}-\bar E(\cs{o_{t+1}})\|.
+\end{equation}
+There is a lazy solution. If $E$ gave the same numbers for every picture and $f_\theta$ always predicted these numbers, the loss would be zero and the model useless. This is called \emph{collapse}. Two things help against it in practice. The target uses a copy $\bar E$ of the encoder that follows slowly and gets no gradient. V-JEPA 2 trains its encoder in this way with films. For the robot the encoder is then frozen, and only the model with the movements is trained. Or an additional loss asks the network to rebuild the picture from the inner numbers, as in Dreamer.
+
+For longer predictions train with several steps in a row and compare each of them. Otherwise the model never meets its own errors (\see{D2.G13}). And train several models with different random numbers. Where they disagree, none of them should be trusted [\citeref{chua2018}].
+
+\subsection{Generated recordings as training material}
+
+A video model gets one real picture and a sentence and generates a film. The film contains no movements in numbers, so a second network looks at two pictures and guesses the movement between them (\see{D3.G7}). In this way NVIDIA made 827 hours from 88 hours of real recordings for GR00T N1, about nine times as much [\citeref{nvidia2025gr00t}]. New are the backgrounds, the things and the words. The physics is only as good as the video model. If the film shows a hand that goes through a handle, the guessed movement teaches the robot something impossible. So play the guessed movements in a simulator, and throw away what does not fit. A movement that nobody has made is no recording for a replay (\see{D3.6}). Before it may go to a real arm, a program checks every step: angles within the joint limits, small steps, low speed, no collision with the table or with the arm itself. Then the box “The first trial” holds, with nobody within reach. Whether the generated part helps can be measured: train twice, with and without it, with several random numbers each, and test both blind.
+
+How large are such models? NVIDIA gives three sizes for Cosmos 3, with 4, 16 and 64 billion parameters. It was trained, among other things, with 8.4 million recordings that contain movements, 61,300 hours in total, of which 5,360 hours are from robots [\citeref{nvidia2026cosmos}]. Its weights are free under the licence OpenMDW 1.1 (December 2026).
+
+\deeptopic{D3.G17}{Planning with a learned model}
+This section shows how one searches with a learned model, and why its plans look better than they are. A plan of $K$ movements is judged with a cost $c$ for each predicted state. The robot looks for the best plan, carries out only the first movement, looks, and plans again:
+\begin{equation}
+\ca{a^*_{1:K}}=\arg\min_{\ca{a_{1:K}}}\ \sum_{k=1}^{K} c\bigl(\ct{\hat s_k}\bigr),\qquad \ct{\hat s_k}=f_\theta(\ct{\hat s_{k-1}},\ca{a_k}).
+\end{equation}
+This is model predictive control (\see{A2.9}), here with a learned model. Our pushing robot plans one push ahead, $K=1$. Its cost is the distance to the goal in centimetres plus 3\,cm for every radian of wrong angle. We chose the number 3. It decides how much a wrong angle counts compared with a wrong place.
+
+\begin{tabbox}{Four ways to search [\citeref{chua2018}; \citeref{assran2025}].}{search4}{P{24mm}LL}
+\hd{Search} & \hd{How it works} & \hd{Good for}\\\midrule
+Random & try many, take the best & few numbers, as in our example with three\\
+CEM & try some, keep the best ten, try again around them & longer plans\\
+MPPI & weighted mean of all, good ones count more (\see{B1.G10}) & smooth movements\\
+Gradient & follow the slope of the cost through the network & smooth problems; a push that misses the block has the slope zero\\
+\end{tabbox}
+
+\subsection{Plans that are too good to be true}
+
+The search takes the push with the smallest \emph{predicted} cost. Among many pushes it finds those for which the model is wrong in our favour. \figref{hope} shows the effect. With one random push, prediction and reality agree on average. With 5,000 pushes the weak model promises a cost of 7.8 and gives 9.3. The better model promises 5.9 and gives 7.0. This is called \term{model exploitation}. Let $\hat c_i$ be the predicted cost of push number $i$. The mean of the smallest prediction is not larger than the smallest mean:
+\begin{equation}
+\mathbb{E}\bigl[\min_i \hat c_i\bigr]\ \le\ \min_i \mathbb{E}\bigl[\hat c_i\bigr].
+\end{equation}
+If the errors of the predictions are zero on average, which is an assumption, the right side is the smallest true cost. Then the smallest prediction is too good on average as soon as the errors can change which push looks best. The formula does not say how large the effect is.
+
+\fig[.78]{chart_hope.pdf}{Mean cost of the chosen push, predicted and real. Own experiment, 100 goals, six trainings.}{hope}
+
+The real cost still falls with more futures in our example. What grows is the gap between the promise and the result. Several models with a price for disagreement help against it. So do short plans, a look after every step, and pushes that are similar to those of the training. If a planner proposes something that no person would do, look at the model first.
+
+\deeptopic{D3.G18}{Same picture, other force}
+This section explains why the two blocks of \see{D3.8} moved in almost the same way, and how a model can learn about force. Two separate networks learned from the same pushes, one the movement and one the force. The measured force of a push is the median of the force while the finger touches the block. The push is slow, 6\,cm/s, and the finger is as strong as necessary. Then the forces that accelerate the block are small, and friction is the only force that resists. The pressure on the table grows with the mass $m$, and with it the friction and the force of the finger. In the balance of forces and moments $m$ stands in every term and cancels. So the block takes almost the same way, whatever its mass. What does not cancel is the size of the force, $F\approx\mu\,m\,g$. This formula holds for a block that slides steadily and straight. Real pushes turn the block, and they begin and end, so the force can be lower or higher.
+
+\begin{tabbox}{Two blocks that look the same: 281 test pushes in MuJoCo, five trainings with the light block only. Medians.}{twoblocks}{P{48mm}LLL}
+\hd{Block} & \hd{Error of the place} & \hd{Force predicted} & \hd{Force measured}\\\midrule
+0.2\,kg, as in the training & 3.0\,mm & 0.67\,N & 0.68\,N\\
+2\,kg, looks the same & 3.0\,mm & 0.67\,N & 6.8\,N\\
+\end{tabbox}
+
+In the simulation the ends of the two movements differed by less than 0.0004\,mm in 90\% of the pushes. In 17 of the 281 pushes they differed by more than 0.1\,mm, at most by 1.9\,mm. There the finger just touches a corner, and the smallest difference decides whether it slips. On a real table the differences would be larger, because friction is not the same everywhere. The mass also shows when the push is fast and acceleration counts, when the finger is weak and stops, when the weight is distributed unevenly, or when the robot lifts instead of pushing. A network can guess the weight from a picture only from what is usually heavy.
+
+\textbf{How a model learns about force.} First, measure it: the current of the motors (\see{A4.5}), a force sensor at the wrist or touch sensors in the fingers (\see{A3.7}). Second, give the model the forces of the last moments. Once the finger touches the block and the block slides steadily, the force tells how much the thing resists: $F/g$ is then about the product $\mu\,m$. (In our simulation the finger first travels at least 1.1\,cm through the air. There the force is zero and says nothing.) A heavy block on a smooth table and a light one on a rough table resist in the same way. Only if $\mu$ is known, as here, the mass follows, $m=F/(\mu g)$. For the next push the product is enough. Third, let the model predict the force, too. Then the plan can avoid pushes that are too strong. And keep a limit in the controller (\see{B2.3}). It reacts within milliseconds when the prediction was wrong. This limit protects the things and the arm, and no person (\see{D3.6}). For a project you can change our script \code{D3_part2_pushing_repeated.py} so that it trains with blocks of many different masses and gets the measured force of the push before as an input. Then test it with a mass that did not occur. With one mass only, the network cannot learn what the new input means. We have not tried it.
+
+\deeptopic{D3.G19}{Models that predict and act together}
+This section sorts the world action models of \see{D3.5} and says what is known about their use. \citeref{zhang2026wam} call a policy a world action model if its movements are coupled with a prediction of what will be seen, on the robot or at least during the training. They describe four ways (\tabref{ways}).
+
+\begin{tabbox}{Four ways to couple prediction and movement, grouping after \citeref{zhang2026wam}.}{ways}{P{34mm}LL}
+\hd{Way} & \hd{What it does} & \hd{What it costs}\\\midrule
+1 Imagine, then do & makes a film, then calculates the movements for it & slow; an error in the film becomes an error of the hand\\
+2 Inner numbers & uses what the video network calculates inside, without a finished picture & no picture that one could check\\
+3 Together & one network makes pictures and movements & needs recordings with movements\\
+4 Only in the training & predicting pictures is an extra exercise, left out on the robot & no prediction while it works\\
+\end{tabbox}
+
+In \see{D3.8} a world model is asked “what if?” for many movements, and a search chooses. Here the network gives the movement directly. The names are not fixed yet, so read what a paper does and not what it calls itself.
+
+\textbf{Does it help?} Films without robots become useful, the network has to learn how things move, and a person can look at the prediction. On the other side most pixels do not matter to the hand, more calculation means older pictures, and the force is not in the picture. The list of RoboLab-120 of 7 December 2026 (simulation) shows how hard the question is to answer [\citeref{robolab2026}]. Two programs that were built on the same video model, Cosmos 3 Nano, reach 37\% (441 of 1,200 trials) and 67\% (2,404 of 3,600). $\pi_{0.5}$, which has no video part, has 28\% (336 of 1,200). So the lead is 9 or 39 points, depending on what else was changed. The models also differ in size and training data. A clean comparison would take one network and one set of recordings, train it with and without the prediction of pictures, several times each, and test both blind.
+
+\deeptopic{D3.G20}{How many trials do you need?}
+This section gives the formula of the range, the number of trials for a comparison, and two mistakes that make a test look better.
+
+\subsection{The range with a formula}
+
+Let $\hat p$ be the measured success rate in $n$ trials and $z=1.96$ for 95\%. A true rate $p$ fits to the result if $\hat p$ is not further from it than $z$ standard deviations:
+\begin{equation}
+|\hat p-p|\le z\sqrt{\frac{p(1-p)}{n}}.
+\end{equation}
+Squared, this is a quadratic inequality for $p$. Its two solutions are the ends of the \term{Wilson interval} [\citeref{brown2001interval}]:
+\begin{equation}
+\frac{\hat p+\dfrac{z^2}{2n}\pm z\sqrt{\dfrac{\hat p(1-\hat p)}{n}+\dfrac{z^2}{4n^2}}}{1+\dfrac{z^2}{n}}.
+\end{equation}
+The simple formula $\hat p\pm z\sqrt{\hat p(1-\hat p)/n}$ puts the measured rate into the root. For 0 of 20 and 20 of 20 it gives a range of the width zero, which is wrong (\tabref{wilson}).
+
+\begin{tabbox}{Two formulas for the range (95\%).}{wilson}{P{36mm}LL}
+\hd{Result} & \hd{Simple formula} & \hd{Wilson interval}\\\midrule
+0 of 20 & 0 to 0\% & 0 to 16\%\\
+16 of 20 & 62 to 98\% & 58 to 92\%\\
+20 of 20 & 100 to 100\% & 84 to 100\%\\
+80 of 100 & 72 to 88\% & 71 to 87\%\\
+\end{tabbox}
+
+The overlap of two ranges does not decide which robot is better. They may overlap although a test finds a difference, above all if both robots had the same scenes. An example: in 1,000 scenes both succeed 500 times together, and in 8 more scenes only robot B. A has 46.9 to 53.1\% and B 47.7 to 53.9\%, almost the same range. But A was never better, and B was better 8 times. If both were equally good, this would happen in less than 1\% of the tests, as we calculate below. So test the difference itself (\see{D2.9}, \deeper{D2.G23}).
+
+\subsection{Plan the number before you begin}
+
+How many trials does each of two robots need, so that a real difference is found in 80\% of the cases, with 5\% false alarms? \deeper{D2.G23} derives a formula for the first plan. Fisher's exact test is a little more careful and needs some more (\tabref{needed}). Half the difference needs about four times as many trials.
+
+\begin{tabbox}{Trials for each of two robots, with separate scenes. Found in 80\% of the cases, 5\% false alarms.}{needed}{P{40mm}LLLLLL}
+\hd{True rates (\%)} & \hd{70, 90} & \hd{60, 80} & \hd{80, 90} & \hd{70, 80} & \hd{90, 95} & \hd{75, 80}\\\midrule
+Formula of \see{D2.G23} & 59 & 79 & 196 & 291 & 432 & 1,090\\
+Fisher's exact test & 69 & 90 & 214 & 311 & 466 & 1,133\\
+\end{tabbox}
+
+Trials can be saved if both robots get the \emph{same} scenes. Then only those scenes count in which exactly one of the two succeeds. If both were equally good, each of these decided scenes would be a coin flip. For 8 decided scenes that all go to robot B the chance of a result that is so one-sided, in favour of A or of B, is $2\cdot0.5^8=0.008$. For 7 to 1 it is 0.07, for 9 to 3 it is 0.15 and for 15 to 5 it is 0.04. This is the \term{sign test}. The number is not the probability that B is better. It says how often such a result appears if there is no difference.
+
+\subsection{Two mistakes that make a test look better}
+
+\textbf{Trials that resemble each other.} Ten places with ten trials each are 100 trials. But if the place decides much of the success, the ten trials of one place say nearly the same. With $m$ trials per place and the similarity $\rho$ between 0 and 1 (the intraclass correlation) they are worth
+\begin{equation}
+n_{\text{eff}}=\frac{n}{1+(m-1)\,\rho}
+\end{equation}
+independent trials: 18 instead of 100 for $\rho=0.5$, and 36 for $\rho=0.2$. Take many places with one trial each. The same holds for days, lamps, persons and trainings.
+
+\textbf{Looking again and again.} Two robots are equally good, and somebody stops as soon as one of them is “significantly” ahead. With one look after 100 trials this gives a false alarm in 5\% of the tests. With a look after every 10 trials it is 19\% (own simulation). So fix the number before you begin, or use a sequential test that is made for looking, for robots for example the one of \citeref{snyder2025}. Both mistakes happen without bad intention. Writing the plan down before the first trial helps against them.
+
+\deeptopic{D3.G21}{From comparisons in pairs to a ranking}
+This section shows how a list of winners is calculated from duels. In the model of \citeref{bradley1952} each robot $i$ has a strength $s_i$, and only the difference decides who wins:
+\begin{equation}
+P(i\text{ beats }j)=\frac{1}{1+e^{\,s_j-s_i}}.
+\end{equation}
+With equal strengths each one wins 50\% of the pairs. A difference of 0.5 means 62\% for the stronger one, a difference of 1 means 73\%, of 2 means 88\% and of 3 means 95\%. Only the differences count, not the numbers themselves. The number of chess players, Elo, is the same model on another scale, where 400 points mean ten to one.
+
+Let $w_{ij}$ be the wins of $i$ against $j$ and $n_{ij}$ the number of their comparisons. The strengths are chosen so that every robot has about as many expected wins as real wins:
+\begin{equation}
+\sum_j\Bigl(w_{ij}-n_{ij}\,P(i\text{ beats }j)\Bigr)=\lambda\,s_i\qquad\text{for every } i.
+\end{equation}
+With $\lambda=0$ these are the strengths with the largest likelihood. But if one robot has won all its comparisons, its strength would then become infinite. A small pull towards zero prevents this, and we use $\lambda=0.15$. The equations are solved with Newton steps. All robots must be connected by comparisons, directly or through others. Otherwise nothing is known about the difference between two groups. Ties can count as half a win for each; in our example a coin decides.
+
+\fig[.58]{chart_pairs.pdf}{Six invented models with the strengths 1.7, 1.2, 0.55, 0, $-0.6$ and $-1.3$. Pairs drawn by chance, 1,000 repeats. Own simulation.}{pairs}
+
+\figref{pairs} shows how many pairs are needed. After 100 pairs the best model is found in 81\% of the repeats, and the whole order is right in 45\%. The neighbours in the list are the hard part. The first beats the second in only 62\% of their pairs. The authors of RoboArena write that about 100 comparisons already agreed well with their final list of seven models [\citeref{atreya2025}]. “Agrees well” is less than “every place is right”. A list needs ranges: repeat the calculation many times with pairs that are drawn anew from the results (bootstrap), and let models that cannot be told apart share a place. One number per robot also hides that one may be good at cups and the other at cloth. For two versions of your own robot you need no model at all. Count the decided pairs and use the sign test of \see{D3.G20}: a result like 15 to 5 is rare for two equal versions (0.04), and one like 14 to 6 is not (0.12).
+
+\deeptopic{D3.G22}{Does a test in simulation say something about reality?}
+This section gives two numbers that compare a simulator with reality. For a choice between versions the simulator need not give the right values. The right order is enough. The usual correlation $r$ says how well the points lie on a line. It does not notice a wrong level, and with few programs a high $r$ can appear by chance. \citeref{li2024simpler} add a second number. Let $R_i$ be the real and $S_i$ the simulated success rate of program $i$. For each program one looks for the wrongly ordered partner that costs most in reality, and takes the mean over the $N$ programs:
+\begin{equation}
+\text{MMRV}=\frac1N\sum_{i=1}^{N}\max_j\ |\cs{R_i}-\cs{R_j}|\cdot\mathbf 1\bigl[(\ct{S_i}<\ct{S_j})\neq(\cs{R_i}<\cs{R_j})\bigr].
+\end{equation}
+The bold 1 is 1 if the order of the two is wrong, and 0 otherwise. MMRV is short for “mean maximum rank violation”, and 0 is the best value.
+
+\begin{tabbox}{Four programs in reality and in three simulators. Invented numbers.}{mmrv}{P{30mm}LLLL}
+\hd{Program} & \hd{Real} & \hd{Half} & \hd{Almost} & \hd{Useless}\\\midrule
+1 & 85\% & 42.5\% & 80\% & 55\%\\
+2 & 60\% & 30\% & 50\% & 60\%\\
+3 & 55\% & 27.5\% & 58\% & 50\%\\
+4 & 20\% & 10\% & 22\% & 65\%\\\midrule
+MMRV & & 0 & 0.025 & 0.51\\
+Correlation $r$ & & 1.00 & 0.98 & $-0.63$\\
+\end{tabbox}
+
+In \tabref{mmrv} the simulator “half” gives only half of every value and is still useful, because the order is right. “Almost” exchanges two neighbours that differ by 5 points, so the damage is small.
+
+\textbf{What was found.} For the four tasks of one robot, SIMPLER reports $r$ between 0.86 and 0.98 and MMRV between 0.00 and 0.11 [\citeref{li2024simpler}]. These values belong to one way of building the simulation, with photographs of the real place as background (visual matching). Not everything was good. Closing a drawer, a part of one of these tasks, had only $r=0.77$, and a task of a second robot (put a carrot on a plate) $r=0.58$. This needed work: the photographs, and motors whose behaviour was fitted to the real ones (\see{C2.G11}). The error on recordings ranked the models worse than the simulator did, which supports \see{D3.G14}. \citeref{kadian2020} compared robots that drive through rooms. In the first version of their simulator the robots had learned to slide along walls, which works only there. After this setting was changed, the agreement was much better. A model can learn the mistakes of a simulator.
+
+A practical rule: let the simulator choose three out of twenty versions, test the three in reality, and compare the two orders. If they disagree, trust the simulator less the next time. Look at the failures in both worlds, too, because neither number shows whether the robots fail for the same reasons. How many tries such a test needs is the subject of \see{C2.G19}.
+
+\begin{sources}
+\source{geirhos2020}
+\source{liu2023}
+\source{zhou2025}
+\source{fei2026}
+\source{black2025}
+\source{black2025rtc}
+\source{uniteai2026}
+\source{zhang2026wam}
+\source{shao2026}
+\source{shukor2025}
+\source{lerobot_smolvla}
+\source{lerobot}
+\source{yu2020}
+\source{kahneman2011}
+\source{nvidia2025gr00t}
+\source{figure2026}
+\source{deepmind2026}
+\source{ha2018}
+\source{assran2025}
+\source{atreya2025}
+\source{kadam2026}
+\source{robolab2026}
+\source{kressgazit2024}
+\source{brown2001interval}
+\source{bradley1952}
+\source{hafner2025}
+\source{wu2023}
+\source{chua2018}
+\source{nvidia2026cosmos}
+\source{snyder2025}
+\source{li2024simpler}
+\source{kadian2020}
+\source{menagerie}
+\item Model of the arm SO-101: MuJoCo Menagerie (Apache 2.0). All other pictures, simulations and charts are our own, also the charts with numbers of other authors.
+\end{sources}

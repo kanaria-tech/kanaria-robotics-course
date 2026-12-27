@@ -1,0 +1,933 @@
+% Chapter for lecture C5, part 1. Same topics, words and numbers as source/C5/C5_part1_deck.js.
+\lecture{C5}{part 1}{How do you find a way?}{Search on a map, random trees, and the planner that watches the cat}{C5_1}
+How would you find the way out of a labyrinth if you stand inside it? You could keep one hand on the wall and walk. And how would you do it with the plan of the labyrinth on the table in front of you? These are two different problems. With the plan you can compare many ways before you take the first step. In this chapter the robot has the plan.
+
+A program that finds ways is called a \term{planner}. Whether it plans for a robot in a library, for an arm or for a delivery van, it asks for the same three things.
+\begin{itemize}
+\item What is a \term{state}? For the robot in the library it is a place $(x,y)$ on the floor. For an arm it is the list of all joint angles. For a van it is a crossing.
+\item Which \textbf{moves} are possible? One step to a free place next to it, a small turn of the joints, a drive along one road.
+\item What does each move cost? Metres, seconds or risk for the robot. Time, or the distance to the table, for the arm. Minutes or money for the van. We call this number the \textbf{price}.
+\end{itemize}
+When these three questions are answered, the same search methods work for all three machines.
+
+A state must contain everything that matters for the future. For a round robot that can turn on the spot, $x$ and $y$ are enough. A car cannot go sideways, so its direction belongs to the state as well (\see{C5.4}). If the robot also has a battery, its charge may belong to the state. When something important is missing, the plan looks fine and cannot be driven. When too much is in the state, the number of states explodes. This is the topic of \see{C5.2}.
+
+\answersbox{
+\ans{C5.1}{What is the shortest way on a map?}
+\ans{C5.2}{What if there are too many places to list?}
+\ans{C5.3}{What if something stands in the way?}}
+
+Where does the planner sit in the robot? The \textbf{map} says what is free (\seel{C4_1}). The \textbf{localisation} says where the robot is (\seel{C3_2}). A person or another program gives a \textbf{goal}. From these three the planner makes a \term{path}, which is a way written as a list of points. A path is not yet a movement: it says nothing about speeds and times. The \textbf{controller} turns it into speeds for the wheels (\see{B1.7}). While the robot drives, its sensors see something new, and the planner is asked again. So it has to be quick.
+
+Each part can be wrong, and the planner cannot repair the others. If the localisation is wrong by 30\,cm, the robot follows a good path 30\,cm beside the right place, perhaps into a wall. Keep this in mind when you look for a mistake.
+
+\begin{keyidea}
+A planner answers the question that you ask: which states are there, which moves, and what does a move cost? Many bad robot paths come from a badly asked question.
+\end{keyidea}
+
+You need school mathematics for the main text and no programming. The program, the conditions and the literature are in the part “Go deeper” at the end. All searches, trees and small planners in this chapter were written for this book, and the numbers are their results. So they are results of simulations on invented maps. They show how the methods compare, and not how your robot will behave.
+
+% ------------------------------------------------------------------
+\topic{C5.1}{The shortest way on a map}
+
+A map is a picture, and a program cannot walk through a picture. So first we turn the floor into places and steps. Then an old idea does the rest: spread out from the start, always from the cheapest place that you know.
+
+\subsection{Make the robot small and the walls fat}
+
+A robot has a size. For every place on the floor we would have to ask whether the whole robot fits there. There is an easier way. The centre of a round robot can never be closer to a wall than its radius. So we shrink the robot to a point and make every wall fatter by this radius. Now one single point has to be tested (\figref{fat}). In the software for robots this step is called \term{inflation}.
+
+\fig{topic1_fat.png}{The same rooms twice. Left: the robot in its real size, 66\,cm wide. Right: the robot is a point, and every wall has grown by its radius of 33\,cm. The narrow door closes by itself.}{fat}
+
+The robot in the figure is 66\,cm wide. The door of 95\,cm leaves $95-66=29$\,cm. For the door of 52\,cm, 14\,cm are missing. On the new map this needs no calculation for each door: the narrow door is closed.
+
+You can see the reason with a cup and a pen on your desk. Move the cup around the pen so that they always touch. The centre of the cup draws a rounded line around the pen, and everything inside this line is forbidden for the centre.
+
+What about a robot that is not round? For a square of $60\times60$\,cm you could take half the diagonal as the radius, 42.4\,cm, so 43\,cm on the map. This is safe at every angle, but it closes doors through which the robot would fit. Half the width, 30\,cm, is too small as soon as the robot turns. For such a robot the angle matters, and this leads to the sofa.
+
+\subsection{A sofa needs three numbers}
+
+Whether a sofa fits through a door depends on its \emph{angle}. So its state has three numbers: $x$, $y$ and the angle. In \figref{sofa} the same moment is drawn twice. On the left you see the sofa in the flat. On the right it is one point, the centre of the sofa, and the pale red area shows where this point must not be, because the sofa would hit something \emph{at this angle}. When the sofa turns, the area changes.
+
+\fig[.92]{topic1_sofa.png}{Left: a sofa in the door. Right: the same moment for its centre. In the pale red area the sofa would hit something at this angle.}{sofa}
+
+For 36 angles in steps of $5^\circ$ there are 36 maps. (A sofa that is turned by $180^\circ$ covers the same floor, so the angles from $0^\circ$ to $175^\circ$ are enough.) \figref{angles} shows three of them. At $90^\circ$ the centre of the sofa has more free places (28 percent) than at $0^\circ$ (22 percent). But at $90^\circ$ the door is closed, and at $0^\circ$ it is open. Free space and a free way are different things. The door is open in only five of the 36 maps: at $0^\circ$, $5^\circ$, $165^\circ$, $170^\circ$ and $175^\circ$. This holds for a sofa that keeps 3\,cm from the walls. With almost no distance two more angles would fit. Why $165^\circ$ and $170^\circ$, but not $10^\circ$ and $15^\circ$? If the sofa leans to that side, it hits the block in the corner to the right of the door. Without the block these two angles work, too.
+
+\fig{topic1_angles.png}{The same flat for three angles of the sofa. White: free for its centre. Only at $0^\circ$ is the door open.}{angles}
+
+With places every 5\,cm there are $124\cdot88\cdot36=392{,}832$ states. The search looked at 53,525 of them, about 14 percent, and found out by itself that the sofa must turn \emph{before} the door. You do the same without thinking when you carry a table through a door.
+
+A \textbf{configuration}\idx{configuration} is one complete setting of a machine: all numbers that you need to draw it. All its configurations together, free or not, are called its \term{configuration space}. (The state of a planner can contain more than that, for example the speed or the charge of the battery.) The idea of planning for one point in such a space was worked out for robots around 1980 [\citeref{lozanoperez1983}]. However complicated the machine is, in its configuration space it is one point, and planning means moving this point through the free places. For an arm, this space has one number for each joint (\see{B2.2}). Carry a table up a staircase, and you need six: three for the place and three for the direction.
+
+\subsection{From a floor to a graph}
+
+A program needs things that it can count. So we cut the floor into squares, the \textbf{cells}\index{cell}. A cell is blocked as soon as a wall or a piece of furniture touches it. This is the careful choice: the map may close a gap that exists, but it does not show a gap that does not exist. Every free cell becomes a point, with a line to each free cell next to it. Points with lines between them are called a \term{graph} (\figref{graph}). From now on the search sees only the graph. This is why the same search works on a road network or on the states of a puzzle.
+
+\fig{topic1_graph.png}{The same room as a floor, as cells, and as a graph. The door is now a narrow bridge of a few lines.}{graph}
+
+How large should a cell be? In \figref{cells} the same room of $4\times4$\,m is drawn three times. Its door is 75\,cm wide. With cells of 50\,cm the door is closed, although 75 is more than 50. The door covers one and a half cells, but no cell lies completely in the opening. If the grid were shifted a little, a cell would fit. A result that depends on where the grid happens to lie is a warning that the cells are too large. Choose them small enough that the narrowest door is still several cells wide \emph{after} the walls have become fatter.
+
+\fig{topic1_cells.png}{The same room with cells of 50, 20 and 5\,cm. With the largest cells the door has disappeared.}{cells}
+
+Smaller cells cost work. Half the cell size gives four times as many cells: 64, 400 and 6,400 in the figure. A floor of $60\times40$\,m with cells of 5\,cm has 960,000 cells. A compiled program finished all of them in 0.06 seconds on one core of a notebook from 2026. Plain Python needed 2.5 seconds. So on a large floor it pays not to look at every cell, and the second half of this topic is about that.
+
+Next, which cells are neighbours? With four neighbours the robot moves along rows and columns only. Across an empty room, this can be about 41 percent longer than the straight line. With eight neighbours it may also move diagonally, and the way is at most about 8 percent longer (\figref{nb}). A diagonal step is longer than a straight one: $\sqrt2\approx1.41$ cells. If a program counts it as 1, two diagonal steps, down and up again, cost the same as two steps straight on, and the robot drives zigzag.
+
+\fig[.80]{topic1_neighbours.png}{From the same start to the same goal with four and with eight neighbours. The straight line has 9.2 cells.}{nb}
+
+In all pictures from here on the robot has eight neighbours, except where we count by hand.
+
+\subsection{Shortest or safe? You set the price}
+
+\figref{cost} shows a library of $24\times15$\,m with cells of 50\,cm. The robot is 40\,cm wide and goes from A to B. The price of a step does not have to be its length. \emph{You} decide what it costs. For the orange way every cell costs its length. The way is short, 25.7\,m, but its middle passes a wall at 25\,cm, so only 5\,cm of air remain beside the robot. For the teal way, cells near a wall cost more: up to 7.6 times as much directly at the wall, and this fades away within 1.6\,m. Now the way is 28.8\,m long, and its middle keeps 71\,cm. Both ways are the cheapest ones, each for its own price list. A map with a price in every cell is called a \term{costmap} (\see{C4.4}).
+
+\figtwo{topic1_safe.png}{topic1_quiet.png}{Three price lists on the same map. Left: orange counts only metres, for teal the cells near walls are expensive (the darker, the more). Right: in the reading room every cell costs six times its length, and the violet way goes around it.}{cost}
+
+On the right the reading room has become expensive: every cell in it costs six times its length. The violet way goes around it. It is 30.9\,m long and disturbs nobody. The search was the same all three times. Prices can even change with the time of the day. At three o'clock in the morning the orange way may be fine, and at noon the teal one is better.
+
+\begin{careful}[Expensive is not forbidden]
+If B lies \emph{inside} the reading room, the robot goes in all the same and pays the price, even if a cell costs a thousand times more. An expensive cell is entered when every other way costs more. A \emph{blocked} cell is never entered by the planner. So a quiet room may be expensive, but stairs must be blocked. Otherwise the robot takes the stairs on the day when the lift is closed. But a blocked cell binds only the \emph{plan}. The map can be wrong, the robot can believe that it stands somewhere else, and it can leave its plan. So places where the robot could fall or hurt somebody also need a separate safety function that does not use the map: at stairs a sensor that looks down and stops the motors (\see{C4.1}, \seel{E3}). And no price list protects a person.
+\end{careful}
+
+\subsection{Dijkstra: pour water on the map}
+
+Imagine water that starts at A and spreads in all directions with the same speed, around the shelves and through the doors (\figref{wave}). The moment at which it arrives at a place is the length of the shortest way to this place. If there were a faster way, the water would have taken it. When B is reached, go back from cell to cell to where the water came from. This is the cheapest way.
+
+\fig[.66]{topic1_wave.png}{The wave has spread through the library. Each band of colour is 5\,m wide. It started at A and stops when it reaches B.}{wave}
+
+The search does the same with cells. It always continues from the cell with the smallest price so far. The method is called \term{Dijkstra's algorithm}, after a paper of three pages from 1959 [\citeref{dijkstra1959}].
+
+What does the program know at the end? For every coloured cell it knows the cheapest way from A, and not only for B. So one wave from the robot finds the \emph{nearest} of many charging stations: it is the first one that the wave reaches. But the wave also spreads into corners that have nothing to do with B. It finished 984 of the 1,053 free cells. It has no idea where B is. We come back to this.
+
+“Cheapest” has two conditions here, and they hold for the rest of the topic: the cheapest way \emph{on this grid} and \emph{for these prices}. In the real room a slightly shorter way exists, because a robot is not bound to eight directions.
+
+\subsection{Six places by hand}
+
+\figref{hand} shows six places and the minutes between them. How do you get from the desk to the reading room? Do it yourself before you read on. The rule has three parts. Take the waiting place with the smallest price; its price is now final. Look at its neighbours, and if the way through here is cheaper, write down the new price. Repeat until the goal is taken.
+
+\fig[.62]{topic1_hand.png}{Six places and the minutes between them. All final prices are known, and the best way to the reading room is marked.}{hand}
+
+\begin{tabbox}{Dijkstra by hand. In every step the cheapest waiting place becomes final and offers new prices to its neighbours.}{steps}{P{12mm}P{38mm}L}
+\hd{Step} & \hd{Taken, price final} & \hd{New prices of the neighbours}\\\midrule
+1 & Desk 0 & Shelves 5, Café 2\\
+2 & Café 2 & Shelves $2+1=3$, Office $2+7=9$\\
+3 & Shelves 3 & Office $3+4=7$, Stairs $3+4=7$\\
+4 & Office 7 & Reading room $7+2=9$\\
+5 & Stairs 7 & $7+4=11$ is not better, the 9 stays\\
+6 & Reading room 9 & the goal: finished\\
+\end{tabbox}
+
+\tabref{steps} has the solution. Watch the shelves: first they cost 5, then the café offers $2+1=3$. The office drops from 9 to 7. A price can fall as long as the place is waiting. In steps 4 and 5 two places cost 7. Either may be taken first, and the result is the same. The way is desk, café, shelves, office, reading room: $2+1+4+2=9$ minutes.
+
+Why is the price of a taken place final? In step 2 the café is taken for 2 minutes. Could a cheaper way to it turn up later? Every other way leads through a place that is still waiting. These places already cost 5 or more, and every further step adds minutes. So nothing cheaper can come. The argument has one condition: \emph{no step may have a negative price}. Somebody who wants to give the robot a “bonus” for passing a charging station would break it, because then a detour could earn money. It is better to make all other steps a little more expensive.
+
+What has to be remembered? \figref{lists} shows a small floor with $7\times5$ cells in the middle of a search. Here the robot has only four neighbours, and every step costs 1. The violet cells are \textbf{finished}, and their price is final. The amber cells are \textbf{waiting}: the program knows them, but a cheaper way to them could still turn up. The arrows say where each price came from. At the end they lead back from B to A. The waiting cells are kept in a queue that always gives out the cheapest one.
+
+\fig[.56]{topic1_lists.png}{Dijkstra after nine finished cells (violet). The two amber cells are waiting, and the arrows say where each price came from. The dark cells are a wall.}{lists}
+
+A whole search in Python has eighteen lines. You find it with its typical mistakes in \deeper{C5.G1}.
+
+\subsection{A* adds a guess}
+
+Dijkstra asks: how far have I come? The method \term{A*} (say “A star”) also asks: how far is it probably still? This is not known yet, so the program uses a guess, for example the way to B as if there were no walls. In books the guess is called a \term{heuristic}. The next cell is the one with the smallest sum
+\begin{equation}\label{e:C5_1:sum}
+\ca{f}=\cs{g}+\ct{h},
+\end{equation}
+where $\cs{g}$ is the price so far from A to this cell, which is known, and $\ct{h}$ is the guess of the price from this cell to B. The sum $\ca{f}$ estimates the whole way through this cell. With 3 steps from A and a guess of 6 steps to B, the sum is $3+6=9$.
+
+Think of a restaurant near a station. Dijkstra tries all streets around the station, sorted by distance. A* also knows in which direction the restaurant lies. It was published in 1968 [\citeref{hart1968}] at the institute that built Shakey, a robot that had to find its way between boxes in several rooms [\citeref{sri_shakey}]. Dijkstra's algorithm is A* with the guess zero. If you know nothing about the goal, zero is always allowed, because no way costs less than nothing.
+
+\begin{tryit}[Your turn: which cell is next?]
+In \figref{two} every step costs 1. The guess counts the steps to B as if there were no walls. For A it is 7: 5 to the right and 2 down. In each cell, the number at the bottom left is the way so far, the one at the bottom right is the guess, and the large one is the sum. A is finished, and two cells wait. Which one does A* take, and is it a good choice?
+\end{tryit}
+
+\fig[.56]{topic1_two.png}{A is finished. Two cells wait, with the sums $1+8=9$ and $1+6=7$.}{two}
+
+A* takes the cell on the right, because 7 is smaller than 9. It is a dead end. The guess knows nothing about walls, so the rule sends the search to the wrong side for one step. This does no harm, because the other cell is still waiting. \figref{byhand} shows how it goes on. Now the cell on the left has the smallest sum, 9, and the search goes around the wall. From there on every step to B has the sum 9: one step more so far, one step less to go. The cell at the top left has the sum $2+9=11$. It waits until the end and is never taken.
+
+\fig[.86]{topic1_byhand.png}{Steps 2, 4, 7 and 11 of the same search. The red frame marks the waiting cell (amber) with the smallest sum, which is taken next.}{byhand}
+
+A* finishes 11 of the 28 free cells, and the way has 9 steps. Without the guess, Dijkstra finds a way with 9 steps, too, but it finishes 20 cells (\figref{compare}). When several cells have the same price, Dijkstra may take any of them, so its number lies between 20 and 24, depending on the order. A good guess saves work. It does \emph{not} make the way shorter.
+
+\fig[.86]{topic1_compare.png}{The same floor without a guess (left) and with a guess (right). The numbers are the steps so far, violet cells are finished, amber cells are waiting.}{compare}
+
+In the library the difference is larger (\figref{astar}). Both searches find a way of 25.7\,m. Dijkstra finishes 984 cells and A* 156, about one sixth. But how much a guess saves depends on the map. In the labyrinth of this week's exercise A* with the octile guess still finishes 70 percent as many cells as Dijkstra (965 and 1,376, with a margin of 20\,cm), because the direct direction is often the wrong one. And if B cannot be reached at all, A* has to finish every cell that it can reach, as Dijkstra does, before it can say no.
+
+\fig[.92]{topic1_astar.png}{The library again. Both searches stop at B, and both find a way of 25.7\,m.}{astar}
+
+\subsection{Which guess may you use?}
+
+A friend says: “Do not even look at that flat, it is far too expensive.” He was wrong, but you never checked. A guess that is too high does the same to A*. In \figref{adm} the true rest from A to the goal G is 6. On the left the guess says 5. The sum of A is $4+5=9$, A is taken first, and the way of 10 is found. On the right the guess says 9. Now A has the sum 13 and must wait. The search goes through B, finds a way of 12 and stops. It never learns that 10 was possible.
+
+\fig[.80]{topic1_adm.png}{The same small graph with two guesses for A. Left: 5, not too high. Right: 9, too high.}{adm}
+
+A guess that is never negative and never higher than the true rest of the way is called \term{admissible}:
+\begin{equation}\label{e:C5_1:adm}
+0\le\ct{h}\le\text{true rest of the way, at every place.}
+\end{equation}
+At the goal the true rest is 0, so the guess there is 0, too. With such a guess A* finds a cheapest way on the graph, if the program may also correct a finished place when a cheaper way to it turns up. Many programs never do this. For them the guess must fulfil a little more, and the three guesses below do. The reason why it works, in one sentence: there is always a waiting place on a cheapest way whose sum is at most the best price, and it is taken before any more expensive goal. The exact conditions are in \deeper{C5.G2}.
+
+Which guess fits depends on the moves (\figref{guesses}). Let B lie 6 cells to the right and 3 cells down, without walls.
+\begin{itemize}
+\item \textbf{Manhattan}\idx{Manhattan distance}, named after the streets of New York: $6+3=9$. This is exact for four neighbours.
+\item \textbf{Octile}\idx{octile distance}, for eight directions: go diagonally until you are level with the goal, then straight. 3 diagonal steps and 3 straight ones are $3\cdot1.414+3=7.24$.
+\item \textbf{Straight line:} $\sqrt{6^2+3^2}=6.71$. No way is shorter, whatever the moves are.
+\end{itemize}
+In a formula, with the distances $\Delta x$ and $\Delta y$, the octile guess is
+\begin{equation}
+\ct{h}=\max(\Delta x,\Delta y)+(\sqrt2-1)\,\min(\Delta x,\Delta y),\qquad\sqrt2-1\approx0.414.
+\end{equation}
+
+\fig[.80]{topic1_guesses.png}{The shortest way without walls for three kinds of moves.}{guesses}
+
+\begin{tabbox}{Which guess fits which moves? “Exact” and “too high” compare with the way without walls. “Safe” means not too high, but lower than necessary.}{guess}{P{30mm}LLL}
+\hd{Guess} & \hd{4 neighbours} & \hd{8 neighbours} & \hd{Any direction}\\\midrule
+Manhattan & exact & too high & too high\\
+Octile & safe & exact & too high\\
+Straight line & safe & safe & exact\\
+\end{tabbox}
+
+As a rule, take the shortest way without walls for \emph{your} moves (\tabref{guess}). A lower guess is allowed and gives more work. The table holds if every cell costs at least its length. If some cells cost less, for example half on a fast lane, multiply the guess by the smallest price per unit of length.
+
+How much is a good guess worth? One map says little, so we ran the search on 200 random maps with $60\times60$ cells and eight neighbours (\figref{maps}). The octile guess needs 24 percent of the cells that Dijkstra needs, and on all 200 maps its way was as short. The Manhattan guess is too high for these moves. It needs even fewer cells, 15 percent, but on 44 of the 200 maps its way was longer, by up to 16 percent. (As in the program of \see{C5.G1}, a finished cell stays finished. Among equal sums the cell that was put into the queue first comes out first.)
+
+\figtwo[.46]{chart_work.pdf}{chart_extra.pdf}{Eight searches on 200 random maps, mean values. Left: finished cells compared with Dijkstra. Right: how much longer the way is than the shortest one on the grid. Own measurement.}{maps}
+
+Sometimes a quick answer is worth more than the shortest way. \textbf{Weighted A*}\idx{weighted A*} multiplies the guess by a number, for example by 2 [\citeref{pohl1970}]. The search then runs more directly towards the goal, and its way can be longer. There is a limit: with the octile guess or the straight line and the weight 2, the way costs at most twice as much as the cheapest one. On our maps the weight 2 needed 7.1 percent of the cells, and the ways were 4.4 percent longer on average and 32.5 percent on the worst map. From 1 to 2 the search saves much, from 2 to 5 little. A search that looks \emph{only} at the guess and forgets the price so far is called greedy. For it there is no such limit. More about the limit and about searches that begin with a large weight: \deeper{C5.G3}.
+
+Is a weight a good idea? For a game with a thousand moving figures it may be. For a robot that drives for ten minutes, a few milliseconds of computing are nothing, and a way that is 16 percent longer costs more than a minute.
+
+\begin{ailink}
+Many programs that plan have the same two parts, a search and a guess from outside. In a chess program a neural network can say how good a position looks, and the search follows the good ones. A language model with \emph{beam search} is a planner, too. The state is the words so far, a move is the next word, and the price is minus the logarithm of its probability. A program that always takes the most likely next word is greedy, and it can end in a bad sentence, just as a greedy search can end in a detour. How a network can learn a guess for A* is a topic of \see{C5.8}.
+\end{ailink}
+
+\subsection{A trap, a string, and a locked door}
+
+Between A and B in \figref{trap} stands a counter with three sides. The guess knows nothing about it, so all cells inside look good, because they are nearer to B than the cells outside. A* fills the whole pocket before it looks around it. It finishes 123 cells, and its way of 12.2\,m is the shortest on this grid. A greedy search finishes 86 cells and takes a way of 13.0\,m. Dijkstra would finish 788. So A* is not clever enough to avoid the trap, but it gets out again without help: it also counts the price so far, and it keeps the alternatives waiting. Remember this for \see{C5.3}, where a quick planner without such a list drives into the same kind of pocket.
+
+\fig[.92]{topic1_trap.png}{A counter with three sides between A and B. Left: A* fills the pocket and finds the shortest way on the grid. Right: a search that follows only the guess.}{trap}
+
+The way on the grid has corners where a robot has no reason to turn. Imagine it as a string and pull at both ends.\idx{string pulling} The recipe is short. Stand at A. Which is the farthest point of the way that you can see? Go straight there. Repeat. In \figref{string} 45 points become 7, and the way shrinks from 25.7\,m to 24.4\,m. The string changes the side of an obstacle only where a free straight line leads past it. If the search went around the wrong side of a large table, there is no such line. So a pulled way need not be the shortest one of all.
+
+\fig[.66]{topic1_string.png}{Violet: the way on the grid. Amber: the same way after pulling. It bends only near corners of obstacles.}{string}
+
+But a string has no width, and our robot is 40\,cm wide. The pulled way passes a shelf at 3\,cm, so the robot would hit it (\figref{robot}, left). The search had respected the walls. The step after the search made the way nicer and forgot them. This mistake is common, because the picture of the way looks good. The repair is easy: use the same recipe with the size of the robot, and allow a straight line only if it keeps 20\,cm from everything. Now the way is 24.7\,m long, and its middle stays at least 27\,cm away. The shortest possible way for this robot, with straight lines and arcs around the corners, would be 24.3\,m. (We calculated the arcs with 48 short pieces for a full circle.)
+
+\fig[.80]{topic1_string_robot.png}{The same corner twice. Left: pulled for a point, and the robot hits the shelf. Right: pulled for a robot that is 40\,cm wide.}{robot}
+
+\begin{careful}[After every change, test again]
+Every step that changes a way needs a new collision test with the size of the robot: pulling the string, cutting corners, smoothing a curve. The test belongs to the \emph{last} step, the one whose result is driven.
+\end{careful}
+
+How far such ways are from the true shortest one, and a search that pulls the string while it searches: \deeper{C5.G4}.
+
+And if somebody locks a door while the robot is driving? Many prices of the first search are still right. The search \term{D* Lite} keeps them and repairs only the others [\citeref{koenig2002}]. For the locked door in \figref{repair} it repairs 468 cells, and a new search needs 538. For a trolley that stands in the way it repairs 5 cells, and a new search needs 46. So repair pays most for small changes near the robot. The numbers for 200 maps are in \see{C5.G3}. Many robots do something simpler and search anew. Navigation 2, the navigation software of ROS~2, does this about once per second in its default settings [\citeref{nav2_docs}]. A clever method is worth its trouble only if the simple one is too slow.
+
+\fig[.66]{topic1_repair.png}{A door (red) is locked while the robot drives. The amber cells are repaired. Grey: the old way of 11.6\,m. Orange: the new one, 24.6\,m.}{repair}
+
+\tabref{search} sums up the family. The first line, breadth first, is the water with steps instead of metres. Vehicles that cannot turn on the spot need cells with a direction and moves with a curve. This is \deeper{C5.G5}. The table asks for a “safe” guess, and this is more than admissible. Our program and D* Lite [\citeref{koenig2002}] both rely on the second property, which is called consistent (\see{C5.G2}). The three guesses of \tabref{guess} have it, each for its own moves.
+
+\begin{tabbox}{Which search for which job? “Cheapest” means: on this graph and for these prices. “Safe”: the guess is never too high, and from one place to the next it falls by at most the price of the step.}{search}{P{22mm}LLL}
+\hd{Search} & \hd{What it does} & \hd{Is the way the cheapest?} & \hd{Good for}\\\midrule
+Breadth first & spreads step by step & if all steps cost the same & small puzzles, “is there a way?”\\
+Dijkstra & the cheapest place first & yes, without negative prices & the nearest of many goals\\
+A* & price so far + guess & yes, with a safe guess & one start, one goal\\
+Weighted A* & trusts the guess more & no, but there is a limit & a quick answer\\
+D* Lite & repairs an old search & yes, with a safe guess & large maps, small changes\\
+Theta* & pulls the string while searching & no, but often shorter & open spaces: ships, large halls\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C5.2}{Throw random points}
+
+A robot arm with six joints stands in front of a shelf. Its state has six numbers. Could we list all states, as we listed the cells of the library? In this topic we count, and then we stop listing. We throw random points and connect those that work.
+
+\subsection{Every new number makes the grid explode}
+
+Take 100 steps for every number of the state. A place on the floor gives $100\cdot100=10{,}000$ cells. With an angle there are a million, and a program that finishes ten million cells per second needs a tenth of a second for all of them. An arm with six joints has $100^6$ cells, a one with twelve zeros. The same program now needs 28 hours. For seven joints it needs 116 days. The memory explodes as well: with one byte per cell, six joints fill a thousand gigabytes. This growth is called the \term{curse of dimensionality}.
+
+You may object that A* does not look at all cells. This is right. With a good guess and coarse steps, grids are also used with more than three numbers. But a guess that is good in seven dimensions, between obstacles, is hard to find. And coarse steps have their own problem. With 10 instead of 100 steps per joint there are only ten million cells for seven joints, but now one step is $36^\circ$. A hand that is 85\,cm away from the joint jumps by half a metre, and it could pass through an obstacle between two cells.
+
+You may know a way out from statistics: do not cover the whole space, take samples.
+
+\subsection{A road map: build it once, ask it often}
+
+The \term{probabilistic road map} (PRM) thinks first and answers many questions later [\citeref{kavraki1996}].
+\begin{enumerate}
+\item Throw random points into the room. Points inside an obstacle go away.
+\item Connect each point with its nearest neighbours, if the straight line between them is free.
+\item When a question comes, connect A and B with this map and search it, for example with A*.
+\end{enumerate}
+In \figref{prm} 177 points were thrown, 150 of them were free, and 600 free lines connect them. Steps 1 and 2 take most of the time, but only once. Then every question costs a short search. The way of the first question is 14.0\,m long, although 12.0\,m are possible, because it can only go over the points of the map. With more points it can become shorter. It never becomes longer if the old points and lines stay on the map.
+
+\fig[.70]{topic2_prm.png}{A road map with 150 points and 600 lines. It has just answered its third question with a way of 16.8\,m.}{prm}
+
+The most expensive part is the test of the lines. For an arm this means: move the whole arm along the line and test every link for collisions. A road map fits a cell in a factory in which nothing moves except the arm. It does not fit a kitchen, where chairs, doors and people change every minute: when an obstacle moves, the map must be tested again.
+
+\subsection{A tree for one question}
+
+For a single question no map of everything is needed. A \textbf{tree} grows from the start (\figref{step}). One attempt has three steps.
+\begin{enumerate}
+\item Throw a random point.
+\item Find the point of the tree that is nearest to it.
+\item Grow from there one step towards the random point, here 45\,cm. If the step is free, it belongs to the tree.
+\end{enumerate}
+The method is called \term{RRT}, rapidly exploring random tree [\citeref{lavalle1998}]. The random point gives only a direction. It does not become a part of the tree, unless it is nearer than one step. In 5 of 100 attempts the program takes the goal instead of a random point, so the tree also tries to reach B. A little of this helps. When we took the goal in 80 of 100 attempts, the tree ran against the same wall again and again and needed nearly twice as many attempts.
+
+\fig[.80]{topic2_step.png}{One attempt. Amber: the random target. Violet: the tree. Green: the new branch.}{step}
+
+The three steps are the same for 2 numbers and for 12. Only “nearest” and “is it free?” have to be written for the machine. In \figref{rrt} a branch reaches B after 213 attempts. Going back from branch to branch gives the way. It is 14.1\,m long and full of corners. The start number of the random generator is called the \term{seed}. Another seed gives another tree and another way.
+
+\fig[.70]{topic2_rrt.png}{A tree has found a way after 213 attempts. The shortest possible way in this room has 12.0\,m.}{rrt}
+
+\subsection{Why does the tree run into empty space?}
+
+In \figref{empty} both trees made 900 steps, none longer than 10\,cm. They differ in how a step is chosen. On the left, the program first chooses a point of the tree and then a random direction. The tree stays a small ball. On the right, it first throws a point into the room and then grows from the nearest point of the tree towards it. (188 of these steps are shorter than 10\,cm, because the random point was so near.) Now the tree reaches three quarters of the area: if the square is divided into $15\times15$ boxes, 75 percent of them contain a point of the tree, and only 4 percent on the left.
+
+\fig[.62]{topic2_empty.png}{Two trees after 900 steps. Left: first a point of the tree, then a direction. Right: first a point in the room, then the nearest point of the tree.}{empty}
+
+A tip with much empty space around it is the nearest one for many random points, so it grows more often. A point in the middle of the tree is the nearest one for very few. No rule says “explore”. It follows from “the nearest point grows”.
+
+\begin{tryit}[A tree on paper]
+Draw a dot in the middle of a sheet of paper. A friend calls random places, for example “near the top left corner”. Each time, draw a short step from the nearest dot of your tree towards this place, and put a new dot at its end. After about 20 calls, compare: how many branches point into empty paper?
+\end{tryit}
+
+\begin{ailink}[Link to reinforcement learning]
+A robot that learns by trying (\see{D2.1}) often adds a little random noise to its actions. It behaves like the left tree: it trembles around the places that it knows. Methods that explore well choose a goal in unknown territory first and then try to get there.
+\end{ailink}
+
+\subsection{The same question, 1,000 answers}
+
+One run says little about a method that uses chance. So we asked 1,000 trees the same question, each with another seed (\figref{many}). Half of the ways are longer than 15.1\,m. Without the 100 shortest and the 100 longest ones they lie between 14.1 and 16.8\,m; we call this the middle 80 percent. The longest one has 20.7\,m. No tree came near the shortest possible way of 12.0\,m; the best one found 13.2\,m. An early detour stays in the tree, because later points never repair it.
+
+\fig[.70]{topic2_many.png}{Violet: the ways of 100 of the 1,000 trees. Amber: the shortest possible way.}{many}
+
+When a paper or a company reports that its random planner found a way of 13.3\,m, ask how many runs there were, what the median was and how large the spread. (The \textbf{median} is the value in the middle: half of the runs are below it.)
+
+How long do we have to wait for a tree? \figref{attempts} counts the attempts. Half of the trees found a way within 232, 95 percent within 486, and the slowest one needed 1,047. So a random planner needs a time limit, and the limit should come from the slow cases and not from the average one.
+
+\fig[.80]{chart_attempts.pdf}{How many attempts did 1,000 trees need for the same question? Own simulation.}{attempts}
+
+And if there is no way at all? Then the tree grows until somebody stops it. It cannot say “impossible”, only “not found yet”. A* on a grid can say more: when no cell is waiting any more, there is no way \emph{on this grid}. What the books mean by “complete”, and how the chance of failure falls with time, is in \deeper{C5.G6}.
+
+\begin{example}[An arm reports “planning failed”]
+What do you tell the customer? It means: not found within 5 seconds. Test the likely reasons in this order. Does the goal itself touch something? Is the distance that the planner has to keep too large? Is a passage too narrow? Only then blame bad luck, and give it more time, another seed, or a second tree. Some people advise to stop a slow tree and to start a new one. We calculated this from our 1,000 recorded runs, and in our room it does not help: with a new start after 300 attempts, 95 percent of the cases are ready within 785 attempts instead of 486. Four independent trees that grow at the same time do help. In half of the cases the first of them is ready after 160 attempts per tree.
+
+Look for the reason on the screen. Nobody reaches into the area of the robot, because it moves again with the next plan. If somebody must go near it, the arm is first put down on a support, the power is disconnected, and this is checked.
+\end{example}
+
+\subsection{RRT*: ask the neighbours}
+
+The tree can correct itself. In \figref{star-step} the numbers are the length of the way from the start. A new point has arrived, and it asks all points inside a circle around it two questions. First: \emph{through whom is my way the shortest?} Through the point with 7 it would be $7+3=10$, through the one with 4 it is $4+5=9$. So it takes the second one, although the first is nearer. Second: \emph{would one of you be better off through me?} One neighbour had 14. Through the new point it is $9+4=13$, so this neighbour changes its branch. The method is called \term{RRT*} [\citeref{karaman2011}]. The first question is the one that Dijkstra asks as well.
+
+\fig[.80]{topic2_star_step.png}{Two questions of a new point (amber). The small numbers are the lengths of the lines. Left: the green line is the best connection for the new point. Right: a neighbour changes its branch.}{star-step}
+
+The first way of this tree is as crooked as before. But the tree goes on. After 4,000 attempts its branches run almost straight away from A, around the columns, and in the run of \figref{star} the way has 12.2\,m. Such a method gives a usable way early and a shorter one later. It is called an \term{anytime} method: you decide when to stop.
+
+\fig[.70]{topic2_star.png}{RRT* after 4,000 attempts. Compare the branches with those of \figref{rrt}.}{star}
+
+How fast does the way get shorter? \figref{star-chart} shows 200 runs. After 1,000 attempts the median is 13.6\,m, after 4,000 it is 12.24\,m. The first metre comes quickly, the last centimetres slowly. With more and more attempts the length approaches the shortest one, \emph{if} the circle around each new point is large enough. After any fixed time some detour remains. How large the circle must be, and what happens if it is too small, is in \deeper{C5.G7}.
+
+\fig[.80]{chart_star.pdf}{The length of the way for 200 runs of RRT*. The curve begins at 700 attempts, because before that many runs have no way yet. Own simulation.}{star-chart}
+
+\subsection{Or: cut the corners, then test again}
+
+There is a simpler repair. A plain tree is quick, and its crooked way can be improved afterwards. Choose two random places on the way. If the straight line between them is free, with the size of the robot, it replaces the piece between them. Repeat (\figref{cut}). After 100 attempts to cut, half of our 1,000 ways were below 12.26\,m. The tree and its cuts together took 0.8 milliseconds, and RRT* needed 21 milliseconds for a similar length. All cut ways were tested again, and every one kept its distance.
+
+\fig[.70]{topic2_cut.png}{Violet: the way of a tree, 14.1\,m. Amber: the same way after 100 attempts to cut, 12.3\,m.}{cut}
+
+In \emph{this} room the plain tree with cuts is the better choice. But a cut changes the side of an obstacle only where a free straight line leads past it. In a hall with one large block in the middle, 26 percent of the ways went around the long side, before the cuts and after them (\see{C5.G7}).
+
+\subsection{Narrow doors are hard to hit}
+
+A random point has to lead a branch into the door. The narrower the door, the rarer this is. We put one wall with one door into a room of $10\times6$\,m and let 1,000 trees look for a way, each with at most 1,000 attempts. The robot keeps 6\,cm of distance on each side, so a door of 20\,cm has only 8\,cm of useful width. \figref{doors} shows single trees, and \tabref{doors} counts.
+
+\fig[.80]{topic2_doors.png}{Three trees, each with at most 1,000 attempts. The tree in front of the door of 20\,cm has filled the left half and found no way.}{doors}
+
+\begin{tabbox}{Share of 1,000 runs that found a way within 1,000 attempts. Own simulation.}{doors}{Lrrrrr}
+\hd{Width of the door} & \hd{100\,cm} & \hd{50\,cm} & \hd{40\,cm} & \hd{30\,cm} & \hd{20\,cm}\\\midrule
+One tree from A & 99.9\% & 95.9\% & 89.1\% & 72.9\% & 38.7\%\\
+Two trees, from A and B & 100\% & 100\% & 99.6\% & 96.3\% & 72.7\%\\
+\end{tabbox}
+
+A second tree that starts at the goal helps much. The two trees grow towards each other, and this is the version that plans for arms in \see{B2.2} [\citeref{kuffner2000}]. An arm that reaches into a shelf has the same problem in six dimensions. For the last centimetres in front of a hole people often give up random planning and use a straight movement under program control. More about narrow passages: \deeper{C5.G8}. A grid does not have this problem. If free cells lead through the door, A* finds them. For a robot on a floor this is a good argument for A*.
+
+\subsection{Two free points, and a wall in between}
+
+The planner tests single points of a line. The robot drives the \emph{whole} line. In \figref{tests} a line of 2.6\,m crosses a wall that is 13\,cm thick. With a test at least every 40\,cm all eight tests say “free”, and the robot hits the wall. With a test every 10\,cm the wall is found here. Is this enough? We went back to the room of the trees, with walls that are 35\,cm thick and with round columns, and tried 20,000 random lines of 2.6\,m with two free ends. 10,380 of them hit something. A test every 40\,cm missed 3.8 percent of these collisions, a test every 10\,cm still 0.5 percent, and even with a test every 5\,cm 0.26 percent stayed hidden: lines that cut only a corner or the edge of a column. In a room with thinner walls more of them would stay hidden.
+
+\fig[.80]{topic2_tests.png}{Left: a test every 40\,cm jumps over the wall. Middle: a test every 10\,cm finds it. Right: again 40\,cm, but now every point keeps a margin of half this distance.}{tests}
+
+\begin{careful}[A safe rule for the tests]
+Make the walls fatter by \emph{half of the largest distance between two tests}. Every point of the line is at most this far from a tested point, so no collision can hide between them. With this margin we missed none of the 10,380. The rule costs space: narrow doors close earlier. For an arm, choose the step for the point that moves the most. A turn of $2^\circ$ at the shoulder is 3\,cm at a hand that is 85\,cm away.
+\end{careful}
+
+Methods that test a whole movement at once come in \seel{C5_2}.
+
+\subsection{Grid or random points?}
+
+\tabref{grid} compares the four methods. “Up to 3 or 4” is a rule of thumb. It depends on the size of the cells, on the guess and on the computer. Decide for yourself before you look: a vacuum cleaner in a flat, an arm with six joints in front of a shelf, an arm in a closed cell with a thousand different tasks per day, a drone in a forest. (A grid; two trees with cuts; a road map; and for the drone both are possible, because $100\cdot100\cdot100$ cells are only a million.)
+
+\begin{tabbox}{Grid or random points? None of them gives a result that can go directly to the motors: the way has corners and no times.}{grid}{P{29mm}LLLL}
+ & \hd{Grid with A*} & \hd{Road map (PRM)} & \hd{Tree (RRT)} & \hd{RRT*}\\\midrule
+Numbers in the state & few: up to 3 or 4 & many & many & many, but slower\\
+Is the way the shortest? & on this grid, yes & on its own points, yes & no & comes closer with more points\\
+Can say “no way”? & yes, for this grid & no & no & no\\
+Good for & robots on a floor & many questions, fixed world & one question, arms & when the length matters\\
+Afterwards & pull the string, test again & cut corners, test again & cut corners, test again & smooth, test again\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C5.3}{The map does not know the cat}
+
+The plan was good when it was made. Then a cat lies down in the way. How do \emph{you} walk through a crowded station? You know your platform, and you look at the next five metres. You do not make a new plan of the station for every suitcase.
+
+\subsection{Two planners, two clocks}
+
+Robots divide the work in the same way (\tabref{clocks}). The \term{global planner} thinks in metres. It works on the map of the whole building and gives a path. The \term{local planner} thinks in speeds. It sees only a few metres around the robot, from the sensors, and gives two numbers, how fast to drive and how fast to turn. Below them, each motor has its own, very fast loop (\see{A2.5}).
+
+\begin{tabbox}{Two planners and the motors below them. The times are typical for an indoor robot. They are settings and not laws.}{clocks}{P{26mm}P{34mm}LL}
+\hd{Part} & \hd{How often} & \hd{What it sees} & \hd{What it gives}\\\midrule
+Global planner & about once per second & the map of the whole building & a path: a list of points\\
+Local planner & 10 to 20 times per second & a few metres around the robot, from the sensors & two speeds: forward and turning\\
+Motor control & 100 to 1,000 times per second & one wheel & a voltage for the motor\\
+\end{tabbox}
+
+The lower the level, the stricter the clock. A global plan that is one second late is annoying. A motor loop that is ten milliseconds late can shake the robot. The global planner knows the way and does not see the cat. For the local planner it is the other way round. A robot needs both.
+
+\subsection{102 movements for the next two seconds}
+
+The wheels take two orders: a forward speed and a turning speed. Our local planner combines 6 forward speeds with 17 turning speeds, $6\cdot17=102$ movements (\figref{movements}). If both speeds stay the same, the robot drives a circle or a straight line, or it turns on the spot (\see{B1.1}). At the beginning it still has to speed up, and the program calculates this as well. So every line in the picture is a movement that this robot can really do. Straight lines to the side are missing, because a robot with two driven wheels cannot drive sideways.
+
+\fig[.66]{topic3_movements.png}{Where would the robot be in the next two seconds? It drives 0.36\,m/s now. 17 of the 102 movements order the forward speed zero: the robot brakes within about 5\,cm. These short lines are not drawn.}{movements}
+
+Ten times per second the planner asks 102 times: where would the robot be in the next two seconds? It throws away every movement that hits something or comes closer than 3\,cm, and it gives points to the others. The best one is driven, but only for a tenth of a second. Then everything begins again. In \figref{cat} a cat lies down on the dotted global path. She is not on the map, and the sensors see her only when she is near. The robot goes around her. There is no rule for cats in the program. The robot tries to avoid everything that its sensors see and that the test finds. This is good driving and no protection, neither for the cat nor for a person, and nobody tests it with an animal. (In our simulation the planner is given the place of the cat directly. No sensor is simulated.)
+
+\fig[.80]{topic3_cat.png}{The robot passes the cat. Red movements would hit something or come closer than 3\,cm, violet ones are allowed, the green one is driven. At this moment 36 of the 102 are not allowed.}{cat}
+
+The idea comes from the \term{dynamic window approach} [\citeref{fox1997}]: try only speeds that the robot can reach in the next moment. Our planner is a simplified relative of it. To plan two seconds, to drive a tenth of a second and to plan again is a pattern that you meet in many places. The MPPI controller of \see{B1.7} works in the same way, with many random movements instead of 102 fixed ones.
+
+\subsection{How the movements get points}
+
+Every movement that keeps the 3\,cm gets a \textbf{score}\index{score of a movement} with three parts:
+\begin{equation}\label{e:C5_1:dwa}
+\text{score}=\ct{a}\cdot\text{progress}+\cs{b}\cdot\text{distance}+\ca{c}\cdot\text{speed}.
+\end{equation}
+\textbf{Progress} says how much nearer, in metres, the movement comes to a point on the global path about 1.5\,m ahead. \textbf{Distance} is the smallest gap to an obstacle on the way. More than half a metre brings no further points, or the robot would like open halls so much that it would never go near a door. \textbf{Speed} is the forward speed. Each part is multiplied by a \textbf{weight}, and people choose the three weights.
+
+\fig[.66]{topic3_fan.png}{One moment of the drive around the cat. A, B and C are three of the 102 movements.}{fan}
+
+\begin{example}[A wins, and C is not allowed]
+The weights are $a=1$, $b=0.8$ and $c=0.3$. In \figref{fan} movement A goes well forward and passes the cat at only 4\,cm. Its progress is 1.09\,m, its speed 0.60\,m/s:
+\[1.09+0.8\cdot0.04+0.3\cdot0.60=1.30.\]
+Movement B is slow and keeps 26\,cm: $0.51+0.8\cdot0.26+0.3\cdot0.24=0.79$. Movement C has the progress 1.19\,m, more than A. But it touches the cat, so it gets no points at all. A collision is not a low score. The movement is thrown away before the points are counted, here as soon as it comes nearer than 3\,cm to something. This is the difference between expensive and blocked from \see{C5.1} again.
+\end{example}
+
+Four centimetres beside a cat? The robot follows the points. If this is too close for you, change the weights or the limit of 3\,cm. Neither of them protects the cat: both are numbers in a program that must see her first. The formulas, the program and the original version of the method are in \deeper{C5.G9}.
+
+\subsection{The weights decide how careful the robot is}
+
+In \figref{weights} the same robot drives the same path three times, and only the weight of the distance changes. With the weight 0 it passes the table at 4\,cm. With 0.8 it keeps 12\,cm and is as fast. With the weight 4 it does not go through the door. It drives to and fro in front of it, and after ten minutes in the simulation it was still there. The robot is 40\,cm wide and the door 70\,cm, so in the middle of the door the distance is at most 15\,cm. This gives $4\cdot0.15=0.6$ points. In the open part of the room it gets $4\cdot0.5=2.0$ points, and the progress of one movement cannot make up for the difference.
+
+\fig[.66]{topic3_weights.png}{Three weights for the distance: 0 (orange), 0.8 (teal) and 4 (violet).}{weights}
+
+Nothing is broken here. The robot does what the numbers say. If a robot “does not want to” do something, look at the weights first. Change one weight at a time, by a factor of 2, and always test the same three places: a door, a corridor and an open hall. Nobody is in the area of the robot during these tests, because every new weight can give a new behaviour.
+
+\subsection{A person is not a post}
+
+The planner tests the next two seconds. But a person who walks will not be in the same place then. In \figref{person} the left planner takes the person for a post. It turns to the side to which the person walks, and they touch. The right planner expects that the person walks on with the same speed. It lets the person pass and keeps 13\,cm.
+
+\fig[.66]{topic3_person.png}{The same meeting with two planners. The person (orange disc) walks from left to right. The figure shows the moment of the smallest distance.}{person}
+
+One meeting proves little, so we simulated 124 of them: 4 walking speeds and 31 starting times, always along the same line. The first planner touched the person 58 times, the second one not once. Then we let the person stop on the way, at 9 places and with 6 starting times, which makes 54 meetings. The second planner touched the person once, the first one 17 times. A \term{prediction} is a guess, and people stop, turn, or talk to a friend.
+
+“Everybody walks on with the same speed” is a simple prediction, but a serious one. In a comparison on recorded walks it kept up with several learned networks of that time [\citeref{scholler2020}]. The robot must know how fast things move, and this is a task for its sensors (\see{C3.8}). A robot that expects danger everywhere has another problem. In a crowd it finds no movement at all and stands still. This is called the \term{freezing robot problem} [\citeref{trautman2010}].
+
+\begin{careful}[This planner is not a safety system]
+A gap of 13\,cm is not comfortable for a person (\see{E2.2}), and in our simulation the robot knew the place of the person exactly. “Not once in 124” holds for a person who keeps the same speed and is no proof for a real one. A real sensor can miss somebody, and a program can have errors. The same is true for every planner in this chapter, for the cost map, and for a limit of 3 or 30\,cm. A robot among people needs a separate, tested safety function that sees them and stops the motors, with a zone that grows with the speed (\seel{E3}). A low speed alone protects nobody. And nobody walks in front of a robot to test its planner: use a soft dummy on a rope.
+\end{careful}
+
+Planning with the time in the state, for people and for several robots, is a part of \see{C5.G9}.
+
+\subsection{Clever for two seconds, blind for ten}
+
+Somebody has put up new shelves, and the old global plan leads straight into the pocket between them (\figref{stuck}, left). The local planner follows the plan to the end of the pocket. It does not get out again. It turns and moves slowly to and fro, because every movement out of the pocket first leads away from the path and gets fewer points than staying inside. We waited ten minutes in the simulation, and the robot was still in the pocket. A place where every small change makes things worse, although a better place exists farther away, is called a \term{local optimum}.
+
+\figtwo{topic3_stuck.png}{topic3_newplan.png}{New shelves (brown) that are not on the old map. Left: the robot does not get out of the pocket. Right: a new global plan leads around the shelves.}{stuck}
+
+Compare this with A* in \see{C5.1}. It also went into a pocket, but only in the calculation, and it had a list of alternatives. The local planner keeps no list. Ten times per second it sees the same picture and decides the same. Could it look 20 seconds ahead? With a new decision every two seconds there would be $102^{10}$ combinations, and this is the curse of dimensionality again. A global plan is the cheap way to look far ahead.
+
+So one more rule helps: \emph{less than 12\,cm in five seconds, then ask the global planner again}, now with the shelves on the map. In the simulation the robot got a new plan after 32.8 seconds and arrived after 53.6 seconds. The rule must not wait for the forward speed zero. In the pocket this speed is zero in 38 percent of the moments, but never for longer than one second, and it is sometimes zero in normal driving, too, for example in front of a person. So the rule measures how far the robot has come. Real programs try several things in a fixed order: clear old obstacles from the local map, plan again, turn, wait, drive back a little. Driving back needs care, because many robots have no sensors at the back. Where people can be, the protective device must watch this direction as well, or the robot does not drive back. Clearing the map needs care, too: only cells that a sensor sees as empty now, because in the others somebody can still stand. If nothing helps, the robot has to report it and ask a person. This person first makes sure that the robot cannot start again by itself.
+
+\subsection{See farther than you need to stop}
+
+A robot must be able to stop inside the space that it has tested. During the \textbf{reaction time} $t$ it drives on with the speed $v$. Then it brakes with the deceleration $a$. Together this is the way to stop\idx{way to stop},
+\begin{equation}\label{e:C5_1:stop}
+s=\cs{v\,t}+\ca{\frac{v^2}{2a}}.
+\end{equation}
+With $v=1$\,m/s, $t=0.2$\,s and $a=1$\,m/s$^2$ this is $0.2+0.5=0.7$\,m. At double speed the reaction takes twice the way and the braking four times (\tabref{stop}). Our planner tests two seconds, so 2\,m at 1\,m/s. This is enough up to 2\,m/s. At 4\,m/s the robot needs 8.8\,m and tests only 8\,m. A faster robot needs a longer look-ahead time, too.
+
+\begin{tabbox}{The way to stop, for a reaction time of 0.2\,s and a deceleration of 1\,m/s$^2$.}{stop}{Lrrrr}
+\hd{Speed} & \hd{Reaction} & \hd{Braking} & \hd{Way to stop} & \hd{Tested in 2\,s}\\\midrule
+0.5\,m/s & 0.10\,m & 0.13\,m & 0.23\,m & 1\,m\\
+1\,m/s & 0.20\,m & 0.50\,m & 0.70\,m & 2\,m\\
+2\,m/s & 0.40\,m & 2.00\,m & 2.40\,m & 4\,m\\
+4\,m/s & 0.80\,m & 8.00\,m & 8.80\,m & 8\,m: too short\\
+\end{tabbox}
+
+The reaction time contains the sensor, the computer, the network and the brake. Measure it on your robot. On a slippery floor, with a load or downhill the deceleration is smaller: with 0.5\,m/s$^2$ the robot at 1\,m/s needs 1.2\,m. All this holds for things that stand still. From 1\,m/s the robot needs $0.2+1=1.2$\,s until it stands. A person who walks 1.6\,m/s towards it comes 1.92\,m closer in this time, so together 2.62\,m are used up and not 0.7\,m. The formula is the calculation behind a plan. A safety function needs its own calculation after the standard for the machine, with more parts than here (\seel{E3}).
+
+\subsection{The same parts in Navigation 2}
+
+In Navigation 2 both planners can be exchanged with a few lines in a settings file. \tabref{nav} connects the names with the ideas of this chapter, after the documentation for ROS~2 Lyrical in December 2026 [\citeref{nav2_docs}].
+
+\begin{tabbox}{Some planners and controllers of Navigation 2.}{nav}{P{13mm}P{35mm}LL}
+\hd{Part} & \hd{Name} & \hd{Idea} & \hd{Look at it when \ldots}\\\midrule
+Global & NavFn, Smac 2D & Dijkstra or A* on the costmap & the robot is round, more or less\\
+Global & Theta* & A* that pulls the string & there is much open space\\
+Global & Smac Hybrid-A*, Smac State Lattice & A* with movements that the robot can really do & it is a car, or a long robot\\
+Local & Regulated Pure Pursuit & follows a point ahead (\see{B1.7}) & the path is free\\
+Local & DWB & a fan of movements, critics give points & you want to see and tune every part\\
+Local & MPPI & many random movements, weighted average (\see{B1.7}) & many things stand or move in the way\\
+\end{tabbox}
+
+None of these parts protects people. That is the task of a separate safety function (\seel{E3}). DWB is the successor of the dynamic window planner. The parts of its score are small programs called critics, and you choose which ones vote and how strongly. If an AI assistant writes such a settings file for you, check every name against the documentation, because names have changed between the versions.
+
+\subsection{The robot behaves strangely. Where do you look?}
+
+Do not change numbers at once. Put the map, the costmap, the global path and the local movements into one picture (\see{C1.3}), and look which of them is wrong \emph{first}. Then change one number. The margin must still cover the radius of the robot, the error of its drive and a reserve. If a door is then closed, it is too narrow for this robot. \tabref{who} lists six cases. Cover the two columns on the right and guess.
+
+\begin{tabbox}{Six cases for a detective.}{who}{LP{28mm}L}
+\hd{What you see} & \hd{Look at} & \hd{What to try}\\\midrule
+It drives along the wall, although there is space & global planner & make cells near walls more expensive\\
+It stops in front of a wide door & costmap, weights & less weight for the distance; a margin that is not larger than needed\\
+It moves left and right and does not decide & local planner & a small bonus for the last movement\\
+It drives around something that is not there & costmap & clear cells that the sensors see as empty\\
+It drives a good path, but 30\,cm beside the real one & localisation & correct the position (\see{C4.2})\\
+It circles around the goal and does not stop & settings & allow a larger distance to the goal\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\simulation{through the labyrinth}{C5_1_through_the_labyrinth}
+A hall of $6\times4$\,m has a narrow door and a long way around. The floor is a screen (\figref{exercise}). Violet cells are those that the search looked at, orange cells are blocked for the plan, amber is the plan, and white is the way that the robot really drove. As delivered, the search is Dijkstra, and the walls on the map have no extra width. The plan is the shortest one on this grid.
+
+\textbf{Guess first,} because the first run starts by itself. The robot has a radius of 13\,cm, and it steers to a point of the plan that is about 25\,cm ahead. Does it arrive without touching a wall? If you say no, how large must the margin at the walls be? Write it down. Then open \mbox{\code{worlds/labyrinth.wbt}} in Webots, and press play if the simulation is paused.
+
+\fig[.55]{exercise.png}{The exercise in Webots, after a run with other values than the delivered ones.}{exercise}
+
+A control panel opens in your browser (\figref{panel}). Put it beside the Webots window, open an experiment, choose what you expect, and press \textbf{Run}. You can also change the six settings of \tabref{settings} at the top of the program \mbox{\code{controllers/way/way.py}}. After each run, compare three numbers: the cells that the search looked at, the length of the planned way, and the smallest gap to a wall or a box. The same values give the same result, so you can compare your numbers with ours.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=78mm]{exercise_panel_first.png}\hspace{8mm}\includegraphics[height=92mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment 1 before the run. Right: a finished run with values that are in none of the six experiments. The map has the colours of the floor, and the dark line is where the robot really drove. Below it, the gap between the edge of the robot and the nearest wall or box. The clock also counts the seconds in which the floor shows the search.}\label{f:C5_1:panel}\end{figure}
+
+\begin{tabbox}{The six settings at the top of way.py.}{settings}{P{26mm}P{16mm}L}
+\hd{Name} & \hd{At the start} & \hd{What it is}\\\midrule
+\codet{HEURISTIC} & \codet{"none"} & the guess: \codet{"none"} (Dijkstra), \codet{"euclid"} (straight line), \codet{"octile"}, \codet{"manhattan"}\\
+\codet{WEIGHT} & \codet{1.0} & multiplies the guess\\
+\codet{MARGIN} & \codet{0.0} & extra width of the walls in metres\\
+\codet{DIAGONAL} & \codet{True} & eight neighbours; \codet{False}: four\\
+\codet{FEAR} & \codet{0.0} & extra price near the walls\\
+\codet{SURPRISE} & \codet{False} & \codet{True}: a box stands in the narrow door\\
+\end{tabbox}
+
+Write down a guess for each line of \tabref{exp} before you look at the columns on the right. The robot has a radius of 13\,cm, and the narrow door is 50\,cm wide. From experiment 3 on the margin is 0.20 and stays there.
+
+\begin{tabbox}{Six experiments, measured in Webots R2027a. “Gap” is the smallest distance between the edge of the robot and the nearest wall or box.}{exp}{LP{34mm}rP{17mm}r}
+\hd{Experiment} & \hd{What happens} & \hd{Cells} & \hd{Planned} & \hd{Gap}\\\midrule
+1\enspace\codet{MARGIN = 0.0} & crash after 1.8\,s & 2,197 & 8.47\,m & \\
+1\enspace\codet{MARGIN = 0.10} & crash after 2.3\,s & 1,790 & 8.79\,m & \\
+1\enspace\codet{MARGIN = 0.15} & crash after 2.3\,s & 1,784 & 8.79\,m & \\
+1\enspace\codet{MARGIN = 0.20} & arrives after 17.6\,s & 1,376 & 8.99\,m & 9\,cm\\
+2\enspace\codet{MARGIN = 0.25} & arrives after 17.8\,s & 1,350 & 9.10\,m & 11\,cm\\
+2\enspace\codet{MARGIN = 0.30} & arrives after 24.2\,s & 972 & 12.63\,m & 20\,cm\\
+2\enspace\codet{MARGIN = 0.70} & no search, the robot stands in a blocked cell & 0 & & \\
+3\enspace\codet{"euclid"} & arrives after 17.1\,s & 1,061 & 8.99\,m & 7\,cm\\
+3\enspace\codet{"octile"} & arrives after 17.3\,s & 965 & 8.99\,m & 7\,cm\\
+3\enspace\codet{"manhattan"} & arrives after 17.3\,s & 745 & 8.99\,m & 8\,cm\\
+4\enspace\codet{"octile"}, \codet{WEIGHT = 1.5} & arrives after 17.8\,s & 754 & 9.40\,m & 8\,cm\\
+4\enspace\codet{"octile"}, \codet{WEIGHT = 2} & arrives after 18.1\,s & 654 & 9.65\,m & 8\,cm\\
+4\enspace\codet{"octile"}, \codet{WEIGHT = 5} & arrives after 23.4\,s & 564 & 12.50\,m & 7\,cm\\
+5\enspace\codet{"octile"}, \codet{FEAR = 5} & arrives after 17.6\,s & 962 & 9.07\,m & 12\,cm\\
+6\enspace\codet{"octile"}, \codet{SURPRISE = True} & plans again, arrives after 22.7\,s & 1,782 & 8.99, then 8.15\,m & 7\,cm\\
+\end{tabbox}
+
+\textbf{Experiments 1 and 2.} The line with 0.15 is the most interesting one. The margin is larger than the radius, and still the robot crashes. The \emph{plan} just fits: it passes every corner at 15\,cm, so 2\,cm of air remain. But the robot does not drive exactly on the plan. It steers to a point about 25\,cm ahead and cuts the corner (\figref{corner}, and \see{B1.7}). With 20\,cm it cuts corners, too. Now the plan keeps 25\,cm, because the centres of the cells lie 5, 15, 25\,cm away from a straight wall, and 9\,cm remain at the closest corner. So the margin must cover the radius of the robot \emph{and} the error of its drive, and a reserve. In the middle of the door of 50\,cm there are cells exactly 25\,cm away from both sides. With a margin of 25\,cm they are still free, with 30\,cm they are blocked. Then the robot takes the long way, 3.6\,m more than with 20\,cm. With 70\,cm the robot itself stands in a blocked cell.
+
+\fig[.62]{exercise_corner.png}{The closest corner with two margins. Dotted: the plan. Teal: the way of the centre of the robot. Pale: blocked cells. Calculated with the program of the exercise.}{corner}
+
+\textbf{Experiments 3 and 4.} Octile saves 30 percent of the cells. Manhattan is too high here, because the robot may drive diagonally. That its way is as short was luck. The weight 5 saves another 401 cells, which are milliseconds, and costs 3.5\,m of way, about six seconds.
+
+\textbf{Experiment 5} is our favourite. The plan is only 8\,cm longer, and the smallest gap grows from 7 to 12\,cm. The price list changed the distance to the walls more than the guess of the search did.
+
+\textbf{Experiment 6.} The robot sees the box from 60\,cm away, puts it on its map, plans again from where it stands and takes the long way.
+
+The simulation is simplified. The program moves a disc along with limits for its speed. No wheel can slip, and the robot knows exactly where it is. For a real robot three errors add up: of the position (\seel{C3_2}), of the drive (\see{B1.7}) and of the map (\seel{C4_1}). And this hall has no people. The margin and the extra price keep a robot off the walls. They protect nobody (\seel{E3}).
+
+\begin{takehome}
+\home{C5.1}{Say what a state is, what a move is and what it costs. The search answers exactly this question.}
+\home{C5.1}{A* looks first where the price so far plus a guess is smallest. The guess must not be too high.}
+\home{C5.1}{Every step that changes a way needs a new collision test, with the size of the robot and the error of its drive.}
+\home{C5.2}{Random trees find ways where a grid would be too large. “Nothing found” does not mean “no way”.}
+\home{C5.3}{The global planner knows the way out, the local planner sees the cat. A robot needs both, and neither of them protects people.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A round robot is 60\,cm wide and keeps 10\,cm on each side. How wide must a door be?}{$60+2\cdot10=80$\,cm at least. The walls become fatter by $30+10=40$\,cm, so a door of 75\,cm would be closed.}
+\question{A floor of $30\times20$\,m has cells of 5\,cm. How many cells? How many states with 72 directions?}{$600\cdot400=240{,}000$ cells, and with 72 directions 17.3 million states.}
+\question{The goal is 10 cells to the right and 4 cells up, and the robot has eight neighbours. Calculate the octile guess. Is the Manhattan guess allowed?}{Octile: $10+0.414\cdot4=11.7$. Manhattan gives 14. This is too high when diagonal steps are allowed. The straight line is 10.8.}
+\question{A robot looks for the nearest of five charging stations. Dijkstra or A*?}{Dijkstra, once, from the robot. The first station that is finished is the nearest one. A* with a guess for one station would need five searches. One search is enough if its guess is the smallest of the five guesses.}
+\question{A random tree has found nothing after 5 seconds. Is there no way?}{Not known. The tree can only say “not found yet”. Test whether the goal itself is free and whether a passage is too narrow. Then try more time, another seed, or a second tree from the goal.}
+\question{A program cuts the corners of a finished way. What has to follow?}{A new collision test along the whole way and not only at its points, with the size of the robot.}
+\question{A robot drives 1.5\,m/s, reacts in 0.2\,s and brakes with 1\,m/s$^2$. How far does it need to stop? Are 2 seconds of look-ahead enough?}{$1.5\cdot0.2+1.5^2/2=0.30+1.125\approx1.43$\,m. In 2 seconds it tests 3\,m. This is enough for things that stand still. With 1 second it would test 1.5\,m, and this is hardly enough. A person who walks 1.6\,m/s towards the robot comes another $1.6\cdot1.7=2.72$\,m closer while it stops, so this is no calculation for the protection of people.}
+\question{The robot stands in front of a wall, and the goal is behind it. What does it need?}{A new global plan with this wall on the map. For the local planner, every movement away from the wall makes the score worse.}
+\question{A driver parks between two cars. What are the state, the moves and the prices?}{One good answer. State: $x$, $y$, the direction of the car, and whether it drives forwards or backwards now. Moves: short arcs, forwards and backwards. Price: the length, and something extra for driving backwards, for every change between forwards and backwards, and for places close to the other cars. The fourth number of the state is there because of the price for the change. Different prices give different drivers.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C5.G1}{The search as a program}
+This section gives you a complete search in Python, Dijkstra and A* in one function, and the mistakes that cost most time.
+
+\Needspace{88mm}\begin{lstlisting}
+def search(cost, start, goal, guess):
+    queue = [(guess(start), start)]
+    price, parent, done = {start: 0}, {}, set()
+    while queue:
+        _, cell = heappop(queue)     # smallest sum
+        if cell in done:
+            continue
+        done.add(cell)
+        if cell == goal:
+            return way_back(parent, goal)
+        for new, step in neighbours(cell):
+            if new in done or new not in cost:
+                continue
+            g = price[cell] + step * cost[new]
+            if g < price.get(new, inf):
+                price[new], parent[new] = g, cell
+                heappush(queue, (g + guess(new), new))
+    return None                      # no way
+\end{lstlisting}
+
+\code{cost} is the costmap, a dictionary from cell to price. Cells that are not in it are blocked. \code{neighbours(cell)} gives pairs of a new cell and the length of the step, 1 for straight steps and 1.414 for diagonal ones. It must leave out a diagonal step when one of the two cells beside it is blocked. Test start and goal before the call: the program does not notice a blocked start. If \code{guess} returns 0, the search is Dijkstra. The line that begins with \code{g =} is the heart of the program: the price of the new cell is the price of this cell plus the length of the step times the price of the ground. \code{way_back} follows the parents from the goal to the start and turns the list round.
+
+A cell can be in the queue twice, with an old and a new price. The new one comes out first, and the first test with \code{done} skips the old one. The second one keeps the parent of a finished cell as it is. This is simpler than changing an entry inside the queue. With $n$ cells and eight neighbours there are at most $8n$ entries, and each one costs about $\log n$ comparisons, so the time grows a little faster than the number of cells, like $n\log n$. Our numbers for a floor of $60\times40$\,m, 960,000 cells of 5\,cm, all finished: 2.5\,s in Python and 0.06\,s as a compiled program, on one core of a notebook from 2026.
+
+\begin{tabbox}{Five mistakes. Most of these programs still find a way, so the mistake is easy to miss.}{mistakes}{LLP{42mm}}
+\hd{Mistake} & \hd{What you see} & \hd{Correct}\\\midrule
+A cell is “done” when it goes \emph{into} the queue & ways that are too long on costmaps & done when it comes \emph{out}\\
+Guess in metres, prices in cells & almost Dijkstra, or a greedy search & the same unit for both\\
+(row, column) and ($x$, $y$) mixed up & the way is mirrored or runs through walls & one order in the whole program\\
+Diagonal steps between two blocked corners & the robot scrapes along corners & forbid the step if a neighbour is blocked\\
+Diagonal steps cost 1 & zigzag where straight on is shorter & 1.414\\
+\end{tabbox}
+
+A good test for \tabref{mistakes}: run Dijkstra and A* on a hundred random maps and compare the prices of the ways. They must be equal, except for the last digits. The first mistake is a good example. If all steps cost the same, Dijkstra still finds a shortest way with it. A* does not always, because the guess can bring a longer way to a cell first: in 10,851 small random mazes with four neighbours and the Manhattan guess, 63 ways were too long. We ran the program above on 300 random maps in this way before it was printed, 244 with a way and 56 without.
+
+\subsection{Equal sums: which cell first?}
+In an open room many cells have the same sum, because between A and B lie many shortest ways with eight directions. The order among them decides how much work is done (\figref{ties}). In an empty room of $48\times24$ cells the search finishes 364 cells if it takes the cell far from B first, and 40 if it takes the cell near B first. The ways are equally long. One change in the program is enough: put \code{(round(sum, 6), guess, cell)} into the queue. With equal sums the smaller guess then comes out first. The sum is rounded because it contains square roots. Two sums that should be equal often differ in the last digit, and then this digit decides and not the rule. The figure was made with rounded sums. The program exactly as printed needs 104 cells here. Round only the number that sorts the queue, and not the price. In a room with many obstacles the effect is smaller. \textbf{Jump point search}\idx{jump point search} uses the same symmetry and leaves out most cells [\citeref{harabor2011}]. In its original form it needs a grid on which every free cell has the same price.
+
+\fig[.80]{G1_ties.png}{An empty room, the same algorithm and the same guess. Only the order among equal sums differs.}{ties}
+
+\deeptopic{C5.G2}{When may A* trust its guess?}
+This section gives the conditions under which A* returns a cheapest path, and a small graph on which a popular version of the program fails although no guess is too high.
+
+Let $\cs{g(n)}$ be the price so far of a node $n$, $\ct{h(n)}$ the guess, $h^*(n)$ the true rest of the way, and $C^*$ the cheapest price from start to goal. The guess is admissible if
+\begin{equation}
+0\le\ct{h(n)}\le h^*(n)\quad\text{for every node }n.
+\end{equation}
+A* returns a cheapest path [\citeref{hart1968}] if
+\begin{enumerate}
+\item the guess is admissible,
+\item no step has a negative price, and
+\item a finished node is taken again when a cheaper way to it turns up. This is called \term{reopening}.
+\end{enumerate}
+
+The idea of the proof: until the goal is finished, some node $n$ of a cheapest path waits with its true price. (Take the longest first piece of this path whose nodes have all been finished with their true prices. The next node on the path has been put into the queue with \emph{its} true price.) Its sum is $g(n)+h(n)\le g(n)+h^*(n)=C^*$. A goal that was reached at a higher price has a sum above $C^*$, because its guess is 0. So $n$ comes out first, and this holds until the goal waits with the price $C^*$. On a finite graph these conditions are enough. On an infinite graph the search might never end. There every step must cost at least a fixed positive amount, and every node must have finitely many neighbours. Then the search ends if a way exists.
+
+\subsection{Consistent: then no cell is taken twice}
+The program of \see{C5.G1} never takes a finished cell again. It breaks condition 3. It is still correct if the guess has a stronger property. A guess is \term{consistent} if it never falls by more than the price $c(n,n')$ of a step from $n$ to $n'$,
+\begin{equation}
+\ct{h(n)}\le\cs{c(n,n')}+\ct{h(n')}.
+\end{equation}
+This is a triangle inequality. Then the sum never becomes smaller along a way:
+\begin{equation}
+f(n')=g(n)+\cs{c(n,n')}+\ct{h(n')}\ge g(n)+\ct{h(n)}=f(n).
+\end{equation}
+So the nodes come out of the queue in the order of their sums, and the first time a node is taken, its price is final, as in Dijkstra's algorithm. If you add the inequality along a cheapest path from $n$ to the goal, with $h=0$ at the goal, you get $h(n)\le h^*(n)$. So consistent implies admissible. The reverse is false.
+
+The guesses of \see{C5.1} are consistent if every cell costs at least its length: Manhattan for four neighbours, octile for four and eight, the straight line for four, eight and any direction. Inconsistent guesses come from tables of different quality, from a neural network (\see{C5.8}), or from switching between two guesses in different regions. The larger one of two consistent guesses is consistent again.
+
+\subsection{Admissible, but not consistent: an example}
+No guess in \figref{reopen} is too high. But from A to C the guess falls from 5 to 1, and the step costs only 1. S is finished first and gives A the sum $1+5=6$ and C the sum $3+1=4$. So C is taken with the price 3, and G gets $3+4=7$. Then A is taken and offers C for 2. A program that ignores finished nodes keeps the 3 and returns a way of 7. A program that takes C again finds the way of 6.
+
+\fig[.66]{G2_reopen.png}{A graph with an admissible guess that is not consistent. The cheapest way S, A, C, G costs 6.}{reopen}
+
+\begin{tabbox}{Three versions of A*. Many arguments about “is A* optimal?” come from mixing them up [\citeref{russell2020}].}{versions}{LP{30mm}P{30mm}L}
+\hd{Version} & \hd{Remembers} & \hd{Cheapest way if the guess is} & \hd{Weak point}\\\midrule
+Tree search & only the queue & admissible & the same place is worked on again for every way to it\\
+Graph search, finished stays finished & queue and finished states & \emph{consistent} & an inconsistent guess can give a more expensive way\\
+Graph search with reopening & queue and finished states & admissible & a state can be taken several times\\
+\end{tabbox}
+
+On a finite graph the two graph searches in \tabref{versions} also end when there is no way. The tree search may not, because it can walk in circles. It needs prices with a positive lower limit to end at least when a way exists.
+
+How good is A* compared with other methods? With a consistent guess, every method that has only this guess and guarantees a cheapest path must also work on all nodes with a sum below $C^*$ [\citeref{dechter1985}]. The nodes with a sum equal to $C^*$ depend on the order among equal sums (\see{C5.G1}). So A* can be improved only by a better guess, by using the structure of the graph, or by giving up the guarantee.
+
+To test your own guess, go through all pairs of neighbouring cells of a small map and check the inequality. It takes a few lines and finds most mistakes.
+
+\deeptopic{C5.G3}{Weights and repair, with numbers}
+This section gives you numbers for two choices: quick or good, repair or new.
+
+With a weight $w\ge1$ and a consistent guess, the price $C$ of the way found has the bound
+\begin{equation}
+C^*\le C\le\ca{w}\,C^*.
+\end{equation}
+With reopening the reason is short, and it holds for every admissible guess. A node of a cheapest path waits with its true price $g$, so its sum is $g+w\,h\le w\,(g+h)\le w\,C^*$. The goal is taken only when its own sum, which is its price $C$, is not higher. Without reopening the bound holds for consistent guesses, but the proof needs one more step [\citeref{likhachev2003}]. The first paper on such weights gives a weight to both parts of the sum [\citeref{pohl1970}].
+
+\begin{tabbox}{Weighted A* on 200 random maps with $60\times60$ cells, octile guess, finished cells stay finished. The cells are compared with Dijkstra on the same map. The last three columns say how much longer the way is than the shortest one.}{weight}{Lrrrr}
+\hd{Weight} & \hd{Finished cells} & \hd{Allowed} & \hd{Worst map} & \hd{Mean}\\\midrule
+1 & 23.9\% & 0 & 0 & 0\\
+1.5 & 9.2\% & 50\% & 17.8\% & 2.6\%\\
+2 & 7.1\% & 100\% & 32.5\% & 4.4\%\\
+5 & 5.8\% & 400\% & 43.0\% & 9.1\%\\
+Only the guess & 5.2\% & no bound & 43.0\% & 10.2\%\\
+\end{tabbox}
+
+A bound says what can happen. A measurement says what happened on these maps (\tabref{weight}). A good report has both.
+
+\subsection{First a quick way, then a better one}
+\term{ARA*} (anytime repairing A*) starts with a large weight and lowers it as long as there is time [\citeref{likhachev2003}]. It keeps the prices and the queue. The next round takes the cells that still wait, and those whose price has improved since they were taken. After each round its bound is known, for example “at most 1.5 times the cheapest price”.
+
+Is it enough to start anew for each weight? This is simpler, and on our maps it was not expensive. The searches with the weights 5, 2, 1.5 and 1 finish $5.8+7.1+9.2+23.9=46.0$ percent of the cells, 1.9 times as many as weight 1 alone. The first way is there after about a quarter of the exact search. ARA* saves a part of the repeated work; we did not measure how much. All this is worth it on large graphs and with three or more dimensions. On a floor with a million cells a compiled Dijkstra needs 0.06\,s, so a weight saves little time.
+
+\subsection{D* Lite: how a search repairs itself}
+D* Lite searches \emph{from the goal to the robot}. When the robot drives, the prices to the goal stay true. Every cell $s$ has two numbers: its price $g(s)$, and the price that its neighbours offer now,
+\begin{equation}
+\mathrm{rhs}(s)=\min_{s'}\bigl(c(s,s')+g(s')\bigr),
+\end{equation}
+where $s'$ runs over the neighbours. For the goal this number is 0. If the two numbers differ, the cell waits in the queue. After a change only cells near it differ. The repair spreads from there until the way of the robot is right again. While the robot moves, the guesses of all waiting cells change. The method does not sort the queue again. It adds a number to all later entries that grows with every move of the robot, by the guess between its old and its new place [\citeref{koenig2002}]. The older method D* solves the same task with a longer program [\citeref{stentz1994}].
+
+\begin{tabbox}{Repair or new search? A small block appears on random maps, 199 for the first line and 195 for the second. Cells taken from the queue (a cell that is taken twice counts twice): median, in brackets the middle 80 percent.}{repair}{LP{30mm}P{30mm}r}
+\hd{Where does it appear?} & \hd{Repair} & \hd{New A*} & \hd{Repair needs fewer}\\\midrule
+3 cells ahead of the robot & 78 (13--374) & 202 (98--473) & 76\%\\
+Near the goal & 244 (42--553) & 225 (116--545) & 49\%\\
+\end{tabbox}
+
+Near the goal the repair does not pay (\tabref{repair}). There all prices begin, so a large part of the map must change. Look at the spread as well. A robot that must be ready in time has to plan for the slow cases.
+
+\deeptopic{C5.G4}{Paths at any angle}
+This section compares ways that are not bound to eight directions with the true shortest way.
+
+\term{Theta*} is A* with one more question [\citeref{nash2007}]. When the search goes from a cell to its neighbour, it asks: can the neighbour see the \emph{parent} of this cell? If yes, the neighbour takes the parent directly, in a straight line. So the search compares the lengths of straight pieces while it searches. It can choose another side of an obstacle than the grid (\figref{any}). The test “can I see it?” is asked for every neighbour and costs more than a step on the grid.
+
+\fig[.80]{G4_any_angle.png}{One of the 200 maps, chosen because the ways differ clearly. The pulled string stays on the side that the grid has chosen.}{any}
+
+Theta* does not guarantee the shortest way. It asks only for the parent, so a turn can only be at a cell that was already on the way. With a costmap the comparison is harder, because a straight line may lead through expensive cells, and their prices must be added up along the line. With a robot of real size the test must use its radius.
+
+\subsection{How far from the true shortest way?}
+In the plane with straight walls, a shortest way for a point bends only at corners of obstacles. So join all corners that see each other, and search this \term{visibility graph} with Dijkstra. The result is the true shortest way [\citeref{lozanoperez1979}]. For a round robot the corners become arcs with the radius of the robot. In this way we calculated the 24.3\,m of \see{C5.1}. In three dimensions shortest ways bend at edges and not only at corners, so the trick no longer gives the exact result.
+
+\begin{tabbox}{How much longer than the shortest way? 200 random maps with $60\times60$ cells, a robot without size.}{any}{Lrrr}
+\hd{Way} & \hd{Mean} & \hd{Worst map} & \hd{Corners per way}\\\midrule
+Grid, 8 neighbours & 6.7\% & 10.9\% & 8.9\\
+Grid, then pulled & 2.4\% & 6.7\% & 3.6\\
+Theta* & 2.0\% & 7.3\% & 4.0\\
+\end{tabbox}
+
+Pulling the string removes about two thirds of the extra length (\tabref{any}). Theta* is a little better on average and a little worse on its worst map. The shortest way is a measure for other methods and not a way to drive, because it touches the corners. But it makes numbers comparable. “24.7\,m” says little. “1.9 percent longer than the shortest way for this robot” can be checked.
+
+The comparison also found a mistake in our own program. In the first version straight lines slipped through between two blocked cells that touch at a corner, and some ways were “shorter than the shortest”. A result that is too good is a good reason to look again.
+
+\deeptopic{C5.G5}{Vehicles that cannot turn on the spot}
+This section gives you a grid search whose ways a car can drive.
+
+The state is now $(x,y,\text{direction})$, here with 8 directions. The moves are short pieces that the vehicle can drive: straight on, and curves to the left and to the right by $45^\circ$. Each piece ends exactly on a cell with one of the 8 directions, so the same pieces fit together everywhere. This graph is called a \term{state lattice} [\citeref{pivtoraiko2009}]. The search itself stays A*. The simple grid of \see{C5.1} is a lattice, too, with 8 moves and no direction in the state.
+
+\fig[.92]{G5_lattice.png}{Left: the moves of a car for a straight and for a diagonal direction. Right: its cheapest way through the library. Violet: the way on the grid, with corners that the car cannot drive.}{lattice}
+
+In \figref{lattice} the smallest curve has a radius of 1.71\,m. The way on the grid has 12 corners, and this vehicle cannot drive any of them. The lattice finds a way of 31.4\,m, and it leads through \emph{another door}. This is the important point. You cannot always take a way from the grid and round its corners afterwards. The search finished 599 of the $1{,}053\cdot8=8{,}424$ states.
+
+\begin{tabbox}{States and moves for five vehicles.}{vehicles}{LP{36mm}L}
+\hd{Vehicle} & \hd{State} & \hd{Moves}\\\midrule
+Round, turns on the spot & $x$, $y$ & 8 neighbours\\
+Long, turns on the spot & $x$, $y$, direction & straight on, turning\\
+Long, drives sideways & $x$, $y$, direction & all steps, turning\\
+Car & $x$, $y$, direction & curves with a smallest radius\\
+Car with a trailer & $x$, $y$, two directions & curves\\
+\end{tabbox}
+
+\subsection{Building the pieces, and a good guess}
+The pieces are calculated once. For each piece, store the list of cells that the vehicle covers on it. Then the collision test is a look into this list, and it uses the true outline of a long vehicle. Real sets have pieces of several lengths and curvatures, and also pieces backwards with a higher price. More pieces give shorter ways and more work.
+
+For the guess there are two candidates. The first is the shortest curve for this vehicle \emph{without} obstacles; it knows the car and no walls. The second is the shortest way \emph{with} obstacles but without a limit on curves; it knows the walls and no car. It comes from one Dijkstra from the goal, done once for each plan. If both are never too high, the larger one is not too high either. This combination was used for a car on parking areas [\citeref{dolgov2008}]. Be careful with the second one: the shortest way on a \emph{grid} is not the shortest way in the room. Without obstacles a grid with eight neighbours gives lengths that are up to 8 percent too high. Our curve that ends 3 cells ahead and 1 cell to the side is 3.27 cells long, and the grid says 3.41. With obstacles the error has no such limit. If a cell on each side of this curve is blocked, the curve still fits between them, but the grid forbids the diagonal step there and says 4. So no fixed factor makes such a guess safe. Use the straight line, as our program does, or calculate the prices with the pieces of the vehicle itself.
+
+The promise of a lattice is a cheapest way made of \emph{these} pieces. “No way” means: no way with these pieces, these directions and this cell size. Hybrid A* in \see{C5.4} gives up this promise. In exchange, its pieces need not end on the centres of cells.
+
+\deeptopic{C5.G6}{What “complete” means}
+This section gives the exact meaning of “finds a way if there is one”, and of the answer “no”. Three promises have similar names (\tabref{complete}).
+
+\begin{tabbox}{Three promises [\citeref{lavalle2006}].}{complete}{P{30mm}LLL}
+\hd{Promise} & \hd{Methods} & \hd{If a way exists} & \hd{If there is none}\\\midrule
+\textbf{Complete}\idx{complete} & visibility graph, for a point in the plane & finds one in finite time & says “no”, and this is certain\\
+\textbf{Resolution complete}\idx{resolution complete} & A* on a grid or a lattice & finds one if cells, directions and moves are fine enough & says “no”, for this graph\\
+\textbf{Probabilistically complete}\idx{probabilistically complete} & PRM, RRT, RRT* & the chance of failure goes to zero, if the way has some width & runs until it is stopped\\
+\end{tabbox}
+
+How fine is “fine enough”? It depends on the narrowest place, which is usually not known. In \figref{cells} the door of 75\,cm was closed for cells of 50\,cm. “Some width” means that a way exists that keeps a distance $\delta>0$ from all obstacles. A way that can only touch the walls does not count, because the chance to hit it exactly is zero. For an RRT there are further conditions: the step must be driven as planned, the test must cover the whole line, and the random points must be able to fall everywhere. For a road map the rule for the connections matters. If every point is connected with its nearest neighbour only, the method is not probabilistically complete [\citeref{karaman2011}].
+
+\subsection{How the chance of failure falls}
+\figref{failure} shows the 1,000 trees of \see{C5.2} again. In the beginning no tree can be ready, because the goal is too far away. Then the share of trees without a way falls quickly: 66.5 percent after 200 attempts, 9.2 percent after 400, 2.3 percent after 600. Here it is halved about every 80 attempts. For road maps and trees such a bound is proved, for problems in which a way with some free space around it exists:
+\begin{equation}
+P(\text{no way after }n\text{ attempts})\le a\,e^{-b\,n}
+\end{equation}
+with constants $a$ and $b$ that do not depend on $n$ [\citeref{karaman2011}]. The bound tells you the shape of the curve and not the time limit that you need, because $b$ depends on the narrowest place. You learn it only from experiments. Run your planner on typical tasks, some hundred times at least, and look at the value below which 95 or 99 percent of the runs lie, separately for easy and difficult tasks.
+
+\fig[.76]{G6_failure.pdf}{The share of trees that have not found a way yet. Own simulation in the room of \figref{rrt}.}{failure}
+
+\deeptopic{C5.G7}{When does RRT* reach the shortest path?}
+This section gives the condition for the circle in which a new point asks its neighbours, and an experiment with circles that are too small.
+
+A fixed circle asks more and more points while the tree grows. So the circle may shrink, but not too fast. For $n$ points in $d$ dimensions the radius is
+\begin{equation}
+r_n=\min\Bigl\{\ca{\gamma}\Bigl(\frac{\log n}{n}\Bigr)^{1/d},\ \cs{\eta}\Bigr\},
+\end{equation}
+where $\cs{\eta}$ is the step of the tree. With $n$ points spread evenly, a circle of this size contains a number of points that grows only like $\log n$. Theorem 38 of the original paper says that the length converges to the shortest one with probability 1 if
+\begin{equation}
+\ca{\gamma}>\Bigl(2\bigl(1+\tfrac1d\bigr)\,\frac{\mu(X_\text{free})}{\zeta_d}\Bigr)^{1/d}
+\end{equation}
+[\citeref{karaman2011}]. Here $\mu(X_\text{free})$ is the free area or volume, and $\zeta_d$ is the volume of the unit ball in $d$ dimensions, $\pi$ in the plane. This is called \term{asymptotically optimal}. It is a statement about ever more points. For a fixed time it gives no number. The plain RRT does not have this property: with probability 1 its way stays longer than the shortest one, however long it runs (theorem 33 of the same paper).
+
+Our room has 59.0\,m$^2$ of free area. With $d=2$ the limit is
+\begin{equation}
+\ca{\gamma}>\sqrt{3\cdot\frac{59.0}{\pi}}=\ca{7.5}.
+\end{equation}
+
+One warning about the literature. In 2020 a gap was found in the proof of theorem 38 [\citeref{solovey2020}]. The authors prove a similar statement for a larger circle, with the exponent $1/(d+1)$ instead of $1/d$ and with its own constant: the chance that the way is at most $(1+\varepsilon)$ times the shortest one goes to 1, for every $\varepsilon>0$. In doubt, take the larger circle, or ask all points within one step.
+
+\subsection{Circles that are too small}
+\figref{radius} shows six rules in the same room, 60 runs each. With $\gamma$ far below the limit the way stays more than 20 percent too long within our 20,000 attempts, and after the first 2,000 it hardly improves. With $\gamma=1.1$ the circle contains only about 0.6 other points on average, even with 20,000 points in the room ($\pi\cdot1.1^2\cdot\ln20{,}000/59$). So a new point rarely finds anybody to ask, and RRT* works almost like a plain RRT. From 7.5 on, less than one percent remains after 20,000 attempts. (7.5 is the limit itself, the border case.) The value 4.2 is below the limit and still improves: from 5.1 percent after 6,000 attempts to 3.1 percent after 20,000. The theorem says that a larger $\gamma$ is enough. It does not say that a smaller one must fail.
+
+\fig[.70]{G7_radius.pdf}{How much longer than the shortest way? Median of 60 runs for each rule. Own simulation.}{radius}
+
+A larger circle needs more line tests: 62,000 with $\gamma=7.5$ and 85,000 with a fixed circle of 45\,cm, which is one step. For up to some ten thousand points the fixed circle is simple and good. For more points the shrinking circle saves tests.
+
+\subsection{Cutting corners can leave you on the long side}
+In the hall of \figref{sides} the way above the block has 11.3\,m and the way below it 12.7\,m. The plain tree takes the side that it reaches first. Cutting corners makes this way tight. In 500 runs 26 percent of the ways took the long side, before the cuts and after them; no way changed its side. With RRT* after 4,000 attempts it was 0.2 percent. No bending of the string turns one way into the other without passing through the block. In mathematics such ways belong to different \term{homotopy classes}. A cut is not a bending. It jumps to the straight line, so past a small column it can change the side. Past a large block there is usually no free straight line.
+
+\fig[.80]{G7_two_ways.png}{A hall with one large block, 100 runs in each picture. RRT* improves which way is taken. Cutting improves the way that was taken.}{sides}
+
+A cheap repair is to grow several trees with different seeds, to cut each way, and to keep the shortest. If one tree is wrong in 26 percent of the runs and the trees are independent, all of five trees are wrong in $0.26^5=0.1$ percent. With the times of \see{C5.2}, five trees with their cuts take about 4\,ms, and one RRT* takes 21\,ms.
+
+\deeptopic{C5.G8}{Narrow passages}
+This section gives you ways to get more points into narrow passages, and measurements of what they are worth.
+
+With equal chance for every place, 0 of 200 points fall into the door of \figref{samplers}. Two better rules are well known. The \term{Gaussian sampler} throws two points close together. If one is free and the other is not, it keeps the free one [\citeref{boor1999}]. The points lie near walls. The \term{bridge test} throws two points and looks for the case that both are blocked. If the middle between them is free, it keeps the middle [\citeref{hsu2003}]. The points lie between walls: 71 of 200 are in the door. The second point is the first one plus a random step, with a standard deviation of 0.3\,m in $x$ and in $y$. Most attempts keep nothing. For the 200 points of the picture 245,984 attempts were needed, but an attempt tests only one to three single points, and this is cheaper than the test of a line. In practice both rules are mixed with some points of equal chance, or open areas stay empty. For \tabref{samplers} about every fifth attempt threw one point with equal chance; the figure shows the rules alone.
+
+\fig[.80]{G8_samplers.png}{200 points for a room with a door of 20\,cm, with three rules.}{samplers}
+
+\begin{tabbox}{Five methods at the door of 20\,cm, 500 runs each, until a way was found. For a road map an attempt is one use of the rule, which tests one to three points and often keeps none. For a tree it is one random target.}{samplers}{Lrrr}
+\hd{Method} & \hd{Attempts, median} & \hd{Middle 80\%} & \hd{Lines tested}\\\midrule
+Road map, equal chance & 1,613 & 167--7,675 & 1,593\\
+Road map, Gaussian & 1,548 & 302--6,261 & 605\\
+Road map, bridge test & 3,497 & 540--14,405 & 732\\
+One tree & 1,798 & 129--9,246 & 1,799\\
+Two trees & 47 & 11--4,962 & 96\\
+\end{tabbox}
+
+\tabref{samplers} was a surprise for us. In this simple room the two samplers did \emph{not} save attempts: the Gaussian one needed about as many as equal chance, the bridge test twice as many. But both tested less than half as many lines, and for an arm the lines are the expensive part. Two trees were by far the best in the median, 47 attempts, because each tree stands on one side of the door and tries to connect directly with the other. But in 10 percent of their runs they needed more than 4,962 attempts, and the slowest of the 500 runs needed 30,291. Measure on \emph{your} problem: the median, the spread, and the operation that costs the time.
+
+\subsection{Ten dimensions are not always difficult}
+Put a wall into the middle of a cube and open half of its area. Two trees look for a way from one side to the other, in 2 to 10 dimensions (\figref{dims}). The median grows from 9.5 to 36 attempts. A grid with 100 steps per number would grow from $10^4$ to $10^{20}$ cells. So the shape of the free space decides, and not the number of dimensions alone. The theory describes how much of the space can be seen from each part of it [\citeref{hsu1999}].
+
+\fig[.70]{G8_dimensions.pdf}{Two trees in a cube with one wall that is half open. Own simulation.}{dims}
+
+These are easy worlds. They do not show that every problem with ten numbers is easy. If a passage takes one tenth of the space in every dimension, a random point hits it with a chance of 1 in 10 in one dimension, 1 in 100 in two, and 1 in 10 million in seven. And each single test becomes more expensive, because an arm with more joints has more parts that can collide.
+
+\deeptopic{C5.G9}{The dynamic window in formulas}
+This section gives the dynamic window in formulas and as a program, and it adds the time to the state.
+
+A movement is a pair, the forward speed $v$ and the turning speed $\omega$. Two rules limit the pairs [\citeref{fox1997}]. First, the robot must be able to stop. If $d(v,\omega)$ is the free way along this circle and $a_b$ the deceleration of the brakes, the way of braking $v^2/(2a_b)$ must not be longer than $d$, so
+\begin{equation}
+v\le\sqrt{2\,\ca{a_b}\,\cs{d(v,\omega)}}.
+\end{equation}
+The original asks the same for the turning speed. The rule has no reaction time. With the reaction time $t$ it becomes $v\,t+v^2/(2a_b)\le d$. Second, the pair must be reachable in the next moment $\Delta t$ with the accelerations $a$ and $\alpha$,
+\begin{equation}
+|v-v_0|\le\ca{a}\,\Delta t,\qquad|\omega-\omega_0|\le\ca{\alpha}\,\Delta t.
+\end{equation}
+This rectangle around the present speeds $(v_0,\omega_0)$ is the dynamic window (\figref{window}). It moves with the robot.
+
+\fig[.70]{G9_window.png}{The speeds of a robot that drives 1\,m/s. An obstacle stands 2\,m ahead, a little to the right. Straight on the robot may not become much faster, in a curve to the left it may. The window is drawn for 0.5\,s, so that it can be seen.}{window}
+
+Among the pairs that fulfil both rules, the score decides. In the original it is
+\begin{equation}
+G(v,\omega)=\sigma\bigl(\ct{a}\cdot\text{heading}+\cs{b}\cdot\text{dist}+\ca{c}\cdot\text{velocity}\bigr).
+\end{equation}
+The first part is the direction to the goal. $\sigma$ smooths the sum over neighbouring pairs, and every part is scaled to the range from 0 to 1 before it is multiplied by its weight. The parts of our planner have different units, metres and metres per second, so our weights carry the units.
+
+\Needspace{74mm}\begin{lstlisting}
+def local_plan(robot, path, things):
+    best, points = (0, 0), -inf
+    for v in SPEEDS:                 # 6 values
+        for w in TURNS:              # 17 values
+            way = simulate(robot, v, w, 2.0)
+            gap = min(distance(p, things)
+                      for p in way) - R
+            if gap < 0.03:           # not allowed
+                continue
+            s = (1.0 * progress(robot, way[-1], path)
+                 + 0.8 * min(gap, 0.5)
+                 + 0.3 * v)
+            if s > points:
+                best, points = (v, w), s
+    return best                      # drive 0.1 s
+\end{lstlisting}
+
+This is a shortened version of the planner of \see{C5.3}. It is a simplified relative of the original method: it tries all 102 pairs and not only those inside the window. \code{simulate} calculates with the limited accelerations, so a pair that cannot be reached at once gives a movement that approaches it. It returns the places of the robot in the next 2\,s, one every 0.1\,s. \code{progress} is the distance from the robot now to the point ahead on the path, minus the distance from the end of the movement to this point. At 0.6\,m/s the robot moves 6\,cm between two places, and half of this is the 3\,cm of the limit. This is the rule for tests from \see{C5.2}. It is no guaranteed gap. It holds for things that stand still, and only if the calculated places are exact. With steps of 0.1\,s they are not: compared with steps of 0.01\,s they differ by up to 2.6\,cm in the first half second and by up to 14\,cm at the end of the two seconds. The new decision every tenth of a second corrects most of this. If no movement is left, the result stays \code{(0, 0)}. This is an order to brake. It is not yet a stop, and it is no protective stop for people (\seel{E3}).
+
+One test is missing in this program, and it is easy to overlook. While the robot brakes, its turning stops, too, so it follows another curve than the one that was tested. With the 0.6\,m/s of our small robot the difference is at most 1.6\,cm. With 1.2\,m/s it is up to 19\,cm, and then it matters. Such a robot turns with 1.5\,rad/s, and a thin post with a radius of 5\,cm stands 93\,cm ahead and 21\,cm to the left. The robot drives around it with a gap of 5.6\,cm. If it drives this curve for 0.1\,s and then brakes, it hits the post: the two overlap by 5.9\,cm. So a program for a real robot must also test “drive 0.1 seconds, then brake”, as the first rule of the original method asks.
+
+\subsection{Time as one more direction}
+If you know where a person will be, you can plan with the time in the state. \figref{time} shows the way along a fixed path against the time. The person is an obstacle in this diagram. Every line is a drive along the same path, its slope is the speed, and no line goes to the left. At 0.6\,m/s the robot meets the person. With 0.3\,m/s at the beginning it passes behind.
+
+\fig[.70]{G9_time.png}{A person crosses the path. Red area: at this time the person covers this place of the path. Two drives along the same path.}{time}
+
+A search in space and time has the state $(x,y,t)$. The moves are “one step” and “wait”, and each takes one unit of time. Several robots can plan one after the other. Each writes its places and times into a common table, and the next one plans around them [\citeref{silver2005}]. The order matters: the last robot may find no way, although one would exist if all of them planned together (\see{E1.4}). The weak point is the prediction. A person can stop or turn at any moment, so such a plan protects nobody. After a few seconds it is uncertain, so robots plan with time only a short way ahead, again and again.
+
+\begin{sources}
+\source[Free online. Chapters 2, 5 and 6]{lavalle2006}
+\source[Free PDF from the authors. Chapter 10]{lynch2017}
+\source[Chapter 3]{russell2020}
+\source[An interactive page]{redblob}
+\source[Free video lectures]{stachniss_teaching}
+\source{dijkstra1959}
+\source{hart1968}
+\source{sri_shakey}
+\source{pohl1970}
+\source{dechter1985}
+\source{stentz1994}
+\source{koenig2002}
+\source{likhachev2003}
+\source{nash2007}
+\source{harabor2011}
+\source{lozanoperez1979}
+\source{lozanoperez1983}
+\source{pivtoraiko2009}
+\source{dolgov2008}
+\source{kavraki1996}
+\source{lavalle1998}
+\source{kuffner2000}
+\source{karaman2011}
+\source{solovey2020}
+\source{hsu1999}
+\source{boor1999}
+\source{hsu2003}
+\source{fox1997}
+\source{scholler2020}
+\source{trautman2010}
+\source{silver2005}
+\source{nav2_docs}
+\source{webots_github}
+\item The library, the flat, the labyrinth and the cat are invented. All searches, trees and planners in the figures and tables are own programs, and all figures were made for this book.
+\end{sources}

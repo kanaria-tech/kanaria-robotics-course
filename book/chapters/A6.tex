@@ -1,0 +1,893 @@
+% Chapter for lecture A6 (single deck). Figures: source/A6/A6_book_figures.py. Numbers: source/A6/ (see README.md there)
+\lecture{A6}{}{Will it settle down?}{Feedback and stability}{A6}
+Hold your arm out. A friend puts a carton of milk into your hand. Your arm sinks a little and comes back. Then somebody bumps against it. It gives way and comes back again. You did not think about it, and you did not know the weight of the carton before.
+
+In \seel{A2_2} a small robot arm learned to do this. It measures its angle, compares it with the target, and corrects. That chapter gave you three numbers for the corrections, and they worked. This chapter asks where good numbers come from, and how long they stay good.
+
+\figref{three} shows why the question matters. Three identical arms run the same program with the same numbers. One hand is empty, one holds 0.5\,kg, one holds 1\,kg. All three get the same push. Then we change one thing: the program gets the measured angle 60 milliseconds late. A \textbf{millisecond} (ms) is a thousandth of a second. The two loaded arms still come back. The empty one, which has the easiest job of all, starts to swing and does not stop.
+
+\fig[.80]{opening_three_arms.png}{Three arms with the same program, some seconds after the same push. The program sees the angle 60\,ms late. The curves show the angle over time. Own simulation, as all curves of this chapter.}{three}
+
+Why does a machine start to swing when it is corrected? Why does it swing even more when it is corrected more strongly? And how do you find a setting that still works tomorrow, with another load? These are the questions of the chapter.
+
+\answersbox{
+\ans{A6.1}{Why does it come back?}
+\ans{A6.2}{Why does it swing past the target?}
+\ans{A6.3}{When does correcting make things worse?}
+\ans{A6.4}{Which disturbances can it reject?}
+\ans{A6.5}{Can the motor save it?}
+\ans{A6.6}{How do you know that it still works tomorrow?}}
+
+\subsection{What you know already}
+
+The controller of \see{A2.5} adds three parts to one torque, 500 times per second. \textbf{P} pulls back to the target like a spring: the further away, the stronger. In our arm it gives 20\,Nm for each radian of error. (A radian is an angle of about $57^\circ$, so this is 0.35\,Nm for each degree.) \textbf{D} brakes. It works against every motion, like honey around the joint, with 3\,Nm for each radian per second. \textbf{I} adds up. It grows as long as something is missing, with 40\,Nm for each radian that is missing for one second. It finds out how heavy the load is.
+
+New is the \term{strength}. This number multiplies all three parts together. Strength 1 is the arm of \seel{A2_2}. With strength 2 every correction is twice as hard. In engineering books such a factor is called a \textbf{gain}\idx{gain}. With the error $e$, the sum of the errors $S$ and the speed $\dot q$ of the arm the torque of the motor is
+\begin{equation}\label{e:A6:three}
+\tau=k\,\bigl(\ca{K_p\,e}+\cs{K_i\,S}-\ct{K_d\,\dot q}\bigr)+\ck{\text{torque for the arm's weight}},\qquad \ca{K_p=20},\ \cs{K_i=40},\ \ct{K_d=3},
+\end{equation}
+where $k$ is the strength. An example with strength 1: the arm is $5^\circ$ too low, which is 0.087 radians, the sum has reached 0.05 radian seconds, and the arm moves up with 0.2 radians per second. Then P asks for $20\cdot0.087=1.7$\,Nm, I for $40\cdot0.05=2.0$\,Nm, and D takes away $3\cdot0.2=0.6$\,Nm. Together this is 3.1\,Nm upwards. The last part of the equation is the torque that carries the weight of the arm. The program knows this weight and carries it from the start. It does \emph{not} know what is in the hand.
+
+\subsection{The three arms of this chapter}
+
+\figref{world} shows the arms in the simulator Webots, as you will meet them in the exercise. Each one weighs 1.2\,kg and holds its hand 0.42\,m from the joint. The motor gives at most 12\,Nm. Every arm goes through the same test of eight seconds. After half a second the hand gets its load. After four seconds something pushes the hand with 10\,N for a tenth of a second. This is as heavy as 1\,kg. The push acts at a right angle to the arm, so it points straight down when the arm is horizontal, and its torque is always $10\cdot0.42=4.2$\,Nm. The program sees the angle 20\,ms late, as from an ordinary sensor.
+
+\fig[.66]{exercise_world.jpg}{The three arms in Webots, a moment after the push. The green lines are the targets.}{world}
+
+We say that an arm \textbf{works} if it is calm before the push and calm again at the end. We look at the last second before the push and at the last second of the test. \textbf{Calm} means two things: during this second the arm stays within $2^\circ$ of its target, and it moves by less than half a degree. Both parts are needed. In the first version of our exercise we had only the first part, and an arm that went on trembling around its target was counted as good. (The settling time of \see{A6.2} asks only for the first part.)
+
+% ------------------------------------------------------------------
+\topic{A6.1}{Why does it come back?}
+
+A ball can rest in three kinds of places (\figref{rests}). In a bowl it lies at the bottom. Push it, and it rolls back. On top of a hill it can also rest, if you are very careful. But the smallest push is enough, and it rolls away, slowly at first and then faster and faster. On a table it stays where the push has left it.
+
+\fig[.72]{topic1_three_rests.png}{Three places to rest, and what is left of them after a small push. The empty circle is the start.}{rests}
+
+A resting place is \term{stable} if a small push is forgotten. It is \term{unstable} if a small push grows. The word does not mean that nothing moves. A ball in a bowl moves a lot after a push, and still its resting place is stable. A pencil on its tip does not move at all for a moment, and still nobody would call it stable.
+
+An arm that hangs down sits in a bowl. An arm that points straight up stands on a hill. Robots have many hills: a walking robot, a rocket, a drone in the air, a robot on two wheels. All of them can only stay where they are because something corrects them without a break.
+
+\begin{tryit}
+Take a marble and a soup plate. Put the plate on the table the right way up, then upside down, and rest the marble in the middle each time. Then try to say in one sentence what a push does in each case. A strong push throws the marble out of the bowl as well. We come back to this in \see{A6.5}.
+\end{tryit}
+
+\subsection{A motor can build a bowl}
+
+We want our empty arm to point straight up. In this example the program does \emph{not} know the weight of the arm, because we want to see what P alone has to do. Without the motor the arm falls to one side. The weight pushes it away from the top, and the further it has tilted, the stronger. For small tilts this is 3.53\,Nm for each radian, which is the weight of 1.2\,kg times the distance of 0.30\,m to the centre of mass.
+
+The P part does the opposite. It pulls back to the top, also more strongly with each degree. So there are two springs, one that pushes away and one that pulls back, and the stronger one wins. In \figref{bowl} the arm starts $5^\circ$ beside the top. With $K_p=2$ the weight is stronger. The arm falls. As it falls, the spring of P stretches more and more, and $100^\circ$ beside the top it finally carries the weight. There the arm stays. With $K_p=5$ the spring is stronger from the start, and the arm returns to the top. The small landscapes show the energy of weight and spring together. With $K_p=2$ there is still a hill at the top. With $K_p=5$ there is a bowl.
+
+\fig[.74]{topic1_motor_bowl.png}{The same start, $5^\circ$ beside the top, and two different springs. The landscape shows the energy of weight and spring over the angle.}{bowl}
+
+So feedback can make a stable place where there was none. The arm alone has a hill there, and the program turns it into a bowl. The condition is
+\begin{equation}\label{e:A6:stiff}
+\ca{K_p}\;>\;\ck{m\,g\,c}=1.2\cdot9.81\cdot0.30=3.53\ \text{Nm per radian},
+\end{equation}
+with the mass $m$, gravity $g$ and the distance $c$ of the centre of mass from the joint. A value that is needed is rounded up, so we take at least 3.6. (Exactly at the limit there is still a bowl, because the pull of the weight bends a little below the straight line of the spring. But this bowl is very flat, and the arm comes back very slowly. Do not build a machine on it.) Two things follow. If the program stops, the bowl is gone, and the arm falls. And the condition contains the mass. With 1\,kg in the hand the weight pushes away with 7.65\,Nm per radian, and $K_p$ must be at least 7.7. A spring of 5 that was good enough yesterday is then too weak. If the program carries the known weight of the arm, as in equation (\ref{e:A6:three}), P only has to be stronger than the part that the program does not know, the load.
+
+\subsection{A load moves the bottom of the bowl}
+
+Back to the arm that holds its hand out. At half a second it gets 1\,kg, which is 4.12\,Nm more to carry. \figref{load} (left) shows how strongly P must pull in the first example. On the right you see what the kilogram does. With P and D alone the arm sinks and stays about $12^\circ$ too low. There the spring is stretched so far that it carries the load: $4.12/20=0.206$ radians, or $11.8^\circ$. The exact value is a little smaller, $11.6^\circ$, because the lever gets shorter when the arm sinks. The place is stable. It is only the wrong place.
+
+\figtwo{topic1_how_strong.pdf}{topic1_load.pdf}{Left: the arm that should stand straight up, for three values of P. Right: the arm that holds its hand out gets 1\,kg after half a second.}{load}
+
+With I the arm sinks too, but then the sum grows until it carries the load. The spring of P can relax, and the arm comes back. I moves the bottom of the bowl back to the target. This takes about a second. So there are always two questions: does it come to rest, and \emph{where}? How far a constant load moves an arm is calculated in \deeper{A2.G15}.
+
+\subsection{How fast does it run away?}
+
+On a hill it is not enough to push in the right direction. You also have to be quick enough. \figref{sticks} shows a pencil and a broom that both started $1^\circ$ beside the top. After 0.58 seconds the pencil lies almost on the table. The broom has tilted by $3^\circ$.
+
+\fig[.72]{topic1_sticks.png}{A pencil and a broom, 0.58 seconds after the same start. Both are treated as uniform sticks that stand on the floor.}{sticks}
+
+The tilt grows in a special way. After a short start it \emph{doubles} again and again: $2^\circ$, $4^\circ$, $8^\circ$, and each doubling takes the same time, as long as the tilt is small. (The first doubling takes almost twice as long, because the stick begins at rest.) This \term{doubling time} is 0.08\,s for the pencil, 0.10\,s for a ruler of 30\,cm and 0.21\,s for a broom of 1.4\,m. Longer sticks fall more slowly. It is the clock of every unstable machine. Everything that has to happen, from the measurement to the push of the motor, must fit into a small number of doublings.
+
+This is why you can balance a broom on your hand but not a pencil. Researchers have measured experts who balanced sticks on a fingertip while they sat on a chair. From seeing to moving they needed about 0.23\,s, and the shortest stick that they could hold up for four minutes was 32\,cm long [\citeref{milton2016}]. Our arm, straight up and without a motor, doubles its tilt every 0.14\,s. It could not wait that long. How the shortest stick can be calculated is shown in \deeper{A6.G7}.
+
+\begin{tryit}
+Balance a broom on the palm of your hand, then a ruler, then a pencil. Look at the upper end of the broom, not at your hand. Then look at the lower end. Why is it so much harder?
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A6.2}{Why does it swing past the target?}
+
+P always pulls towards the target. So why does the arm not stop there? Look at \figref{speed}. The arm started $22^\circ$ above the line, and P pulled it down. At the moment of the picture it reaches the target. The error is zero, so P pulls with zero. But the arm has been pulled all the way, and it is fast here, almost at its highest speed. It moves on to the other side. There P pulls the other way, and first it has to use up this speed.
+
+\fig[.72]{topic2_speed_and_push.png}{The arm with 1\,kg passes the target for the first time, 0.2 seconds after the start. The push of P is almost zero, and the arm is still fast. There is almost no brake in this example.}{speed}
+
+Nothing here is a mistake of the program. \textbf{P looks at the place, not at the speed.} An arm swings past the target \emph{because} it is on its way there.
+
+\subsection{Energy goes to and fro}
+
+The bars in the figure tell the same story with energy. At the start all of it is in the stretched spring. At the target almost all of it is in the motion. On the other side it goes back into the spring. P only moves the energy from one bar to the other. It never takes anything away. If nothing else happened, the arm would swing for ever.
+
+Friction in the joint takes out a little in every swing. The D part takes out much more, because it always pushes against the motion. Taking energy out of a swing is called \term{damping}. A machine that calms down is a machine that loses energy in every swing. Keep this sentence in mind. In the next section we will see that a correction can also put energy \emph{in}, and that is the whole story of trembling machines.
+
+\subsection{How much brake is right?}
+
+\figref{damping} (left) shows the same arm with three values of D. With 0.5 it passes the target by $14^\circ$ and needs almost three seconds until it stays within $1^\circ$. With 3 it passes by less than $2^\circ$ and needs 0.6 seconds. With 15 it does not pass the target at all. It crawls towards it like through honey and needs 2.2 seconds. The strongest brake is not the fastest way to rest. Which value of D is just enough can be calculated from P and the inertia of the arm, see \deeper{A2.G15}.
+
+\figtwo{topic2_damping.pdf}{topic2_sum.pdf}{Left: the arm with 1\,kg starts $20^\circ$ too high, with three values of D. Right: the arm with 1\,kg after the push, with two values of I. With $I=200$ it was swinging already before the push.}{damping}
+
+The sum of I can also be too eager. It keeps growing as long as the arm is too low. When the arm reaches the target, the sum is larger than it should be, and it can only shrink while the arm is \emph{above} the target. So I pushes too long. With $K_i=40$ this is hardly visible. With 200 the arm with 1\,kg swings, and the swing grows (\figref{damping}, right). The heavy arm has this trouble first because it moves slowly, so that the sum has more time to grow. P goes too far because of the speed, I because of its memory.
+
+\subsection{Four numbers instead of “it works”}
+
+\figref{read} shows our arm with 1\,kg in the complete test. Four numbers describe it. \textbf{How far does it sink?} By $11.1^\circ$ when the load comes, and by $5.2^\circ$ after the push. \textbf{How far does it swing past the target?} By $2.7^\circ$. This is the \term{overshoot}. \textbf{How long until it stays near the target?} It takes 0.75\,s from the push until the angle stays within $2^\circ$. This is the \term{settling time}. It needs a band: with another band than $2^\circ$ you get another time. Inside the band the arm may still move, so it need not be calm yet. \textbf{How hard did the motor work?} It used up to 11.6 of its 12\,Nm. This number does not stand in the curve, and many reports forget it. Two controllers can draw the same curve while one of them is close to the limit of its motor.
+
+\fig[.76]{topic2_read_curve.png}{The arm with 1\,kg in our test, and the four numbers that describe it.}{read}
+
+Which of the four matters depends on the job. An arm that carries a full cup must not swing. An arm that catches a ball must be there in time. An arm that puts a chip on a board must rest in the right place. An arm on a battery should not waste torque. So write down the requirement with numbers before you turn a knob, as in \see{A1.1}: “After a push of 10\,N it is within $2^\circ$ after at most one second, with 0 to 1\,kg, and the motor stays below 12\,Nm.” A list of prices for such wishes is the starting point of \deeper{A6.G6}.
+
+\subsection{One program, three different machines}
+
+\figref{state} (left) puts the three arms into one chart. The empty hand gives way most, by $6.5^\circ$, although it carries nothing. But it is back within $2^\circ$ first, after 0.24\,s. The hand with 1\,kg gives way by only $5.2^\circ$, swings further past the target and needs 0.75\,s. The reason is the inertia. The same push and the same correction throw a light arm faster. Without a brake one swing of the empty arm would take 0.50\,s, with 0.5\,kg 0.65\,s and with 1\,kg 0.78\,s. For the program these are three different machines, and a setting that is good for one of them need not be good for the next.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.40\linewidth]{topic2_three_loads.pdf}\hfill\includegraphics[width=.57\linewidth]{topic2_state.png}
+\caption{The same push for three loads. Left: the angle over time. Right: each arm in the room, and as a point with its angle and its speed.}\label{f:A6:state}\end{figure}
+
+The right side of the figure shows the same motions in another way. A photo of an arm tells you its angle. It does not tell you whether the arm is passing by or standing still. You need the speed as well. Angle and speed together are the \term{state} of the arm: the numbers that you need now in order to calculate what comes next, if you also know what the motor does. Draw the angle to the side and the speed upwards. Then the state is one point, and a motion is a curve. An arm that calms down draws a spiral into the target. We will use this picture in \see{A6.5}. With matrices it becomes a powerful tool, see \deeper{A6.G1}.
+
+% ------------------------------------------------------------------
+\topic{A6.3}{When does correcting make things worse?}
+
+You turn on the shower. The water needs three seconds through the pipe. A patient person turns the tap a little and waits. The water gets warmer and stays at $38^\circ$C. A hasty person feels cold water and turns, and turns again, because it is still cold. The hot water is already on its way. It arrives, and it is far too hot. So the hasty person turns back, again too far (\figref{shower}). You know this example from \see{A1.3}. Now look at it once more, because it contains the whole answer to the question of this section.
+
+\fig[.76]{topic3_shower.png}{Two people at the same shower. The hasty one turns the tap five times as strongly as the patient one. In our calculation the water cannot be colder than $10^\circ$C or hotter than $60^\circ$C. Do not try this with real hot water: it burns the skin.}{shower}
+
+Both people want the same, and both have the same tap. The hasty person corrects a shower that is three seconds old. Two ingredients are needed for the swing: old data and strong corrections. Take one of them away, and the water becomes calm. With a shorter pipe even the hasty person gets warm water. With the long pipe one has to turn less. For the shower the rule is exact: strength times delay must stay below 1.57. Then a correction twice as strong is only possible with half the delay. The patient person has $0.12\cdot3=0.36$, the hasty one $0.6\cdot3=1.8$. \deeper{A1.G7} shows where the limit comes from.
+
+\subsection{The age of the data}
+
+Every program looks into the past. An angle must be measured, made smooth, sent and used, and then the motor needs a moment to build its torque. All these times add up to the \term{age of the data}\idx{delay}. \tabref{budget} gives an example with the 20\,ms of our exercise. A camera or a radio link can take longer than everything in this table together. So when a robot trembles since yesterday, ask which of the lines has changed. It is often another one than the line on which you have worked. To measure the whole chain on your robot, give the motor a small step and look at when the sensor first notices it. Start the step from outside the reach of the arm, with nobody inside it, because an arm with a new delay can swing.
+
+\begin{tabbox}{Where 20 milliseconds go. The values are our own example.}{budget}{P{34mm}rL}
+\hd{Part of the way} & \hd{Time} & \hd{What happens there}\\\midrule
+Sensor & 2\,ms & It measures, and this takes a moment (\see{A3.3})\\
+Filter & 8\,ms & It takes noise away and makes the signal late\\
+Cable & 3\,ms & The message waits until the cable is free (\see{A3.4})\\
+Program & 3\,ms & It looks only at fixed moments. On average a value waits half a step\\
+Motor & 4\,ms & The current and the torque need time to grow (\see{A4.1})\\
+\end{tabbox}
+
+\subsection{A late push feeds the swing}
+
+What does an old angle do to our arm? \figref{late} shows the empty hand, slowed down. The orange arm is where it is now. The grey one is what the program sees, the arm of 60\,ms ago. In this moment the orange arm has passed the target on its way down. The grey one is still above it. P pulls the grey arm down to the target. That is the right push for the grey arm. The real arm is already below the line and still moves down, and it gets a push in the direction in which it is moving anyway.
+
+\fig[.76]{topic3_late_look.png}{The empty hand with data 60\,ms old. Grey: what the program sees. Right: the power of P over time. Above the line P pushes the swing on, below it slows it down.}{late}
+
+It is like a child on a swing. Whoever pushes while the child moves away makes the swing go higher. With fresh data P gives and takes the same amount of energy in every swing, and only moves it to and fro. With data that are 60\,ms old it gives almost all the time. In half a second the torque that P asks for puts 3.6 joules into the swing and takes out 0.02. (The motor cannot give all of it. About a quarter of the time it is at its limit of 12\,Nm, and this is what keeps the swing from growing further.)
+
+The brake D gets old data, too. It slows down the speed of 60\,ms ago. So delay does two things at once: it turns P into a motor for the swing, and it takes the brake away. \figref{balance} (left) draws both for the empty hand. The orange line is the energy that P and I put into each swing. The violet line is the energy that D and the friction take out. As long as more goes out than in, the arm calms down. The lines cross just before 54\,ms. With data 54\,ms old every swing is larger than the one before it, until the motor is at its limit. (At 50 and 52\,ms the swing still dies out, but too slowly for our test of eight seconds. All this is calculated.) As long as the motor stays below its limit, the balance does not depend on the size of the swing. So with data this old the first tremor may be very small, and it will grow anyway.
+
+\figtwo{topic3_energy.pdf}{topic3_let_go.pdf}{Left: energy per swing of the empty hand, divided by the square of its size, in its own rhythm of 3.8 swings per second. Right: data 60\,ms old. After two seconds the strength is turned down from 1 to 0.4.}{balance}
+
+\subsection{Twenty milliseconds between trembling and swinging}
+
+\figref{ages} shows the same arm and the same program with data 20, 40 and 60\,ms old. With 20\,ms it stays within $2^\circ$ after 0.24\,s. With 40\,ms it trembles a few times and stays within $2^\circ$ after 0.50\,s. With 60\,ms it swings by more than $10^\circ$ to each side and does not stop. Look at the picture in the middle. Trembling after a push is a warning: the border is near. In \see{A6.6} we make a test out of it.
+
+\fig[.80]{topic3_ages.png}{The empty hand after the push, with data of three ages.}{ages}
+
+\subsection{Strong or late: the map}
+
+Now we ask the question for \emph{all} strengths and all ages. Each point of \figref{mapone} is one arm with its own test of eight seconds, 8,211 arms together. In the green part it works. In the red part it fails this test; close to the border some of these arms would still calm down, only too slowly. The border falls to the right. At strength 1 the data may be 48\,ms old, at strength 2 only 28\,ms, at strength 4 only 14\,ms. Twice as strong allows only about half the delay, as in the shower.
+
+\fig[.70]{topic3_map_one.png}{The empty hand: which strength works with which age of the data? To the right all corrections are stronger, and the scale doubles from mark to mark. Upwards the data are older.}{mapone}
+
+This answers the question from the start of the chapter. \textbf{A stronger correction makes the arm faster, and a faster arm needs fresher data.} With old data a stronger correction arrives in the wrong part of the swing, and it is a stronger push for the swing. When you see an arm tremble, you may want to correct it more strongly. On the map this is a step to the right, away from the green part.
+
+\subsection{Why the empty hand fails first}
+
+Why is the arm with the easiest job in trouble first? Compare the rhythm in which each arm swings (\tabref{rhythm}). The same torque moves a light arm faster. The empty arm swings 3.8 times per second, and one swing takes 0.26\,s. Data that are 60\,ms old are late by almost a quarter of a swing. A quarter is the worst moment: when the arm passes the target with its highest speed, the program still sees it at the turning point and pushes with full force. For the heavy arm the same 60\,ms are only a tenth of a swing. For this arm the data are still young. The last line of the table is calculated in steps of 2\,ms. In Webots we tried steps of 10\,ms: the empty hand passes at 50 and fails at 60\,ms, the other two pass at 70 and fail at 80\,ms.
+
+\begin{tabbox}{One age of the data, three different meanings. Strength 1. The rhythm belongs to the loop without delay, at the frequency where it is nearest to swinging, the crossover of \deeper{A6.G3}. Own calculation.}{rhythm}{Lrrr}
+ & \hd{Empty hand} & \hd{0.5\,kg} & \hd{1\,kg}\\\midrule
+Swings per second & 3.8 & 2.3 & 1.7\\
+One swing takes & 0.26\,s & 0.43\,s & 0.59\,s\\
+60\,ms are this part of a swing & 23\% & 14\% & 10\%\\
+It works with data up to (calculated) & 48\,ms & 68\,ms & 76\,ms\\
+\end{tabbox}
+
+\subsection{One map for all three loads}
+
+If you do not know the load in advance, one setting has to serve all three arms. \figref{mapthree} puts them into one map. Too far to the right or too high, the empty hand fails first: it is quick, and the data are too old for it. Too far to the left, the hand with 1\,kg fails first: the corrections are so weak that it sinks deep and swings slowly. In between lies a green wedge. At 20\,ms it goes from strength 0.56 to 2.8. At 50\,ms it goes only from 0.64 to 0.98. Above 64\,ms it has ended. There no common strength works for all three arms.
+
+\fig[.76]{topic3_map_three.png}{The same map for all three loads. In the green wedge one setting works for all. The words say which arm fails first.}{mapthree}
+
+The two failures look different and need opposite answers. If the light arm trembles quickly, correct more gently or get fresher data. If the heavy arm sags and swings slowly, correct more strongly. And notice that the hand with 0.5\,kg never fails alone anywhere in this map. If you had tested only the load in the middle, you would have missed every one of these borders. Test the empty hand and the heaviest load.
+
+\subsection{A slow program is late, too}
+
+A program looks at the arm, calculates a torque, and holds it until it looks again. The program in \figref{slow} looks only every 50\,ms. Between two looks it knows only the last angle, so its picture of the world is a staircase. On average the staircase is half a step late, here 25\,ms. This is as bad as an old measurement. In \see{A2.5} the arm began to swing when the program ran only every 60\,ms. That chapter found the limit by trying. It can also be calculated, and the result is 59.6\,ms, see \deeper{A6.G2}. If the D part takes the speed from two neighbouring measurements, count a whole loop time instead of half of one (\deeper{A6.G8}).
+
+\fig[.62]{topic3_slow_loop.png}{A program that looks every 50\,ms. The staircase is what it knows. The dashed line is the staircase made smooth: the true curve, 25\,ms later.}{slow}
+
+\subsection{Four ways out}
+
+\textbf{Fresher data} remove the reason. Find the longest part of the chain in \tabref{budget} and make it shorter. This costs money, or it lets more noise through. \textbf{Weaker corrections} are the quick help, but the arm gives way more. With strength 0.4 our heavy hand already fails. \textbf{A fast loop near the motor} makes the quick corrections on the spot, and only the slow plans come from far away. This is one more reason for the loops inside loops of \see{A2.6}. The last way is to \textbf{predict}. The program knows which torques it has sent during the last 60\,ms. So it can calculate where the arm must be by now, and correct that arm. This needs a good model, also of the load. People seem to do something like it when they balance a stick [\citeref{milton2016}].
+
+\subsection{A true story: the landing of the Enterprise}
+
+On 26 October 1977 two pilots landed the test vehicle of the Space Shuttle, the Enterprise, on a concrete runway in Edwards, California. It was the last free flight of the test programme and the first landing on concrete. Shortly before the ground the pilot corrected the height of the nose with large and quick inputs. The computer allowed the flaps at the rear of the wing to move by at most $26^\circ$ per second, and the inputs asked for more. So the flaps ran behind the commands, and the computers added their own delay. The same flaps also roll the vehicle to the side, and the computer gave the nose priority. Commands against a roll got no answer for a while. The vehicle touched the ground, jumped up again and rolled from side to side, and each correction came too late. Then the pilot let go of the stick for a moment, and the motion died out. Six seconds after the first contact it touched down for the second time and rolled to a stop [\citeref{smith1981}; \citeref{merlin2006}; \citeref{nasa_enterprise}].
+
+The pilot did what P does, with a machine that answered too late. In flying such a swing is called a \term{pilot-induced oscillation}. Later flights with another aircraft showed how strongly a lag of 200\,ms affects such a landing. For the Shuttle the engineers added a filter to the computer that makes large and quick inputs weaker, and the pilots trained more in simulators [\citeref{smith1981}; \citeref{merlin2006}]. In the words of this chapter: weaker corrections, at the moments when the flaps cannot follow.
+
+You can let go of our arm as well. In \figref{balance} (right) the empty hand swings with data 60\,ms old, by $11^\circ$ to each side. Two seconds after the push we turn the strength down to 0.4 and change nothing else. The data are as old as before. After 0.7\,s the arm stays within $1^\circ$. All the energy for the swing came from the corrections. The push was needed only for the first moment. When a machine swings, look first at what corrects it, and only then for somebody who pushes it.
+
+\begin{careful}[Careful: a real arm that swings]
+All settings in this chapter belong to a simulated arm. Do not search for the border on a real one, and never reach for a robot that swings. Stop it with its stop button, from outside its reach. Before somebody touches the arm to look for the cause: arm down on a support, power disconnected, checked. An emergency stop is not enough. What protects the people beside an arm is the subject of \seel{A4_1} and \seel{E3}.
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{A6.4}{Which disturbances can it reject?}
+
+Everything that moves the arm away from its target without being asked is a \term{disturbance}. To \emph{reject} a disturbance means to keep it from moving the hand. \figref{kinds} sorts disturbances into four kinds, and each kind needs another part of the controller. A load comes and stays: the sum finds it. A bump is short: P and D bring the arm back. Shaking comes again and again, from an engine, a rough floor, or a washing machine in the next room. And some disturbances do not exist: the sensor reports a motion that never happened. You know the first two. This section is about the other two.
+
+\fig[.70]{topic4_four_kinds.png}{Four kinds of disturbance.}{kinds}
+
+\subsection{Slowly, faster, very fast}
+
+We shake the arm with 0.5\,kg, each time with the same torque of 0.5\,Nm up and down. Only the rhythm changes. How often something repeats in one second is its \term{frequency}. It is counted in hertz (Hz): 4\,Hz are four times per second. \figref{shaking} compares each motion with the same arm without control, where the motor only carries the weight.
+
+\fig[.92]{topic4_shaking.png}{The same shaking torque in three rhythms. Grey: the motor only carries the weight. Orange: with our controller. The three pictures have different scales.}{shaking}
+
+At 0.3\,Hz the controller has a lot of time. It takes away 97\% of the motion, from $36^\circ$ to $1.2^\circ$. At 4\,Hz it answers too late. The arm moves \emph{more} than without control, $0.29^\circ$ and not $0.21^\circ$. At 20\,Hz both arms hardly move. The mass of the arm keeps it still, and the controller makes no difference.
+
+Do this for all rhythms, and each time divide the motion with control by the motion without it. This gives the curve in \figref{zones}. Below 1 the controller helps. Our arm is good up to 1.6\,Hz. Above 1 it makes things worse, most of all at 4.7\,Hz, where the arm moves 1.4 times as much as without it. Far to the right the curve returns to 1, because the controller is too slow to do anything, good or bad. This curve is a ratio. It does not say where the arm moves most. It says where the controller does most harm, and every loop has such a rhythm. If a robot stands on a vehicle whose engine shakes it exactly there, the simple answers are soft mounts under the robot or another speed of the engine. A stronger controller moves the hill, and only a calculation shows whether this helps. For our arm twice the strength is a little worse at 4.7\,Hz (1.5 times). Three times the strength is better there (1.1 times), but it builds a new hill at 9\,Hz, as the next picture shows.
+
+\fig[.74]{topic4_three_zones.png}{Motion with control divided by motion without control, for every rhythm. Arm with 0.5\,kg, data 20\,ms old. The three dots are the experiments of \figref{shaking}.}{zones}
+
+\subsection{The waterbed}
+
+Can we make this curve low everywhere? \figref{waterbed} shows what happens with three times the strength. On the left it looks good: the arm now holds against shaking up to 4.5\,Hz. But at 9\,Hz it answers with 3.1 times the motion. If you press a waterbed down on one side, it rises on the other side. Control engineers use this word, \term{waterbed}, because for loops of this kind there is a law: help at some frequencies brings harm at others. Gunter Stein described it as a quantity that cannot be destroyed, only moved around [\citeref{stein2003}]. \deeper{A6.G3} calculates it.
+
+\fig[.74]{topic4_waterbed.png}{The same arm with strength 1 and with strength 3.}{waterbed}
+
+So a controller moves the trouble to another rhythm. The design question is where the hill may stand. The best place is a rhythm that never occurs in your robot. Fresher data help as well, because then the hill can be low and wide.
+
+\subsection{False alarms}
+
+A sensor is always a little noisy. Suppose that ours is wrong by about $0.05^\circ$, each time a bit differently. You would not see this in the motion of the hand. But D compares two angles that were measured 2\,ms apart. To D the difference looks like a quick motion, and it brakes. The torque jumps by about 1.9\,Nm all the time, and with strength 3 by 5.0\,Nm (\figref{noisebars}, left; the values are standard deviations). With strength 1 the hand itself moves by only $0.01^\circ$, with strength 3 by $0.13^\circ$. The hand gains nothing from these jumps, and on a real robot they can heat the motor and wear the gears. A filter that smooths the speed over 5\,ms brings the jumps down to 0.4\,Nm. In exchange it makes the data a little older. \see{A3.3} explains filters, and \deeper{A3.G13} how late they are.
+
+\figtwo{topic4_noise.pdf}{topic4_known.pdf}{Left: what sensor noise of $0.05^\circ$ does to the torque, as a standard deviation. Right: how far the hand sinks when 1\,kg arrives, if the program knows nothing, 0.8\,kg, or 1\,kg in advance.}{noisebars}
+
+Strong corrections also correct things that are not there. So there are now two reasons against as much strength as possible: delay and noise.
+
+\subsection{Say it in advance}
+
+Feedback can only start when something has already gone wrong. Often the robot could know before. If the camera or the order says “1\,kg”, the program can add the torque that this load needs, 4.1\,Nm with the arm held out, at the moment when it arrives. Then the hand does not sink at all (\figref{noisebars}, right). Even a guess of 0.8\,kg helps: $2.2^\circ$ in place of $11.1^\circ$. This is the \textbf{feedforward} of \see{A2.6}. It cannot correct anything: a wrong guess and the push of a person are left for feedback.
+
+Can feedforward start a swing? A torque that is fixed in advance and does not look at the angle cannot. As long as the motor is not at its limit, it changes where the arm rests, not how it swings. Our program is a little different. It multiplies the torque of the load by the cosine of the \emph{measured} angle, and this part does react to the motion, with old data. Near the horizontal it hardly matters, because the cosine is flat there. At $45^\circ$ it changes by 2.9\,Nm per radian for 1\,kg, compared with $K_p=20$. There it must be part of the calculation.
+
+% ------------------------------------------------------------------
+\topic{A6.5}{Can the motor save it?}
+
+A controller can only ask for a torque. The motor must be able to give it. Up to now it could, most of the time. Our motor ends at 12\,Nm. Holding the arm horizontally costs 3.5\,Nm with an empty hand, 5.6\,Nm with 0.5\,kg and 7.7\,Nm with 1\,kg. What is left for corrections is 8.5, 6.4 and 4.3\,Nm. The push of the test, 10\,N at a distance of 0.42\,m, is a torque of 4.2\,Nm. With 1\,kg the reserve is about as large as the push. The heaviest load that this motor can hold is 2.05\,kg, and then nothing is left at all.
+
+\subsection{Strong enough to hold, too weak to recover}
+
+Now the arm holds 1\,kg at an angle of $45^\circ$, and we give it a weaker motor of 7\,Nm. Holding is possible, because the lever of the weight is shorter at this angle:
+\begin{equation}\label{e:A6:hold}
+\ck{7.65}\cdot\cos 45^\circ=5.41\ \text{Nm}\;<\;\cp{7\ \text{Nm}}.
+\end{equation}
+In \figref{twopush} the arm gets two pushes. After the push of 10\,N it gives way by $15^\circ$. The motor works at its limit for a moment, and the arm comes back. After the push of 15\,N it gives way a little further. The motor gives all it has, and the arm falls. The program is the same in both cases.
+
+\fig[.78]{topic5_two_pushes.png}{Arm with 1\,kg at $45^\circ$ and a motor of 7\,Nm, after a push of 10\,N and after a push of 15\,N. The bar shows the torque of the motor. The right arm is falling.}{twopush}
+
+\figref{noreturn} explains the difference. The black curve is the torque of the weight. It is largest when the arm is horizontal, with 7.65\,Nm. The amber line is the best that the motor can do. At $45^\circ$ the motor is stronger. When the arm sinks, the lever gets longer and the weight stronger, and the motor does not. At $23.8^\circ$ both are equal. An arm that rests a little above this angle can still be lifted. An arm that rests a little below it first goes down, whatever the program does. This angle is the \term{point of no return}. The bowl from \see{A6.1} has a rim, and behind the rim the weight wins. \deeper{A6.G5} calculates how high the rim is.
+
+From behind the rim only a swing through the bottom could still bring the arm back, as a child on a swing gets up again. We calculated it: an arm that starts at rest at $23^\circ$ swings down to $-59^\circ$ and is back at the target after 2.5 seconds. Another program could even do this on purpose. Half a second after the push of 15\,N we let the motor push \emph{down} with 7\,Nm, for 0.04\,s. The arm swings down to $-70^\circ$, comes up on this swing, and at the end of the test it stands at $45^\circ$ again. But a real arm seldom has the room for such a swing, and nobody may stand there. So plan for the case without it.
+
+\fig[.72]{topic5_point_of_no_return.png}{Torque of the weight and the limit of the motor, for 1\,kg and 7\,Nm. In the red part the weight wins.}{noreturn}
+
+\begin{example}[Worked example: where is the point of no return?]
+Our arm holds 1\,kg, and its battery is weak, so that the motor gives only 7.5\,Nm. The weight has the torque $7.65\cdot\cos q$. Both are equal when $\cos q=7.5/7.65=0.980$. This gives $q=11.4^\circ$. Half a newton metre more than before has moved the point of no return from $23.8^\circ$ down to $11.4^\circ$. In a plan we round it up, to $24^\circ$ and $12^\circ$, because this is the safe side. With more than 7.65\,Nm there is no such point any more. Then the motor can lift the arm from every angle.
+\end{example}
+
+\subsection{From where does it still come back?}
+
+The point of no return is the answer for an arm that stands still. An arm that is still moving down needs more room to stop. One that is moving up may start from lower. For the complete answer we need the state, angle and speed together. \figref{startmap} shows it. Each of 17,061 points is one start in our simulation, five seconds long. At the start the sum already holds the load, as it does before a push. In the green part the arm is back at $45^\circ$ after these five seconds. In the red part it is not. The two curves are the two pushes. The push of 10\,N stays in the green part and closes at the target. The push of 15\,N crosses the border. A fast arm can be lost although it starts above the target: look at the red band on the right. From there the arm comes down with so much speed that the motor cannot stop it in time.
+
+The set of all starts from which the arm comes back, however long it takes, is called the \term{region of attraction}. Our map is a picture of it, for one arm, one controller and five seconds. Red does not mean “never”: two of the 3,171 red starts come back a little later. Others come back after more than half a turn. A real arm has cables and stops, so we count them as lost. The two curves come from the full test, in which the sum and the old angles have a history. So they show the idea, not the exact place where the border is crossed.
+
+\fig[.76]{topic5_start_map.png}{From which starts is the arm back after 5 seconds? Arm with 1\,kg, target $45^\circ$, motor 7\,Nm. Light green: it swings through the bottom first and arrives from the other side.}{startmap}
+
+“Stable” is a yes or a no. It only says that there is a green patch around the target, and it does not say how large the patch is. For a robot the size is what counts: how far may it be pushed? For a walking robot the same question is asked about its foot, in \see{B1.3}. And a robot that pushes against a door or a box can bring itself to such a border by its own push, see \see{B4.3}. For a pole on a cart, \deeper{A6.G6} compares the maps of two controllers. And before any map is drawn, one can calculate whether a motor can steer every number of the state at all (\deeper{A6.G4}).
+
+\subsection{One newton metre more makes a different machine}
+
+\begin{tabbox}{1\,kg at $45^\circ$ with four motors. Holding needs 5.4\,Nm, so all four can hold it. Own simulation, pushes of 0.1\,s in steps of 0.5\,N, runs of 10\,s.}{motors}{P{24mm}P{32mm}L}
+\hd{Limit of the motor} & \hd{Point of no return} & \hd{First push that is lost}\\\midrule
+6.5\,Nm & $32^\circ$ & None is needed. The arm falls when the load arrives\\
+7\,Nm & $24^\circ$ & 10.5\,N\\
+7.5\,Nm & $12^\circ$ & 14.5\,N\\
+8\,Nm & none & None up to 40\,N, the strongest that we tried\\
+\end{tabbox}
+
+\tabref{motors} compares four motors. All of them are strong enough for the target. The smallest one loses the arm already when the load arrives: the arm sinks a little, passes its point of no return, and falls. With 8\,Nm the arm returns even after a push of 40\,N that throws it down by $116^\circ$. This can take some time. In our usual test of eight seconds it is not calm early enough after pushes of 19 to 23\,N. The step from 7 to 8\,Nm is small in a catalogue and large on the map. So do not ask whether the motor is strong enough at the target. Ask whether it is stronger than the weight at the \emph{worst} angle, and how much is left there. How to choose a motor with this in mind is shown in \see{A4.4}.
+
+\subsection{While the motor is at its limit, the sum must wait}
+
+There is a second trap at the limit. In \figref{windup} the push of 10\,N comes again. For a while the motor gives all it has, and the arm is still too low. If I goes on adding during this time, it collects a sum that has nothing to do with the load. Afterwards the arm shoots $26^\circ$ past the target. If I stops adding while the motor is at its limit, the arm goes past by $3^\circ$.
+
+\fig[.50]{topic5_windup.pdf}{After the push of 10\,N, with a motor of 7\,Nm. The only difference is one line in the program.}{windup}
+
+This is the \textbf{windup} of \see{A2.5}. The remedy is one line in the program of the exercise: \code{if abs(torque) < MOTOR}, then add. When you take over a program from somebody else, look for this line. \deeper{A2.G16} compares three ways to write it, and \deeper{A6.G8} explains why it is a question of stability.
+
+\subsection{What if the reserve is gone?}
+
+A good machine has a plan for the case that it loses. First, it notices: the motor has been at its limit for some time, and the error still grows. Second, it goes down early, while the motor still has torque to spare. To let the arm sink slowly, the motor must carry the weight and also brake. At its limit it has nothing to add. (Sometimes the arm gets slower all the same. After the push of 10\,N our motor gives 7\,Nm without a break, and the arm slows down from 1.08 to 0.12\,rad/s, because above $24^\circ$ 7\,Nm are more than the weight. But if the arm gets \emph{faster} while the motor is at its limit, the program can do nothing against it.) Third, it says so. “Load too heavy” helps the person who has to act now. And before you build the machine, plan the reserve for the heaviest load, the worst angle and the largest push \emph{together}. One after the other, each of them may look harmless.
+
+% ------------------------------------------------------------------
+\topic{A6.6}{How do you know that it still works tomorrow?}
+
+Today the arm works. Tomorrow it will be a slightly different arm. \tabref{tomorrow} lists what changes in the life of a robot. None of these changes looks like a mistake. Nobody has touched the controller, and it is still tuned for a machine that no longer exists.
+
+\begin{tabbox}{What is different tomorrow, and what it does to our arm.}{tomorrow}{P{31mm}P{42mm}L}
+\hd{What changes} & \hd{For example} & \hd{What it does}\\\midrule
+The load & An empty bottle, then a full one & Empty: the arm is quicker. Full: it sinks deeper and has less reserve\\
+The joint & Cold grease, worn gears (\see{A5.7}) & More friction, or play between the teeth\\
+The age of the data & A second camera on the same cable & A step towards swinging\\
+The motor & A battery that is almost empty (\see{A5.3}) & Less reserve\\
+What the program assumes & Somebody screwed a camera to the arm & It carries the wrong weight\\
+\end{tabbox}
+
+\subsection{One good test is one point}
+
+We test our arm. It takes the load, gets the push and comes back. What do we know now? \figref{onetest} shows it: one point of the map is green, and the rest is white. This strength, with data of this age, has worked once. We do not know whether the border is far away or right beside us. “It works” is one point. What we need is the distance to the border, and for this we have to look for the border.
+
+\fig[.62]{topic6_one_test.png}{What one successful test tells us about the map.}{onetest}
+
+So we start at our setting and walk, in the simulation, until one of the three arms fails (\figref{margins}). Upwards, the data may become 28\,ms older. To the right, all corrections may become 2.8 times as strong. This does not only happen when somebody turns the knob. A sensor that reports too much, or a motor that gives more torque for the same current, does the same. To the left, the corrections may drop to 0.56 of today. Such a distance is called a \term{margin}. It is what you can lose before the machine fails.
+
+\fig[.76]{topic6_margins.png}{Three walks from our setting to the border. The first two borders belong to the empty hand, the third one to the hand with 1\,kg.}{margins}
+
+Two changes at the same time use up the margin faster than each one alone. If the data become 12\,ms older \emph{and} the corrections 1.75 times as strong, the empty hand fails, although each of the two changes alone would have been harmless. Tests that change one thing at a time do not show this.
+
+\subsection{How large should a margin be?}
+
+\tabref{marginsize} gives the margins for each arm. Here we ask when a small swing begins to grow, which can be calculated with the formulas of \deeper{A6.G3}. The values are a little larger than on the map, because on the map the arm must also be calm in time. They are rounded down, because a margin that is too small on paper does no harm. Textbooks give values that have proved useful. The corrections may become two to five times as strong. For the delay they count in parts of a swing, where a full swing is $360^\circ$, and they ask for $30^\circ$ to $60^\circ$ [\citeref{astrom2021}]. Our empty hand has $45^\circ$ in this sense. These values are habits, and no law. First ask what can change in your robot, and by how much. If the data can never become more than 10\,ms older, 33\,ms are plenty. If you do not know this number, find it out first. And always look at the weakest arm, because an average over the three arms hides it.
+
+\begin{tabbox}{How far is it until a small swing grows? Strength 1, data 20\,ms old. Linear model, rounded down.}{marginsize}{Lrrr}
+ & \hd{Empty hand} & \hd{0.5\,kg} & \hd{1\,kg}\\\midrule
+The data may become older by & 33\,ms & 57\,ms & 70\,ms\\
+All corrections may become stronger by & 2.8 times & 4.8 times & 6.7 times\\
+\end{tabbox}
+
+\subsection{Which setting would you take?}
+
+Four strengths pass our test with all three loads (\tabref{four}). Which one would you give to a customer? Decide before you read on.
+
+\begin{tabbox}{Four settings that all pass the test. Data 20\,ms old, push of 10\,N. The worst of the three arms counts.}{four}{Lrrr}
+\hd{Strength} & \hd{All three work?} & \hd{Gives way by at most} & \hd{Stays within $2^\circ$ after}\\\midrule
+0.7 & yes & $8.5^\circ$ & 0.94\,s\\
+1 & yes & $6.5^\circ$ & 0.75\,s\\
+1.4 & yes & $4.9^\circ$ & 0.27\,s\\
+2 & yes & $3.4^\circ$ & 0.22\,s\\
+\end{tabbox}
+
+Strength 2 looks best in every column. Now we let the computer build 1,000 arms. For each one it chooses at random: a load between 0 and 1.5\,kg, data between 10 and 50\,ms old, a motor with 10.5 to 12\,Nm, and more or less friction. All of them take the same test. In \figref{random} each dot is an arm that works, and each cross is an arm that failed. With a gentle setting the heavy arms fail. With a strong setting the light arms with old data fail. \figref{thousand} counts. Strength 2 loses 106 of the 1,000 arms. Strength 1, which was slower in the small test, loses none.
+
+\fig[.92]{topic6_random_arms.png}{1,000 arms, each a little different, with three strengths. Across: the load. Upwards: the age of the data. A cross is an arm that failed. Friction and motor also differ, and the picture does not show them. Therefore dots and crosses mix a little at the border.}{random}
+
+\fig[.62]{topic6_thousand.pdf}{How many of the 1,000 arms work, for nine strengths. The same arms for each strength.}{thousand}
+
+A test with random machines is called a \term{Monte Carlo test}, after the casino. It also finds combinations that you have not thought of. A controller that keeps working although the machine is different is called \term{robust}. The curve in \figref{thousand} is flat near its top. There the setting can change a little to each side, and almost all arms still work. So do not choose the winner of one test. Choose the middle of what works.
+
+\begin{careful}[Careful: 1,000 of 1,000]
+This result speaks only about arms from these ranges, and only about the simulation. With no failure in 1,000 trials, up to 0.3\% of such arms can still fail (with 95\% confidence). This is the rule of three from \deeper{A1.G9}. We looked for such an arm and found one in a corner of the ranges: an empty hand, data 50\,ms old, the least friction and the weakest motor. So test the corners as well. The choice also depends on the ranges. If the data are never older than 20\,ms, strength 2 can be a good setting. The calculation is the easy part. To know the ranges is the hard one.
+\end{careful}
+
+\subsection{When no common strength works for all}
+
+With data 70\,ms old the green wedge has ended. The empty hand needs a gentle program, the heavy hand a strong one. But the program can find out what it carries. When the arm rests at its target, the torque of the sum is the torque that the load needs. So we can choose the strength from the sum: gentle at first, and stronger when the hand is heavy. Such a controller \term{adapts}\idx{adaptive control}. In the program of the exercise the rule has three steps:
+\Needspace{13\baselineskip}
+\begin{lstlisting}
+def correct(error, speed, total):
+    # 1. the torque from the sum, in Nm
+    load_torque = 20 * total
+    # 2. gentle when empty, stronger when heavy
+    strength = 0.45 + 0.08 * max(0, min(4, load_torque))
+    # 3. P and D with this strength, and the load is carried
+    pd = KP * error - KD * speed
+    return strength * pd + load_torque
+\end{lstlisting}
+\codet{min} and \codet{max} limit the value from which the strength is chosen. Whatever the sum does, the strength stays between 0.45 and 0.77. A program that changes its own numbers needs such limits. The 20 in the first line is half of $K_i=40$; we found it by trying. It is not multiplied by the strength, because then each change of the strength would push the arm. The torque of the sum tells us the load only while the arm rests at its target and nobody leans on it. During a motion it is a guess. In our simulation the rule works for all 41 loads from 0 to 1\,kg that we tried, with data 20, 60 and 70\,ms old (\figref{rule}). The best common strength for our P, I and D manages 80\% of these loads at 70\,ms.
+
+\fig[.62]{topic6_rule.pdf}{The rule with data 70\,ms old: all three arms work. The hand with 1\,kg sinks by $30^\circ$ when the load comes, because the program starts gently.}{rule}
+
+Is a rule needed here? No. Only a common strength for $K_p=20$, $K_i=40$ and $K_d=3$ fails. The fixed numbers 8, 15 and 2 also work at 70\,ms, for all 41 loads in our simulation and for the three loads in Webots. The hand with 1\,kg then sinks by $27^\circ$. Both ways bring all arms back within $2^\circ$ in 1.2\,s after the push. With data 20\,ms old the rule is quicker, 0.9\,s compared with 1.3\,s. So try simple new numbers first. A rule becomes useful when the loads are very different.
+
+The rule has its own border. In Webots it works for the three loads with data up to 72\,ms old, and at 74\,ms the hand with 1\,kg fails. It can also learn the wrong thing, for example when somebody leans on the arm and the program takes the person for a load. So first get more margin with fresher data, and use such rules after that.
+
+\subsection{A check that you can repeat every month}
+
+Machines change slowly. Give the arm the same push again and again, with the same load, and write the numbers down with the date. In \figref{month} we do this in the simulation, while the data of our arms get older, from 20 to 48\,ms. In each of these tests the arm still works. But the empty hand swings further and further past the target: $1.6^\circ$, $2.2^\circ$, $3.2^\circ$, $4.6^\circ$. At 50\,ms it fails in this calculation. (In Webots it still passes at 50\,ms, with an overshoot of $5.2^\circ$, and fails at 60\,ms.) The number has warned us before. Up to 36\,ms little happens, and then it goes fast. So a rule such as “look for the cause when the overshoot is twice the value of the first day” makes sense here. Look at the empty hand first. With 1\,kg the numbers hardly change.
+
+Do this check only in the simulation. A push can make an arm swing or fall, as this chapter shows. With a real arm it is work for trained people: with a risk assessment, a device behind a guard that gives the push, and nobody within the reach of the arm (\see{A4.1}, \seel{E3}).
+
+\fig[.52]{topic6_every_month.pdf}{The same push while the data get older. The overshoot of the empty hand grows before the arm fails, at 50\,ms in this calculation.}{month}
+
+\subsection{What our simulation does not know}
+
+All numbers of this chapter belong to a simulated arm. \tabref{missing} lists what is missing in it. A simulation can show you that a setting is bad. That a setting is good you learn only on the real machine, in small and safe steps. This gap is the subject of \see{C2.3}.
+
+\begin{tabbox}{What is missing in the exercise and in our calculations, except where the text says something else.}{missing}{P{52mm}L}
+\hd{Not in the simulation} & \hd{What a real arm may do because of it}\\\midrule
+Dry friction: the joint sticks a little & It stops beside the target, or it moves slowly to and fro around it (\deeper{A6.G9})\\
+Play between the teeth of the gear & It trembles in postures in which no weight presses the teeth together (\deeper{A6.G9})\\
+Bending of the arm & It vibrates in a rhythm of its own when the corrections are strong (\deeper{A6.G7})\\
+Heat in the motor & After an hour of work there is less torque (\see{A4.1})\\
+\end{tabbox}
+
+\subsection{“It is stable.” How do you know?}
+
+When somebody says this about a robot, ask how they know. There are four levels of evidence. (1)~It worked once. Then everything else is open. (2)~The ends were tested: the lightest and the heaviest load, the oldest data, the weakest motor. Then the combinations are open. (3)~Many machines were drawn at random, with everything different at once. Then rare cases are open, and everything that the simulation does not know. (4)~It was calculated for all pushes, or for all loads in a range. Then it is open whether the real arm is like the model. \deeper{A6.G5} shows such a proof for our arm, for one load and all starts near the target. Which evidence is needed depends on what happens when the machine fails, and for many machines rules and laws decide it (\seel{E3}).
+
+A good report does not say “the arm is stable”. It says: “Loads from 0 to 1.5\,kg, data 10 to 50\,ms old, a push of 10\,N: all 1,000 simulated arms returned to within $2^\circ$ and stayed there within 1.2 seconds of the push. All passed both one-second tests.” Everybody can see what was tested, and what was not. (“All were calm within 1.2 seconds” would be wrong. In the second after that, 66 of these arms still moved by half a degree or more.)
+
+\begin{keyidea}
+Find the weakest arm, measure its distance to the border, and choose a setting in the middle of what works.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{one controller, three loads}{A6_three_loads}
+\textbf{Guess first,} because the first run starts by itself. Three identical arms hold their hands out. The hands get nothing, 0.5\,kg and 1\,kg, and after four seconds all get the same push. Which hand sinks most when it gets its load, and which one after the push? Write it down. Then open \code{worlds/three_loads.wbt}, and press play if the simulation is paused. A control panel opens in your browser (\figref{panel}). For every other run open an experiment, choose what you expect, and only then press \textbf{Run}. The program is the one of this chapter, \code{controllers/hold/hold.py}. Nine numbers stand at its top, among them \code{STRENGTH}, \code{DELAY} (the age of the data in seconds) and \code{MOTOR}. The function \code{correct} is one line long.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.51\linewidth]{exercise_panel_predict.png}\hspace{4mm}\includegraphics[width=.41\linewidth]{exercise_panel_map.png}
+\caption{The control panel: an experiment with its question, which you answer before the run, and the map to which each run adds three marks.}\label{f:A6:panel}\end{figure}
+
+Cover the last three columns of \tabref{expb} and \figref{curves} until you have written down your own predictions.
+
+\begin{tabbox}{Our runs in Webots R2027a, eight seconds each. The time is the time after the push until the arm stays within $2^\circ$ of the target. If a number is not named, it is as in the first run.}{expb}{P{57mm}LLL}
+\hd{Change} & \hd{Empty hand} & \hd{0.5\,kg} & \hd{1\,kg}\\\midrule
+1\enspace Nothing & 0.24\,s & 0.62\,s & 0.76\,s\\
+2\enspace\codet{DELAY = 0.04} & 0.50\,s & 0.56\,s & 0.71\,s\\
+\phantom{2}\enspace\codet{DELAY = 0.06} & \textbf{fails}, swings & 0.49\,s & 0.66\,s\\
+3\enspace\codet{STRENGTH = 3}, \codet{DELAY = 0} & always within $2^\circ$ & always within $2^\circ$ & always within $2^\circ$\\
+\phantom{3}\enspace\codet{STRENGTH = 3}, \codet{DELAY = 0.04} & \textbf{fails} & \textbf{fails} & 0.23\,s\\
+4\enspace\codet{STRENGTH = 0.4} & 0.95\,s & 1.49\,s & \textbf{fails}, swings slowly\\
+5\enspace\codet{TARGET = 45}, \codet{MOTOR = 7} & 0.27\,s & 0.71\,s & 1.59\,s\\
+\phantom{5}\enspace the same with \codet{PUSH = 15} & 0.87\,s & 1.04\,s & \textbf{fails}, falls\\
+\end{tabbox}
+
+After each run the panel draws the angles of the three arms, and the run before it in grey (\figref{curves}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.80\linewidth]{exercise_panel_run.png}
+\caption{The angles of the three arms in a run with other values, \codet{STRENGTH = 1.5} and \codet{DELAY = 0.03}. Grey: the first run.}\label{f:A6:curves}\end{figure}
+
+Experiment 6 tries other loads. Loads of 0.25, 0.75, 1.5 and 2\,kg work. With 2\,kg the arm sinks by $36^\circ$, and after the push it needs 2.4\,s, because holding the load takes 11.8 of the 12\,Nm. So “works” does not mean “safe”. A load of 2.5\,kg would need 13.8\,Nm, and the arm goes down.
+
+In task 7 you draw the map of \figref{mapthree} yourself. Sketch first where you expect the border. Press \textbf{Start here}, which brings back the loads, the motor and the target. Then change only \code{STRENGTH} and \code{DELAY}. We ran 64 points in Webots, too; 36 of them stand in the README of the exercise. At 60 of them it agrees with our own calculation for all three arms. At the other four, one arm next to the border fails in our calculation and passes in Webots. So the borders in this chapter are calculated ones, and they are not sharper than one step of 10\,ms. In task 8, with \code{DELAY = 0.07}, no common strength works for all three arms, and you write your own function \code{correct}. New fixed numbers are allowed, too. Compare them with a rule.
+
+\begin{takehome}
+\home{A6.1}{Stable means that a small push is forgotten. A motor can build a bowl where nature has a hill.}
+\home{A6.2}{The arm passes the target because it is fast there. The brake D takes the energy out.}
+\home{A6.3}{Old data turn a correction into a push for the swing. Strong corrections need fresh data.}
+\home{A6.4}{A controller rejects slow disturbances and cannot follow fast ones. In between there is a rhythm in which it makes them worse.}
+\home{A6.5}{A motor that can hold a load may still be too weak to recover. Look for the point of no return.}
+\home{A6.6}{One good test is one point. Know the distance to the border, and test the ends.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{An arm points straight up. Its weight pushes it away from the top with 5\,Nm per radian, and $K_p=4$. What happens after a small push? Which $K_p$ is enough?}{It falls to one side, until the spring of P is stretched so far that it carries the weight. With $K_p$ above 5\,Nm per radian it comes back. (At exactly 5 the bowl is so flat that you should not build on it.)}
+\question{A tilt doubles every 0.2\,s and starts at $1^\circ$. How large is it after 0.6\,s?}{Three doublings: $8^\circ$.}
+\question{Your arm passes the target by $14^\circ$ and swings a few times. Which of the three numbers do you change first?}{Raise D. The arm arrives with too much speed, and D takes this energy out.}
+\question{A robot swings 5 times per second. Its data are 50\,ms old. Why is this a bad combination?}{One swing takes 0.2\,s, so the data are late by a quarter of a swing. Then P pushes hardest when the arm passes the target, in the direction of the motion.}
+\question{Since yesterday an arm trembles after each push, but only when its hand is empty. What has probably changed?}{The data have become older, or the corrections stronger. The empty hand is the quickest arm, so it notices this first.}
+\question{The weight of a load is at most 8\,Nm, at the worst angle. The motor gives 9\,Nm. Where is the point of no return?}{There is none in this calculation. The motor is stronger than the weight at every angle. A hot motor gives less.}
+\question{An engine shakes a robot exactly in the rhythm in which its controller does most harm. Somebody wants to double the strength. What do you say?}{Not without a calculation. More strength moves the hill to a higher frequency and usually makes it higher. At the old rhythm it can become better or worse. The engine may also change its speed and meet the hill again. The simple answers are a soft mount, another place, or another speed of the engine.}
+\question{An arm worked with 0.5\,kg, tested once. What do you test next?}{The ends: the empty hand, the heaviest load, the oldest data and the weakest motor. Then many arms at random.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A6.G1}{From an arm to matrices}
+You get the arm of this chapter as one matrix equation, and you see where such an equation stops being true. All other items build on it.
+
+\subsection{Two numbers that say everything}
+
+The motor turns the arm, friction brakes it, and the weight pulls it down:
+\begin{equation}\label{e:A6:motion}
+J\,\ddot q=\ca{\tau}-\cg{b\,\dot q}-\ck{W\cos q}.
+\end{equation}
+$J$ is the inertia with the load, 0.128, 0.216 and 0.304\,kg\,m² for our three arms. $b=0.1$\,Nm\,s/rad is the friction. $W$ is the torque of the weight when the arm is horizontal, 3.53, 5.59 and 7.65\,Nm. A program can calculate the whole future of the arm from two numbers, the angle and the speed, if it knows the torque. So we write these two numbers into one column, the state $x$. We count the angle from the target $q^{*}$ and the torque from the value that holds the arm there, and call this extra torque $u$. Then
+\begin{equation}\label{e:A6:ss}
+x=\begin{bmatrix}q-q^{*}\\ \dot q\end{bmatrix},\qquad \dot x=A\,x+B\,\ca{u},\qquad
+A=\begin{bmatrix}0&1\\ \ck{\dfrac{W\sin q^{*}}{J}}&\cg{-\dfrac{b}{J}}\end{bmatrix},\quad B=\begin{bmatrix}0\\ \dfrac1J\end{bmatrix}.
+\end{equation}
+Read the matrix row by row (\see{A0.3} explains such tables). The first row says that the angle changes with the speed. The second row says what changes the speed. $A$ is what the arm does by itself, $B$ is what the motor can do. With 1\,kg the same torque moves the arm less: $1/J$ is 3.3 per kg\,m² compared with 7.8 for the empty hand. The green entry is the weight. If it is positive, a small tilt makes itself larger. It is zero when the target is horizontal, 17.8 per s² at $45^\circ$ and 25.1 per s² straight up, all with 1\,kg.
+
+The controller of this chapter with P and D is now one short equation, $u=-Kx$ with $K=(\ca{K_p},\ \ct{K_d})$. With I the state gets a third number, the sum $S$, with $\dot S=q^{*}-q$. This way of writing goes back to Rudolf Kalman, around 1960 [\citeref{kalman1960control}].
+
+\subsection{A straight line in place of a cosine}
+
+The weight follows a cosine, and matrices can only do straight lines. So we put a line through the target. Its slope is the slope of the curve at this one point (\figref{line}). This is called \term{linearisation}. For 1\,kg and a target of $45^\circ$ the line is wrong by 4\% of the change after $5^\circ$, by 8\% after $10^\circ$, by 13\% after $20^\circ$ and by 21\% after $45^\circ$. Everything that is calculated with this model is good near the target. If the linear model calms down, then the true arm calms down too, in some neighbourhood of the target. This is a theorem of Lyapunov [\citeref{lyapunov1992}]. It does not say how large the neighbourhood is. For large pushes you need a simulation, or the energy of \deeper{A6.G5}.
+
+\fig[.60]{G1_line.png}{The torque of the weight with 1\,kg, and the line through the target at $45^\circ$.}{line}
+
+\subsection{A pole on a cart}
+
+The pole of \see{A2.9} stands on a cart, and one motor pushes the cart (\figref{cart}). Its state has four numbers: the place $x$ of the cart, the tilt $\theta$ of the pole, and both speeds. For a cart of 1\,kg and a pole with 0.2\,kg at a height of 0.5\,m, near the upright position,
+\begin{equation}\label{e:A6:cart}
+\frac{d}{dt}\begin{bmatrix}x\\ \theta\\ \dot x\\ \dot\theta\end{bmatrix}=\begin{bmatrix}0&0&1&0\\0&0&0&1\\0&-1.96&0&0\\0&\ca{23.5}&0&0\end{bmatrix}\begin{bmatrix}x\\ \theta\\ \dot x\\ \dot\theta\end{bmatrix}+\begin{bmatrix}0\\0\\1\\-2\end{bmatrix}u.
+\end{equation}
+The entry 23.5 says that a tilt makes the tilt grow. The $-2$ at the end says that a push to the right tilts the pole to the left. The tilt grows at the rate $\sqrt{23.5}=4.85$ per second. So it doubles every $\ln2/4.85=0.14$\,s. One force has to look after four numbers. Whether this is possible is the question of \deeper{A6.G4}.
+
+\fig[.50]{G1_cart.png}{The four numbers of a cart with a pole.}{cart}
+
+\deeptopic{A6.G2}{Poles}
+You get the numbers that decide between “calms down” and “grows”, and with them the loop time that \seel{A2_2} found by trying.
+
+\subsection{One point tells how a motion ends}
+
+A linear machine moves as a sum of simple motions. If all its poles are different, each one has the form
+\begin{equation}\label{e:A6:mode}
+e^{\sigma t}\bigl(a\cos\omega t+b\sin\omega t\bigr),\qquad s=\sigma+i\,\omega .
+\end{equation}
+The two factors $a$ and $b$ come from the start. The numbers $s$ are the eigenvalues of the matrix of arm and controller together, and they are called \term{poles}. (If a pole is there twice, factors such as $t$ can appear as well. For example, $\ddot x+2\dot x+x=0$ with a start at rest at $x=1$ gives $(1+t)\,e^{-t}$.) Draw them in a plane, with $\sigma$ to the right and $\omega$ upwards (\figref{poles}, left). Left of zero the motion fades, right of zero it grows. The further left, the faster it fades: it halves every $0.69/|\sigma|$ seconds. The further up, the faster it swings, $\omega/2\pi$ times per second. If all poles are on the left, every motion dies out, also with poles that are there twice, because $e^{\sigma t}$ wins against every power of $t$. One pole on the right is enough to run away. (Engineers call the first case \emph{asymptotically stable}. The ball on the table, which stays where it was pushed, is only \emph{stable}: it has a pole exactly at zero. In the main part we use the word for the bowl only.) James Clerk Maxwell asked for the condition behind this in 1868, for the governors that kept the speed of machines constant [\citeref{maxwell1868}].
+
+Look at \emph{all} eigenvalues. A transfer function (\deeper{A6.G3}) describes the way from one input to one output. It contains only the poles that this input moves and this output sees (\deeper{A6.G4}), and a hidden one can still grow. In our three arms none is hidden.
+
+\figtwo{G2_pole_map.png}{G2_poles_arm.png}{Left: what the place of a pole means. Right: the poles of our three arms, with fresh data. The dotted curves show how they move when the strength is turned up.}{poles}
+
+\subsection{The poles of our three arms}
+
+With P, I and D and fresh data the poles are the roots of
+\begin{equation}\label{e:A6:char}
+J\,s^3+(k\,\ct{K_d}+\cg{b})\,s^2+k\,\ca{K_p}\,s+k\,\cs{K_i}=0 .
+\end{equation}
+\figref{poles} (right) shows them. With strength 1 the empty hand has a fast pole at $-15.4$ and a pair at $-4.4\pm0.9i$ that hardly swings. With 1\,kg the pair stands at $-3.6\pm5.6i$. It swings 0.9 times per second, and in each second it shrinks to 2.7\%. All arms also have a slow part near $-3$ to $-4$. It belongs to the sum, and it is the reason why the last degree takes so long.
+
+For a polynomial of the third degree there is a short test by Routh. All poles are on the left exactly if all factors are positive and
+\begin{equation}\label{e:A6:routh}
+(k\,\ct{K_d}+\cg{b})\,\ca{K_p}>J\,\cs{K_i}.
+\end{equation}
+So a large $K_i$ needs a large brake, and a heavy arm with its large $J$ meets this limit first, as we saw in \see{A6.2}. The test also gives a \emph{lower} limit for the strength. With 1\,kg it is 0.17. Below it the sum alone makes the arm swing. An upper limit does not exist here. With fresh data, a motor without a limit and a stiff arm, no strength is too large. Only delay brings the poles back to the right side.
+
+\subsection{The loop time of A2, calculated}
+
+A program with the loop time $T$ changes its torque only at certain moments. Between them the arm moves alone. So we calculate how the state at one look leads to the state at the next look. The speed is calculated from two looks, so the angle of the last look belongs to the state as well. This makes three numbers: angle, speed, last angle.
+\begin{equation}\label{e:A6:zoh}
+x_{n+1}=\Phi\,x_n,\qquad \Phi=\begin{bmatrix}F&0\\ 1\enspace 0&0\end{bmatrix}-\begin{bmatrix}\Gamma\\ 0\end{bmatrix}\begin{bmatrix}\ca{K_p}+\dfrac{\ct{K_d}}{T}&0&-\dfrac{\ct{K_d}}{T}\end{bmatrix}.
+\end{equation}
+$F$ has two rows and two columns. It says what angle and speed do alone in one step. $\Gamma$ has two rows and says what a held torque of 1 adds to them. The last row of $\Phi$ copies the angle of now to the place of the last angle. The row on the right is the controller, and its sign is the minus before it. If all eigenvalues of $\Phi$ have a size below 1, every motion dies out in the end. It may still grow for some steps first. If one of them is above 1, a part of the motion grows from step to step. In Python:
+\begin{lstlisting}
+import numpy as np
+from scipy.linalg import expm
+
+J, b, KP, KD = 0.128, 0.1, 20.0, 3.0         # arm of A2 without a load
+
+def largest(T):                              # the program looks every T seconds
+    M = expm(np.array([[0, 1, 0], [0, -b / J, 1 / J], [0, 0, 0]]) * T)
+    F, G = M[:2, :2], M[:2, 2:]              # one step alone, and with a torque of 1
+    K = np.array([[KP + KD / T, 0, -KD / T]])        # speed from two looks
+    Phi = np.zeros((3, 3))
+    Phi[:2, :2], Phi[2, 0] = F, 1            # the state: angle, speed, last angle
+    Phi[:2] -= G @ K
+    return max(abs(np.linalg.eigvals(Phi)))
+\end{lstlisting}
+The program gives 0.975 for 2\,ms, 0.845 for 20\,ms, 0.896 for 50\,ms, 1.004 for 60\,ms and 1.206 for 80\,ms (\figref{looptime}). The curve crosses 1 at 59.6\,ms. This is the limit from \see{A2.5}. For short loop times the value is close to 1 because each step is short, and this does not mean that the arm is slow. The curve is lowest at 38\,ms. That is no advice. The delay leaves little margin there.
+
+\fig[.50]{G2_loop_time.pdf}{The largest eigenvalue for each loop time. Above 1 a part of the motion grows from step to step.}{looptime}
+
+\deeptopic{A6.G3}{Frequency response and margins}
+You get the two margins of \see{A6.6} by calculation, one number that is better than both, and the law of the waterbed.
+
+\subsection{Cut the loop open and shake it}
+
+Shake a linear machine with a sine of the frequency $\omega$. After a while it answers with a sine of the same frequency, with another size and later in time. The \term{transfer function} contains both as one complex number for each $\omega$. For our loop, cut open behind the controller, it is
+\begin{equation}\label{e:A6:open}
+L(s)=\frac{k\,\bigl(\ca{K_p}+\cs{K_i}/s+\ct{K_d}\,s\bigr)\,\cp{e^{-s\,\tau}}}{J\,s^2+b\,s},\qquad s=i\,\omega .
+\end{equation}
+The delay $\tau$ does not change the size. It only turns the angle, by $\omega\tau$, and this is why it hurts quick motions most. \figref{bode} draws size and angle over the frequency. Such a pair of curves is called a \term{Bode diagram}. The dangerous answer has the size 1 and is half a swing late, $180^\circ$. Then the correction arrives with the wrong sign and keeps the swing alive.
+
+\fig[.74]{G3_open_loop.png}{Size and angle of the open loop for the empty hand, with strength 1 and data 20\,ms old. The program itself adds 2\,ms.}{bode}
+
+Two distances to this case are called the classical margins. At 3.79\,Hz the size is 1. This is the \term{crossover}. There $45.8^\circ$ are missing to $180^\circ$, the \term{phase margin}. Divided by the frequency this gives a time: $45.8^\circ=0.80$\,rad, and $0.80/23.8=0.0336$\,s. Rounded down, these are the 33\,ms of \tabref{marginsize}. Where the angle reaches $180^\circ$, at 10.7\,Hz, the size is $1/2.87$. So the strength may grow 2.8 times, the \term{gain margin}. The program calculates all this for the three arms:
+
+\Needspace{17\baselineskip}
+\begin{lstlisting}
+import numpy as np
+
+KP, KI, KD, b, tau = 20.0, 40.0, 3.0, 0.1, 0.022
+w = 2 * np.pi * np.logspace(-0.3, 1.7, 200001)       # 0.5 to 50 Hz, as rad/s
+s = 1j * w
+for load, J in ((0, 0.128), (0.5, 0.216), (1, 0.304)):
+    L = (KP + KI / s + KD * s) * np.exp(-s * tau) / (J * s**2 + b * s)
+    left = np.angle(-L)                   # how much is left to 180 degrees
+    i = np.argmin(abs(abs(L) - 1))        # the size is 1: crossover
+    j = i + np.argmax(left[i:] < 0)       # nothing is left
+    print(load, w[i] / 6.2832, np.degrees(left[i]), 1000 * left[i] / w[i],
+          1 / abs(L[j]), min(abs(1 + L)))
+\end{lstlisting}
+The delay is 22\,ms in this program, because the controller itself works in steps of 2\,ms (\deeper{A6.G8}).
+
+The diagram also helps to \emph{choose} the crossover. Each delay $\tau$ costs the angle $\omega\tau$. If you want to spend at most $30^\circ$, or 0.52\,rad, on a delay of 20\,ms, the crossover must stay below $0.52/0.02=26$\,rad/s, which is 4.1\,Hz.
+
+\subsection{One number: the distance from \texorpdfstring{$-1$}{-1}}
+
+Draw size and angle together as one curve in the plane (\figref{nyquist}). An answer of size 1 that is $180^\circ$ late is the point $-1$. Harry Nyquist showed in 1932 that it decides about stability whether the curve goes around this point [\citeref{nyquist1932}]. (The full curve has a second, mirrored half for negative frequencies. Our open loop has no poles on the right side, so the full curve must not go around the point. For an arm that stands straight up it \emph{must} go around it once.) The shortest distance between the curve and the point is a margin that counts all kinds of changes, also two at the same time. For the empty hand it is 0.57 with strength 1, and 0.10 with strength 2.5. With 0.5 and 1\,kg it is 0.71 and 0.72. (All rounded down.) Åström and Murray give 0.5 to 0.8 as usual [\citeref{astrom2021}].
+
+\fig[.62]{G3_distance.png}{The open loop of the empty hand as a curve in the plane, for two strengths. The shortest distance from $-1$ is the margin.}{nyquist}
+
+This number is also connected with the curve of \see{A6.4}. The ratio “with control divided by without control” is the \term{sensitivity}
+\begin{equation}\label{e:A6:sens}
+\mathrm{Sens}(s)=\frac{1}{1+L(s)},
+\end{equation}
+and $|1+L|$ is the distance of a point of the curve from $-1$. So the highest point of the sensitivity is one divided by the shortest distance: $1/0.576=1.74$, at 7.1\,Hz. A robot that is close to the border also answers strongly to shaking.
+
+\subsection{The law of the waterbed}
+
+Draw the logarithm of the sensitivity over a \emph{linear} frequency axis (\figref{bodeint}). Below zero the loop helps, above zero it hurts. For a stable loop Bode's integral says
+\begin{equation}\label{e:A6:integral}
+\int_0^{\infty}\ln\bigl|\mathrm{Sens}(i\omega)\bigr|\,d\omega=\pi\sum_{j}\operatorname{Re}(p_j),
+\end{equation}
+where $p_j$ are the poles of the \emph{open} loop on the right side. Our arm without control has none when it holds its hand out. Then the right side is zero, and both areas must be equal. We have calculated them for 0.5\,kg, up to a frequency of 16\,kHz: 51 and 51 with strength 1, 136 and 136 with strength 3. If you count further, both areas go on growing slowly, because D and the delay let the curve wiggle around zero. Their difference goes to zero, and this is what the law says here. More help at low frequencies brings more harm at higher ones. If the machine is unstable without control, the area above zero must even be larger, and the more so the faster the machine runs away. Gunter Stein showed in a well-known lecture what this law has to do with the accident of an aircraft and with other disasters [\citeref{stein2003}]. 
+
+Textbooks ask for one more condition: $s\,L(s)$ must go to zero at high frequencies. Our loop does \emph{not} fulfil it. With an ideal D the size of $s\,L$ goes to $k\,\ct{K_d}/J$, which is 13.9 with strength 1. But the delay turns the angle round and round, and positive and negative parts cancel. So the integral still goes to zero if you count from low to high frequencies. We checked this with numbers: up to $10^5$\,rad/s a difference of 0.02 is left. A real D has a filter, and then the condition of the textbooks holds.
+
+\fig[.50]{G3_waterbed.pdf}{Logarithm of the sensitivity for the arm with 0.5\,kg. For each strength the difference between the areas above and below zero goes to zero, the further to the right you count.}{bodeint}
+
+\deeptopic{A6.G4}{What can be steered, what can be seen}
+You get two tests that you can do before you design a controller: can the motor reach every state, and can the sensor see it?
+
+\subsection{Two poles on one cart}
+
+Put two poles of the same length on one cart. Each push of the cart moves both of them in the same way. If they lean against each other, one to the left and one to the right, no push can bring both upright. The machine is \term{controllable} if the motor can bring it from every state to every other one. For a linear model with four numbers in the state the test is
+\begin{equation}\label{e:A6:ctrb}
+\mathcal C=\bigl[\,B\;\;AB\;\;A^2B\;\;A^3B\,\bigr],\qquad \operatorname{rank}\mathcal C=4 .
+\end{equation}
+The rank counts how many independent directions the motor can reach, now, one moment later, and so on. The cart with \emph{one} pole has rank 4. One motor is enough for four numbers. For two poles that are light with a mass at the top, the equations are
+\begin{equation}\label{e:A6:twop}
+\ddot\theta_1=\frac{g\,\theta_1-a}{l_1},\qquad \ddot\theta_2=\frac{g\,\theta_2-a}{l_2},
+\end{equation}
+with the acceleration $a$ of the cart. If $l_1=l_2$, subtract one from the other. The acceleration drops out, and the difference of the two tilts grows whatever the cart does. The rank is 2.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}{.52\linewidth}\includegraphics[width=\linewidth]{G4_two_poles.png}\end{minipage}\hfill
+\begin{minipage}{.44\linewidth}\sffamily\footnotesize
+\begin{tabular}{@{}lr@{}}
+\hd{Second pole (the first: 0.50\,m)} & \hd{Effort}\\\midrule
+0.49\,m & 65.6\,m/s²\\
+0.45\,m & 12.1\,m/s²\\
+0.40\,m & 5.5\,m/s²\\
+0.25\,m & 1.5\,m/s²\\
+\end{tabular}\end{minipage}
+\caption{Two poles that lean against each other by $1^\circ$. The effort is the smallest acceleration of the cart (root mean square) that brings both to rest within one second. Own calculation.}\label{f:A6:twopoles}\end{figure}
+
+With 0.50 and 0.49\,m the test says yes. But the cart would need 66\,m/s² for a tilt of one degree (\figref{twopoles}). So the rank is a yes or a no, and the useful question is how expensive the yes is. The same thought helps with all tests of this kind.
+
+\subsection{Can the sensor see every number?}
+
+The second test turns the question around. Can the program find out all numbers of the state from what it measures? If yes, the machine is \term{observable}. The row $C$ says what the sensor measures, and the test is
+\begin{equation}\label{e:A6:obsv}
+\mathcal O=\begin{bmatrix}C\\CA\\CA^2\\CA^3\end{bmatrix},\qquad \operatorname{rank}\mathcal O=4 .
+\end{equation}
+
+\begin{tabbox}{What a program can find out from one sensor. Own calculation of the ranks.}{ranks}{P{52mm}P{16mm}L}
+\hd{Machine and sensor} & \hd{Rank} & \hd{What it means}\\\midrule
+Our arm, only the angle & 2 of 2 & The speed follows from the change of the angle\\
+Cart and pole, only the place of the cart & 4 of 4 & The leaning pole pushes the cart. A model can find the tilt from this motion\\
+Cart and pole, only the tilt & 2 of 4 & Where the cart stands does not change the tilt. The pole can stay up while the cart drifts away\\
+\end{tabbox}
+
+Rudolf Kalman introduced both words around 1960 and showed that the two tests are the same calculation, once for $A$ and $B$ and once for their mirror images [\citeref{kalman1960control}; \citeref{kalman1963}]. In filters the same question decides whether an error of a sensor can be found at all (\see{C3.3}).
+
+\deeptopic{A6.G5}{Energy that only falls}
+You get a proof that covers all motions of the arm at once, also those at the limit of the motor. The idea is from Alexander Lyapunov and more than a hundred years old [\citeref{lyapunov1992}]: you do not have to solve the equation of motion. Find one number $V$ that is zero at the target, larger everywhere around it, and that never grows while the machine moves. Then the machine cannot run away.
+
+\subsection{A number that never grows}
+
+For an arm the energy is a good candidate, because P acts like a spring [\citeref{takegaki1981}]. We take the arm with 1\,kg, a target of $q^{*}=45^\circ$ and a motor of 7\,Nm. The program knows the weight, the data are fresh, and there is no I. The motor cuts every wish at 7\,Nm. We write this as $\cp{\operatorname{sat}}$. Without the brake the program asks for the torque $w=\ca{K_p}(q^{*}-q)+\ck{W\cos q}$. Now add the energy of the motion and the work of the cut torque against the weight:
+\begin{equation}\label{e:A6:V}
+V=\tfrac12\,J\,\dot q^2+U(q),\qquad U(q)=-\!\int_{q^{*}}^{q}\Bigl[\cp{\operatorname{sat}}\bigl(\ca{K_p}(q^{*}\!-s)+\ck{W\cos s}\bigr)-\ck{W\cos s}\Bigr]ds .
+\end{equation}
+How does $V$ change along a motion? Differentiate, and put in $J\ddot q$ from equation (\ref{e:A6:motion}) with the torque $\cp{\operatorname{sat}}(w-\ct{K_d\,\dot q})$. The weight drops out, and what is left is
+\begin{equation}\label{e:A6:Vdot}
+\dot V=\dot q\,\Bigl[\cp{\operatorname{sat}}(w-\ct{K_d\,\dot q})-\cp{\operatorname{sat}}(w)\Bigr]-\cg{b\,\dot q^2}\;\le\;0 .
+\end{equation}
+Why is this never positive? If the arm moves up, $\dot q>0$, the brake makes the wish smaller. Cutting can make this difference smaller, but it cannot turn it around. So the bracket is zero or negative, and the product with $\dot q$ as well. If the arm moves down, both signs change. The brake never adds energy, whether the motor is at its limit or not.
+
+$V$ stops falling only when the arm stands still. So every motion ends at a place where the arm can stand still: at the target, on the rim, or in the valley behind the rim. The step from “never grows” to “ends there” is a theorem of LaSalle [\citeref{lasalle1960}]. We also followed $V$ along 42,411 simulated motions, and no step raised it. The proof holds for a program that works without steps, with fresh data, a known weight and no I. Easier to read than Lyapunov's own text are chapter 5 of \citeref{astrom2021} and the book of \citeref{tedrake_underactuated}.
+
+\subsection{How high is the rim?}
+
+\figref{rim} shows the landscape $U$. The bowl around the target has a rim at $23.8^\circ$, the point of no return of \see{A6.5}. Its height is 0.217\,J. In this model an arm that starts inside the bowl with less energy than this cannot get over it, and friction and brake bring it to rest at the target. At the target this is a speed below 1.195\,rad/s or $68^\circ$ per second: $\tfrac12\cdot0.3044\cdot1.195^2=0.217$. The height of the rim is a useful number for a designer, because it is the energy that a push may bring in. With a motor of 6\,Nm it is 0.026\,J, with 7.5\,Nm it is 0.413\,J (rounded down).
+
+\fig[.62]{G5_bowl_with_rim.png}{The landscape of motor and weight. Behind the rim the ground goes down again, because there the weight wins.}{rim}
+
+\subsection{Guaranteed is smaller than possible}
+
+\figref{guaranteed} compares the proof with the simulation. The dark part lies below the rim, and the energy guarantees that these starts come back, for this model. It covers 4\% of this map. In the simulation 76\% of the map come back. (These shares depend on the frame of the map.) From rest the guarantee reaches from $23.9^\circ$ to $53.4^\circ$, and in the simulation the arm comes back from $24^\circ$ to $85^\circ$. The proof is so careful because it counts energy and does not ask for the direction. A speed towards the target counts as danger, too. So a proof of this kind says “surely yes” or “I do not know”.
+
+\fig[.66]{G5_safe_and_true.png}{Dark green: guaranteed by the energy. Light green: comes back in the simulation, but this proof does not cover it.}{guaranteed}
+
+Computers can search for better functions $V$. Dai and co-authors trained a controller that is a neural network together with a second network for $V$, and let a solver check the conditions [\citeref{dai2021}]. With the sum of I and with old data the simple $V$ of this item is not enough any more.
+
+\deeptopic{A6.G6}{Gains from a price list}
+You get the gains of the cart in \see{A2.9} from two price lists, and you see what such a controller promises and what it does not.
+
+\subsection{The recipe}
+
+Give a price to everything that you do not want: $\ct{Q}$ for each number of the state that is away from its target, and $\ca{R}$ for the force. The computer finds the gains with the smallest total bill:
+\begin{equation}\label{e:A6:cost}
+\int_0^\infty\bigl(x\Tr\ct{Q}\,x+\ca{R}\,u^2\bigr)\,dt\;\to\;\min\quad\Rightarrow\quad u=-K\,x,\quad K=\ca{R}^{-1}B\Tr X .
+\end{equation}
+The matrix $X$ solves the Riccati equation
+\begin{equation}\label{e:A6:are}
+A\Tr X+XA-XB\,\ca{R}^{-1}B\Tr X+\ct{Q}=0 .
+\end{equation}
+This controller is called \term{LQR}, linear quadratic regulator [\citeref{kalman1960control}]. In Python the recipe is short:
+\begin{lstlisting}
+import numpy as np
+from scipy.linalg import solve_continuous_are
+
+M, m, l, g = 1.0, 0.2, 0.5, 9.81             # cart, pole, length, gravity
+A = np.array([[0, 0, 1, 0], [0, 0, 0, 1],
+              [0, -m * g / M, 0, 0], [0, (M + m) * g / (M * l), 0, 0]])
+B = np.array([[0], [0], [1 / M], [-1 / (M * l)]])
+
+def gains(prices, force):                    # prices: place, tilt, both speeds
+    X = solve_continuous_are(A, B, np.diag(prices), [[force]])
+    return B.T @ X / force
+
+print(gains([1, 10, 1, 1], 10).round(2))     # force is expensive
+print(gains([100, 10, 1, 1], 0.1).round(2))  # force is cheap
+\end{lstlisting}
+The first line prints $-0.32$, $-27.64$, $-1.06$, $-5.78$, the second one $-31.62$, $-96.43$, $-23.58$, $-21.44$. With a start of $3^\circ$ tilt the first controller drives 0.21\,m and uses at most 1.4\,N. The second one drives 0.05\,m and uses 5.0\,N. In \see{A2.9} the same two controllers start with $12^\circ$. There they drive about 0.9 and 0.2\,m, and the second one uses all of its 20\,N.
+
+The recipe also works for our arm. Say that $5^\circ$, 1\,rad/s and 2\,Nm cost the same. Then $K_p=22.9$ for all three loads, and $K_d=3.0$, 3.6 and 4.1. The 20 and 3 of \seel{A2_2} are close to such a price list. The other well-known way is \term{pole placement}: choose where the poles of \deeper{A6.G2} shall be, and solve for $K$. It does not tell you what this costs.
+
+\subsection{Which starts does it catch?}
+
+The recipe knows no limits. The simulated cart has a force of 20\,N and 1.2\,m of rail on each side. \figref{caught} shows which starts end upright on the rail. The gentle controller catches 18\% of this map, and from rest up to $16^\circ$. The hurried one catches 41\%, and from rest up to $34^\circ$. Is the hurried one better? With 5\,m of rail on each side it is the other way round: $47^\circ$ for the gentle one, $35^\circ$ for the hurried one. The first is limited by the rail, the second by the force. The map belongs to the controller, the motor and the room together. “Optimal” means cheapest for this price list. It says nothing about the size of the green area. A controller that plans with its limits is the subject of lecture C7.
+
+\fig[.80]{G6_caught.png}{Tilt and speed of the pole at the start. Green: the cart brings it upright and stays on the rail. Left: force is expensive. Right: force is cheap. Own simulation with the full equations.}{caught}
+
+\subsection{A guarantee, and how it is lost}
+
+If all numbers of the state are measured, LQR has a guarantee for one motor [\citeref{safonov1977}]:
+\begin{equation}\label{e:A6:circle}
+\bigl|1+K(i\omega I-A)^{-1}B\bigr|\;\ge\;1\quad\text{for all }\omega\neq0 .
+\end{equation}
+It belongs to the linear model, with a price above zero for the force and no delay. In the words of \deeper{A6.G3} the curve stays at least 1 away from the point $-1$. So the phase margin is at least $60^\circ$, and the strength may fall to just above one half or grow without a limit. Our two controllers have $60^\circ$ and $64^\circ$. But a margin in degrees is no margin in milliseconds. The gentle one has its crossover at 9.3\,rad/s and bears 112\,ms of delay. The hurried one, at 18.6\,rad/s, bears only 60\,ms. At 61\,ms it is already unstable: a swing of 3\,Hz grows by 14\% in each second.
+
+Often not all numbers are measured, and a filter estimates the rest. How much of the guarantee is left then? John Doyle answered this in 1978 in a paper whose summary has three words: “There are none.” [\citeref{doyle1978}] After you add a filter or an observer, calculate the margins again.
+
+\deeptopic{A6.G7}{Delay and doubt, calculated}
+You get the oldest data that an arm can bear with a pocket calculator, the shortest stick that you can balance, and a test for a model that is wrong.
+
+\subsection{A formula for the oldest data}
+
+Take P and D alone, without friction and without the sum. The open loop has the size 1 when $\ca{K_p}^2+\ct{K_d}^2\omega^2=J^2\omega^4$. Solve this for $\omega$. At this frequency D gives the angle $\arctan(K_d\,\omega/K_p)$, and a delay $\tau$ uses up $\omega\tau$ of it. When all of it is used up, the arm begins to swing:
+\begin{equation}\label{e:A6:taumax}
+\omega^2=\frac{\ct{K_d}^2+\sqrt{\ct{K_d}^4+4J^2\ca{K_p}^2}}{2J^2},\qquad \tau_{\max}=\frac1\omega\arctan\frac{\ct{K_d}\,\omega}{\ca{K_p}} .
+\end{equation}
+
+\begin{example}[Worked example: the empty hand]
+$J=0.128$, $K_p=20$, $K_d=3$. Under the root stands $81+4\cdot0.128^2\cdot400=107.2$, and the root is 10.35. So $\omega^2=(9+10.35)/(2\cdot0.128^2)=591$ and $\omega=24.3$\,rad/s. The angle is $\arctan(3\cdot24.3/20)=\arctan 3.65=1.30$\,rad. So the data must be less than $1.303/24.3=0.0536$\,s old. We round down: 53\,ms.
+\end{example}
+
+\tabref{oldest} compares the formula with the complete linear model. Strength 1 agrees well. With strength 2 and 3 the limit falls, as on the map of \see{A6.3}. The angle is never larger than $\pi/2$. So $\tau_{\max}$ is always below $1.6\,J/K_d$, and with a strong brake it comes close to this value. A light arm with a strong brake needs the freshest data. With little strength the heavy arm loses its advantage, because then the sum becomes the problem.
+
+\begin{tabbox}{The oldest data that each arm can bear, in milliseconds, until a small swing grows. Rounded down. The controller works without steps here. Our program with its steps of 2\,ms bears a little less, at strength 1 it is 52, 76 and 90\,ms. All calculated.}{oldest}{Lrrr}
+ & \hd{Empty hand} & \hd{0.5\,kg} & \hd{1\,kg}\\\midrule
+Formula (\ref{e:A6:taumax}): P and D, strength 1 & 53 & 76 & 91\\
+With friction and the sum, strength 0.5 & 88 & 102 & 96\\
+Strength 1 & 55 & 79 & 92\\
+Strength 2 & 30 & 48 & 62\\
+Strength 3 & 21 & 34 & 45\\
+\end{tabbox}
+
+\subsection{The shortest stick}
+
+Now the machine itself is unstable. The tilt of a stick grows at the rate $r$, and the hand answers with P and D, both late by $\tau$:
+\begin{equation}\label{e:A6:unstable}
+\ddot\theta=r^2\,\theta-a,\qquad a=\ca{P}\,\theta(t-\tau)+\ct{D}\,\dot\theta(t-\tau).
+\end{equation}
+Then the delay must be shorter than $\sqrt2/r$. No choice of the two gains can do better [\citeref{insperger2017}]. We tried all gains on a grid and found the limit at $1.38/r$, a little below. A thin uniform stick of the length $l$ has $r^2=3g/(2l)$. So the stick must be longer than $\tfrac34\,g\,\tau^2$. \tabref{sticks} gives some values. The limit is about two doubling times, and near the limit there is no margin. Plan with much less.
+
+\begin{tabbox}{How fast a tilt doubles, and how short the delay must be for P and D. Uniform sticks on a fixed point, and our arm straight up without a load, all without friction.}{sticks}{Lrr}
+\hd{Upright without control} & \hd{Doubles in} & \hd{Delay less than}\\\midrule
+Pencil, 18\,cm & 77\,ms & 156\,ms\\
+Ruler, 30\,cm & 99\,ms & 201\,ms\\
+Our arm, empty & 132\,ms & 269\,ms\\
+Stick, 1\,m & 181\,ms & 368\,ms\\
+Broom, 1.4\,m & 214\,ms & 436\,ms\\
+\end{tabbox}
+
+The experts of \see{A6.1} had a delay of about 0.23\,s. For this delay the formula asks for at least 39\,cm. They balanced a stick of 32\,cm for four minutes [\citeref{milton2016}]. So they must do more than P and D. The authors suggest that they predict. Other explanations are discussed, too, for example that people also use the acceleration.
+
+\subsection{How wrong may the model be?}
+
+Bending, the current in the motor, a loose screw: our model leaves them out. Call the relative error of the model $\Delta$, so that the true arm is the model times $1+\Delta$. Three things together guarantee that the true loop is stable: the loop with the model itself is stable, $\Delta$ itself is stable, and
+\begin{equation}\label{e:A6:gain}
+\sup_{\omega}\;\bigl|\Delta(i\omega)\bigr|\cdot\left|\frac{L(i\omega)}{1+L(i\omega)}\right|<1 .
+\end{equation}
+Here $\sup$ is the largest value over all frequencies. This is called the \term{small-gain condition}. It holds for linear machines, and the second condition is needed. Take $L=1/(s+1)$ and $\Delta=1/(s-1)$. Then the product is never above one half, but the true loop has a pole at $+0.62$ and runs away. \figref{allowed} draws the error that is allowed. At 10\,Hz the model may be wrong by 3.5 times with strength 1, but only by 51\% with strength 3. High frequencies are where we know least about a machine. So a strong controller needs a good model of the quick parts. Think of a long thin arm that vibrates at 8\,Hz. There its true answer can be many times larger than in the model. Strength 3 may then be dangerous, although it looks fine in the calculation with a stiff arm.
+
+\fig[.50]{G7_allowed_error.pdf}{How large the relative error of the model may be at each frequency. Arm with 0.5\,kg, data 20\,ms old.}{allowed}
+
+The test covers the worst possible $\Delta$. It can say “not guaranteed” about an arm that works. If you know more about the error, use it. An unknown load is better described as a range of $J$, as in the maps of this chapter.
+
+\deeptopic{A6.G8}{Samples, limits and the sum}
+You get the exchange rate between a slow program and an old measurement, and the reason why the sum must stop at the limit of the motor.
+
+\subsection{Loop time or steady delay?}
+
+\tabref{exchange} compares two arms. One program looks only every $T$ milliseconds and always sees fresh data. The other one looks all the time and sees data that are $\tau$ old. The limits are almost the same. Holding the torque until the next look costs half a step on average. The speed that is calculated from two looks belongs to the middle between them, and this is another half step, but only for D. Together it is a little less than one whole step.
+
+\begin{tabbox}{How slow or how old may it be? Strength 1, limits in milliseconds, calculated for small swings and rounded down.}{exchange}{Lrrr}
+ & \hd{Empty hand} & \hd{0.5\,kg} & \hd{1\,kg}\\\midrule
+The program looks only every $T$, fresh data & 60.4 & 86.1 & 105.1\\
+The program looks all the time, data $\tau$ old & 55.6 & 79.1 & 92.4\\
+\end{tabbox}
+
+This gives a simple budget: age of the data = sensor + filter + cable + one loop time + motor. If the speed is measured directly, count half a loop time. Write this sum down for your robot, and compare it with the map. One more thing happens to a program that looks rarely: a vibration that is faster than half its rate appears as a slow motion that does not exist (\see{A3.3}).
+
+\subsection{At the limit the loop is open}
+
+When the motor gives all it has, a change of the angle no longer changes the torque. The loop is cut, and two machines run alone. The first is the arm with the full torque of the motor. If it rests above the point of no return, this torque still lifts it. If it rests below, between $23.8^\circ$ and $-23.8^\circ$, the weight is stronger, and the arm first goes down. This is why the point of no return belongs to the motor and the load. (A moving arm is another question. Friction helps to slow it, and a swing through the bottom could still bring it back.) The second is the controller. As a machine its sum has a pole at zero: it grows as long as an error is left, and nothing calms it. This is windup. If the sum stops at the limit, the controller rests, too.
+
+\begin{tabbox}{1\,kg at $45^\circ$ with a motor of 7\,Nm. Two pushes, with and without the line that stops the sum. Own simulation.}{stopsum}{Lrr}
+ & \hd{The sum stops} & \hd{It goes on adding}\\\midrule
+Push of 8\,N: past the target & $2.3^\circ$ & $7.1^\circ$\\
+stays within $2^\circ$ after & 0.99\,s & 1.23\,s\\
+Push of 10\,N: past the target & $2.8^\circ$ & $26.2^\circ$\\
+stays within $2^\circ$ after & 1.61\,s & 2.02\,s\\
+\end{tabbox}
+
+The rule behind this holds for every controller with a memory, also for a learned one: it needs a plan for the time in which the motor cannot follow. Test each loop once with the motor at its limit, in the simulation. Three ways to stop the sum are compared in \deeper{A2.G16}.
+
+\deeptopic{A6.G9}{Gear play and dry friction}
+You get two reasons why real joints tremble or creep when the calculation says “stable”.
+
+\subsection{Play: for a moment nothing pushes}
+
+\textbf{Play}\idx{play} is the gap between the teeth of two gears (\see{A4.3}). While the motor crosses the gap, no torque reaches the arm (\figref{play}). When the arm holds its hand out, the weight presses the teeth to one side, and the gap stays closed. When it stands straight up, nothing presses. The motor hits one side, then the other.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}{.52\linewidth}\includegraphics[width=\linewidth]{G9_gear_play.png}\end{minipage}\hfill
+\begin{minipage}{.44\linewidth}\includegraphics[width=\linewidth]{G9_play.pdf}\end{minipage}
+\caption{Left: the gap between the teeth in two postures. Right: the empty arm straight up, with strength 2 and data 20\,ms old, after a small push.}\label{f:A6:play}\end{figure}
+
+We simulated a motor and an arm with a gap of $1^\circ$ between them. With the hand held out the arm is calm. Straight up it trembles by $0.45^\circ$, $0.68^\circ$ and $1.08^\circ$ with strength 1.5, 2 and 2.5, and in the simulated time this did not become smaller. With strength 1 you must be patient: for more than ten seconds the arm looks calm, and then a small tremble of $0.34^\circ$ grows by itself. A short test would call this arm calm. Without play all four settle. The gap acts like an extra delay that depends on the size of the swing. A large swing hardly notices the gap. A small one gets lost in it. So a small swing grows, a large one shrinks, and both end in the same steady swing. This is called a \term{limit cycle}. The margins of a linear model do not show it.
+
+Put the sensor on the motor in place of the hand. With strength 1 the trembling is gone, but the program does not see the gap, and the arm rests $0.5^\circ$ beside the top. When it is held out, the hand hangs $0.57^\circ$ too low. With strength 2 the arm trembles again, by $0.63^\circ$. So the place of the sensor changes the error and does not remove the trembling. Some robots measure on both sides of the gear for this reason. What helps are less strength, a gear without play, or a light constant load that keeps the teeth together. Nordin and Gutman give an overview [\citeref{nordin2002}].
+
+\subsection{Dry friction and the sum}
+
+A joint that sticks needs more torque to break loose than to go on sliding (\deeper{A2.G13}). In our simulation these are 0.8 and 0.5\,Nm. Without I the arm with 0.5\,kg stops $1.3^\circ$ beside the target. There P is too weak to break it loose, and up to $0.8/20$\,rad, or $2.3^\circ$, are possible. With I the sum grows until the arm breaks loose. It jumps to the other side of the target, sticks there, and everything starts again (\figref{hunt}). This slow to and fro is called \term{hunting}. The average error is zero, and the arm never comes to rest.
+
+\fig[.50]{G9_dry_friction.pdf}{A sticking joint with and without the sum. The first second is cut off.}{hunt}
+
+The usual remedies are to stop the sum inside a small band around the target, which accepts a small error, or to tell the program about the friction, so that it can add the missing torque in advance [\citeref{armstrong1994}; \citeref{olsson2001}].
+
+% ==================================================================
+\begin{sources}
+\source[the textbook behind most of this chapter, free on the internet; margins in chapter 10, limits of control in chapter 14]{astrom2021}
+\source[machines with weak motors, regions of attraction and Lyapunov functions, with programs]{tedrake_underactuated}
+\source[why unstable machines need respect]{stein2003}
+\source[how long a stick must be for experts]{milton2016}
+\source{insperger2017}
+\source[the technical report about the landing]{smith1981}
+\source[the history of the landing tests, chapter about the free flights]{merlin2006}
+\source{nasa_enterprise}
+\source{maxwell1868}
+\source{nyquist1932}
+\source{lyapunov1992}
+\source{lasalle1960}
+\source{kalman1960control}
+\source{kalman1963}
+\source{safonov1977}
+\source{doyle1978}
+\source{takegaki1981}
+\source{dai2021}
+\source{armstrong1994}
+\source{nordin2002}
+\source{olsson2001}
+\end{sources}

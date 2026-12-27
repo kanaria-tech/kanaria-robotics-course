@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction to Robotics: the exercises</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2317212B'/%3E%3Cpath d='M4 11V5M8 11V5M12 11V5' stroke='%23F1F4F6' stroke-width='1.6'/%3E%3Ccircle cx='4' cy='9' r='1.8' fill='%230B8A8F'/%3E%3Ccircle cx='8' cy='6.5' r='1.8' fill='%235B51B8'/%3E%3Ccircle cx='12' cy='8.5' r='1.8' fill='%23E4572E'/%3E%3C/svg%3E">
+<!-- The start page of all exercises. It gets everything from start.py on this computer. No other file, no network. -->
+<style>
+:root {
+  --bg: #F1F4F6; --card: #FFFFFF; --ink: #17212B; --soft: #566471; --line: #D5DDE3; --field: #F7F9FA; --edge: #8593A0;
+  --sense: #0B8A8F; --think: #5B51B8; --act: #E4572E; --power: #F2A93B; --ok: #2E9E5B; --grey: #5F6E7B;
+  --warn-bg: #FDF3E1; --bad-bg: #FCEBE6; --mark: #EEEDF8;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111920; --card: #1B2730; --ink: #EAF0F4; --soft: #A9B6C1; --line: #33424E; --field: #15202A; --edge: #7C8B98;
+    --sense: #1FA3A8; --think: #8F86E6; --act: #F0714C; --power: #E0A03A; --ok: #46B878; --grey: #93A1AD;
+    --warn-bg: #33291A; --bad-bg: #3A231D; --mark: #272A45;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 6rem; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.01em; }
+h2 { font-size: 1.1rem; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--think); }
+:focus-visible { outline: 3px solid var(--think); outline-offset: 2px; border-radius: 6px; }
+.quiet { color: var(--soft); }
+.small { font-size: .87rem; }
+.hidden { display: none !important; }
+header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+.band { display: flex; height: 4px; }
+.band i { flex: 1; }
+.band i:nth-child(1) { background: var(--sense); } .band i:nth-child(2) { background: var(--think); } .band i:nth-child(3) { background: var(--act); }
+.top { max-width: 1240px; margin: 0 auto; padding: .6rem 1rem .65rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; justify-content: space-between; }
+.top .who { flex: 1 1 16rem; }
+.tools { display: flex; flex-wrap: wrap; gap: .6rem; }
+.tools label { display: grid; font-size: .8rem; color: var(--soft); }
+input[type=search], select { background: var(--field); border: 1px solid var(--edge); border-radius: 8px; padding: .35rem .6rem; color: var(--ink); font-size: .95rem; min-height: 2.3rem; }
+main { max-width: 1240px; margin: 0 auto; padding: 1rem; display: grid; gap: 1.4rem; }
+.checks { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; display: grid; gap: .6rem; }
+.check { display: grid; grid-template-columns: 22px 1fr; gap: .1rem .7rem; }
+.check svg { width: 22px; height: 22px; margin-top: 1px; }
+.check p { overflow-wrap: anywhere; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .9rem; margin-top: .6rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .85rem 1rem 1rem; display: flex; flex-direction: column; gap: .35rem; }
+.card .lecture { display: flex; justify-content: space-between; gap: .5rem; font-size: .87rem; color: var(--soft); }
+.card h3 { font-size: 1.02rem; line-height: 1.3; }
+.card .text { flex: 1; }
+.badge { border: 1px solid var(--sense); color: var(--ink); border-radius: 99px; padding: 0 .55rem; font-size: .78rem; white-space: nowrap; }
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .35rem; }
+button { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: .4rem .8rem; cursor: pointer; min-height: 2.3rem; }
+button:hover { background: var(--field); }
+button.main { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 600; }
+button.main:hover { opacity: .88; }
+button:disabled { opacity: .55; cursor: default; }
+.answer { border-radius: 8px; padding: .5rem .7rem; font-size: .9rem; background: var(--mark); overflow-wrap: anywhere; }
+.answer.problem { background: var(--bad-bg); }
+.answer.busy { background: var(--warn-bg); }
+.answer button { margin-top: .4rem; }
+dialog { width: min(52rem, calc(100vw - 2rem)); max-height: calc(100vh - 3rem); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgb(10 16 22 / .55); }
+.dialoghead { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); padding: .6rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+#text { padding: .4rem 1.2rem 1.4rem; }
+#text h1, #text h2, #text h3 { margin: 1.2rem 0 .4rem; }
+#text p, #text ul, #text ol, #text blockquote { margin: .5rem 0; }
+#text blockquote { border-left: 4px solid var(--think); padding-left: .9rem; }
+#text ul, #text ol { padding-left: 1.5rem; }
+#text .wide { overflow-x: auto; }
+#text table { border-collapse: collapse; margin: .7rem 0; }
+#text td, #text th { border-bottom: 1px solid var(--line); padding: .3rem .8rem .3rem 0; text-align: left; vertical-align: top; }
+code { font: .88em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--field); border-radius: 4px; padding: .05em .25em; }
+pre { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+footer { max-width: 1240px; margin: 0 auto; padding: 0 1rem 2rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="band"><i></i><i></i><i></i></div>
+  <div class="top">
+    <div class="who"><p class="quiet small">Introduction to Robotics</p><h1>The exercises</h1></div>
+    <div class="tools">
+      <label>Search <input type="search" id="search" placeholder="for example: battery"></label>
+      <label>Order <select id="order"><option value="lecture">By lecture</option><option value="path">First journey: a good order for newcomers</option></select></label>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="checks" id="checks" aria-label="Your computer"></section>
+  <div id="list"></div>
+  <p id="nothing" class="hidden">No exercise fits these words.</p>
+</main>
+<footer class="quiet small">
+  <p>Write down what you expect before you press Run. Nothing is collected and nothing is graded.</p>
+  <p>This page works only while start.py is running, and only on this computer.</p>
+  <p>From the course Introduction to Robotics by Özgür Yılmaz, <a href="https://doi.org/10.5281/zenodo.25697703">doi.org/10.5281/zenodo.25697703</a>. Licence: LICENSE.txt in this folder.</p>
+</footer>
+<dialog id="readme" aria-labelledby="readmetitle">
+  <div class="dialoghead"><strong id="readmetitle"></strong><button id="close">Close</button></div>
+  <div id="text"></div>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const make = (tag, words, kind) => { const e = document.createElement(tag); if (words) e.textContent = words; if (kind) e.className = kind; return e; };
+const SIGN = {
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--ok)"/><path d="M7 12.5l3.4 3.4L17 9" fill="none" stroke="#fff" stroke-width="2.4"/></svg>',
+  note: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--power)"/><path d="M12 6v8M12 16.6v1.8" stroke="#17212B" stroke-width="2.4"/></svg>',
+  problem: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--act)"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.4"/></svg>',
+};
+let data = null;
+
+async function ask(what, name, more) {
+  const r = await fetch(what, { method: "POST", headers: { "X-Course": "1" }, body: JSON.stringify({ name, ...more }) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+function card(e) {
+  const box = make("article", "", "card"), head = make("div", "", "lecture"), buttons = make("div", "", "buttons");
+  const open = make("button", "Open", "main"), read = make("button", "Read"), folder = make("button", "Files"), answer = make("div", "", "answer hidden");
+  answer.setAttribute("role", "status");
+  head.append(make("span", "Lecture " + e.lecture));
+  if (!e.world) head.append(make("span", "only Python", "badge"));
+  box.append(head, make("h3", e.title), make("p", e.text, "text small"));
+  if (e.runs) box.append(make("p", e.runs + (e.runs === 1 ? " run" : " runs") + " in your table", "quiet small"));
+  open.setAttribute("aria-label", "Open: " + e.title); read.setAttribute("aria-label", "Read about: " + e.title); folder.setAttribute("aria-label", "Show the files of: " + e.title);
+  const say = (state, words) => { answer.className = "answer " + state; answer.textContent = words; };
+  const start = async again => {
+    open.disabled = true; say("started", "Starting ...");
+    try {
+      const r = await ask("/open", e.name, { again });
+      say(r.state, r.text);
+      if (r.state === "busy") { const b = make("button", "Open a second window"); b.onclick = () => start(true); answer.append(make("br"), b); }
+    } catch (x) { say("problem", "start.py does not answer. Start it again: python3 start.py (Windows: py start.py)"); }
+    open.disabled = false;
+  };
+  open.onclick = () => start(false);
+  folder.onclick = () => ask("/folder", e.name).catch(() => say("problem", "The folder could not be opened."));
+  read.onclick = async () => {
+    try {
+      const r = await fetch("/readme?name=" + encodeURIComponent(e.name));
+      if (!r.ok) throw new Error(r.status);
+      $("readmetitle").textContent = "Lecture " + e.lecture;
+      $("text").innerHTML = markdown(await r.text());
+      $("readme").showModal(); $("readme").scrollTop = 0;
+    } catch (x) { say("problem", "The text could not be loaded."); }
+  };
+  buttons.append(open, read, folder);
+  box.append(buttons, answer);
+  return box;
+}
+
+function show() {
+  const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean), list = $("list");
+  const fits = data.exercises.filter(e => { const t = ("lecture " + e.lecture + " " + e.code + " " + e.title + " " + e.text + (e.world ? " webots" : " only python")).toLowerCase(); return words.every(w => t.includes(w)); });
+  list.textContent = "";
+  const group = (title, items) => {
+    if (!items.length) return;
+    const s = make("section"), cards = make("div", "", "cards");
+    s.append(make("h2", title)); cards.append(...items.map(card)); s.append(cards); s.style.marginBottom = "1.6rem"; list.append(s);
+  };
+  if ($("order").value === "path") group("A good order for a first journey", [...fits].sort((a, b) => place(a) - place(b)));
+  else for (const [letter, name] of Object.entries(data.parts)) group(letter + "  " + name, fits.filter(e => e.code[0] === letter));
+  $("nothing").classList.toggle("hidden", fits.length > 0);
+}
+const place = e => { const i = data.order.indexOf(e.code); return i < 0 ? 999 : i; };
+
+// ---------- the README files as a page: headings, lists, tables, code, quotations
+const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function inline(t) {
+  const kept = [];
+  t = t.replace(/`([^`]+)`/g, (_, c) => "\u0001" + (kept.push("<code>" + safe(c) + "</code>") - 1) + "\u0002");
+  t = safe(t).replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s)&]+[^\s)&.,;:])/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+  return t.replace(/\u0001(\d+)\u0002/g, (_, i) => kept[+i]);
+}
+function markdown(text) {
+  const lines = text.replace(/\r/g, "").replace(/[\u0001\u0002]/g, "").split("\n"), out = [];
+  const cells = l => l.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(c => inline(c.trim().replace(/\\\|/g, "|")));
+  const item = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    if (/^\s*```/.test(l)) {
+      const code = []; i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+      i++; out.push("<pre><code>" + safe(code.join("\n")) + "</code></pre>"); continue;
+    }
+    if (/^ {4}/.test(l)) {
+      const code = [];
+      while (i < lines.length && (/^ {4}/.test(lines[i]) || !lines[i].trim())) code.push(lines[i++].slice(4));
+      out.push("<pre><code>" + safe(code.join("\n").trimEnd()) + "</code></pre>"); continue;
+    }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { const n = Math.min(h[1].length, 3); out.push(`<h${n}>${inline(h[2])}</h${n}>`); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { out.push("<hr>"); i++; continue; }
+    if (l.trim().startsWith("|") && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || "")) {
+      const head = cells(l); i += 2;
+      let t = head.some(Boolean) ? "<thead><tr>" + head.map(c => `<th>${c}</th>`).join("") + "</tr></thead>" : "";
+      t += "<tbody>";
+      while (i < lines.length && lines[i].trim().startsWith("|")) t += "<tr>" + cells(lines[i++]).map(c => `<td>${c}</td>`).join("") + "</tr>";
+      out.push('<div class="wide"><table>' + t + "</tbody></table></div>"); continue;
+    }
+    if (l.startsWith(">")) { const q = []; while (i < lines.length && lines[i].startsWith(">")) q.push(lines[i++].replace(/^>\s?/, "")); out.push("<blockquote>" + markdown(q.join("\n")) + "</blockquote>"); continue; }
+    if (item.test(l)) {
+      const kind = /\d/.test(l.match(item)[2]) ? "ol" : "ul", depth = l.match(item)[1].length, first = parseInt(l.match(item)[2], 10), items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(item);
+        if (m && m[1].length === depth && (/\d/.test(m[2]) ? "ol" : "ul") === kind) { items.push([m[3]]); i++; }
+        else if (lines[i].trim() && /^\s/.test(lines[i])) items[items.length - 1].push(lines[i++].slice(Math.min(depth + 3, lines[i - 1].search(/\S/))));
+        else if (!lines[i].trim() && (/^\s+\S/.test(lines[i + 1] || "") || (item.test(lines[i + 1] || "") && lines[i + 1].match(item)[1].length === depth && (/\d/.test(lines[i + 1].match(item)[2]) ? "ol" : "ul") === kind))) { items[items.length - 1].push(""); i++; }
+        else break;
+      }
+      out.push(`<${kind}${kind === "ol" && first !== 1 ? ` start="${first}"` : ""}>` + items.map(x => "<li>" + (x.length > 1 ? markdown(x.join("\n")).replace(/^<p>([\s\S]*?)<\/p>/, "$1") : inline(x[0])) + "</li>").join("") + `</${kind}>`);
+      continue;
+    }
+    const p = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|\s*```|>)/.test(lines[i]) && !lines[i].trim().startsWith("|") && !(p.length && item.test(lines[i]))) p.push(lines[i++]);
+    if (!p.length) p.push(lines[i++]);
+    out.push("<p>" + inline(p.map(x => x.trimEnd()).join("\n")) + "</p>");
+  }
+  return out.join("\n");
+}
+
+$("close").onclick = () => $("readme").close();
+$("readme").onclick = e => { if (e.target === $("readme")) $("readme").close(); };
+$("search").oninput = () => data && show();
+$("order").onchange = () => data && show();
+fetch("/list").then(r => r.json()).then(d => {
+  data = d;
+  const checks = $("checks");
+  for (const c of d.check) {
+    const row = make("div", "", "check"), words = make("div");
+    row.innerHTML = SIGN[c.state];
+    const p = make("p", "", "small quiet"); p.innerHTML = inline(c.text);
+    words.append(make("strong", c.title), p); row.append(words); checks.append(row);
+  }
+  show();
+}).catch(() => { $("checks").textContent = "start.py does not answer. Start it again: python3 start.py (Windows: py start.py)"; });
+</script>
+</body>
+</html>

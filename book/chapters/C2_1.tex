@@ -1,0 +1,1005 @@
+% Chapter for lecture C2, part 1.
+\lecture{C2}{part 1}{What is inside a simulator?}{Small steps, contacts, and a first robot}{C2_1}
+The picture above shows one robot dog twice. The left half is what we see: 398,432 small triangles, smooth and shiny. The right half is what the simulator calculates: 23 boxes, cylinders and balls. The orange arrows are the forces with which the floor pushes against the feet. Which half is the simulation? Both. The left half is drawn for our eyes. The right half decides whether the robot falls.
+
+A \term{simulator} is a program that calculates how a robot and its surroundings move: the next moment, then the next, and so on. We give it a description. For a falling ball the description is short: a flat, hard floor, a ball of 1\,kg with a radius of 10\,cm, its lowest point 1\,m above the floor, and gravity. The program answers with numbers. After 0.45\,s the ball is at the floor, with a speed of 4.4\,m/s, and then it bounces. A moving picture is a by-product. For an engineer the numbers are more important.
+
+The description is called a \term{model}. It contains what we think is important and leaves out the rest. The real ball also has a colour, a smell and a small dent. We left them out on purpose. This is the strength of a model, and later in this chapter it will be the reason why a robot fails.
+
+Why do we not take the real robot at once? There are four good reasons. A simulated robot that falls causes no damage, and a robot that learns to walk falls again and again. A simulation can be repeated: on the same computer, with the same program, the same settings and the same random numbers, and with one thread for the physics, it gives the same result, so a mistake can be found again. It shows every force and every speed, for which a real robot would need a sensor. And it is fast. We measured the robot dog of the title picture, standing on its four feet, on one processor core of a laptop. The program calculated about 200,000 steps of 2 thousandths of a second each second. That is 400 times faster than reality: one hour takes 9 seconds.
+
+There is also a limit. A simulator contains only what somebody has put into it. A robot that works there can still fail outside. How to deal with this is the subject of \seel{C2_2}.
+
+All exercises of this course run in a simulator called Webots. So this chapter comes early, and it assumes nothing about motors, joints or sensors. You need to be able to add and multiply, and you should know what a speed and a force are. Formulas and details for specialists are in the part “Go deeper” at the end of the chapter.
+
+\answersbox{
+\ans{C2.1}{What does a simulator do all day?}
+\ans{C2.2}{Which one should I take?}
+\ans{C2.4}{How do I build a world and a robot?}}
+
+% ------------------------------------------------------------------
+\topic{C2.1}{What does a simulator do all day?}
+
+Imagine seventy boxes, balls and cylinders that fall into a glass bowl. How would you program this? The flight of one object is easy; the formula is taught in school. But what happens when the objects touch? At the end of our simulation they touch each other and the bowl at 198 points at the same moment, and at each of these points a force acts. There is no formula for the whole movement. It must be calculated piece by piece.
+
+\subsection{One loop, five questions}
+
+A robot simulator repeats the loop of \figref{loop}. One turn of the loop is called a \term{time step}. It moves the simulated world forward by a short time, for example 4 thousandths of a second (4 milliseconds, 4\,ms). If you choose nothing, Webots takes 32\,ms [\citeref{webots_worldinfo}] and MuJoCo, another simulator, 2\,ms [\citeref{mujoco_doc}].
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Latex,font=\sffamily\scriptsize,nd/.style={rounded corners=1.2mm,minimum width=25mm,minimum height=11mm,text=white,align=center,inner sep=2pt}]
+\node[nd,fill=sense] (a) at (0,0) {\textbf{Where are all parts?}\\[-1pt]places and angles};
+\node[nd,fill=act] (b) at (2.95,0) {\textbf{Who touches whom?}\\[-1pt]find the contacts};
+\node[nd,fill=act] (c) at (5.9,0) {\textbf{Which forces act?}\\[-1pt]gravity, motors, contact};
+\node[nd,fill=ink] (d) at (8.85,0) {\textbf{Take a small step}\\[-1pt]new speed, new place};
+\node[nd,fill=sense] (e) at (11.8,0) {\textbf{What is measured?}\\[-1pt]values of the sensors};
+\foreach \n/\k/\c in {a/1/sense,b/2/act,c/3/act,d/4/ink,e/5/sense} \node[text=\c,font=\sffamily\bfseries\normalsize,above=0.5mm of \n] {\k};
+\node[nd,fill=think,minimum width=52mm] (p) at (5.9,-2.1) {\textbf{Your program}\\[-1pt]reads the sensors and commands the motors};
+\draw[->,thick,grey] (a)--(b); \draw[->,thick,grey] (b)--(c); \draw[->,thick,grey] (c)--(d); \draw[->,thick,grey] (d)--(e);
+\draw[->,thick,think] (e.south) |- node[pos=.72,above,text=think] {sensor values} (p.east);
+\draw[->,thick,think] (p.west) -| node[pos=.28,above,text=think] {motor commands} (a.south);
+\end{tikzpicture}
+\caption{The loop of a robot simulator. One turn is one time step. Your program stands outside and is asked after each step, or less often.}\label{f:C2_1:loop}\end{figure}
+
+The order can differ a little between programs. The questions are the same: Where are all parts? Who touches whom? Which forces act? Where is everything a moment later? What do the sensors measure? The rest of this section goes through them one after the other.
+
+Your own program stands outside the loop. It receives sensor values and sends motor commands, the same kind of numbers as on a real robot. So the same program can be used for both. This is what makes a simulator useful for robotics: you develop the program at your desk, and later you move it to the robot.
+
+\begin{careful}[The first test on a real robot]
+A good result in a simulator is no proof for the real robot. When a program from the simulator runs on a real robot for the first time, nobody is within reach, the speed is low, and a separate protective stop works without your program. An emergency stop is an additional measure and replaces no other protection. \see{C2.3} shows the way in small steps, and \see{E3.1} has more about safety. No program of this chapter protects a person.
+\end{careful}
+
+\subsection{A falling ball, by hand}
+
+Let us be the simulator for four steps. The ball starts 1\,m above the floor and does not move. We take very large steps of 0.1\,s, so that we can calculate them on paper.
+
+Gravity changes the speed. How much the speed changes in one second is called the \term{acceleration}. For gravity it is about 10 metres per second, each second (9.81 to be more exact), so in a step of 0.1\,s the speed changes by 1\,m/s. Minus means downwards: a speed of $-3$\,m/s means that the ball falls with 3\,m/s. (Physicists say \emph{velocity} for a speed with a direction. We say speed and use the sign.) Each step has two lines. First the new speed, then the new height, with the new speed:
+\begin{equation}\label{e:C2_1:step}
+\begin{aligned}
+\ct{\text{new speed}}&=\text{speed}+\text{acceleration}\cdot\Delta t\\
+\ca{\text{new height}}&=\text{height}+\ct{\text{new speed}}\cdot\Delta t
+\end{aligned}
+\end{equation}
+The symbol $\Delta t$ (say “delta t”) is the length of one step, here 0.1\,s. The third step, for example, goes from 0.2\,s to 0.3\,s: speed $-2-10\cdot0.1=-3$\,m/s, height $0.7-3\cdot0.1=0.4$\,m. \figref{byhand} shows all four. Two lines, repeated, and the curve of the fall comes out by itself.
+
+\fig[.66]{topic1_by_hand.png}{Four steps of 0.1\,s, calculated on paper. The height is the height of the lowest point of the ball above the floor.}{byhand}
+
+If a force other than gravity acts, there is one more line before these two: the force divided by the mass gives the acceleration. That is the whole method. A robot with thirty joints needs more lines, but the idea stays the same.
+
+\subsection{How good is the result?}
+
+The formula from school says that after 0.4\,s the ball has fallen $\tfrac12\cdot10\cdot0.4^2=0.8$\,m, so it is still 0.2\,m above the floor. Our table says 0.0\,m. The error is 20\,cm. The reason: in each step the ball moves with the speed that it has only at the end of the step, and this is a little too fast.
+
+\fig[.66]{topic1_three_steps.png}{The same fall with three step sizes, after 0.4\,s. Grey: the exact formula. Orange: calculated step by step.}{threesteps}
+
+With smaller steps the error becomes smaller (\figref{threesteps}). With 20 steps of 0.02\,s the ball is 4\,cm too low, with 100 steps of 0.004\,s it is 0.8\,cm too low. A step of one fifth has one fifth of the error, but it needs five times as many steps, and so five times the computing time. This is the first choice in every simulation: more accurate or faster. Every simulation has such an error. You have to know how large it may be. For the question whether a cup breaks when it falls from a table, 1\,cm does not matter. For a gripper that puts a pin into a hole it does. Better methods with a smaller error exist, and \deeper{C2.G1} compares them.
+
+\subsection{Thirteen numbers}
+
+What must the simulator remember from one step to the next? For our ball two numbers were enough, the height and the speed. A stiff object that flies through space and turns needs 13 (\figref{state}): three for the place, four for the direction in which it is turned, three for the speed and three for the turning speed. Why four for the direction? Three angles would do, but they have a weak spot, and \see{A2.7} explains it. Together the 13 numbers are the \term{state}. From the state and the forces the program calculates the next moment. The path that led there does not matter. (The four numbers of the direction obey one rule, the sum of their squares is 1. So 13 numbers are stored, and 12 of them are independent.)
+
+\fig[.62]{topic1_state.png}{A flying cup and its state. After each step only these 13 numbers are kept.}{state}
+
+The robot dog has a body that flies and 12 joints. It needs 37 numbers: 19 for the position and 18 for the speeds. The bowl with its 70 objects needs $70\cdot13=910$. If you save the state, you can continue tomorrow from the same point.
+
+“Stiff” is an assumption. It is a good one for the metal parts of a robot, and a poor one for cloth, cables and tomatoes. The list is also complete only for the questions that we ask. Suppose that a motor gets hot and becomes weaker. If this matters for your question, the temperature belongs to the state. Whoever builds the model decides what matters.
+
+\subsection{Two pendulums, one small difference}
+
+\figref{pendulum} shows two pendulums, simulated with the same step of 0.01\,s. There is no friction, and nothing pushes them. The left one swings higher and higher. After 20 seconds it has more than three times the energy it started with. The middle one keeps its swing. Its energy stays within 1.5 percent of the start, also after an hour. (We add the energy of the height and the energy of the movement. Without friction the sum should not change.)
+
+\fig[.70]{topic1_pendulums.png}{Two pendulums that differ only in the speed that moves them, the old one (left) or the new one (middle), after 20 seconds. Right: the energy in percent of the start.}{pendulum}
+
+The two programs differ in the speed that moves the pendulum. The left one takes the \emph{old} speed, and changes the speed afterwards. On the way up a pendulum becomes slower. The old speed is then a little too large, so the pendulum goes a little too high. This happens in every swing, and the errors add up. The middle program changes the speed first, as we did with the ball, and moves the pendulum with this \emph{new} speed. Its error changes the sign during a swing and almost cancels.
+
+\begin{lstlisting}
+# explicit: move first, with the old speed
+new_place = place + dt * speed
+new_speed = speed + dt * acceleration
+
+# semi-implicit: change the speed first
+new_speed = speed + dt * acceleration
+new_place = place + dt * new_speed
+\end{lstlisting}
+
+The first method is called the \term{explicit Euler method}\idx{Euler methods}, the second the \term{semi-implicit Euler method}. Webots and MuJoCo use the second one, if you choose nothing else [\citeref{mujoco_computation}]. What counts is the speed in the line for the place, not the order of the lines. If only the two lines of the first program change places and it keeps the old speed, its result stays the same. A smaller step does not repair the first method. With 1\,ms the left pendulum still has 118 percent of its energy after 20 seconds. Why the second method behaves so well, as long as the step is short, can be shown with one line of algebra, see \deeper{C2.G1} and \citeref{hairer2003}.
+
+Remember also how the wrong pendulum looked: smooth and natural. A result can look right and still be wrong. So watch a number that should stay the same, such as the energy.
+
+\subsection{Two shapes: one to look at, one to touch}
+
+Now the ball meets the floor, and the program has to know the shapes of things. The robot dog is drawn with 398,432 small triangles. (Its files contain 196,748, because the four legs use the same shapes.) It takes long to test them against the floor in every step. So a robot model has two shapes (\figref{shapes}). The \term{visual shape} is drawn on the screen. The \term{collision shape} is made of boxes, cylinders and balls, and only this one can touch something.
+
+\figtwo[.36]{topic1_to_look_at.jpg}{topic1_to_touch.jpg}{The robot dog Unitree Go2 to look at (drawn with 398,432 triangles) and to touch (23 simple shapes). Model: \citeref{menagerie}.}{shapes}
+
+The difference in speed is large. With the simple shapes our computer calculated 200,000 steps per second. When we let the dog touch the floor with the fine shapes of its parts, 21,000 were left. (Before the calculation MuJoCo even removes the hollows of each part.) Simple shapes are also calmer. A ball touches the floor at one clear point. A foot made of triangles can touch with another corner in each step, and the robot trembles. In Webots the collision shape is called \code{boundingObject}, in the robot files of ROS \code{collision}, and in computer games you may know it as the hitbox.
+
+\begin{careful}
+Two mistakes are common. If the collision shape is missing, the object looks perfect and falls through the floor. If it is larger than the picture, a gripper seems to hold a cup without touching it, and the grasp looks better than it is. When something strange happens, let the simulator show the collision shapes first. In Webots: View, Optional Rendering, Show All Bounding Objects.
+\end{careful}
+
+\subsection{Who touches whom?}
+
+With $n$ objects there are $n(n-1)/2$ pairs that could touch: each object can meet $n-1$ others, and we have counted every pair twice. For 14 objects these are 91 pairs, for 100 objects 4,950. It takes too long to compare all shapes exactly in each step.
+
+So the program works in two stages (\figref{pairs}). First it puts a simple frame around each object, parallel to the axes. Two such frames are compared with a few subtractions, and most pairs drop out. Only where frames overlap are the exact shapes compared. The first stage is called the \term{broad phase}, the second the \term{narrow phase}. The result is a list of contacts: who touches whom, where, in which direction, and how deep.
+
+\fig[.66]{topic1_pairs.png}{Fourteen objects and 91 pairs. Three pairs of frames overlap (amber), and two pairs really touch. Only the search is shown here. No forces act, so the objects pass through each other.}{pairs}
+
+First a cheap filter, then an expensive test: a search engine finds its candidates in the same way. The filter helps least when everything lies in one heap. But even in the full bowl only 139 of the 2,415 pairs of frames overlap. How the pairs are found among a thousand objects, and why a cup is a difficult shape, is explained in \deeper{C2.G4}.
+
+\subsection{A floor made of springs}
+
+“How deep?” in this list is meant literally. In a simulator two objects may overlap by a very small amount. Which force pushes them apart again?
+
+The simplest answer is a spring. The deeper the ball has sunk into the floor, the harder it is pushed back:
+\begin{equation}\label{e:C2_1:spring}
+\cs{F}=\ca{K}\cdot\text{depth}.
+\end{equation}
+$F$ is the force, and the number $K$ is the \term{stiffness} of the floor, in newtons per metre. $K=20{,}000$\,N/m means: one millimetre deeper, 20 newtons more. Our ball of 1\,kg weighs 9.8\,N, so when it lies still, it sinks in by half a millimetre. This model is easy to program, and it is the one that you will repair in the exercise.
+
+\fig[.66]{topic1_three_floors.png}{The same ball on three floors, with the same step of 4\,ms. From the third floor the first jump reaches 3.9\,m, although the ball started at 1\,m.}{floors}
+
+\figref{floors} shows the same ball on three floors. With $K=2{,}000$\,N/m the ball sinks in by 10\,cm, as much as its own radius, as if the floor were a mattress. With ten times as much it sinks in by 3\,cm and looks right. What do you expect from a floor that is again fifteen times harder? Most people expect a normal bounce with less sinking. The simulation shows something else: with $K=300{,}000$\,N/m the first jump reaches 3.9 metres, and the next one more than 30.
+
+\subsection{The harder the floor, the smaller the step}
+
+A hard floor pushes a ball back within a very short time. The program looks only every 4\,ms. At one moment the ball is above the floor. At the next it is already deep inside. The program calculates a very large force and keeps it for the whole step, because it does not look again before the end. That is too long. The ball leaves the floor with far too much speed (\figref{hard}).
+
+\fig[.62]{topic1_hard_floor.pdf}{The ball on the very hard floor, $K=300{,}000$\,N/m, with two step sizes.}{hard}
+
+With steps of 0.5\,ms the same ball on the same floor bounces normally. For a mass $m$ on a spring with the stiffness $K$, and for our method (first the speed, then the place), there is a limit for the step:
+\begin{equation}\label{e:C2_1:limit}
+\Delta t<\frac{2}{\sqrt{\ca{K}/m}}.
+\end{equation}
+For $K=300{,}000$\,N/m and 1\,kg: the root of 300,000 is 548, and $2/548=0.00365$\,s. So the step must be shorter than 3.65\,ms, and we had taken 4. For $K=20{,}000$\,N/m the limit is 14\,ms. The harder the contact and the lighter the object, the smaller the step.
+
+Stay well below the limit, and do not take it for a guarantee. The formula is made for a mass that stays on its spring. For a ball that bounces, the result is poor even before the limit is reached: with 2\,ms the first jump is 0.82\,m high and the fourth 1.53\,m. For a pendulum the same limit holds only for small swings (\seel{A2_2}). A tenth of the limit is a good start. With 0.5\,ms, one seventh of it, the first jump is 2 percent too low, and the worst of the six complete jumps in 6 seconds 3.2 percent. Where the formula comes from is shown in \deeper{C2.G1}.
+
+\begin{ailink}
+If you have trained a neural network, you have met this limit before. The \emph{learning rate} is a step size too. On a steep curve a step that is too large jumps to the other side, and further away each time. For a parabola the limit is 2 divided by the curvature, and $K/m$ plays the role of the curvature here.
+\end{ailink}
+
+The same thing happens with more objects. In \figref{tower} seven boxes stand on each other, simulated three times, with very hard contacts. With 1\,ms the tower stands. With 4\,ms it flies apart after 0.9 seconds, with 8\,ms almost at once. Each box touches its neighbours, so one wrong force disturbs all of them. People who work with simulators say that the simulation \term{explodes}\idx{explosion of a simulation}: speeds grow in each step until the numbers become useless.
+
+\fig[.66]{topic1_tower.png}{The same tower with three time steps, calculated with MuJoCo and very hard contacts. The two pictures on the right stop while the boxes are in the air.}{tower}
+
+The first test for every explosion: halve the time step. If the problem disappears, the step was too long.
+
+\subsection{How robot simulators calculate a contact}
+
+A hard spring needs very small steps, and small steps take time. Webots, Gazebo and MuJoCo therefore calculate a contact in another way. The spring asks at the \emph{beginning} of the step: how deep is the ball now? The answer is old before the step is over. The robot simulators ask about the \emph{end} of the step: which force is needed so that the ball is not deeper in the floor after this step? A rule that a movement must obey, such as “do not go deeper into the floor”, is called a \term{constraint}.
+
+When there are many contacts, their forces depend on each other. In a tower the lowest box has to carry all the boxes above it. So the program solves for the forces of all contacts together, with two conditions. A contact can push and never pull, and friction has a limit. This is a small mathematical problem in every single step, and it is the reason why contacts take so much computing time.
+
+The difference is large. In the exercise two balls fall on a hard floor, both with a step of 4\,ms. The first jump of the ball with the spring reaches 3.87\,m, that of the ball of Webots 0.35\,m. In the file of this world stands one number for the bounce, 0.6: the ball leaves the floor with 60 percent of its speed, which means $0.6\cdot0.6=36$ percent of the height. So Webots does what its settings say.
+
+Both ways are models. Neither was measured on a real floor. A real contact is a small dent in two materials that lasts for milliseconds, and the simulator replaces it by a rule [\citeref{lelidec2024}]. Contact is a weak point of every simulator, and robots live from contact: they walk, grasp and insert. The three families of contact models are compared in \deeper{C2.G2}.
+
+\subsection{Friction: when does a box start to slide?}
+
+Friction holds a box until the pull becomes too large. The limit is the pressing force times one number, the \term{friction coefficient} $\mu$ (say “mu”). On a ramp there is a simple rule for the angle $\alpha$ at which a box starts to slide:
+\begin{equation}
+\tan\alpha=\ca{\mu}.
+\end{equation}
+For $\mu=0.25$, 0.50 and 0.75 this gives 14, 27 and 37 degrees. In the simulation of \figref{ramp} the ramp turns slowly, and the boxes are seen sliding at 15, 27 and 38 degrees. The small difference has a reason: a box counts as sliding only when it has reached a speed of 2\,cm/s, and in the meantime the ramp turns on.
+
+\fig[.64]{topic1_ramp.png}{Three boxes with three friction coefficients on a ramp that is tilted slowly.}{ramp}
+
+\begin{example}
+A box is pushed with 2\,m/s over a floor with $\mu=0.3$. How far does it slide? By hand, with $g=9.81$\,m/s$^2$:
+\[\text{distance}=\frac{v^2}{2\,\mu\,g}=\frac{2^2}{2\cdot0.3\cdot9.81}=0.680\ \text{m}.\]
+MuJoCo and Webots both say 0.68\,m. For such simple cases different simulators agree. Turn the push by 45 degrees, and they no longer agree. \deeper{C2.G3} shows why.
+\end{example}
+
+So the calculation is right. The number is the problem, because the real $\mu$ is hard to know. A group at MIT let a robot push an object over four plates of different materials [\citeref{yu2016}]. On a plate of the plastic Delrin the friction coefficient of the sliding object fell from 0.16 to 0.12 during 100 passes, because the rubbing polished the surface. It also changed with the place and with the speed. How much force is needed to \emph{start} the sliding is a second question; often it is more. Our simulators use one number for both. With a wrong value a simulated robot climbs a slope that the real robot cannot climb.
+
+\begin{tryit}
+Put an eraser, a coin and a pencil case on a book and lift one side slowly. Which one slides first? Then breathe on the book and try again. If you measure the angle, its tangent is $\mu$.
+\end{tryit}
+
+\subsection{The ball that passed through the wall}
+
+The program looks at the world only once per step. What happens in between, it does not see. In \figref{tunnel} a ball flies at 40 metres per second towards a wall that is 2\,cm thick. With a step of 16\,ms it moves $40\cdot0.016=0.64$\,m per step. At one moment it is in front of the wall, at the next behind it. No contact is found, and no force acts. This is called \term{tunnelling}.
+
+\fig[.66]{topic1_tunnel.png}{A fast ball and a thin wall. With 16\,ms the ball passes through. With 4\,ms it is a matter of chance; here the contact was found. With 0.5\,ms the steps are only 2\,cm long.}{tunnel}
+
+With 4\,ms the ball moves 16\,cm per step. The ball is 10\,cm wide and the wall 2\,cm, so the program sees a contact if one of its steps falls into a range of 12\,cm. The chance is $12/16$, or 75 percent. Smaller steps help, and thicker walls help. Some programs can also look ahead along the path (\deeper{C2.G4}).
+
+Fast balls are rare in robotics, but a small screw that falls on a thin table, or a gripper that closes quickly on a sheet of metal, has the same problem. So make every floor and every wall in your worlds 10 or 20 centimetres thick. It costs no computing time.
+
+\subsection{Sensors that are too good}
+
+The last question of the loop is what the sensors measure. For a distance sensor the simulator sends rays through the scene and asks what they hit first. For a camera it draws a picture, as a computer game does. The result has no errors, and this is a danger.
+
+\figref{depth} shows the picture of a \term{depth camera}, which measures for each point how far away it is. On the left is the picture that the simulator calculates. On the right we have added typical errors of such a camera: small random errors that grow with the distance, black holes at edges, single missing points, and no value beyond 4.6 metres. These are values that we chose, not the measurement of a certain camera. For a real one, the first Kinect, the random error grew from a few millimetres near the camera to about 4\,cm at its largest distance [\citeref{khoshelham2012}].
+
+\figtwo[.44]{topic1_depth_exact.jpg}{topic1_depth_errors.jpg}{The depth picture of a room. Red is near, yellow and green follow, blue is far, and dark points have no value. Left: as the simulator calculates it. Right: the same picture with typical errors, added by us.}{depth}
+
+Small random errors are called \term{noise}. A program that was developed with the left picture can fail with the right one. So switch on the noise from the first day. In Webots and Gazebo it is a setting of the sensor. MuJoCo adds none; you add it in your own program. A first value stands in the data sheet of the sensor (\see{A3.9}). Some errors are still missing then: a dirty lens, motion blur, a wrong calibration, and the delay. A camera picture arrives late, and a simulated one arrives at once. \deeper{C2.G7} builds better models of sensors.
+
+\subsection{What a simulator leaves out}
+
+We have now seen all five questions. In each of them something is missing or simplified. There are three kinds of errors, and they need different repairs.
+
+\textbf{Left out.} A loose screw, dust, water, wear, a motor that gets hot, a cable that pulls. These things do not exist in the simulator, unless somebody adds them. To notice them, you need the real robot.
+
+\textbf{Approximated.} Time moves in steps, contact is a rule, parts are perfectly stiff, motors obey at once. These things are there, but simpler than in reality. They can be made finer, for example with a smaller step.
+
+\textbf{Wrong numbers.} The friction of the floor, the mass and its centre, the strength of the motors, the noise of the sensors. The form is right, and the value was guessed or has changed. These numbers can be measured.
+
+The difference between simulation and reality is called the \term{reality gap}. Two examples from research show what is behind it. A group in Zurich taught the robot dog ANYmal to walk in simulation. An ideal motor was too far away from the real one, so they measured the real motors and put a learned model of them into the simulator [\citeref{hwangbo2019}]. Another group threw a real cube on a table 550 times and compared the paths with three simulators. After fitting the numbers, hits without a rebound were predicted well, elastic rebounds in general not [\citeref{acosta2022}]. How to measure the gap is the subject of \deeper{C2.G9}.
+
+\subsection{Same robot, same program, another floor}
+
+One wrong number is enough. The cart in \figref{otherfloor} drives at 1\,m/s towards a wall. Its program is short: when the wall is 40\,cm away, block the wheels. It was tested in simulation on a floor with $\mu=0.8$. The cart stops 33\,cm before the wall, and everything looks fine.
+
+\fig[.66]{topic1_other_floor.png}{One cart and one program on three floors. Only the friction is different.}{otherfloor}
+
+Then the floor changes. With $\mu=0.2$ the cart still stops, 14\,cm before the wall. With $\mu=0.05$, as on wet ice, it hits the wall. You can check it with the formula of the braking distance,
+\begin{equation}
+\text{braking distance}=\frac{v^2}{2\,\ca{\mu}\,g}.
+\end{equation}
+For $\mu=0.8$ this is 6\,cm, for 0.2 it is 25\,cm, and for 0.05 it is 1.02\,m. Only 0.40\,m are left. The cart reaches the wall with 0.78\,m/s.
+
+The program has no mistake, and neither has the simulator. Both were right for one number, and the real floor has another one. In this way a robot that works in simulation can fail outside. What can you do? Test with several values for everything that you do not know exactly, before the robot leaves the simulator. If the program works for all of them, this is still no proof: the first test on the real robot needs the rules of the box at the beginning of this chapter. \seel{C2_2} makes a method out of the idea of many values.
+
+\subsection{Where the computing time goes}
+
+Which of the five questions takes the longest? We measured two scenes (\figref{time}): the robot dog standing on its four feet, and the bowl with 70 objects. For the dog, half of the time is spent on contact: finding who touches whom, and calculating the forces. For the bowl it is nine tenths. So a simulation becomes faster with fewer contacts and simpler shapes. The screws of a cover plate do not have to collide with anything.
+
+\fig[.66]{topic1_computing_time.pdf}{Share of the computing time of one step, measured with MuJoCo 4.2 on one core of an Apple M5 Pro.}{time}
+
+Pictures take long, too. One camera picture of 640 by 480 points took 10\,ms on this computer, as long as 2,000 steps of the dog. Programs that draw on a strong graphics card are much faster.
+
+The \term{real-time factor} is the simulated time divided by the real time. Webots shows it at the top of its window. Above 1 the simulation is faster than reality. If it falls below 1, a program that reads the clock of the computer behaves differently from one that asks the simulator for the time. So always use the time of the simulator. In ROS~2 the setting is called \code{use_sim_time}.
+
+% ------------------------------------------------------------------
+\topic{C2.2}{Which one should I take?}
+
+There is no best simulator. There is one that fits your question, your robot and your computer, and many people use more than one. All of them contain the loop of \see{C2.1}. They differ in what is built around it.
+
+\subsection{Four programs that you will meet}
+
+\textbf{Gazebo}\idx{Gazebo} was started in 2002 at the University of Southern California [\citeref{koenig2004}; \citeref{gazebo_history}]. In 2009 it was connected with ROS, the free software with which the programs of a robot exchange messages (\see{C1.1}). Today there is a supported version of Gazebo for each version of ROS~2 [\citeref{gazebo_ros}] (state of December 2026). It is a usual choice when the whole software of a robot is to be tested: driving, many sensors, several robots. Be careful with old tutorials. Commands that begin with \code{gazebo} instead of \code{gz} belong to “Gazebo Classic”, which has not been supported since January 2025 [\citeref{gazebo_classic}].
+
+\textbf{Webots}\idx{Webots} has everything in one window: an editor, the physics, sensors and many finished robots. It was started in 1996 at the technical university EPFL in Lausanne [\citeref{michel2004}] and has been open source since 2018. It runs on an ordinary laptop, and therefore this course uses it.
+
+\textbf{MuJoCo}\idx{MuJoCo} is a fast calculator. It is a library without an editor: you write a Python program, and MuJoCo calculates movement and contact [\citeref{todorov2012}]. It was written for research on control. Today it belongs to Google DeepMind, and it is free. Most animations of this course were made with it.
+
+\textbf{Isaac Sim} and \textbf{Isaac Lab}\idx{Isaac Sim, Isaac Lab} come from NVIDIA. Isaac Sim makes realistic pictures and large worlds. Isaac Lab lets robots learn in thousands of copies. Both need an NVIDIA graphics card (December 2026).
+
+\begin{tabbox}{What each program needs. State of December 2026, from the pages of the projects: \citeref{gazebo_install}, \citeref{webots_github}, \citeref{mujoco_doc}, \citeref{isaacsim_requirements}, \citeref{isaaclab_install}.}{sims}{P{17mm}LP{38mm}P{25mm}}
+\hd{Program} & \hd{Runs on} & \hd{Strong at} & \hd{With ROS 2}\\\midrule
+\hd{Gazebo} & Linux recommended. Windows and macOS: limited & software of whole robots & one version for each ROS~2\\
+\hd{Webots} & Windows, macOS, Linux; an ordinary laptop & quick start, sensors, teaching & with an add-on\\
+\hd{MuJoCo} & Windows, Linux, macOS (Apple chip); Python or C & movement, contact, learning & not included\\
+\hd{Isaac Sim} & Windows, Linux; a large NVIDIA card (16\,GB) & realistic pictures, large worlds & built in\\
+\hd{Isaac Lab} & Windows, Linux; an NVIDIA card & learning in thousands of copies & through Isaac Sim\\
+\end{tabbox}
+
+\tabref{sims} puts them side by side. Such a table is soon out of date, so look at the page of the project before you install something. Version numbers and dates stand in \deeper{C2.G10}, together with the \term{physics engine} of each program, the part that calculates the loop. Some simulators can exchange it. Webots, Gazebo and MuJoCo are published under the free licence Apache 2.0. Isaac Sim and Isaac Lab are open too, but parts of them have other licences. Read them before you build a product.
+
+\subsection{Other names that you will read}
+
+\textbf{Newton}\idx{Newton (physics engine)} is a physics engine for graphics cards, a common project of several companies under the roof of the Linux Foundation [\citeref{newton_github}]. Isaac Lab uses it (December 2026). \textbf{MuJoCo Warp} and \textbf{MJX} are MuJoCo on the graphics card [\citeref{mujoco_warp}]. \textbf{PyBullet} was used in many papers on robot learning; its last package for Python is from January 2025 [\citeref{pybullet}]. \textbf{CoppeliaSim} is a complete simulator with a window that was formerly called V-REP [\citeref{rohmer2013}]. \textbf{CARLA} simulates streets, traffic and weather for self-driving cars [\citeref{carla}]. \textbf{Unity}, \textbf{Unreal} and \textbf{Blender} come from games and films and are used to make training pictures for cameras.
+
+Learn one simulator well. The loop inside is the same in all of them.
+
+\subsection{Thousands of worlds at the same time}
+
+A robot that learns by trial and error needs a lot of practice. A graphics card can calculate thousands of robots at the same moment. In a well-known experiment of 2021, 4,096 copies of a robot dog learned to walk on uneven ground [\citeref{rudin2022}]. Each copy made 36,000 decisions, one every 0.02\,s:
+\[4{,}096\cdot36{,}000\cdot0.02\ \text{s}=2{,}949{,}120\ \text{s}\approx34\ \text{days of practice}.\]
+On one graphics card this took less than 20 minutes, with the learning included. Afterwards the real robot walked with the same program. This is a result of one group with one robot, and no rule.
+
+Why is a graphics card so good at this? It does the same calculation on many numbers at once, and 4,096 copies of one robot are the same calculation with other numbers. One single robot does not become faster in this way. The physics is not better either than on a laptop; there is more of it. How the robots learn is the subject of \see{D2.2}, and how to read the promise “so many steps per second” is explained in \deeper{C2.G10}.
+
+\subsection{How to choose: five questions}
+
+Do not ask which simulator is the best. Ask these five questions, and stop at the first answer that excludes a program.
+\begin{enumerate}
+\item What do you want to find out? The software, the movement, or the camera?
+\item What must be right, and what may be wrong? Contact, pictures or sensors?
+\item Which computer do you have?
+\item Is there a finished model of your robot? A good model is a lot of work, so this question often decides.
+\item Who can help you? Colleagues, a forum, the manufacturer.
+\end{enumerate}
+
+\begin{example}[Example: an arm learns to push]
+A student wants to teach a robot arm to push objects to a line, by trial and error, on a laptop. (1) The question is a movement with contact. (2) Friction must be right, and pictures are not needed, because the simulator tells the program where the objects are. (3) A laptop without an NVIDIA card excludes Isaac Sim and Isaac Lab. (4) Models of several arms exist in the MuJoCo Menagerie, a free collection. (5) There are many examples and an active forum. The choice is MuJoCo. At the end the same movement is tested in a second simulator, for example Webots. If the result is very different there, it depended on the simulator and not on the robot.
+\end{example}
+
+Now you. Which simulator would you take in these five cases? Decide before you read on. (1) A company wants to test its driving software with ROS~2 before the robot is built. (2) A course with 80 students, old laptops and two hours per week. (3) A humanoid shall learn to climb stairs and will fall very often. (4) A camera shall find shiny screws in a box, and there are no pictures yet. (5) “Is this motor strong enough for a ramp of 10 degrees?”
+
+Our answers, and more than one can be right: (1) Gazebo, because the whole software must run and many sensors are needed. (2) Webots, because it runs on ordinary laptops and has everything in one window. (3) Isaac Lab, or MuJoCo on a graphics card, because many copies must fall at the same time. (4) Isaac Sim or Blender. Light and metal must look right, and the physics hardly matters. (5) None of them. Paper and pencil answer it in a few minutes, with the rules of \see{A4.4}. The fifth case is the most important one: ask first whether you need a simulator at all.
+
+% ------------------------------------------------------------------
+\topic{C2.4}{How do I build a world and a robot?}
+
+In Webots a robot is a text file that you can read, change, compare and copy. The small robot of \figref{six} grows in six steps. Each step is a Webots world in the folder of the exercise, \code{step_1.wbt} to \code{step_6.wbt}, so you can open them while you read. A control panel in your browser asks a question for each step, and a referee measures. One piece of advice is more important than all others: \emph{press play after every step and look.} If you build everything first and then press play, you search for five mistakes at the same time.
+
+\fig[.80]{topic4_six_steps.jpg}{Six steps, from left to right and from top to bottom. 1: a shape hangs in the air. 2: with a mass and a collision shape it falls and lies on the floor. 3: with wheels, joints and motors it stands. 4: a sensor. 5: a program turns the wheels. 6: in a world with a wall it drives to the wall and stops.}{six}
+
+\subsection{A robot is a tree of words}
+
+Open a Webots world with a text editor, and you find a tree. The robot contains a body, two wheels and a sensor. A wheel contains a shape, a collision shape and a mass. Everything that hangs below a part moves together with it: if the robot drives, the wheels come along.
+
+\begin{lstlisting}
+Robot {
+  children [
+    DEF BODY Shape { ... }              # what you see
+    HingeJoint {                        # left wheel
+      device RotationalMotor { name "left motor" }
+      endPoint Solid {
+        children DEF TYRE Shape { ... }
+        boundingObject USE TYRE         # what can touch
+        physics Physics { density -1 mass 0.15 }  # kg
+      }
+    }
+    DistanceSensor { name "eye" }
+  ]
+  boundingObject USE BODY
+  physics Physics { density -1 mass 2.5 }
+  controller "first_drive"              # your program
+}
+\end{lstlisting}
+
+The three dots mean that we have left something out; the complete text is in \code{step_6.wbt}. You can read it although you have never learned the language. \code{DEF} gives a name, and \code{USE} takes the same thing again. Here the tyre is drawn once and used a second time as the collision shape. The density $-1$ tells Webots to use the mass that is given. Without it the standard density counts, and the mass is ignored.
+
+Because a Webots robot is text, you can compare two versions, keep them in a version control system such as Git, and let a short program write a hundred worlds. Other simulators use other words for the same idea. ROS has the format URDF, Gazebo SDF, MuJoCo MJCF, and Isaac Sim USD, a format from the film industry. USD files are not always text: the ending .usda means text, .usdc a binary file that you cannot read in a text editor, and .usd can be both [\citeref{openusd_faq}]. For URDF there is also a small language with variables, xacro, so that the length of an arm stands in one place. There are programs that convert one into the other. Shapes and joints usually survive this. Materials, contacts and sensors often have to be set again, so test the robot after each conversion.
+
+\subsection{Steps 1 and 2: a shape and a mass}
+
+A shape alone is only a picture. It hangs in the air. The box falls when it gets a \term{mass} and a collision shape:
+
+\begin{lstlisting}
+boundingObject USE BODY
+physics Physics {
+  density -1                   # use the mass below
+  mass 2.5                     # kg, from the scale
+  centerOfMass [ -0.01 0 0 ]   # 1 cm behind the middle
+}
+\end{lstlisting}
+
+Weigh the real robot. The numbers from a drawing program are often without cables, screws and battery. If you give no mass at all, Webots calculates it from the volume, with the density of water [\citeref{webots_physics}]. For a hollow robot this is far too much.
+
+The \term{centre of mass} is the point where you could balance the robot on one finger. If you give none, Webots calculates it from the collision shape. This is wrong for a robot with a heavy battery in one corner. On a real robot you find it with two scales, one under the front and one under the back. Before anybody touches or lifts the robot, it is down on a support, its power is disconnected, and this is checked. An emergency stop is not enough, because the energy is still connected. If the front scale shows 1\,kg and the back scale 2\,kg, the centre is at one third of the distance, counted from the back.
+
+\subsection{How hard is it to turn? The inertia}
+
+Two rollers have the same size and the same mass of 1\,kg. They roll down a ramp together, and the solid one arrives first (\figref{rollers}). A rolling object has to turn, too, and the mass of the hollow roller is far from the axis. This makes it harder to turn.
+
+\fig[.62]{topic4_rollers.png}{A solid and a hollow roller on a ramp of 12 degrees. For 1.5\,m the solid one needs 1.49\,s, the hollow one 1.69\,s.}{rollers}
+
+The number that says how hard it is to start or stop the turning of an object is called \term{inertia}. For a roller with mass $m$ and radius $r$, about the axis around which it rolls, it is
+\begin{equation}
+I=\ca{k}\,m\,r^2 .
+\end{equation}
+For a solid roller $k=0.5$. For a hollow one with a very thin wall $k$ is nearly 1, and for ours it is 0.95.
+The distance from the axis is squared: twice as far, four times as much. If you give no inertia, Webots calculates it from the collision shape, as if it were filled evenly.
+
+\begin{example}[Worked example: the inertia of the body]
+The body of our robot weighs 2.5\,kg and is 34 by 24\,cm. For a box, around the vertical axis:
+\[I=\tfrac1{12}\,m\,(a^2+b^2)=\tfrac{2.5}{12}\,(0.34^2+0.24^2)=0.036\ \text{kg\,m}^2.\]
+Many example files contain the inertia \code{1 1 1}. If you copy it for our robot, it is 28 times too large. The robot then turns like a plate of 1.8\,m by 1.3\,m with the same mass. \deeper{C2.G6} shows three tests that find such mistakes.
+\end{example}
+
+\begin{tryit}
+Sit on an office chair that turns, stretch out your arms, ask somebody to push you, and pull in your arms. You turn faster, because your inertia has become smaller. A second experiment: spin a raw and a boiled egg, stop both for a moment, and let them go. The raw one starts to turn again, because the liquid inside has not stopped.
+\end{tryit}
+
+\subsection{Step 3: joints and motors}
+
+A free part can move in six ways: three straight and three turning. A \term{joint} connects two parts and leaves only certain movements free. A \term{hinge} leaves one turning movement, as at a door or a wheel. (A \term{slider} leaves one straight movement, as at a drawer.) A hinge needs an \emph{axis}, the direction around which it turns, and an \emph{anchor}, the point through which the axis goes:
+
+\begin{lstlisting}
+HingeJoint {
+  jointParameters HingeJointParameters {
+    axis 0 1 0               # turns around y
+    anchor 0.08 0.14 -0.03   # in metres
+  }
+  endPoint Solid { ... }     # the wheel
+}
+\end{lstlisting}
+
+In Webots and ROS, $x$ points forwards, $y$ to the left and $z$ up. So this wheel sits 8\,cm in front of the middle, 14\,cm to the left and 3\,cm below, and turns around the sideways axis. Three mistakes are easy to recognise. If the wheel turns like a door, its axis points in the wrong direction. If it flies around the robot in a large circle, the anchor was forgotten. And if the robot turns on the spot instead of driving, the two axes are opposite.
+
+Our robot has two wheels and one ball at the back. With three points of contact it stands firmly, like a chair with three legs. With four, one leg is usually a little in the air, and a simulated robot can tremble. Press play now: it must stand still. How a program calculates joints is explained in \deeper{C2.G5}.
+
+Without limits a simulated motor does what it is told at once, with any force. A real motor has a largest speed and a largest \term{torque}. Torque is the turning effect of a force, measured in newton metres (Nm). For a force at a right angle to the axis it is the force times the distance between its line and the axis. (If the force is oblique, only the part at a right angle to the axis counts. A force parallel to the axis does not turn the wheel.) Take both numbers from the data sheet:
+
+\begin{lstlisting}
+RotationalMotor {
+  name "left motor"
+  maxVelocity 12    # rad/s
+  maxTorque 1       # Nm
+}
+\end{lstlisting}
+
+A speed of 1\,rad/s is about one sixth of a full turn per second. The two limits say what the robot can do before you press play. The wheel has a radius of 0.055\,m, so the fastest drive without slipping is $12\cdot0.055=0.66$\,m/s, and one wheel can push with at most $1/0.055=18$\,N. The floor allows less: the whole robot weighs only 28\,N, so with a friction of 1 both wheels together cannot push with more than that, and they slip first. If the robot drives faster than 0.66\,m/s in the simulator, something is wrong in the file. If you set nothing, Webots uses 10\,rad/s and 10\,Nm [\citeref{webots_motor}], and 10\,Nm is a strong motor for such a small robot. Without the right limits a learning program learns movements that no real motor can make. What else is missing in a simple motor model is the subject of \deeper{C2.G8}.
+
+\subsection{Steps 4 and 5: a sensor and a program}
+
+The distance sensor sits at the front. Its values get a little noise, so that they are not too good: nothing at 0\,m, growing to 1 percent at 2\,m. This number is the standard deviation. At 30\,cm it is 0.45\,mm: two of three values are less than this away from the true one, and about 3 of 100 are more than 1\,mm away. The program repeats three things: read the sensor, decide, command the motors. A real robot works in the same way.
+
+\begin{lstlisting}
+robot = Robot()
+STEP = int(robot.getBasicTimeStep())
+eye = robot.getDevice("eye")
+eye.enable(STEP)
+motors = [robot.getDevice("left motor"),
+          robot.getDevice("right motor")]
+for motor in motors:
+    motor.setPosition(float("inf"))   # turn without end
+    motor.setVelocity(0.0)
+while robot.step(STEP) != -1:
+    speed = 6.0 if eye.getValue() > 0.30 else 0.0
+    for motor in motors:
+        motor.setVelocity(speed)      # rad/s
+\end{lstlisting}
+
+This is the complete program, without the line that loads Webots. You find it in \code{controllers/first_drive}. The line with \code{robot.step} says: calculate the world one step further, here 16\,ms, then continue. The program stops the wheels when the sensor says 30\,cm or less. Without \code{setVelocity(0.0)} the motors would start with their largest speed.
+
+Three of these lines are easily forgotten. Without \code{enable} the sensor gives “nan”, which means “not a number”, because a sensor is off until the program switches it on. Without \code{setPosition} the robot does not move, because a Webots motor first wants to hold its start angle; with an infinite goal it turns without end, and you can set the speed. Without \code{robot.step} everything stands still, also the time, because the simulator waits for your program. If your robot does nothing, look for these three lines first.
+
+Keep the program and the simulator apart. If the program asks the simulator “where am I exactly?”, it can no longer run on a real robot. Use the exact position only for measuring how good the robot is.
+
+\subsection{Step 6: a world that is worth driving in}
+
+In an empty world almost every robot works. A useful world contains what can go wrong:
+\begin{itemize}
+\item a \textbf{floor} that is thick, with a friction for which you have a reason;
+\item \textbf{obstacles}: one that the robot sees well and one that it sees badly, such as a table with thin legs;
+\item \textbf{things that change}: a door that is sometimes closed, a person who walks through;
+\item \textbf{light}, if the robot has a camera or a light sensor;
+\item a fixed \term{seed}, the start number for all random things. The same seed gives the same random numbers again (\deeper{C2.G10} says what else is needed to repeat a run, for example one thread for the physics);
+\item a \textbf{referee}, a second program that knows the exact positions and measures. In Webots it is called a Supervisor.
+\end{itemize}
+
+Start small. A detailed copy of a whole building is a lot of work, and most of it does not help to answer your question. A Webots world is a text file, so a short script can write 100 different rooms. “It works in my room” is one observation. “It works in 97 of 100 rooms” is a test, and \see{E3.2} goes on from there.
+
+\subsection{Three accidents at the start}
+
+\figref{accidents} shows three accidents that happen to many beginners. On the left two parts overlap at the start. The simulator finds them inside each other, pushes them apart in a few steps, and the upper box is shot into the air. In the middle the collision shape is missing: the robot looks perfect and falls through the floor, without any message. On the right 9\,kg sit on top of a mast, and braking tips the robot over. The real robot would fall as well, so here the simulator has done its job and saved you a broken robot.
+
+\fig[.66]{topic4_accidents.png}{Three accidents, in MuJoCo: overlapping parts, a missing collision shape, and a weight that is too high.}{accidents}
+
+The first steps are the same each time: show the collision shapes, halve the time step, delete half of the robot and try again. If the accident still happens, the mistake is in the other half. In this way you find it in a few steps, and the method works for all kinds of software. \tabref{mistakes} is for the evening when you need it.
+
+\begin{tabbox}{What you see, what the reason probably is, and what helps.}{mistakes}{P{37mm}LL}
+\hd{What you see} & \hd{Probable reason} & \hd{What helps}\\\midrule
+Explodes at the start & parts overlap & a gap of 1\,mm, or no collision between neighbours\\
+Falls through the floor & no collision shape & give one to the robot and to the floor\\
+Moves as if in slow motion & millimetres read as metres: the robot is 340\,m long & scale by 0.001\\
+Trembles while it stands & step too long, or a detailed collision shape & smaller step, simple shapes\\
+Turns much too slowly & inertia copied from another robot & calculate it from mass and size\\
+Wheels spin, robot stays & no friction, or the body lies on the floor & check the material and the height\\
+Another result each time & no fixed seed, or the clock of the computer & fix the seed, use simulated time\\
+\end{tabbox}
+
+Why slow motion? Gravity stays the same, but the robot is a thousand times longer. A fall over its own height then takes $\sqrt{1000}\approx32$ times longer.
+
+\subsection{Five tests before you trust your model}
+
+Before you trust a model, test it. Each test in \tabref{tests} has an answer that you can find with paper and pencil. Cover the last column and calculate first. The radius of the wheel is 0.055\,m, and the wheels turn at 6\,rad/s. If you see the result first, almost every number looks reasonable.
+
+\begin{tabbox}{Five tests of the small robot. Tests 1, 2, 5: worlds \codet{step\_3}, \codet{step\_5}, \codet{step\_6}. Tests 3, 4: our own test program.}{tests}{LP{32mm}P{32mm}}
+\hd{Test} & \hd{By hand} & \hd{In Webots}\\\midrule
+1\enspace Stand still for 1\,s & 0\,mm & 0.2\,mm\\
+2\enspace Drive 1\,m & 3.03\,s & 3.09\,s\\
+3\enspace Way that the wheel rolled for this metre & 1.000\,m & 1.006\,m\\
+4\enspace Error to the side & 0\,mm & 0.0\,mm\\
+5\enspace Stop in front of the wall & 0.30\,m & 0.29\,m\\
+\end{tabbox}
+
+Test 2, for example: $6\cdot0.055=0.33$\,m/s, and $1/0.33=3.03$\,s. The differences are small, and each has a reason. The first command comes one step after the start, the robot needs a moment to reach its speed, the wheels slip a little, and braking takes time. The third row comes from the \term{encoder}, the sensor that measures how far a wheel has turned. The way is the radius times the angle in radians: one metre needs $1/0.055=18.2$ radians, almost three turns. Its 0.6 percent of slip is the beginning of the error with which robots lose their way (\see{B1.2}). If a test fails, look for the reason. Do not change numbers until it fits. The fourth row tells you something, too: an error of 0.0\,mm to the side means that this world is \emph{too perfect}.
+
+Put the five tests into a script and run it after each change of the model. Software people call such small checks unit tests.
+
+\subsection{How much detail does a model need?}
+
+It depends on your question. More detail means more numbers to measure, more computing time and more places for mistakes. Take the robot dog. “How long does the delivery route take?” needs a point that moves along a line, one number. “Does it fit through the door?” needs a box that drives and turns: $x$, $y$ and an angle, three numbers. “Does it fall on the stairs?” needs joints, masses, contacts and motors with limits, and 37 numbers in the state. “Does the knee break?” cannot be answered by our model of the dog, because all its parts are perfectly stiff. Some robot simulators can also calculate parts that bend. But this question needs more: the data of the material and a rule for when it breaks. Another kind of program is made for it. It cuts the part into very many small elements and calculates how each of them is bent and stretched.
+
+Start with the simplest model that can answer your question. Add detail when a comparison with reality shows that something is missing.
+
+\begin{keyidea}
+A simulator repeats one loop of contacts, forces and small steps, and it shows what is in its file, which is not always what you meant.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{your simulator against Webots}{C2_1_your_simulator}
+Two balls fall from one metre. Webots moves the grey one. The orange one is moved by a very short simulator that you can read and change:
+
+\begin{lstlisting}
+def step(z, v, dt):
+    force = -MASS * G               # gravity
+    depth = RADIUS - z              # in the floor?
+    if depth > 0:
+        force += K * depth - D * v  # push back
+    a = force / MASS
+    return z + dt * v, v + dt * a
+\end{lstlisting}
+
+This function takes one step. It receives the height $z$ of the middle of the ball, the speed $v$ and the step $dt$, and it returns the new height and the new speed. You know everything in it except $D$, the \term{damping}: a force against the movement that takes energy out of the bounce. Look at the last line. The height uses the \emph{old} speed. Do you remember the pendulum? (The function is shortened. In the file, the floor also has a thickness, which experiment 6 needs.)
+
+The first run starts by itself when you open the world, so guess first. The floor takes no energy out of the orange ball. How high will its first jump be: lower than 1\,m, 1\,m, or higher? Write it down. Then open \code{worlds/duel.wbt}, and press play if the simulation is paused. As delivered, the settings of the orange ball are bad. Find out why. A control panel opens in your browser (\figref{panel}). It has the six experiments of \tabref{exp}: open one, choose what you expect, and press the button. The same settings are the constants at the top of \mbox{\code{controllers/duel/duel.py}}. If you prefer the program, change them there, save the file and reload the world. With good settings the two curves lie almost on top of each other (\figref{duel}).
+
+\fig[.44]{exercise.png}{The exercise with good settings. The board shows the height of both balls during six seconds.}{duel}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=72mm]{exercise_panel.png}\hspace{8mm}\includegraphics[height=52mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment~3 is open, before the run. Right: a run has just begun, and both balls still fall. Orange: your simulator, dashed: Webots.}\label{f:C2_1:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. Cover the last column, predict, then run. Each row starts from the settings as delivered: \codet{"explicit"}, \codet{DT = 0.004}, \codet{K = 2000}, \codet{D = 0}. Heights: first jump, if nothing else is said. Depths: deepest point in 6\,s.}{exp}{P{50mm}P{34mm}L}
+\hd{Settings in duel.py} & \hd{Write down first} & \hd{What we measured}\\\midrule
+1\enspace nothing changed & How high does the ball jump? & 1.81\,m, later 5.77\,m. It sinks in by 28\,cm\\
+2\enspace\codet{METHOD = "semi"} & And now? & 1.00\,m each time, but 10\,cm deep\\
+3\enspace\codet{"semi"}, \codet{K = 20000}, then \codet{K = 300000} & Is harder also better? & 0.95\,m, 3.3\,cm deep. Then 3.87\,m\\
+4\enspace\codet{"semi"}, \codet{K = 300000}, \codet{DT = 0.0005} & How many more steps? & 0.98\,m, 0.8\,cm deep, with 8 times as many steps\\
+5\enspace\codet{"semi"}, \codet{K = 20000}, \codet{D = 20}, then \codet{100}, then find \codet{D} & Which \codet{D} gives the height of Webots, 0.35\,m? & 0.66\,m and 0.09\,m. \codet{D = 48}: 0.36\,m, 2.4\,cm deep\\
+6\enspace\codet{"semi"}, \codet{K = 300000}, \codet{FLOOR = 0.02}, \codet{START\_SPEED = -40}, \codet{DT = 0.004}, then \codet{0.0005} & Can the ball miss the floor? & 4\,ms: it falls through. 0.5\,ms: 83\,m high\\
+\end{tabbox}
+
+The first two experiments are the two pendulums again: the old speed adds energy, and the new speed in the line for the height repairs it. The energy is not kept exactly, but all jumps stay within 0.3 percent of the start. Now the ball sinks in by 10\,cm, because the floor is too soft. The third experiment makes it harder, first with success and then too much: the limit of the step is 3.65\,ms, and the program uses 4. How much energy then appears is chance: if the ball starts 1\,mm higher or lower, the first jump is 2.87\,m or 5.01\,m. The fourth pays for the hard floor with eight times as many steps. The last one is the ball that passed through the wall. At 40\,m/s and 4\,ms it moves 16\,cm per step. The program pushes only until the middle of the ball has passed the lower side of the floor, and this is a range of $2+10=12$\,cm. One step can miss it. With 0.5\,ms the contact is found, and the ball jumps to 83\,m. By hand, without losses, it would be $40^2/(2\cdot9.81)+1=82.5$\,m. Thrown at 60\,m/s, even the ball of Webots falls through its floor of 10\,cm.
+
+A few lines are already a simulator. Webots adds another contact model, geometry, sensors, robots and a window.
+
+\begin{takehome}
+\home{C2.1}{A simulator is a loop: who touches whom, which forces, one small step in time. It knows only what is in its file.}
+\home{C2.2}{There is no best simulator. Ask what must be right, which computer you have, and which models exist.}
+\home{C2.4}{A Webots robot is a text file. Build it in small steps, press play after each one, and test it with numbers that you calculated before.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A ball is 0.7\,m high and falls at 2\,m/s. The step is 0.1\,s, gravity 10\,m/s$^2$. First the speed, then the place: what comes next?}{Speed $-2-10\cdot0.1=-3$\,m/s (3\,m/s downwards), height $0.7-3\cdot0.1=0.4$\,m.}
+\question{How many numbers describe the state of one stiff object that flies freely, and which ones?}{13: three for the place, four for the direction, three for the speed and three for the turning speed.}
+\question{50 objects lie in a box. How many pairs could touch each other?}{$50\cdot49/2=1{,}225$.}
+\question{A part of 2\,kg stands on a floor with $K=80{,}000$\,N/m. Which step is the limit?}{$2/\sqrt{80{,}000/2}=0.01$\,s. A tenth of it, 1\,ms, is a good start. The limit is no guarantee: for a bouncing part the result is poor already below it.}
+\question{A ball 4\,cm wide flies at 15\,m/s towards a wall 3\,cm thick. The step is 8\,ms. Can it pass through the wall?}{Yes. It moves $15\cdot0.008=0.12$\,m per step. Ball and wall together are only 0.07\,m thick.}
+\question{A box has a friction coefficient of 0.6 on a ramp. At which angle does it start to slide?}{At 31 degrees. The tangent of $31^\circ$ is 0.6.}
+\question{A simulated robot falls from a table as if in slow motion. What do you check first?}{The size. Probably millimetres were read as metres, and the robot is a thousand times too large.}
+\question{A robot looks perfect and sinks through the floor. There is no message. What is missing?}{The collision shape (in Webots \codet{boundingObject}), at the robot or at the floor.}
+\question{You need 20,000 pictures of shiny screws to train a camera. Which simulator do you take, and why?}{Isaac Sim or Blender, because the pictures must look right. The physics is not important here.}
+\question{Your program works in simulation. Name three things that can still make the real robot fail.}{For example another friction, a delay, a weaker motor, sensor noise, or a loose cable that is not in the model.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C2.G1}{Integration: accuracy, energy and the largest step}
+This section helps you to choose a method and a step size for your own simulation, and to know in advance when it will explode. We write $h$ for the step $\Delta t$, $x$ for the place, $v$ for the speed and $a(x)$ for the acceleration.
+
+\subsection{Order: how fast the error becomes smaller}
+The two methods of the main part are
+\begin{equation}
+\text{explicit: }\begin{cases}x_{k+1}=x_k+h\,v_k\\v_{k+1}=v_k+h\,a(x_k)\end{cases}\qquad
+\text{semi-implicit: }\begin{cases}v_{k+1}=v_k+h\,a(x_k)\\x_{k+1}=x_k+h\,\ca{v_{k+1}}\end{cases}
+\end{equation}
+Both have \term{order} 1: if you halve the step, the error is halved. The method of Runge and Kutta with four stages, RK4\idx{Runge-Kutta method}, has order 4. Put place and speed into one vector $y$ with $\dot y=f(y)$, and it reads
+\begin{equation}
+\begin{gathered}
+k_1=f(y_k),\quad k_2=f(y_k+\tfrac h2k_1),\quad k_3=f(y_k+\tfrac h2k_2),\quad k_4=f(y_k+h\,k_3),\\
+y_{k+1}=y_k+\tfrac h6\,(k_1+2k_2+2k_3+k_4).
+\end{gathered}
+\end{equation}
+It needs four forces per step instead of one, and with half the step the error is divided by 16. \tabref{order} shows this for the pendulum of the main part.
+
+\begin{tabbox}{Error of the angle after 2\,s, pendulum of 1\,m, start at 1\,rad, compared with a very fine solution.}{order}{LP{22mm}P{22mm}P{22mm}P{22mm}}
+\hd{Method} & \hd{20\,ms} & \hd{10\,ms} & \hd{5\,ms} & \hd{2.5\,ms}\\\midrule
+Explicit Euler, order 1 & $8.2^\circ$ & $4.1^\circ$ & $2.1^\circ$ & $1.0^\circ$\\
+Semi-implicit Euler, order 1 & $0.66^\circ$ & $0.33^\circ$ & $0.16^\circ$ & $0.08^\circ$\\
+RK4, order 4 & $1.3^\circ\cdot10^{-5}$ & $7.8^\circ\cdot10^{-7}$ & $4.7^\circ\cdot10^{-8}$ & $2.9^\circ\cdot10^{-9}$\\
+\end{tabbox}
+
+The order says how the error falls, not how large it is: the two Euler methods have the same order, and here one of them is twelve times better than the other. With equal cost, RK4 at 20\,ms against semi-implicit Euler at 5\,ms, RK4 is still about 10,000 times more accurate on this smooth problem. To check the order of your own program, halve the step and look at the error. If it does not fall as it should, there is a mistake in the program, or the problem is not smooth.
+
+\subsection{Why the new speed keeps the energy near its start}
+Take a mass on a spring with the angular frequency $\omega=\sqrt{K/m}$, without damping, and the energy per unit of mass $E=\tfrac12v^2+\tfrac12\omega^2x^2$. Insert one explicit step. The mixed terms cancel, and what remains is
+\begin{equation}
+E_{k+1}=(1+\ca{h^2\omega^2})\,E_k .
+\end{equation}
+The energy grows in every step. After the time $t$ the factor is about $\exp(t\,h\,\omega^2)$. A smaller step makes the growth slower and does not stop it. For the pendulum, $\omega^2=9.81$, $h=0.01$\,s and $t=20$\,s give a factor of 7. We measured 3.66, because the pendulum swings far beyond the range in which it behaves like a linear spring. With 1\,ms the formula says 1.22, and we measured 1.18.
+
+For the semi-implicit method calculate the following quantity before and after one step:
+\begin{equation}
+\tfrac12v^2+\tfrac12\omega^2x^2-\ca{\tfrac h2\,\omega^2\,x\,v}=\text{constant}.
+\end{equation}
+It is the same, for every step $h$. But only for $h\,\omega<2$ does it hold the energy in a band. Write $q=h\,\omega$. The largest and the smallest energy then differ by a factor of at most $(1+q/2)/(1-q/2)$. For our soft floor with 4\,ms, $q=0.18$, this is 1.20. For $q=1$ it is 3, and for $q=1.9$ it is 39. For $q\ge2$ the quantity is still constant, but place and speed can both grow without a limit. This is the hard floor with 4\,ms: $q=2.19$. The next subsection shows the same limit in another way.
+
+For a nonlinear system such as the pendulum a quantity of this kind exists only approximately, and in our calculation with 10\,ms the energy stayed within 1.5 percent for one hour. The method is \term{symplectic}: it keeps areas in the plane of place and momentum. This is not the same as keeping the energy. For short steps it leads to an energy that stays in a band, and above the limit the method is still symplectic, but the band is gone. \citeref{hairer2003} explain the theory. The leapfrog or Störmer-Verlet method is the semi-implicit method with speeds that are shifted by half a step, and it has order 2.
+
+Two warnings. The result needs forces without friction and a constant step; damping, contacts and a changing step destroy it. And a constant energy does not prove that the path is right, because the phase of the swing can still drift.
+
+\subsection{Where the limit of the step comes from}
+Add a damper $D$ and write $\zeta=D/(2\sqrt{Km})$ for the damping ratio. One semi-implicit step is a multiplication by a matrix:
+\begin{equation}
+\begin{pmatrix}x\\v\end{pmatrix}_{k+1}=
+\begin{pmatrix}1-h^2\omega^2&h\,(1-2\zeta\omega h)\\-h\omega^2&1-2\zeta\omega h\end{pmatrix}
+\begin{pmatrix}x\\v\end{pmatrix}_{k}.
+\end{equation}
+The damping force uses the speed at the start of the step. Below the limit no eigenvalue of the matrix is larger than 1 in size, and the movement stays bounded. The trace is $2-2\zeta\omega h-h^2\omega^2$ and the determinant $1-2\zeta\omega h$. The limit is reached when one eigenvalue becomes $-1$, that is, when $4-4\zeta\omega h-h^2\omega^2=0$. Solved for $h$:
+\begin{equation}\label{e:C2_1:stable}
+h<\frac2\omega\left(\sqrt{1+\ca{\zeta}^2}-\ca{\zeta}\right).
+\end{equation}
+Without damping this is $h<2/\omega$, the formula of the main part. Damping makes the limit \emph{smaller} (\figref{limit}). Our hard floor, $K=300{,}000$\,N/m and 1\,kg, allows 3.65\,ms without damping and 1.51\,ms with $\zeta=1$. So if a simulation explodes, more damping can make it worse. (Exactly at the limit without damping both eigenvalues are $-1$, and the error grows a little in each step. Therefore the formula has $<$ and not $\le$.) The limit belongs to a linear spring that is always in contact. It is no guarantee for a ball that bounces, or for the large swing of a pendulum. You can see the limit in the exercise: with $K=5{,}000$, $D=52$ and a step of 20\,ms the ball does not come to rest but trembles by 3\,mm on the floor.
+
+\fig[.50]{G1_limit.pdf}{The largest stable step, as $h\,\omega$, over the damping ratio. Line: equation~\eqref{e:C2_1:stable}. Dots: eigenvalues of the matrix, calculated numerically.}{limit}
+
+The same limit exists for a motor. A speed controller with the gain $k_v$ on a link with the inertia $I$ is a damper, and its limit is $h<2I/k_v$. For the link of a finger, a thin rod of 20\,cm and 100\,g with $I=0.00133$\,kg\,m$^2$, and $k_v=2$\,Nms/rad this is 1.33\,ms. Small links with strong control are a frequent reason why a robot model explodes. Several contacts on one body add their stiffness: with four feet that are pressed down equally it is four times $K$, and the step has to be halved. In general the largest frequency of the whole robot counts, which follows from its mass matrix and its stiffness matrix.
+
+\subsection{Contacts, and implicit steps}
+High order pays only as long as the forces are smooth. At a contact the force changes suddenly, somewhere inside a step. \tabref{bounce} shows a bouncing ball. RK4 is much better at some steps and not at others. It depends on where the first touch falls inside the step, and with half the step the error can even grow.
+
+\begin{tabbox}{Bouncing ball, $K=20{,}000$\,N/m, no damping: error of the height after 0.75\,s, in millimetres.}{bounce}{LP{19mm}P{19mm}P{19mm}P{19mm}P{19mm}}
+\hd{Method} & \hd{5\,ms} & \hd{2.5\,ms} & \hd{1.25\,ms} & \hd{0.625\,ms} & \hd{0.3125\,ms}\\\midrule
+Semi-implicit Euler & 8.6 & 2.6 & 1.7 & 0.97 & 0.16\\
+RK4 & 1.3 & 1.3 & 0.05 & \ca{0.22} & 0.03\\
+\end{tabbox}
+
+An \term{implicit method}\idx{implicit methods} uses the forces at the \emph{end} of the step. For a spring $K$ and a damper $D$ this leads to one system of linear equations for the change $\Delta v$ of the speeds:
+\begin{equation}
+\bigl(M+\ca{hD}+\ca{h^2K}\bigr)\,\Delta v=h\,\bigl(f-hKv\bigr),\qquad f=f_{\text{other}}-Kx-Dv .
+\end{equation}
+Here $f$ is the sum of all forces at the start of the step, with those of the spring and the damper.
+For linear springs and dampers this method has no stability limit. But it adds damping that is not in the model. For the hard floor with 4\,ms, while the ball is in contact, the energy is multiplied by 0.17 in each step; with 0.5\,ms it is 0.93. For comparison, the explicit method multiplies it by 5.8. A stable result is not yet an accurate one.
+
+Engines use a mixture. The standard integrator of MuJoCo is semi-implicit and treats the damping in the joints implicitly. The integrator \code{implicitfast} does the same with the derivatives of the motor forces, and the documentation recommends it for most models [\citeref{mujoco_computation}]. In our test, the finger link of above was stable with Euler up to a step of 1.38\,ms (the formula says 1.33 for a thin rod; the link in the test is a little thicker), with RK4 up to 1.9\,ms, and with \code{implicitfast} also at 50\,ms, the largest step that we tried.
+
+A practical order of work: calculate a reference with a very small step. Then make the step larger until the result changes more than you can accept.
+
+\deeptopic{C2.G2}{Contact models}
+This section shows what stands behind the settings for contacts in your simulator, and where each model is wrong. There are three families: springs and dampers, hard contacts, and soft constraints.
+
+\subsection{Spring and damper: what the numbers mean}
+With a damper the force of the floor is $F=K\,x+D\,\dot x$, where $x$ is the depth. The damping ratio decides about the bounce factor $e$, the speed after the contact divided by the speed before:
+\begin{equation}
+\zeta=\frac{D}{2\sqrt{K\,m}},\qquad e\approx\exp\!\left(\frac{-\pi\,\zeta}{\sqrt{1-\zeta^2}}\right).
+\end{equation}
+The formula holds for $\zeta<1$, without gravity, and if the contact ends when the ball leaves the floor at $x=0$. For the exercise, $K=20{,}000$\,N/m, $D=48$\,Ns/m and 1\,kg give $\zeta=0.170$, $e=0.58$ and a contact of 22.5\,ms. The ball should come back to $e^2=34$ percent of the height. The exercise gives 36, because its step of 4\,ms is long for a contact of 22.5\,ms, and gravity also acts during the contact.
+
+\fig[.66]{G2_loops.png}{Force and depth during one impact with 4.43\,m/s. The linear damper starts with 213\,N and ends with a pull of 124\,N. The model of Hunt and Crossley starts and ends at zero.}{loops}
+
+\figref{loops} shows two faults of the linear damper. At the first touch the speed is already large, so the force jumps to 213\,N before the ball has sunk in at all. And at the end the floor \emph{pulls} the ball with 124\,N, as if it were sticky. Many programs cut off the pulling force, and the bounce factor then becomes a little larger. \citeref{hunt1975} let the damping grow with the depth. In the simplest form, with a spring force that grows linearly:
+\begin{equation}
+F=K\,x\left(1+\tfrac32\,\ca{\alpha}\,\dot x\right).
+\end{equation}
+Now the force starts and ends at zero. For small speeds $v$ of the impact the bounce factor is about $1-\alpha v$, so it falls with the speed. This is also seen in experiments: a bounce factor is not a constant of the material.
+
+Real contacts between metal parts are much stiffer than the springs of a simulator, and shorter than a millisecond. The springs in simulators are soft on purpose, so that the step can be longer.
+
+\subsection{Hard contact: one of two numbers is zero}
+Webots, Gazebo and many other programs start from another idea. Between ball and floor there is a gap $\varphi$. The contact gives a push $\lambda$, force times time. Neither can be negative, and at least one of them is zero: either there is a gap, or there is a push. This is written with the sign $\perp$:
+\begin{equation}
+0\le\cs{\varphi}\;\perp\;\ca{\lambda}\ge0 .
+\end{equation}
+For a time step the condition is used with the speed, and only for contacts that are closed at this moment. $M$ is the mass matrix, $v$ and $v^+$ are the speeds before and after the step, $f$ contains all other forces, and the matrix $J$ turns the speeds of the bodies into the speeds at which the gaps open:
+\begin{equation}
+M\,(v^+-v)=h\,f+J\Tr\ca{\lambda},\qquad 0\le Jv^++e\,\min(Jv,0)\;\perp\;\ca{\lambda}\ge0 .
+\end{equation}
+With the bounce factor $e=0$ the objects may not approach each other after the step. With $e=0.6$ they leave with 60 percent of the speed of approach. The part $\min(Jv,0)$ means that only a speed of approach counts. If the gap already opens, it is zero, and the contact must not pull the object back. The program solves for the new speeds and for all pushes at once. This is called a linear \term{complementarity problem}\idx{complementarity problem} (LCP). There is no $K$ in it, so the step is not limited by the stiffness. For our ball the push that stops 1\,kg at 4.43\,m/s is 4.43\,Ns, for the impact alone; gravity adds 0.04\,Ns during one step of 4\,ms. Spread over this step it is a mean force of about 1,100\,N. With $e=0.6$ the push is 1.6 times as much. A small extra term corrects depth that is already there. In ODE\idx{ODE (physics engine)}, the engine of Webots, a number called ERP says which part of the depth is repaired in one step, 0.2 if nothing else is set [\citeref{webots_worldinfo}].
+
+Friction makes the problem harder. If it is written with forces and accelerations, a solution can be missing, or there can be several. \citeref{stewart1996} and \citeref{anitescu1997} wrote it with speeds and pushes over a whole step and with a pyramid for the friction. Then a solution always exists, although it need not be the only one. \citeref{horak2019} compare the variants that robot simulators use today.
+
+\subsection{MuJoCo: a contact that is allowed to be soft}
+MuJoCo looks for the acceleration that is closest to the free movement $a_0$ and, at the contacts, to a wanted acceleration $a^*$:
+\begin{equation}
+\dot v=\arg\min_x\;\tfrac12\,\lVert x-a_0\rVert_M^2+s\bigl(Jx-\ca{a^*}\bigr),\qquad \ca{a^*}=-b\,(Jv)-k\,\cs{\varphi} .
+\end{equation}
+Here $\varphi$ is the gap. While the objects overlap it is negative, so the term $-k\varphi$ pushes them apart. The function $s$ contains the friction cone and the softness of the contact [\citeref{todorov2012}; \citeref{mujoco_computation}]. The problem is \emph{convex}, like a bowl with one lowest point, so it has one solution, which can be found quickly. (Convex alone would allow several lowest points. The first term, with the positive definite matrix $M$, excludes them.) The user does not set $K$ and $D$ but a time constant and a damping ratio (\code{solref}), and the program calculates $k$ and $b$ from them. As a result, the depth hardly depends on the mass (\tabref{softness}). A time constant should be at least two time steps long, and MuJoCo raises a smaller value to this limit if nothing else is set.
+
+\begin{tabbox}{Left: how deep a ball at rest sinks in. Right: how fast a box creeps down a slope of 15 degrees that should hold it ($\mu=0.6$ holds up to 31 degrees). MuJoCo 4.2.}{softness}{LP{13mm}P{13mm}P{13mm}@{\hspace{6mm}}P{39mm}P{17mm}}
+\hd{Ball at rest} & \hd{1\,kg} & \hd{10\,kg} & \hd{100\,kg} & \hd{Box on a slope} & \hd{Creeps}\\\midrule
+Spring, $K=20{,}000$\,N/m & 0.49\,mm & 4.9\,mm & 49\,mm & pyramid, impratio 1 & 0.92\,mm/s\\
+MuJoCo, standard & 0.37\,mm & 0.37\,mm & 0.37\,mm & cone, impratio 1 & 0.66\,mm/s\\
+ & & & & cone, impratio 100 & 0.007\,mm/s\\
+\end{tabbox}
+
+Friction also gives way a little, so an object \emph{creeps} down a slope that should hold it. One millimetre per second matters when a hand holds a cup for a minute. The setting \code{impratio} makes friction stiffer than the pressing direction, and an additional solver step called \code{noslip} reduced the creep to 0.0001\,mm/s in our test. Another weakness of the convex problem is that objects can lift off a little while they slide. \citeref{lelidec2024} compare the families in detail.
+
+\deeptopic{C2.G3}{Friction cones and contact solvers}
+This section explains why a robot in simulation can slide differently in different directions, and what the setting “solver iterations” means.
+
+\subsection{Cone, pyramid, square}
+Friction acts along the floor in two directions, $x$ and $y$. The rule of Coulomb limits the length of the friction force:
+\begin{equation}
+\sqrt{f_x^2+f_y^2}\;\le\;\ca{\mu}\,f_n .
+\end{equation}
+Drawn with the normal force $f_n$ as the third axis, this is a \term{friction cone}. \figref{cones} shows a cut through it. The round edge is inconvenient for a solver, and straight edges are easier. A pyramid \emph{inside} the cone leaves only $\mu/\sqrt2=0.71\,\mu$ along the diagonal. A square \emph{outside}, where each axis has its own limit, gives $\sqrt2\,\mu=1.41\,\mu$.
+
+\fig[.66]{G3_cones.png}{Friction seen from above. The arrows show the largest force straight and along the diagonal.}{cones}
+
+\begin{tabbox}{Length of the way of an object that starts with 2\,m/s at $\mu=0.3$, for three directions of the push. Step 2\,ms, MuJoCo 4.2 and Webots R2027a.}{directions}{LP{22mm}P{22mm}P{22mm}}
+\hd{Program} & \hd{$0^\circ$} & \hd{$22.5^\circ$} & \hd{$45^\circ$}\\\midrule
+By hand & 0.68\,m & 0.68\,m & 0.68\,m\\
+MuJoCo, elliptic cone & 0.68\,m & 0.68\,m & 0.68\,m\\
+MuJoCo, pyramidal cone (standard) & 0.68\,m & 0.84\,m & \ca{0.96\,m}\\
+Webots & 0.68\,m & 0.60\,m & \ca{0.48\,m}\\
+\end{tabbox}
+
+\tabref{directions} shows the effect. With the pyramid the object slides 41 percent too far along the diagonal. Webots stops it 29 percent too early, because it uses the friction of ODE with one limit for each axis. At 22.5 degrees the object in Webots also leaves its direction and ends at 9.7 degrees, seen from the start: each axis brakes with the full $\mu$, the smaller component of the speed is used up first, and the rest goes on along the other axis. With the pyramid of MuJoCo the larger component is braked first, and the object ends at 35 degrees. In both cases the way is a curve, so the distance from the start is about 1\,cm shorter than the way in the table.
+
+A robot that always drives along the axes of the world hides this. A robot that pushes objects over a table does not, and neither does a learned program that uses the weaker friction in one direction. Test your own scene: turn everything by 45 degrees and run it again. The result should stay the same. In MuJoCo you can choose the exact cone with \code{cone="elliptic"}.
+
+\subsection{Solvers: many quick rounds or a few careful ones}
+\term{Projected Gauss-Seidel} (PGS) goes from contact to contact and corrects one push at a time:
+\begin{equation}
+\ca{\lambda_i}\leftarrow\max\!\left(0,\;\lambda_i-\frac{(A\lambda+b)_i}{A_{ii}}\right).
+\end{equation}
+The matrix $A$ says how much a push at contact $j$ changes the speed at contact $i$, and $b$ is the speed without pushes. Each correction disturbs the neighbours, so the solver goes round again. A push at the top of a tower needs many rounds until it arrives at the bottom. Newton methods solve for all contacts together. One round costs more, but few are needed.
+
+\begin{tabbox}{A tower of ten boxes of 1\,kg, 2\,s in MuJoCo 4.2, step 2\,ms. Overlap: the largest depth of any contact during this time.}{tower10}{LP{34mm}P{34mm}}
+\hd{Solver} & \hd{Deepest overlap} & \hd{Time per step}\\\midrule
+PGS, 3 rounds & \ca{the tower falls} & 38\,µs\\
+PGS, 10 rounds & 1.7\,mm & 74\,µs\\
+PGS, 100 rounds & 1.0\,mm & 350\,µs\\
+Newton & 1.0\,mm & 23\,µs\\
+100\,kg on top: PGS, 100 rounds & \ca{the tower falls} & 180\,µs\\
+100\,kg on top: Newton & 16\,mm & 24\,µs\\
+\end{tabbox}
+
+The last two rows of \tabref{tower10} show why heavy objects on light ones are difficult: the problem becomes badly conditioned, and 100 rounds of PGS are not enough. According to \citeref{lelidec2024}, PGS is the usual solver in Bullet, PhysX, ODE and DART. Webots calls the direct solver of ODE instead, which is reliable and becomes slow with many contacts.
+
+A solver that stops too early gives no error message. The robot becomes soft, sinks in or slides. So double the number of rounds once. If the result changes, there were too few. It also helps to start with the pushes of the last step, a \term{warm start}; for a robot that stands still, this saves most of the rounds.
+
+\deeptopic{C2.G4}{Finding collisions, and fast objects}
+This section explains how a program finds the few real contacts among half a million pairs, why a ball does not fall into your cup, and which settings stop a fast object at a thin wall.
+
+\subsection{Sort first, then compare neighbours}
+Put a box around every object, parallel to the axes. The shadow of the box on one axis is an interval. Sort the starts and the ends of all intervals. Only objects whose shadows overlap can touch (\figref{sweep}). From one step to the next the order hardly changes, so sorting it again is cheap. This method is known as sort and sweep, or \term{sweep and prune}, and it became well known with the program I-COLLIDE [\citeref{cohen1995}].
+
+\fig[.62]{G4_sweep.png}{Seven boxes make 21 pairs. The shadows of three pairs overlap on the axis, and one pair overlaps in the other direction, too. Only this pair goes to the exact test.}{sweep}
+
+In our test 1,000 boxes with sides between 10 and 30\,cm were placed at random in a room of 10 by 10 by 3\,m. They make 499,500 pairs. After sorting along one axis 19,654 were left, and 112 pairs of boxes really overlapped. Other methods build a tree of boxes, which is good for meshes and rays, or a grid of cells, which is good on graphics cards. Some pairs are never tested: neighbours that touch at a joint, and pairs that you exclude by hand.
+
+\subsection{Convex shapes}
+A shape is \term{convex} if the straight line between any two of its points stays inside. Fast exact tests exist for convex shapes. The algorithm of \citeref{gilbert1988}, called GJK after its authors, finds the distance of two convex shapes in a few rounds, without looking at every triangle.
+
+\fig[.60]{G4_cup.png}{Left: the cup as one convex shape. The ball stays on an invisible lid. Right: the cup as a floor and 16 walls. The ball falls in.}{cup}
+
+So a mesh is often replaced by its convex hull, the shape that you get when you wrap it tightly in film. A cup is then closed at the top. In \figref{cup} the ball comes to rest 12\,cm above the floor on an invisible lid. The repair is to build the hollow shape from several convex parts. There are programs that cut a mesh into convex parts automatically; look at the result, because handles, holes and thin edges are often lost. Typical places for this mistake are cups, bowls, drawers, and a peg in a hole. Show the collision shapes \emph{after} loading them into the simulator, because the hull is made there and not in your drawing program.
+
+\subsection{Fast objects: looking ahead}
+There are two ways to look ahead. \term{Continuous collision detection} calculates the moment of the impact and divides the step there. It is slower and more accurate. A \term{speculative contact}\idx{speculative contact} is created before the objects touch, if they could meet within the next step. The solver then tries to let the object move only up to the wall [\citeref{mujoco_speculative}]. If the contact is soft, this can fail.
+
+\begin{tabbox}{How many of 20 balls pass through a wall. Ball 10\,cm, 40\,m/s, wall 2\,cm, MuJoCo 4.2, 20 different starting points.}{speculative}{LP{20mm}P{20mm}P{20mm}}
+\hd{Setting} & \hd{16\,ms} & \hd{4\,ms} & \hd{0.5\,ms}\\\midrule
+Hard contact & 18 & 13 & 0\\
+Hard contact, looking ahead & 0 & 0 & 0\\
+Standard contact & 18 & 20 & \ca{20}\\
+Standard contact, looking ahead & 0 & 0 & 6\\
+\end{tabbox}
+
+Look at the third row of \tabref{speculative}. With the standard setting of MuJoCo the ball passes through the wall in all 20 runs, also with the smallest step. There the contact is found in time, but it is soft: its time constant is 20\,ms, and the ball needs only 1.5\,ms from the first touch until its middle is behind the middle of the wall ($5+1=6$\,cm). Then the contact pushes it out on the wrong side.
+
+With longer steps there are two more ways through the wall. With 16\,ms, 16 of the 18 balls were never in contact, and 2 were first seen when their middle was already behind the middle of the wall. With 4\,ms the numbers are 5 and 8. The other 7 were seen in front of it: the hard contact stopped them, and the soft one did not. So three things must fit together: the step, the thickness of the wall and the hardness of the contact. “Hard” means here a time constant of two steps. (With steps of 16\,ms the two settings are the same, because MuJoCo raises the standard value of 20\,ms to two steps.) The second row looks perfect, but 20 good runs are no proof, and looking ahead has a cost: an object that flies closely past an edge can be disturbed by a contact that never happens.
+
+\deeptopic{C2.G5}{Joint coordinates or separate bodies}
+This section explains the main difference between two families of physics engines, and what it means for the joints of your robot.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.62\linewidth]{G5_two_ways.png}\caption{The same flat arm in two descriptions. Left: three angles. Right: three separate parts with nine numbers, held together by six equations.}\label{f:C2_1:twoways}\end{figure}
+
+In \term{joint coordinates}, also called reduced or generalised coordinates, the list of joint angles $q$ describes the position, and the joint speeds $v$ complete the state. The parts cannot separate, because no angle describes a gap. In the description with \term{separate bodies}, also called maximal coordinates, each part has its own place and speed, and extra equations hold the joints together (\figref{twoways}). In space a free part has 6 speeds, and a hinge takes away 5. The robot dog has 13 parts and 12 hinges: $13\cdot6-12\cdot5=18$ speeds in joint coordinates. The two equations are
+\begin{equation}
+M(q)\,\dot v+c(q,v)=\tau+J\Tr\lambda
+\qquad\text{and}\qquad
+\begin{pmatrix}M&-G\Tr\\G&0\end{pmatrix}\begin{pmatrix}\dot v\\\lambda\end{pmatrix}=
+\begin{pmatrix}f\\-\dot Gv\ca{{}-2\alpha\,\dot g-\beta^2g}\end{pmatrix}.
+\end{equation}
+On the left, $M(q)$ is the mass matrix, $c$ contains gravity and the effects of turning, $\tau$ the motor torques and $\lambda$ the contact forces. On the right, $v$ holds the speeds of all parts, $G$ is the matrix of the joint equations, and $\lambda$ the forces in the joints. The joint equations are written for accelerations, so small errors add up, and the gap $g$ of a joint grows slowly. The orange terms correct this. They act like a spring and a damper that close the gap, an idea of \citeref{baumgarte1972}.
+
+\begin{tabbox}{A swinging chain of rods in MuJoCo 4.2, 5\,s, step 1\,ms. Once with joint coordinates, once with separate bodies that are held together by constraints.}{chain}{LP{19mm}P{19mm}P{19mm}P{19mm}}
+\hd{Links in the chain} & \hd{1} & \hd{5} & \hd{20} & \hd{60}\\\midrule
+Joints: time per step & 1.0\,µs & 1.2\,µs & 2.5\,µs & 9.8\,µs\\
+Separate: time per step & 1.7\,µs & 5.2\,µs & 24\,µs & 70\,µs\\
+Joints: largest gap & 0 & 0 & 0 & 0\\
+Separate: largest gap & 0.4\,mm & 2.8\,mm & 15\,mm & \ca{37\,mm}\\
+\end{tabbox}
+
+In our test (\tabref{chain}) joint coordinates have no gap and are 2 to 9 times faster. The comparison is not quite fair, because MuJoCo is made for joint coordinates. An engine that is made for separate bodies uses the structure of its equations and would be faster than this. The gap depends on solver, step and settings. The time of joint coordinates depends on the algorithm: the mass matrix can be calculated with the composite rigid body algorithm of \citeref{walker1982}, and the articulated body algorithm described by \citeref{featherstone2008} needs a time that grows only linearly with the number of links.
+
+Separate bodies have advantages, too. A loop, such as a leg with a parallel rod, is nothing special for them, while in joint coordinates one joint of the loop has to be cut open and closed again with an equation. Joints can break, and the calculation is easy to divide among many processors. MuJoCo and DART use joint coordinates. ODE, and so Webots, uses separate bodies. PhysX offers both. A useful test for your engine: how large does the gap in a joint become when the robot carries a heavy load?
+
+\deeptopic{C2.G6}{Inertia: three tests for a file}
+This section helps you to find a wrong inertia in a robot file in one minute. A file gives three main values $I_x$, $I_y$, $I_z$, or a full matrix; in the second case calculate its eigenvalues first.
+\begin{enumerate}
+\item All three values must be positive.
+\item Any two of them together must be at least as large as the third:
+\begin{equation}
+I_x+I_y\ge I_z ,\quad\text{and the same for the other two orders.}
+\end{equation}
+The reason is geometry. $I_x+I_y=\int(x^2+y^2+2z^2)\,dm$, which is $I_z$ plus something that cannot be negative. The two sides are equal for a flat plate.
+\item Calculate the filled box that has this mass and these values, and compare its size with the part. The side along $x$ is
+\begin{equation}
+a=\sqrt{\tfrac6m\,(I_y+I_z-I_x)} .
+\end{equation}
+\end{enumerate}
+
+\begin{tabbox}{The three tests for a body of 2.5\,kg. The first row is the body of our cart.}{inertia}{P{40mm}P{22mm}L}
+\hd{Values about $x$, $y$, $z$ (kg\,m$^2$)} & \hd{Tests 1 and 2} & \hd{Test 3: the box}\\\midrule
+0.013\enspace 0.025\enspace 0.036 & passed & $0.34\times0.24\times0.07$\,m\\
+1\enspace 1\enspace 1 & passed & \ca{$1.55\times1.55\times1.55$\,m}\\
+0.01\enspace 0.01\enspace 0.05 & \ca{test 2 failed} & does not exist\\
+\end{tabbox}
+
+MuJoCo refuses the last row of \tabref{inertia} with a message. Not every program checks it. A negative value can make the simulation explode at a place far away from the reason. A broken triangle rule often gives no message; the part then turns as no real part can. If you estimate inertias from measurements, add these conditions to the optimisation, as \citeref{traversaro2016} do.
+
+A heavy part away from the middle often counts more than its own inertia. For an axis that is moved by the distance $d$ away from the centre of mass, the \term{parallel axis theorem} says
+\begin{equation}
+I=I_c+m\,\ca{d^2}.
+\end{equation}
+A battery of 1.2\,kg and 12 by 9\,cm has 0.00225\,kg\,m$^2$ about its own centre. If it lies 10\,cm from the axis, the distance adds $1.2\cdot0.10^2=0.012$, five times as much. For comparison, the whole empty body of the cart has 0.036. To describe a robot, shift all its parts to the common centre of mass, and then add them.
+
+Four mistakes are frequent: the inertia of a drawing program belongs to the origin of the drawing and not to the centre of mass; the unit is g\,mm$^2$ (a factor of $10^{-9}$); some programs export the values outside the diagonal with the other sign; and the program assumes that a hollow part is filled.
+
+\deeptopic{C2.G7}{Models of sensors}
+This section replaces “1 percent noise” by models with a reason. In the language of the main part, a sensor in a simulator needs noise, missing values, a delay and a constant error.
+
+\subsection{Distance}
+A \term{stereo camera} compares two pictures. The shift of a point between them is the disparity $d$, and the depth is $z=f\,b/d$, with the focal length $f$ in pixels and the distance $b$ between the lenses. The disparity is known to a fraction of a pixel, $\sigma_d$. Differentiation gives the error of the depth:
+\begin{equation}
+\sigma_z=\frac{\ca{z^2}}{f\,b}\,\sigma_d .
+\end{equation}
+It grows with the square of the distance (\figref{depthnoise}). With $f=600$ pixels, $b=5$\,cm and 0.1 pixel, it is 3\,mm at 1\,m and 53\,mm at 4\,m. These values are an example; \citeref{keselman2017} describe a real camera. A laser scanner measures the time of flight of light, and its error is nearly constant over a wide range. It has other effects: at an edge the beam hits two things at once, and on a moving robot each point is measured at another moment.
+
+\fig[.50]{G7_depth.pdf}{Error of the depth of a stereo camera, one standard deviation, for the example in the text.}{depthnoise}
+
+Missing points are as important as noise. They appear at edges, on black, shiny and transparent surfaces. A recipe: take the noise from the data sheet, add the missing points, add the delay, add a small constant error for the calibration. Then measure your own sensor in front of a wall at three distances, and compare.
+
+\subsection{Turning speed and time}
+A gyroscope measures the turning speed. Its data sheet gives a \term{noise density} $n$, for example 0.014\,°/s/$\sqrt{\text{Hz}}$ as in \see{A3.G2}. The data sheet counts only positive frequencies, so the formulas need a factor $\sqrt2$. The noise of one value depends on the time $\Delta t$ between two values, and the angle, the sum of all values times $\Delta t$, wanders with the root of the time:
+\begin{equation}
+N=\frac{n}{\sqrt2},\qquad \sigma=\frac{N}{\sqrt{\Delta t}},\qquad \sigma_{\text{angle}}=N\sqrt{t}.
+\end{equation}
+In the example $N$ is 0.010. With 100 values per second the noise of one value is 0.1\,°/s, and after an hour the angle has wandered by about 0.6 degrees. A constant error, the \term{bias}, of 0.01\,°/s does more harm: it adds up to 36 degrees in the same hour. The bias itself changes slowly, and the Allan variance shows both effects in one plot [\citeref{elsheimy2008}].
+
+A frequent mistake: the sensor is read more often, and the noise per value stays the same. With a value every 1\,ms instead of every 10\,ms the noise per value must be $\sqrt{10}$ times larger, or the angle wanders too little. What counts is the time between two sensor values, not the step of the physics.
+
+The delay belongs to the model, too. A robot that drives at 1\,m/s and uses a picture that is 0.1\,s old is wrong by 10\,cm. In a program you store the values in a queue and hand out the old ones. For control, the delay is often more important than the noise, because it can make a feedback loop unstable (\see{A1.G7}).
+
+\deeptopic{C2.G8}{Models of motors}
+This section adds the two effects that are most often missing in a robot file, and shows how each one changes the same movement.
+
+The first effect: the torque falls with the speed. For a DC motor with a fixed voltage the largest torque is a straight line between the torque $\tau_0$ at standstill and the speed $\omega_0$ without load (\see{A4.G1} derives it):
+\begin{equation}
+\tau_{\max}(\omega)=\ca{\tau_0}\left(1-\frac{\omega}{\omega_0}\right).
+\end{equation}
+At the highest speed nothing is left for pushing. A model with a constant limit gives the simulated robot too much strength in fast movements.
+
+The second effect: the rotor of the motor turns, too, and much faster than the link. Behind a gear with the ratio $N$ its inertia counts $N^2$ times:
+\begin{equation}
+J=J_{\text{link}}+\ca{N^2}J_{\text{rotor}} .
+\end{equation}
+Take a small rotor of $4\cdot10^{-5}$\,kg\,m$^2$ and a gear of 50:1. Seen from the link it has $2500\cdot4\cdot10^{-5}=0.10$\,kg\,m$^2$, twice as much as our example link with 0.05. MuJoCo calls this value \code{armature}. More about it is in \see{A4.G7}.
+
+\fig[.62]{G8_motor.pdf}{A link is turned by 1\,rad. The controller is the same in all four curves; the model of the motor gets better from curve to curve.}{motor}
+
+\figref{motor} shows a joint with values of the size that a robot dog has: a controller with 100\,Nm/rad and 4.5\,Nms/rad, at most 20\,Nm and 12\,rad/s, 1\,Nm of dry friction and 20\,ms of delay. The ideal motor reaches 90 percent of the goal after 88\,ms. With limits it needs 123\,ms, with the rotor 154\,ms, and it swings 7 percent over the goal. Friction and delay raise this to 16 percent. So gains that were tuned with an ideal motor are too aggressive for the real one, and this is a common reason why a robot trembles or jumps when it is switched on for the first time. So nobody is within reach at this moment, the limits for torque and speed are low, and a separate protective stop works without the program.
+
+Also missing in many files are the play and the elasticity of the gear, the controller of the current, the temperature and the falling voltage of the battery. If formulas are not enough, measure. \citeref{hwangbo2019} trained a small neural network with data of the real joints: its input is the history of position errors and speeds, its output the torque. They put it into the simulator, and the robot dog then walked with a program that was trained only in simulation. Between the two ways lies a third: formulas with a few parameters that are fitted to a recording. \seel{C2_2} does this. For every recording on a real joint the same rule holds: nobody within reach, a small and slow movement first, and a separate protective stop.
+
+\deeptopic{C2.G9}{How large is the gap to reality?}
+This section gives you three ways to measure the reality gap, and three published cases for comparison.
+
+\subsection{Replay: the same commands in both worlds}
+Record the commands and the positions $x_k^{\text{real}}$ of the real robot. Send the same commands to the simulator, from the same start, and calculate the root of the mean squared distance:
+\begin{equation}
+e=\sqrt{\frac1n\sum_{k=1}^{n}\bigl\lVert x_k^{\text{real}}-x_k^{\text{sim}}\bigr\rVert^2}.
+\end{equation}
+In the simulator, do this without feedback, because a controller corrects errors and hides the gap. Do not play recorded commands without feedback on a real robot that can fall, hit something or reach a person, because nothing corrects its path. Report $e$ together with the length of the run. With contacts the two paths separate quickly. Then there are two ways out. Compare short pieces: set the simulator to the measured state every half second and look at the next half second. This also shows \emph{where} the model is wrong, for example only during impacts. Or compare statistics: throw an object a hundred times in both worlds and compare where it comes to rest. If you fit numbers to the recording, keep other recordings for the test, as in machine learning.
+
+\subsection{Does the simulator pick the right program?}
+Often you do not need the exact path. You want to know which of several programs is the best. Test $N$ clearly different programs in both worlds and compare their success rates. The \term{correlation} $r$ says whether the rates rise and fall together; 1 means that all points lie on one rising line. The \term{ranking error}, called MMRV by \citeref{li2024simpler}, looks at the pairs that the simulator puts into the wrong order, and asks how much success that costs:
+\begin{equation}
+\text{MMRV}=\frac1N\sum_i\max_j\;\lvert R_i-R_j\rvert\cdot[\,\text{order of }i,j\text{ wrong in simulation}\,].
+\end{equation}
+$R_i$ is the real success rate of program $i$, and the bracket is 1 if “$i$ is worse than $j$” is true in one world and false in the other, otherwise 0. Equal rates count as “not worse”. An MMRV of 0 means that the order is right.
+
+\fig[.74]{G9_eight_programs.pdf}{Success of eight braking programs, 2,000 runs each. All three worlds are simulated; the one with $\mu=0.60$ plays the real world.}{gap}
+
+\figref{gap} shows an example that we made with three simulated worlds. Eight programs brake a cart at different distances from a wall. A run is a success if the cart stops less than 15\,cm in front of the wall without touching it. Simulator A has a wrong friction, 0.80 instead of 0.60, and still finds the good programs: $r=0.93$ and MMRV $=0.08$. Simulator B with 0.25 misleads: $r=-0.27$ and MMRV $=0.87$. It would send a program to the real robot that almost always fails there. With three programs almost any correlation can be chance, so take more. We suggest eight or more that are clearly different, and an interval of confidence for the result.
+
+\subsection{What others have measured}
+\citeref{kadian2020} let nine navigation programs drive in a real room and in its 3D scan. The correlation of the success rates was 0.18: the simulator said almost nothing about which program was better. One reason was that the simulated robots had learned to slide along walls. After the authors had changed such settings, it rose to 0.84. \citeref{li2024simpler} compared programs for robot arms that use camera pictures. They put photographs of the real background into the simulator and fitted the movement of the arm, and found correlations between 0.86 and 0.98 in their main settings. \citeref{acosta2022} fitted friction, stiffness and damping of three simulators to 550 throws of a cube. They predicted hits without a rebound well, and elastic rebounds in general not. Above a certain value the stiffness hardly mattered.
+
+These three numbers cannot be compared with each other, because the questions were different. A simulator is good for a certain question. State the question, the number and the conditions. By the way, the problem is not new: \citeref{jakobi1995} asked how much noise a simulator needs so that a controller also works on the real robot, and found that both too little and too much were bad.
+
+\deeptopic{C2.G10}{Engines, versions, copies, repeatability}
+This section is for looking things up: which method stands behind which program, what is new, and how to read claims about speed.
+
+\begin{tabbox}{Physics engines, state of December 2026. Sources: \citeref{lelidec2024}, \citeref{gazebo_physics}, \citeref{mujoco_computation}, \citeref{newton_github}, \citeref{erez2015}.}{engines}{P{15mm}P{31mm}P{42mm}L}
+\hd{Engine} & \hd{Found in} & \hd{Coordinates} & \hd{Contact and solver}\\\midrule
+\hd{ODE} & Webots & separate bodies & hard with a little softness; direct solver\\
+\hd{DART} & Gazebo (standard) & joints & hard; direct solver or Gauss-Seidel\\
+\hd{PhysX} & Isaac Sim, Isaac Lab & joints for robots, else separate & hard; two kinds of Gauss-Seidel\\
+\hd{MuJoCo} & MuJoCo, Newton & joints & soft and convex; Newton, CG, Gauss-Seidel\\
+\hd{Newton} & Isaac Lab, Isaac Sim & depends on the solver & several solvers, for graphics cards\\
+\hd{Bullet} & PyBullet, CoppeliaSim & both & hard; Gauss-Seidel\\
+\end{tabbox}
+
+The setting decides, not only the name: read which solver and which friction model your version uses. \citeref{erez2015} suggest how to compare engines: look at the error over the computing time for a scene with a known answer, and not at one of the two alone.
+
+\begin{tabbox}{Versions and dates, checked on 26 December 2026 on the pages of the projects: \citeref{webots_github}, \citeref{gazebo_releases}, \citeref{mujoco_changelog}, \citeref{isaacsim_notes}, \citeref{isaaclab_releases}, \citeref{newton_github}.}{versions}{P{17mm}P{14mm}P{33mm}L}
+\hd{Program} & \hd{Version} & \hd{Released} & \hd{Good to know}\\\midrule
+\hd{Webots} & R2027a & 3 December 2026 & used in our exercises\\
+\hd{Gazebo} & Jetty & September 2025 & supported until May 2031\\
+\hd{MuJoCo} & 4.2.0 & 16 December 2026 & speculative contacts since 4.0 (November 2026)\\
+\hd{Isaac Sim} & 6.3.0 & 18 December 2026 & needs a card like the RTX 4080 with 16\,GB\\
+\hd{Isaac Lab} & 3.1.0 & 19 December 2026 & 3.0.0 came on 20 October 2026; runs without Isaac Sim\\
+\hd{Newton} & 1.9.0 & 10 December 2026 & project of the Linux Foundation\\
+\end{tabbox}
+
+\tabref{versions} will be out of date soon. Write the version of your simulator into every report, because standard values change between versions, and the same model can then behave differently.
+
+\subsection{Many copies: what “steps per second” hides}
+The training of \see{C2.2} made $4{,}096\cdot36{,}000=147$ million decisions with four physics steps each. These are 590 million physics steps in less than 20 minutes, about 500,000 per second on one graphics card of 2021, with uneven ground and with the learning included [\citeref{rudin2022}]. One core of our computer made 200,000 steps per second with the standing dog, 21,000 with its fine contact shapes, and 9,000 with the bowl. These numbers cannot be compared directly, because the scenes are different. When you read such a number, ask which scene, which time step, how many copies, and whether learning and cameras are included. Simulated seconds per second say more than steps per second.
+
+A graphics card gains with thousands of equal scenes, because simulation and learning run on the same card and the data do not have to be copied [\citeref{makoviychuk2021}]. For a single scene it can be slower than a processor. Some of these programs are also differentiable: they give the derivative of the result with respect to the inputs. At contacts and in chaotic movements such a derivative can be useless or misleading, and \citeref{suh2022} compare it with methods that use only the results.
+
+\subsection{The same run again, and one nanometre}
+We ran the bowl with its 70 objects twice with the same program on the same computer. The difference was exactly zero. Then we moved one of the objects by one nanometre and ran it again (\figref{chaos}). After one second nothing could be seen. After two seconds the objects lay 3.6\,cm apart on average.
+
+\fig[.60]{G10_chaos.png}{Distance between the same objects in two runs. In the second run one of the 70 objects started one nanometre to the side, so the mean starts at 1/70\,nm. Each line upwards is a factor of 1,000.}{chaos}
+
+For about 0.8 seconds the difference does not grow. Then contacts enlarge it quickly, in little more than one second from a nanometre to 20\,cm for the object that is farthest away. Systems that react so strongly to a tiny change at the start are called \textbf{chaotic}\idx{chaos}. Another processor, a new version of the program or another order of the calculations can have the same effect. Webots warns that a run with more than one physics thread may not be repeatable [\citeref{webots_worldinfo}]. Three things follow. For finding a mistake in your program, exact repetition is valuable: fix the seed and use one thread. For comparing two programs, one run of each is not enough: compare many runs, with their mean and their spread. And a program that works with only one seed does not work.
+
+In reality the start is never known to a nanometre. So the exact paths of seventy falling objects cannot be predicted, whatever the simulator can do.
+
+\begin{sources}
+\source{webots_github}
+\source{webots_worldinfo}
+\source{webots_physics}
+\source{webots_motor}
+\source{gazebo_releases}
+\source{gazebo_install}
+\source{gazebo_physics}
+\source{gazebo_classic}
+\source{gazebo_history}
+\source{gazebo_ros}
+\source{openusd_faq}
+\source{mujoco_doc}
+\source{mujoco_computation}
+\source{mujoco_speculative}
+\source{mujoco_changelog}
+\source{mujoco_warp}
+\source{isaacsim_notes}
+\source{isaacsim_requirements}
+\source{isaaclab_releases}
+\source{isaaclab_install}
+\source{newton_github}
+\source{pybullet}
+\source{carla}
+\source{michel2004}
+\source{koenig2004}
+\source{todorov2012}
+\source{rohmer2013}
+\source{rudin2022}
+\source{yu2016}
+\source{khoshelham2012}
+\source{hwangbo2019}
+\source{acosta2022}
+\source{hairer2003}
+\source{lelidec2024}
+\source{stewart1996}
+\source{anitescu1997}
+\source{hunt1975}
+\source{horak2019}
+\source{cohen1995}
+\source{gilbert1988}
+\source{walker1982}
+\source{baumgarte1972}
+\source{featherstone2008}
+\source{traversaro2016}
+\source{elsheimy2008}
+\source{keselman2017}
+\source{makoviychuk2021}
+\source{kadian2020}
+\source{li2024simpler}
+\source{jakobi1995}
+\source{suh2022}
+\source{erez2015}
+\source[Unitree Go2]{menagerie}
+\source[To read next: build a robot from the beginning]{webots_tutorials}
+\source[To read next: what simulation can and cannot do]{choi2021}
+\source[To read next: simulators for each field of robotics]{collins2021}
+\item All pictures and measurements without another source were made for this course with MuJoCo 4.2, Webots R2027a or Python, on one core of an Apple M5 Pro.
+\end{sources}

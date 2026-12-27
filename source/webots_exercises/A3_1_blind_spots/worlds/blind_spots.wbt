@@ -1,0 +1,191 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture A3 part 1: what does each sensor miss?"
+    "A cart with three sensors drives past seven objects."
+  ]
+  title "A3 part 1 - Blind spots"
+  basicTimeStep 16
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.94
+  orientation -0.152907 0.152907 0.976340 1.594739
+  position 2.9 -4.7 2.3
+}
+DEF SKY Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DEF LAMP DirectionalLight { ambientIntensity 0.5 direction 0.25 0.6 -1 intensity 1.5 castShadows FALSE }
+DEF FLOOR Solid {
+  translation 2.9 0.6 -0.01
+  
+  children [
+    DEF FLOOR_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 7.0 2.6 0.02 }
+    }
+    
+  ]
+  name "floor"
+  boundingObject Box { size 7.0 2.6 0.02 }
+}
+DEF WALL Solid {
+  translation 2.9 1.55 0.45
+  
+  children [
+    DEF WALL_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.93 0.94 0.95 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 7.0 0.1 0.9 }
+    }
+    
+  ]
+  name "wall"
+  boundingObject Box { size 7.0 0.1 0.9 }
+}
+DEF CRATE Solid {
+  translation 0.5 1.1 0.18
+  
+  children [
+    DEF CRATE_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.75 0.45 0.2 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 0.3 0.2 0.36 }
+    }
+    
+  ]
+  name "crate"
+  boundingObject Box { size 0.3 0.2 0.36 }
+}
+DEF GLASS Solid {
+  translation 1.3 1.0 0.25
+  children [
+    # A real laser often passes through clear glass. The simulated laser does not know this,
+    # so the pane has a narrow slot at the height of the beam.
+    Pose { translation 0 0 -0.146 children [ Shape { appearance DEF GLASS_LOOK PBRAppearance { baseColor 0.75 0.9 0.92 roughness 0.3 metalness 0 transparency 0.8 } geometry Box { size 0.5 0.012 0.208 } } ] }
+    Pose { translation 0 0 0.114 children [ Shape { appearance USE GLASS_LOOK geometry Box { size 0.5 0.012 0.272 } } ] }
+  ]
+  name "glass"
+  boundingObject Box { size 0.5 0.012 0.5 }
+}
+DEF WHITE_BOX Solid {
+  translation 2.1 1.04 0.18
+  
+  children [
+    DEF WHITE_BOX_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.93 0.94 0.95 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 0.36 0.08 0.36 }
+    }
+    
+  ]
+  name "white_box"
+  boundingObject Box { size 0.36 0.08 0.36 }
+}
+DEF BOARD Solid {
+  translation 2.9000000000000004 1.05 0.22
+  rotation 0 0 1 0.70
+  children [
+    DEF BOARD_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.17 0.42 0.62 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 0.42 0.02 0.44 }
+    }
+    
+  ]
+  name "board"
+  boundingObject Box { size 0.42 0.02 0.44 }
+}
+DEF POLE Solid {
+  translation 3.7 1.0 0.25
+  
+  children [
+    DEF POLE_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.15 0.17 0.2 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 0.012 0.012 0.5 }
+    }
+    
+  ]
+  name "pole"
+  boundingObject Box { size 0.012 0.012 0.5 }
+}
+DEF TABLE Solid {
+  translation 4.5 1.15 0.36
+  
+  children [
+    DEF TABLE_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.75 0.45 0.2 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 0.5 0.34 0.03 }
+    }
+    Pose { translation 0.2 0.12 -0.19 children [ Shape { appearance PBRAppearance { baseColor 0.3 0.3 0.33 roughness 0.9 metalness 0 } geometry Box { size 0.03 0.03 0.35 } } ] } Pose { translation -0.2 0.12 -0.19 children [ Shape { appearance PBRAppearance { baseColor 0.3 0.3 0.33 roughness 0.9 metalness 0 } geometry Box { size 0.03 0.03 0.35 } } ] }
+  ]
+  name "table"
+  boundingObject Box { size 0.5 0.34 0.03 }
+}
+DEF POSTER Solid {
+  translation 5.300000000000001 1.4985 0.22
+  
+  children [
+    DEF POSTER_SHAPE Shape {
+      appearance PBRAppearance { baseColor 0.75 0.45 0.2 roughness 0.9 metalness 0 transparency 0 }
+      geometry Box { size 0.34 0.003 0.36 }
+    }
+    
+  ]
+  name "poster"
+  boundingObject Box { size 0.34 0.003 0.36 }
+}
+DEF CART Robot {
+  translation 0 0 0
+  children [
+    DEF RAIL Pose { translation 2.9 0 0.015 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.5 metalness 0 } geometry Box { size 6.6 0.06 0.03 } } ] }
+    SliderJoint {
+      jointParameters JointParameters { axis 1 0 0 }
+      device [
+        LinearMotor { name "drive" maxVelocity 5 maxForce 1000 }
+        PositionSensor { name "position" }
+      ]
+      endPoint Solid {
+        translation 0 0 0.12
+        children [
+          Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.5 metalness 0 } geometry Box { size 0.2 0.2 0.14 } }
+          Pose { translation 0 0.02 0.1 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.5 metalness 0 } geometry Box { size 0.16 0.1 0.07 } } ] }
+          DEF LASER Lidar {
+            translation 0 0.08 0.10
+            rotation 0 0 1 1.5708
+            name "laser"
+            horizontalResolution 5
+            fieldOfView 0.02
+            verticalFieldOfView 0.004
+            numberOfLayers 1
+            minRange 0.05
+            maxRange 4
+            noise 0.004
+          }
+          DEF ULTRASONIC DistanceSensor {
+            translation -0.05 0.08 0.10
+            rotation 0 0 1 1.5708
+            name "ultrasonic"
+            lookupTable [ 0 0 0.004, 3 3 0.004 ]
+            type "sonar"
+            numberOfRays 61
+            aperture 0.40
+          }
+          DEF CAMERA Camera {
+            translation 0.05 0.08 0.10
+            rotation 0 0 1 1.5708
+            name "camera"
+            fieldOfView 0.5
+            width 160
+            height 120
+          }
+        ]
+        name "cart"
+        physics Physics { density -1 mass 2 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.02 0.02 0.02 0 0 0 ] }
+      }
+    }
+    Display { name "map" width 800 height 200 }
+  ]
+  name "sensor cart"
+  controller "survey"
+  supervisor TRUE
+  window "course_panel"
+}

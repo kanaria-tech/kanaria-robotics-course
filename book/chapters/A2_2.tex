@@ -1,0 +1,980 @@
+% Chapter for lecture A2, part 2. Figures: source/A2/A2_part2_book_figures.py. Numbers: source/A2/A2_part2_numbers.py
+\lecture{A2}{part 2}{Making it move}{Dynamics, trajectories and control}{A2_2}
+Hold your arm out horizontally and keep it there while you read this page. Nothing moves, and yet your shoulder has to work. Hold a full bottle in the hand as well, and you will soon want to put it down. A robot arm has the same task all day long.
+
+In \seel{A2_1} an arm was made of lines and angles. As soon as a program had calculated a joint angle, the joint was there. Real joints carry mass. Gravity pulls them down, friction holds them back, motors have limits, and every motion takes time. This chapter adds these four things. \figref{loop} shows the way from a wish to a turning motor. The upper row makes a plan: where the hand should be, which joint angles this needs, and when each of them should be reached. The lower row makes sure that the arm follows the plan. It measures, compares and corrects, many hundred times per second.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,b/.style={draw=#1,line width=.9pt,rounded corners=2pt,align=center,minimum height=10.5mm,minimum width=32mm,inner sep=2pt},b/.default=think,a/.style={-{Stealth[length=2mm]},grey,line width=.8pt}]
+\node[b=act] (task) at (0,0) {\textbf{Task}\\hand above the cup};
+\node[b] (ik) at (46mm,0) {\textbf{Inverse kinematics}\\which joint angles?};
+\node[b] (tr) at (92mm,0) {\textbf{Trajectory}\\when to be where?};
+\node[b=act] (co) at (0,-23mm) {\textbf{Controller}\\compare and correct};
+\node[b=ink] (m) at (46mm,-23mm) {\textbf{Motor}\\makes the torque};
+\node[b=ink] (arm) at (92mm,-23mm) {\textbf{Arm}\\has mass};
+\draw[a] (task)--(ik); \draw[a] (ik)--(tr);
+\draw[a] (tr.south)--++(0,-5.5mm)-|node[pos=.25,above,inner sep=1.5pt]{what we want}(co.north);
+\draw[a] (co)--(m); \draw[a] (m)--(arm);
+\draw[a,sense] (arm.south)--++(0,-5mm)-|node[pos=.25,below]{what we have, measured by sensors}(co.south);
+\end{tikzpicture}
+\caption{From a wish to a turning motor. Task, plan and controller are programs. Motor and arm are things that you can touch.}\label{f:A2_2:loop}\end{figure}
+
+One small arm goes with us through the chapter (\figref{today}). It has a single joint and a mass of 1.2\,kg. This mass pulls at the \term{centre of mass}, the balance point of the arm, 0.30\,m from the joint. The angle $0^\circ$ is the horizontal line, and angles below it are negative. The arm hangs at $-90^\circ$. The task is to lift it to the line and to hold it there. The same arm waits for you in the exercise, so you can check most of the curves in this chapter yourself.
+
+\fig[.54]{opening_arm_of_today.png}{The arm of this chapter. The motor can give at most 12\,Nm.}{today}
+
+The motor does not accept an angle. It accepts a \textbf{torque}\idx{torque}, a turning force: force times distance from the joint, measured across the force. The unit is the newton metre (Nm). One newton metre is about the weight of a 100\,g chocolate bar at the end of a stick of one metre.
+
+You need school mathematics: multiply, divide, and the sine and cosine of \see{A2.1}. The derivations, the limits and the programs are in the part “Go deeper”.
+
+\answersbox{
+\ans{A2.4}{What does it take to move a mass?}
+\ans{A2.10}{How do we get there without spilling?}
+\ans{A2.5}{How does the arm correct its mistakes?}
+\ans{A2.6}{Why wait for the error?}
+\ans{A2.9}{What if one motor has two jobs?}}
+
+% ------------------------------------------------------------------
+\topic{A2.4}{What does it take to move a mass?}
+
+\figref{grav} shows an industrial arm, a UR5e, in three postures. It stands still in all of them. Even so, its shoulder motor has to give torque, and \tabref{grav} says how much. Straight up it is so little that the table shows a zero. The model of this arm allows 150\,Nm in the shoulder. Stretched out and with 5\,kg in the hand, two thirds of this are used up before anything has moved.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=36mm]{topic4_posture_up.png}\hspace{16mm}\includegraphics[height=31mm]{topic4_posture_work.png}\hspace{12mm}\raisebox{8mm}{\includegraphics[width=54mm]{topic4_posture_out.png}}
+\caption{A UR5e arm that stands still: straight up, in a working posture, and stretched out.}\label{f:A2_2:grav}\end{figure}
+
+\begin{tabbox}{Torque in the shoulder of a UR5e that only stands still. Computed with a simulator model [\citeref{menagerie}].}{grav}{Lrrr}
+\hd{} & \hd{Straight up} & \hd{Working posture} & \hd{Stretched out}\\\midrule
+\hd{Empty hand} & 0\,Nm & 25\,Nm & 54\,Nm\\
+\hd{With 5\,kg in the hand} & 5\,Nm & 54\,Nm & 99\,Nm\\
+\end{tabbox}
+
+\subsection{Weight times horizontal distance}
+
+The weight is the same in all three postures. What changes is where it pulls. Gravity pulls straight down at the centre of mass, and the torque at the joint is the weight times the \emph{horizontal} distance between the axis of the joint and the centre of mass. The axis is a line, and a shift along this line does not count. When the UR5e stands straight up, its centre of mass is about 1\,mm away from the axis. The torque is then 0.1\,Nm, which \tabref{grav} rounds to zero. Stretched out the distance is 41\,cm.
+
+Our small arm weighs $1.2\cdot9.81=11.77$\,N. Held out horizontally it needs $11.77\cdot0.30=3.53$\,Nm. At $60^\circ$ below the line the distance is only half as long, and so the torque is half as large (\figref{lever}). When the arm hangs straight down, the distance is zero, and so is the torque. For any angle $q$ of our arm the horizontal distance is $0.30\cos q$, and the torque that holds the arm against its weight is
+\begin{equation}\label{e:A2_2:weight}
+\ck{\tau_{\text{hold}}}=3.53\,\text{Nm}\cdot\cos q .
+\end{equation}
+Gravity itself pulls with the same size in the other direction, downwards. In this chapter “the torque of the weight” always means the torque that the motor needs because of the weight. Positive is upwards, towards larger angles.
+
+\fig[.62]{topic4_lever_low.png}{Our arm at $60^\circ$ below the line. The amber bar is the horizontal distance between the joint and the centre of mass. The curve shows the torque that holds the arm at each angle.}{lever}
+
+In school physics no work is done while nothing moves. The motor still needs current to make a torque, and the current heats it (\see{A4.1}). Many arms therefore have brakes that hold the joints when the robot rests. The brakes also matter when the power fails: without them the arm falls into the hanging posture. Not every joint of every arm has one.
+
+\subsection{Inertia: the same push, a different answer}
+
+Weight is the first reason why a motor needs torque. The second one is to get the mass moving, and to stop it again. How strongly a body resists a change of its turning speed is called its \term{inertia}. The amount of mass counts, and even more its place: twice as far from the joint means \emph{four} times the inertia, because the distance counts squared. The unit is kg\,m\textsuperscript{2}. In school you learned force = mass × acceleration. For turning, the same sentence reads
+\begin{equation}
+\text{torque}=\text{inertia}\times\text{turning acceleration.}
+\end{equation}
+
+\fig[.66]{topic4_inertia.png}{Two arms with the same parts, pushed for 1.5 seconds with the same torque of 1.5\,Nm. Gravity is switched off in this example.}{inertia}
+
+The two arms in \figref{inertia} are made of the same parts. In 1.5 seconds the stretched one turns by $111^\circ$. The folded one turns by $397^\circ$, more than one full turn. You can test this on a swivel chair. Sit down with a bottle in each hand, stretch your arms and let somebody turn the chair gently. Then pull the bottles to your chest. The chair turns faster.
+
+For a controller this is a difficulty: \textbf{a robot changes while it moves}. The two-link arm of part 1, with 0.8\,kg in the hand, has an inertia of 0.87\,kg\,m\textsuperscript{2} at the shoulder when it is stretched, and 0.20 when it is folded completely. The factor is more than four. The same torque gives a slow start in one posture and a jump in the other. For engineers two rules follow. Put heavy parts such as motors close to the base, and test a robot in its most difficult posture. How inertia is written for a body in space, and why a motor behind a gear counts so much, is in \deeper{A2.G12}.
+
+\subsection{Move one joint, and the others feel it}
+
+Stretch out your arm, keep the forearm loose and swing the upper arm. The forearm swings too, although you did not move your elbow. The same happens in a robot (\figref{couple}). Only the shoulder is ordered to swing. On the left the elbow motor is off, and the forearm goes its own way. On the right the elbow keeps its angle, and for this its motor needs up to 1.8\,Nm. There is no gravity in this example, so all of this torque comes from the motion of the shoulder. It is largest at the turning points, where the shoulder stands still for an instant and its acceleration is largest. We say that the joints are \textbf{coupled}\idx{coupling}. One part of the coupling grows with the acceleration of the other joints, so it is there from the first moment of a motion. Another part grows with the square of the speed. In slow and gentle motions both are small and can often be ignored.
+
+\fig[.62]{topic4_coupling.png}{The shoulder swings by $38^\circ$ to each side. An elbow that should keep its angle has to work for it.}{couple}
+
+\subsection{Friction holds, then lets go}
+
+\textbf{Friction}\idx{friction} works against every motion. Two parts that rest on each other hold more strongly than two parts that already slide. This difference has a consequence. Pull a block slowly with a spring (\figref{stick}). The block sticks, the spring gets longer and pulls harder, and then the block jumps. The spring is short again, the block sticks again. This is \term{stick-slip}. You know the sound from doors and from chalk on a blackboard. In a robot joint the controller acts like the spring: it pushes harder and harder until the joint jumps. This makes very small, slow motions difficult.
+
+\fig[.58]{topic4_stickslip.png}{The green end of the spring moves at an even speed. The block waits and jumps, about every three seconds.}{stick}
+
+Friction is usually the part of a robot that we know least about. It changes with temperature, load, grease and wear, and it differs between two copies of the same robot [\citeref{armstrong1994}]. A formula for it is in \deeper{A2.G13}.
+
+\subsection{Where does the torque of the motor go?}
+
+At every moment five parts together decide which torque a motor must give:
+\begin{equation}\label{e:A2_2:sum}
+\ca{\text{motor}}=\underbrace{\ct{\text{speed up}}}_{\text{inertia × acceleration}}+\underbrace{\cs{\text{coupling}}}_{\text{other joints}}+\underbrace{\ck{\text{weight}}}_{\text{weight × distance}}+\underbrace{\cp{\text{pushing}}}_{\text{hand on something}}+\underbrace{\cg{\text{friction}}}_{\text{against motion}}
+\end{equation}
+The sum holds for each joint of an arm. Often some of the five are zero, and each of them can be negative. When an arm comes down slowly, the weight helps the motor. “Pushing” means the force that the hand exerts on its surroundings, translated into a torque by the Jacobian of \see{A2.8}. If something pushes the hand instead, this part changes its sign. Written in symbols, the sum is called the \term{equation of motion}. It is derived in \deeper{A2.G11}.
+
+The sum can be used in two directions. If the motion is known and the torque is wanted, this is \term{inverse dynamics}. It answers questions such as: which motor do I need, and what should the controller send? If the torque is known and the motion is wanted, this is \term{forward dynamics}. Every simulator answers this question.
+
+\begin{example}
+The small arm is horizontal. Holding it costs 3.53\,Nm. Now it also has to speed up by 20\,rad/s\textsuperscript{2}, which means that its turning speed would grow by 20 radians per second in each second. The inertia of the arm about its joint is 0.128\,kg\,m\textsuperscript{2}, so this costs $0.128\cdot20=2.56$\,Nm.
+
+\textbf{Upwards} the two add up: $3.53+2.56=6.09$\,Nm, about half of what the motor can give. \textbf{Downwards} the weight helps, and only $3.53-2.56=0.97$\,Nm are left for the motor. The rest up to 12\,Nm is the reserve for corrections. Friction is left out, because the arm has just started and is still slow.
+\end{example}
+
+A motor for a real arm is chosen in the same way. Take the worst posture, the heaviest load and the largest acceleration, add them up, and keep a reserve. In \see{A4.4} we do it with a real data sheet.
+
+\subsection{A simulator repeats three small steps}
+
+A simulator uses the sum in the forward direction. It cuts time into short pieces, the \textbf{time steps}\idx{time step}, for example 0.002\,s. In each piece it does three things:
+\begin{enumerate}
+\item \textbf{Acceleration.} Add up all torques and divide by the inertia.
+\item \textbf{Speed.} New speed = old speed + time step × acceleration.
+\item \textbf{Position.} New angle = old angle + time step × speed.
+\end{enumerate}
+Then it starts again. After 500 pieces of 0.002\,s, one second of the simulated world is over. Webots and MuJoCo work in this way, with many bodies at once. They also calculate what happens when things touch, and this is the difficult part (\see{C2.1}). A program of ten lines is in \deeper{A2.G13}.
+
+\begin{example}[Worked example: three steps with a pencil]
+A mass hangs on a light rod of 1\,m. We let it go at $50^\circ$ from the hanging position, and we calculate with a large time step of 0.1\,s. For this pendulum, step 1 is: acceleration $=-9.81\cdot\sin(\text{angle})$. The minus says that gravity pulls the mass back towards zero.
+
+At $50^\circ$ the acceleration is $-7.51$\,rad/s\textsuperscript{2}. The new speed is $0-0.1\cdot7.51=-0.751$\,rad/s. In 0.1\,s the angle changes by 0.0751\,rad, which is $4.3^\circ$. So the new angle is $45.7^\circ$. Calculate the second row of \tabref{steps} yourself before you look.
+\end{example}
+
+\begin{tabbox}{Three steps of a simulator, calculated by hand.}{steps}{Lrrr}
+\hd{Step} & \hd{Acceleration} & \hd{New speed} & \hd{New angle}\\\midrule
+1 & $-7.51$\,rad/s\textsuperscript{2} & $-0.75$\,rad/s & $45.7^\circ$\\
+2 & $-7.02$\,rad/s\textsuperscript{2} & $-1.45$\,rad/s & $37.4^\circ$\\
+3 & $-5.95$\,rad/s\textsuperscript{2} & $-2.05$\,rad/s & $25.6^\circ$\\
+\end{tabbox}
+
+During one time step the program pretends that the speed stays the same. The small mistakes can add up. The two pendulums in \figref{euler} use the same physics and the same time step of 0.03\,s. The programs differ in one point: whether step 3 uses the old speed or the new one. With the old speed the pendulum gains energy out of nothing. It swings higher and higher, and after about ten seconds it turns over the top.
+
+\fig[.66]{topic4_time_step.png}{Two programs for the same pendulum, 9 seconds after the start. On the left the position is moved with the old speed, on the right with the new one.}{euler}
+
+\begin{careful}[Careful: a wrong simulation looks real]
+Halve the time step and run the simulation again. If the result changes more than you can accept, the step was too large. Decide before the test how much you accept. This test costs one minute, and it also works for simulators that somebody else has written. It matters most when a program learns in a simulator. If the simulator makes energy out of nothing, a learning program can find this and use it.
+\end{careful}
+
+\subsection{Gravity compensation: an arm that seems to weigh nothing}
+
+A program can measure the joint angles and calculate the torque of the weight, as in \eqref{e:A2_2:weight}. If the motors give exactly this torque and nothing else, an arm at rest stays at rest, in every posture. You can lead it with one finger. Nothing pulls it back to its old place, because this program has no target. Nothing but friction stops it either: if you let go while the arm moves, it goes on. In our simulation of a UR5e the hand moves 7\,cm further in the first half second after a push. This is called \term{gravity compensation}\idx{gravity compensation}. People use it to teach an arm by hand: they guide the hand through a motion, and the robot records the joint angles (\see{B2.5}).
+
+The inertia does not disappear. A heavy arm still feels heavy when you want to start or stop it quickly. And the program must know the masses. If the hand holds a tool of 1\,kg that the program does not know about, the arm sinks. If the program assumes a tool that is not there, the arm rises by itself, as far as friction lets it. For this reason many robots ask for the mass of the tool before they let a person guide them.
+
+\begin{careful}[Careful: leading an arm by hand]
+Who leads an arm touches a machine whose motors work. In this course we do it only in the simulation. On a real arm use only the function that the maker has built in for this, together with a trained person and after a risk assessment (\see{E3.1}). A program of your own is not such a function. Before anybody mounts a tool or touches a real arm: arm down on a support, power disconnected, checked. An emergency stop is not enough (\see{A5.7}).
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{A2.10}{How do we get there without spilling?}
+
+Inverse kinematics gives the joint angles at the goal. An arm that is sent there at once will jerk. So we also plan when to be where. Finding a way around obstacles is a different question (\see{B2.2}). Here the way is free, and we only decide how fast to go along it.
+
+A \term{path} is a line in space, the points that the hand passes. It says nothing about speed. A \term{trajectory} adds the time: where the hand has to be at every moment. The route on a map is a path. The timetable of a train is a trajectory. Both balls in \figref{path} follow the same path and arrive together. The first one keeps an even speed. The second one starts gently and stops gently. A motor needs the trajectory, because speed and acceleration decide how much torque it must give.
+
+\fig[.60]{topic10_path_trajectory.png}{One path, two trajectories. The dots are placed at equal times: close dots mean slow, wide gaps mean fast.}{path}
+
+\begin{tryit}[Predict first]
+A weight hangs on a rope of 0.5\,m below a carriage. The carriage moves one metre in 2.5 seconds, three times. The first time it starts and stops at once. The second time it speeds up and slows down evenly, for 0.3\,s each. The third time its speed is a smooth curve from start to end. Which motion leaves the smallest swing, and which one the largest? Write down your answer before you look at \figref{trolley}.
+\end{tryit}
+
+\fig[.64]{topic10_swing.png}{Same way, same time. The numbers say how far the weight still swings after the stop. The small curves show the speed of the carriage.}{trolley}
+
+The smooth motion wins, with $2^\circ$. The second one is worse than the hard start, although it looks gentler: $21^\circ$ and $14^\circ$. The reason is that the load has a rhythm of its own. One swing takes 1.4\,s. A change of speed pushes the load, and whether the next change makes the swing larger or smaller depends on the moment when it comes. With other times the order changes. In 1.5\,s for the same metre, the smooth motion is the worst of the three. It leaves $47^\circ$. It now needs 2.6\,m/s\textsuperscript{2} after one fifth of the time, and the same as braking after four fifths, and this fits the rhythm of the load. So plan for the load, and then test the motion with the real load. Engineers can also use the rhythm on purpose, and choose the moments of the pushes so that they cancel each other. This method is called \term{input shaping} [\citeref{singer1990}].
+
+\subsection{The trapezoid: speed up, cruise, slow down}
+
+The usual speed curve of machines has three parts. Speed up evenly, keep the top speed, slow down evenly. The curve looks like a trapezoid (\figref{prof}, left). Two numbers are enough to describe it: the top speed and the acceleration that the motors allow.
+
+\begin{example}
+One metre with a top speed of 0.5\,m/s and an acceleration of 1\,m/s\textsuperscript{2}. Speeding up takes $0.5/1=0.5$\,s. On average the hand moves at half the top speed during this time, so it covers $0.25\cdot0.5=0.125$\,m. Slowing down is the same. The other 0.75\,m at 0.5\,m/s take 1.5\,s. Together: $0.5+1.5+0.5=2.5$\,s.
+
+The area under the speed curve is the way. Check it in the figure: $0.125+0.75+0.125=1$\,m.
+\end{example}
+
+\figtwo{topic10_profiles.pdf}{topic10_short_moves.pdf}{Speed of the hand over time. Left: two ways to drive one metre in 2.5 seconds. Right: the trapezoid with the same two limits for three distances.}{prof}
+
+Short moves never reach the top speed (\figref{prof}, right). At 0.25\,m the hand reaches 0.5\,m/s for one instant. At 0.10\,m it has to slow down before that, and the trapezoid becomes a triangle. Half of the way is then covered while speeding up. From school you know way = ½ × acceleration × time\textsuperscript{2}. For 0.05\,m this gives a time of $\sqrt{0.10/1}=0.32$\,s, and the whole move takes twice as long, $2\sqrt{0.10/1}=0.63$\,s. So a tenth of the metre needs a quarter of the 2.5\,s. Keep this in mind when you read a data sheet. A robot that picks and places small things makes many short moves. For them a higher top speed changes nothing. More acceleration does. The formulas for all distances are in \deeper{A2.G14}.
+
+\subsection{Minimum jerk: no sudden change of force}
+
+The trapezoid has four corners. At each one the acceleration jumps, and with it the torque. This can make gears and loads shake. How fast the acceleration changes is called \term{jerk}. You feel it in a bus when the driver steps on the brake. The speed curve with the least jerk on the whole way is a smooth bell, the \term{minimum jerk} profile. When people move a hand from one point to another on a table, its speed curve is close to this bell [\citeref{flash1985}]. The cost is a higher speed in the middle: 0.75\,m/s and not 0.5\,m/s, for the same way in the same time.
+
+\subsection{Even in the joints, or straight in the room?}
+
+Between two points a robot can move in two ways (\figref{joint}). In a \term{joint move} every joint has done the same share of its way at each moment. They all start together and arrive together, and the hand follows a curve. In a \term{linear move} the hand goes straight. The program computes the joint angles for every point of the line, and the joints have to turn unevenly. In the example the fastest joint turns with $125^\circ$ per second and not with $76^\circ$.
+
+\fig[.62]{topic10_joint_or_line.png}{Same start, same end, same time. Left: every joint has always done the same share of its way. Right: the hand goes straight. Both start and stop gently.}{joint}
+
+In free space take the joint move. It needs no inverse kinematics on the way. So the awkward postures of \see{A2.3} do no harm: a joint move of the elbow from $+30^\circ$ to $-30^\circ$ passes through the stretched arm, and each motor keeps turning at a moderate speed. What you have to check are the limits of the joints and the space that the arm sweeps. Close to things, along an edge or into a hole, take the line. A line has its own risk: it can lead through an awkward posture or out of reach, although both of its ends are fine. With a joint move the risk is the curve of the hand. Both ends can be above the table while the way between them goes through it.
+
+\subsection{Through several points without stopping}
+
+A real task has points on the way: over the edge of a box, past a camera, down to the shelf. The arm could stop at each of them. Then the motors must slow down and start again every time. A \term{spline} is one smooth curve through all points, put together from simple pieces. In \figref{spline} it needs a top speed of 1.1\,rad/s, and the motion with stops needs 1.5\,rad/s.
+
+\fig[.50]{topic10_spline.pdf}{One joint passes four points. The highest point is at 0.90\,rad, but the spline goes up to 1.04\,rad and hits a wall at 1.0.}{spline}
+
+The figure also shows the danger. The points are safe, but the curve between them is not. So check the whole curve and not only the points. Industrial controllers often use a simpler solution. They cut the corner within a radius that you choose, so that the hand passes near the point without touching it. This is called \term{blending}. \tabref{motion} sums up this section.
+
+\begin{tabbox}{Which motion should I take?}{motion}{P{42mm}P{40mm}L}
+\hd{You have} & \hd{Take} & \hd{And check}\\\midrule
+Free space, one goal & Joint move with a trapezoid & Is the time limited by speed or by acceleration?\\
+Liquids, hanging or fragile things & A smooth profile, such as minimum jerk & Does the load swing in its own rhythm?\\
+Points on the way & A spline, or rounded corners & The curve between the points\\
+An edge, a hole, a drawer & A straight line of the hand & Reach and awkward postures along the line\\
+A motion that is too fast & The same path in more time & Torque of every motor against its limit\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{A2.5}{How does the arm correct its mistakes?}
+
+A plan never fits the world exactly. The load is heavier, the joint has friction, somebody touches the arm. This section is about the answer, a loop with three helpers called P, I and D. It is the most important section of the chapter, and the exercise is about it. Controllers of this kind are used far beyond robots. Around the year 2000 the company Honeywell looked at 11,600 controllers in 18 refineries, chemical plants and paper mills. On average about 97\% of the controllers in a plant were PID controllers [\citeref{desborough2002}].
+
+\subsection{Open loop: send the torque and hope}
+
+We know the weight of our arm. At the horizontal line it needs 3.53\,Nm. So we could order 3.53\,Nm all the time and not look at the arm. As long as everything is as calculated, the arm stays. Now make the load 100\,g heavier, one twelfth of the mass. The arm falls. Make it 100\,g lighter. The arm turns over the top and keeps turning (\figref{open}, top). A small mistake in the plan becomes a large mistake in the position. Acting without looking at the result is called \term{open loop}. It is not always wrong. A toaster runs for two minutes and does not look at the bread. Open loop works when nothing unexpected can happen, or when mistakes do not matter.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.60\linewidth]{topic5_open_loop.png}\\[2mm]\includegraphics[width=.60\linewidth]{topic5_closed_loop.png}
+\caption{The same three arms, all with 3.53\,Nm. Top: nobody looks at the result. Bottom: a program measures the angle and corrects the torque.}\label{f:A2_2:open}\end{figure}
+
+\subsection{Closed loop: measure, compare, correct}
+
+At the bottom of \figref{open} the same arms with the same loads get the same 3.53\,Nm. Now a program also measures the angle, 500 times per second, and corrects the torque. It needs one number, the \term{error}:
+\begin{equation}
+\text{error}=\text{target}-\text{measured angle}.
+\end{equation}
+Too low gives a positive error, too high a negative one. The heavier and the lighter arm leave the line by $1^\circ$ at most and come back. This is \term{feedback}: the result comes back and changes the next action. The loop is closed. The program does not know what the load weighs. It only sees the error, and that is enough.
+
+\begin{tryit}
+Balance a long ruler upright on your palm. Then close your eyes. Same person, same muscles, and the ruler falls after a short time. What is missing is feedback.
+\end{tryit}
+
+Two warnings belong here. If you calculate measured minus target, every correction pushes away from the target. This happens easily with a new controller. And feedback needs a sensor, and it can make a system swing. We will see both.
+
+\subsection{P: a spring between the arm and the target}
+
+The simplest rule: the larger the error, the stronger the push. This is a spring. Pull it twice as far, and it pulls twice as hard. The P part of the controller does the same:
+\begin{equation}
+\ca{\text{P torque}}=\ca{K_p}\times\text{error} .
+\end{equation}
+P stands for \textbf{proportional}\idx{proportional term}. The number $K_p$ is one that we choose. Such a number is called a \term{gain}, and here it is the stiffness of the spring. We take $K_p=20$\,Nm for each radian. At $30^\circ$ of error, 0.524\,rad, P pushes with $20\cdot0.524=10.5$\,Nm. At $15^\circ$ it is half of that. At the line P gives nothing, and above the line it pulls down. P looks only at the error of this moment. It does not know how the arm got there.
+
+\fig[.62]{topic5_p_rest.png}{P on our arm, 30 seconds after the start. The arm has come to rest, $10^\circ$ too low. P and the weight are equal.}{pbars}
+
+If you let the arm go, it swings around, and the swing dies out slowly. It does not come to rest at the line (\figref{pbars}). Suppose it stood exactly at the line. The error would be zero, and P would give nothing. But the weight still pulls with 3.5\,Nm, so the arm sinks. It sinks until the spring is stretched enough to carry the weight. The distance that is left is called the \term{final error}, or \textbf{steady-state error}\idx{steady-state error}. A kitchen scale works like this: its spring goes down until it carries the apples.
+
+\begin{example}[Worked example: where does the arm come to rest?]
+At rest the torque of the spring equals the torque of the weight:
+\[
+\ca{K_p}\cdot e=\cg{\text{weight torque}}\quad\Rightarrow\quad e=\frac{\cg{3.53}}{\ca{20}}=0.177\text{ rad}\approx10^\circ .
+\]
+Here $e$ is the error in radians. We used the torque of the weight at the line. Below the line it is slightly smaller, and the exact answer is $9.96^\circ$. The Webots exercise gives $10.0^\circ$. With $K_p=40$ the arm rests $5.0^\circ$ too low, with $K_p=100$ it is $2.0^\circ$.
+\end{example}
+
+Twice the gain gives half the error, but never zero. So why not take 1,000? The motor sets the first limit. At the start the error is $90^\circ$. With $K_p=20$, P asks for 31\,Nm, and the motor gives 12. The second limit is the swing (\figref{pthree}). A stiffer spring swings faster, and every small error of the sensor is multiplied by the same large number. All three arms in the figure shoot about $50^\circ$ above the line, because at first the motor gives all it has in each of them, and after six seconds they still swing. We need something that stops the swinging.
+
+\fig[.66]{topic5_p_three.png}{Three springs, six seconds. The violet lines mark where each arm will come to rest: $10^\circ$, $5^\circ$ and $2^\circ$ below the target.}{pthree}
+
+\subsection{D: a brake that grows with the speed}
+
+A car has springs, and beside each spring a shock absorber. It resists fast motion and lets slow motion pass. Push your hand through water, first slowly, then fast, and you feel the same. The D part of the controller is such a brake:
+\begin{equation}
+\ct{\text{D torque}}=-\,\ct{K_d}\times\text{speed} .
+\end{equation}
+D stands for \textbf{derivative}\idx{derivative term}: how fast something changes. Here it is the turning speed of the arm. The minus says that D always works against the motion. With $K_d=3$, an arm that turns with 1\,rad/s is braked with 3\,Nm.
+
+\fig[.60]{topic5_d.png}{The arm has just started at $-30^\circ$. P pushes it up, and D already works against the motion.}{dbars}
+
+D brakes before the arm has arrived. When the arm approaches the target quickly, P still pushes, but D already slows it down. This is why D is often said to look ahead. It reacts to the trend. Taking energy out of a swing in this way is called \term{damping}. How much brake is right? \figref{di} shows four values on the left. Without a brake the arm goes $50^\circ$ above the line. With $K_d=1$ it still rises $14^\circ$ above the line before it settles. Going past the value where the motion finally comes to rest is called \term{overshoot}. This arm comes to rest at $-10^\circ$, so its overshoot is $24^\circ$, although it is only $14^\circ$ above the line. With 3 there is no swing, and the arm comes to rest in 0.4\,s. (“At rest” means here: within $2^\circ$ of the resting place.) With 8 there is no swing either, but the arm creeps as if it moved in honey, and it needs 1.4\,s.
+
+Look at the end of the curves. Whatever the brake, the arm comes to rest $10^\circ$ too low. At rest the speed is zero, so D is zero. D stops the swing and does nothing against the final error.
+
+\figtwo{topic5_d_gains.pdf}{topic5_i_gains.pdf}{The arm starts at $-90^\circ$ and should go to $0^\circ$. Left: four brakes. Right: a brake of $K_d=3$ and four values for the memory.}{di}
+
+\subsection{D makes the noise of the sensor louder}
+
+Then why not take a very large $K_d$ for safety? D needs the speed, and many joints measure only the angle. The program calculates the speed as the change of the angle divided by the time step. The step is only 2\,ms, so a tiny error of the angle becomes a large error of the speed. In \figref{noise}, on the left, the arm stands still, and its sensor is wrong by about $0.05^\circ$, up and down at random. You could not see this with your eyes. The D part turns it into about 2\,Nm. The motor hums and gets hot.
+
+It helps to \term{filter} the speed, for example by using the average of the last few milliseconds. With a filter of 5\,ms the jitter of the torque falls from 1.9 to 0.4\,Nm. The average must not be too long. A long average is a late answer, and a late brake is a bad brake, as we will see below.
+
+\figtwo{topic5_noise.pdf}{topic5_loop_time.pdf}{Two limits of every controller. Left: noise. The arm stands still, and a constant torque would be right. Right: time. The same gains, with a new command every 2, 50 and 80 milliseconds.}{noise}
+
+\subsection{I: a memory that keeps pushing}
+
+P and D leave the arm $10^\circ$ too low. What is missing is a part that notices \emph{how long} the arm has been wrong. The I part adds up the error over time. In each step the program adds error × time step to a sum:
+\begin{equation}
+\cs{\text{I torque}}=\cs{K_i}\times\text{sum of the error over time} .
+\end{equation}
+I stands for \textbf{integral}\idx{integral term}, another word for this sum. While the arm is too low, the sum grows, and the I torque with it. The arm rises, P has less to do, and when the error is zero, the sum stops growing (\figref{ibars}). At the end P gives nothing, D gives nothing, and I carries the whole weight with 3.53\,Nm. The error is zero, and still there is a torque. It comes from the errors of the past. The controller has found the weight of the arm without a scale.
+
+\fig[.62]{topic5_i_end.png}{P and D held the arm at $-10^\circ$. Then the memory was switched on. Four seconds later it carries the whole weight, and the arm is on the line.}{ibars}
+
+Too much memory has a cost. The sum is then too large when the arm reaches the line, and goes on pushing. It can only become smaller while the arm is \emph{above} the line. A little memory has only the cost of time. In \figref{di}, on the right, $K_i=10$ gives no overshoot, and the arm is close to the line after 2.1\,s. “Close” means here: within $2^\circ$. With 40 it is close after 1.1\,s, but it goes $7^\circ$ too far. With 120 it goes $26^\circ$ too far and is close after 1.1\,s, too. From 40 to 120 there is more overshoot, and no time is saved. These curves, like all curves of this section, come from our own small simulation. The exercise in Webots gives nearly the same numbers.
+
+\subsection{Now, past and trend}
+
+Together the three parts are the \term{PID controller}. In symbols it is one line:
+\begin{equation}\label{e:A2_2:pid}
+\tau=\ca{K_p\,e}+\cs{K_i\,S}-\ct{K_d\,\dot q} .
+\end{equation}
+Here $\tau$ (“tau”) is the torque of the motor, $e$ the error, $S$ the sum of the error over time, and $\dot q$ (“q dot”) the speed of the arm. \tabref{three} says it in words. The idea is older than computers. In 1922 Nicolas Minorsky described such a rule for the steering of ships [\citeref{minorsky1922}]. If you train neural networks, \deeper{A2.G19} compares PID with momentum and learning rate.
+
+\begin{tabbox}{The three helpers.}{three}{P{8mm}P{33mm}P{29mm}P{31mm}L}
+\hd{} & \hd{Looks at} & \hd{Acts like} & \hd{Good} & \hd{Weak}\\\midrule
+\ca{\textbf{P}} & the error now & a spring & pulls to the target & stops too low, swings\\
+\cs{\textbf{I}} & the errors of the past & a memory & finds the missing torque & slow; too much overshoots\\
+\ct{\textbf{D}} & the speed, the trend & a shock absorber & calms the swing & no help at rest; makes noise louder\\
+\end{tabbox}
+
+\fig[.66]{topic5_compare.png}{P, PD and PID on the same arm. With $K_p=20$, $K_i=40$ and $K_d=3$.}{compare}
+
+\figref{compare} compares them. P is quickly close to the line and swings for a long time. P and D come to rest after 0.4\,s, $10^\circ$ too low. P, I and D pass the line by $7^\circ$, turn back, and stay on it. If the arm must not pass the line, take less I, for example $K_i=10$, or no I and a program that knows the weight (\see{A2.6}). Two other ideas sound right and make it worse here. With more brake, $K_d=8$ and still $K_i=40$, the arm goes $20^\circ$ too far, because it needs longer and the sum grows longer. With the known weight and still $K_i=40$ it goes $14^\circ$ too far, because now two parts carry the weight. Which one is best depends on the task. Many joints that carry no weight work well with P and D only. For the speed of a motor or a wheel, P and I are a common choice.
+
+\subsection{Windup: the memory fills while the arm is held}
+
+In \figref{wind} somebody holds two arms down for one second and then lets go. The error is large all the time, so on the left the sum grows and grows. At the release the I torque alone asks for 63\,Nm, and it goes on growing, up to 71\,Nm, until the arm crosses the line. The arm shoots $168^\circ$ past the line. The sum becomes smaller only while the arm is above the line. At the highest point it still asks for 48\,Nm, and at the end 3.5\,Nm are left, the weight. This is called \term{windup}. An obstacle has the same effect, and so does a motor that is too weak for its load.
+
+\fig[.66]{topic5_windup.png}{Shortly after the release. Left: the memory holds far too much. Right: the program stops adding while the motor is at its limit.}{wind}
+
+The program on the right has one line more: \emph{while the motor is at its limit, stop adding up}. When the motor already gives its 12\,Nm, a larger sum cannot help. What is too much has to go away later. This arm goes $7^\circ$ past the line, as before. Every program with an I part needs such a rule. Other rules, and a complete program, are in \deeper{A2.G16}.
+
+\begin{careful}[Careful: a stuck robot]
+Do not pull a stuck robot free while its controller is running, and stay out of its reach. The sum may be large, and then the arm jumps at the moment when the obstacle is gone. Before anybody touches the arm or the obstacle: arm down on a support, power disconnected, checked. An emergency stop is not enough (\see{A5.7}). If the arm cannot come down, this is work for trained people with the manual of the maker. Before the controller starts again, its sum needs a new start value (\deeper{A2.G16}).
+\end{careful}
+
+\subsection{Four words to judge a controller}
+
+“It works” is not enough to compare two controllers. Let the target jump once, record the answer, and read four numbers from the curve (\figref{step}). The \term{rise time} is the time from 10\% to 90\% of the way. The \textbf{overshoot} is measured from the resting place. The \term{settling time} says when the curve stays close to its resting place for good. The \textbf{final error} is the distance between the resting place and the target. Improving one of them often makes another one worse, so decide first what the task needs. A lift needs no overshoot. A robot that catches balls needs a short rise time.
+
+\fig[.60]{topic5_four_words.png}{One curve, four numbers. Our arm with $K_p=20$ and $K_d=1$. The settling time is counted for a band of $\pm2.5^\circ$.}{step}
+
+\subsection{Tuning by hand, in four steps}
+
+Finding good gains is called \term{tuning}. This is the recipe for the exercise:
+\begin{enumerate}
+\item \textbf{Be careful.} Set a small torque limit, for example 2\,Nm, and a little P. Does the arm push towards the target? If not, change the sign. With 2\,Nm our arm cannot reach the line, because the weight needs 3.53\,Nm. It stops at about $-56^\circ$. So set the limit back to 12\,Nm before the next step.
+\item \textbf{Raise P} until the arm comes near the target and reacts firmly. It may swing. For our arm: 20.
+\item \textbf{Add D} until the swinging stops. If the motor hums, go back a little. For our arm: 3.
+\item \textbf{Add I, but little,} until the final error disappears in a time that you accept. For our arm: 10 to 40. Do not forget the rule against windup.
+\end{enumerate}
+Then test other postures, the heaviest load, and a short push. Do all this in the simulation. On a real arm a torque limit in your program protects nobody. There tuning is work for a trained person, with the limits of the maker switched on and nobody within reach of the arm. One hand is on the emergency stop, but this is an additional measure and replaces no other protection. Change one gain at a time, and write down what you see. \tabref{effect} says what to expect. There are also rules that give the gains from an experiment. The best known ones are by \citeref{ziegler1942}; they were made for industrial processes, and for a robot joint they are only a start. If you know the inertia, the gains can be calculated (\deeper{A2.G15}).
+
+\begin{tabbox}{What happens when I raise one gain? Valid for our arm and similar joints, as long as the loop is fast enough.}{effect}{P{14mm}P{42mm}P{44mm}L}
+\hd{Raise} & \hd{Speed} & \hd{Overshoot} & \hd{Final error}\\\midrule
+\ca{\textbf{P}} & faster & more, if the brake stays the same & smaller, never zero\\
+\cs{\textbf{I}} & finds the weight sooner & more & goes to zero\\
+\ct{\textbf{D}} & slower, if you take a lot & less, as long as there is no I & no change\\
+\end{tabbox}
+
+The two conditions in the middle column are there for a reason. With $K_d=3$ the three springs of 20, 40 and 100 give an overshoot of $0^\circ$, $4^\circ$ and $20^\circ$. Without any brake it is $60^\circ$, $55^\circ$ and $52^\circ$: the motor limit makes the first tops almost equal, and the resting place moves up. And with $K_i=40$ more brake gives \emph{more} overshoot, as we saw at \figref{compare}.
+
+Each gain also has its own danger. Too much P meets the limit of the motor, too much I brings windup, and too much D brings noise.
+
+\subsection{A slow loop makes the same arm swing}
+
+The curves on the right of \figref{noise} belong to the same arm with the same gains. The program even knows the weight. Only one thing differs: how often it looks. With a new command every 2\,ms the arm glides to the line. With one every 50\,ms it still arrives, with a small overshoot. With one every 80\,ms it does not come to rest.
+
+Between two looks the controller is blind. It goes on pushing because of an old picture. When it looks again, the arm is somewhere else, and the correction comes too late. For our arm with these gains the limit is at about 60\,ms. Another arm or other gains have another limit, and \deeper{A6.G2} shows how to calculate it. Delay from a camera, a network or a long calculation acts in the same way. For a controller, a late answer is a wrong answer. This is why joint controllers are not run over Wi-Fi, and why a camera usually gives the target to a faster loop that uses the joint sensors.
+
+\subsection{When something goes wrong}
+
+A new controller seldom works at once. The way it misbehaves is a hint. \tabref{bugs} lists six symptoms. Read the left column first and guess the cause.
+
+\begin{tabbox}{Six symptoms, and where to look first.}{bugs}{P{47mm}P{42mm}L}
+\hd{What you see} & \hd{Probably} & \hd{Look here first}\\\midrule
+It runs away at full power & Wrong sign of motor or sensor & Direction of the push, with a small torque limit\\
+It hums while standing still & Too much D on a noisy sensor & Halve $K_d$, filter the speed\\
+It shoots far past the target after being held & Windup & The rule that stops the sum\\
+It creeps to and fro around the target & I together with sticking friction & Stop the sum near the target\\
+Good in one posture, shaky in another & Inertia or weight has changed & Tune in the worst posture, or use the model\\
+Good for minutes, then a jerk & One late step of the loop & The time of each step\\
+\end{tabbox}
+
+“Probably” is meant seriously. Each symptom can have other causes, such as a loose screw or a worn gear. Look for the cause in the simulation and in the recorded data, and not beside an arm that runs. Before anybody touches a real arm: arm down on a support, power disconnected, checked. An emergency stop is not enough (\see{A5.7}).
+
+% ------------------------------------------------------------------
+\topic{A2.6}{Why wait for the error?}
+
+Before you lift a heavy box, you already tense your muscles. If the box is empty, your arms fly up. You used your knowledge first and corrected later. A robot can do the same.
+
+\subsection{Feedback alone arrives late}
+
+Until now the target stood still. In \figref{ff} it moves $40^\circ$ up and $40^\circ$ down, once per second. The green bar shows where the arm should be. Look at the left arm first. It has P and D with the good gains of the last section. One thing has changed: D now brakes the \emph{difference} between the planned speed and the real speed. Otherwise it would brake the wanted motion. P and D give torque only when there is an error. So the arm falls behind first, and it stays behind for the whole motion. On average it is $10.0^\circ$ away from the plan. (This average is the root of the mean of the squared errors. It is measured from second 2 to second 6. The arms begin at rest while the plan already moves, and this start should not count.) More gain would make the error smaller, but it would also make the noise louder.
+
+\fig[.68]{topic6_track.png}{A target that moves up and down once per second. From left to right the controller uses more of what it knows.}{ff}
+
+\subsection{Use what you know in advance}
+
+P and D use the planned angle and the planned speed. The program knows more. It knows the planned acceleration, because we planned the motion ourselves, and it has a model of the arm: weight, inertia and friction. All of this is known before the motion begins. So it can calculate the needed torque before an error appears. The arm in the middle adds the torque that carries the weight. The error falls to $5.7^\circ$. The arm on the right also adds the torque for the planned acceleration, inertia × acceleration, and the small one against the friction of the joint. The error falls to $0.1^\circ$, and to $0.7^\circ$ if the model forgets the friction. The gains and the motor are the same in all three.
+
+Torque that comes from knowledge and not from an error is called \term{feedforward}. Together with feedback it gives a good division of work:
+\begin{equation}
+\ca{\text{motor}}=\underbrace{\ck{\text{weight}}+\ct{\text{inertia × planned acceleration}}+\cg{\text{friction}}}_{\text{from the model: large, early, without noise}}+\underbrace{\ca{\text{P}}+\ct{\text{D}}}_{\text{feedback: correction}}
+\end{equation}
+For our arm, with the plan $q_d$ (“d” for desired), this is
+\begin{equation}
+\tau=\ck{3.53\cos q_d}+\ct{0.128\,\ddot q_d}+\cg{0.1\,\dot q_d}+\ca{K_p}\,(q_d-q)+\ct{K_d}\,(\dot q_d-\dot q).
+\end{equation}
+The first three terms are the model. They contain only the plan, so they can be calculated before the motion starts.
+
+Because the model does most of the work, the gains can stay small. Small gains mean less noise. They also make a softer arm that gives way a little when somebody pushes it (\see{B2.3}). Feedback is still needed for everything that the model does not know: a heavier load, a push, or friction that has changed. And no feedforward can give a torque that the motor does not have. At two swings per second our motor reaches its limit of 12\,Nm, and even the arm on the right is $11^\circ$ away on average. The version for whole arms is in \deeper{A2.G17}.
+
+\subsection{How good must the model be?}
+
+Let the arm stand still at the line, with P and D as before. Its real mass is 1.2\,kg. The final error depends on the mass that the program assumes (\tabref{model}, measured in the exercise).
+
+\begin{tabbox}{Final error with $K_p=20$ and $K_d=3$, for three assumed masses.}{model}{Lrrr}
+\hd{The program assumes} & no weight at all & 0.9\,kg & 1.2\,kg (correct)\\\midrule
+\hd{Final error} & $10.0^\circ$ & $2.5^\circ$ & $0.0^\circ$\\
+\end{tabbox}
+
+With 0.9\,kg the model misses a quarter of the mass, and a quarter of the error is left. A rough model already removes most of the error. A little I can remove what remains. If the load changes, tell the model. Many arms have a setting for the mass of the tool and the load, and this is what it is for.
+
+\subsection{Loops inside loops}
+
+Our arm got its torque directly. In a real joint something has to make this torque, and it is the electric current in the motor: more current means more torque (\see{A4.1}). So a motor controller often has three loops, one inside the other (\figref{casc}). This is called a \term{cascade}. The position loop compares angles and orders a speed. The speed loop compares speeds and orders a current. The current loop compares currents and sets the voltage. Each loop gives the target for the next inner one. If the battery voltage drops, the current loop reacts before the position has changed. You tune a cascade from the inside to the outside.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,r/.style={draw=#1,line width=.9pt,rounded corners=3pt},t/.style={anchor=north west,align=left,inner sep=0pt},n/.style={anchor=north east,align=right,inner sep=0pt,grey}]
+\draw[r=act] (0,0) rectangle (112mm,-41mm); \node[t] at (3mm,-2.5mm) {\ca{\textbf{Position loop}}\\compares angles, orders a speed}; \node[n] at (109mm,-2.5mm) {2,500 times per second};
+\draw[r=think] (8mm,-11.5mm) rectangle (108mm,-38.5mm); \node[t] at (11mm,-14mm) {\ct{\textbf{Speed loop}}\\compares speeds, orders a current}; \node[n] at (105mm,-14mm) {2,500 times per second};
+\draw[r=power,fill=panel] (16mm,-23mm) rectangle (104mm,-36mm); \node[t] at (19mm,-25.5mm) {\cp{\textbf{Current loop}}\\compares currents, sets the voltage}; \node[n] at (81mm,-25.5mm) {25,000 times\\per second};
+\node[draw=ink,fill=ink,text=white,rounded corners=2pt,minimum height=8mm,minimum width=17mm] at (93mm,-29.5mm) {\textbf{Motor}};
+\end{tikzpicture}
+\caption{Three loops in one joint. The rates belong to one product, the motor controller EPOS4 (December 2026) [\citeref{maxon_epos4}]. Other products have other numbers.}\label{f:A2_2:casc}\end{figure}
+
+Robot arms often exchange data with an outside computer at a lower rate than this. The control loop of the UR e-Series runs at 500\,Hz, and its data interface can send the measured joint angles up to 500 times per second [\citeref{ur_rtde}]. The Franka arms accept a new command 1,000 times per second [\citeref{franka_fci}]. Both numbers are of December 2026.
+
+The outer loop orders a speed and expects to get it soon. What if the inner loop needs too long to reach it? \figref{inner} shows it. If the inner loop reaches its target 10 or 3 times faster than the outer one, the position moves calmly to its target. If both are equally fast, it overshoots by 16\%. With a slower inner loop it overshoots by 41\% and swings for a long time, because each order arrives when the situation has already changed. “Faster” is about how quickly a loop reaches what was ordered, and not only about how often the program runs. In practice: if the position loop swings, look at the inner loops first. The calculation is in \deeper{A2.G18}.
+
+\fig[.60]{topic6_inner_loop.pdf}{The position after an order to move by 1. Only the speed of the inner loop differs.}{inner}
+
+\subsection{A drone must tilt before it can move sideways}
+
+The four rotors of a drone all pull along its upward axis. They cannot push it to the side. To fly to the left, it has to tilt to the left. Then a part of the pull points sideways (\figref{drone}). To tilt, it must turn: the rotors on one side run faster than those on the other side. So the wish “one metre to the left” passes through a chain of orders. The wish is at the start of the chain. What the motors can do is at its end.
+
+\fig[.38]{topic6_drone.png}{A drone that flies sideways is tilted. Model: Skydio X2.}{drone}
+
+\begin{tabbox}{Four loops keep a drone in the air. Rates of the free autopilot program PX4, version 1.18 (December 2026) [\citeref{px4_controllers}].}{px4}{P{30mm}Lr}
+\hd{Loop} & \hd{Orders} & \hd{Times per second}\\\midrule
+Position & a speed & 50\\
+Speed & a tilt and the total pull & 50\\
+Tilt & a turning rate & 250\\
+Turning rate & turning forces for the four rotors & 1,000\\
+\end{tabbox}
+
+The innermost loop of \tabref{px4} needs only the gyroscope, a sensor for the turning rate (\see{A3.1}). It orders three turning forces. A last step, the \term{control allocation}, shares them and the total pull out among the four rotors. This step only calculates and has no feedback, so it is not counted as a loop. Without GPS or another sensor for its place the drone can stay level, but it drifts away. Without the innermost loop it falls. A neural network can take over some of these loops. In 2023 the system Swift won races against champion pilots. Its network ordered the total pull and the turning rates, directly above the innermost loop [\citeref{kaufmann2023}]. The same order, slow planning at the top and fast reactions at the bottom, is used for whole robots (\seel{C6_1}).
+
+% ------------------------------------------------------------------
+\topic{A2.9}{What if one motor has two jobs?}
+
+Up to now every motor had one job, and PID was made for that. A Segway, a drone or a walking robot has more wishes than motors. This section shows two ideas that help. It is a look ahead: \seel{A6} is about feedback and stability, \seel{C7} about the best movement.
+
+\subsection{One motor, four numbers}
+
+A cart carries a pole that can tip over (\figref{state}). One motor pushes the cart. It has to keep the pole up \emph{and} bring the cart to the middle of the rail. A PID controller has one error. Here we need four numbers: the place and the speed of the cart, the tilt and the turning speed of the pole. Together they are called the \term{state}: everything about the present moment that decides what happens next. If the state is known, the past is not needed.
+
+\fig[.60]{topic9_four_numbers.png}{A cart with a pole. One motor has to look after four numbers.}{state}
+
+Why is the tilt alone not enough? A pole that leans by $5^\circ$ and is on its way up needs a different push from a pole that leans by $5^\circ$ and is falling. For our small arm the state has two numbers, angle and speed. P uses the first one and D the second one. So a PD controller already uses the whole state.
+
+\begin{tryit}
+Balance a long stick on your palm and walk to a point on the floor. You have one hand and two jobs. To start walking to the right, the hand first has to move a little to the left.
+\end{tryit}
+
+\subsection{Name the prices, and let the computer find the gains}
+
+Four numbers need four gains. Finding them by hand takes a long time. So we give a \emph{price} to being away from the middle, to tilt and to pushing. The computer finds the gains with the lowest total cost. In \figref{prices} the same cart gets two price lists. Being away from the middle costs 1 in the first list and 100 in the second. Pushing costs 10 in the first and 0.1 in the second. The prices for tilt and for the two speeds are the same in both. The pole starts with a tilt of $12^\circ$. If pushing is expensive, the cart pushes with 6\,N at most and moves 0.87\,m away before it comes back. If being away is expensive, it pushes with 20\,N, moves only 0.22\,m, and is back after 1.5\,s. Neither is right or wrong. It is a decision, and with the prices it is written down.
+
+\fig[.62]{topic9_prices.png}{Same cart, same method, two price lists. Top: gentle pushes and a long way. Bottom: hard pushes, and back soon.}{prices}
+
+The method is called \term{LQR}, linear quadratic regulator. It uses a simplified model that is good only near the upright pole, and it does not know the largest force of the motor. From a large tilt it cannot save the pole. The method and its limits are in \deeper{A6.G6}; a good book on this subject is \citeref{tedrake_underactuated}. You will meet the idea of a price for behaviour twice more: in the planning controllers of the next section, and in reinforcement learning (\see{D2.1}), where the price has the opposite sign and is called reward.
+
+\subsection{Plan ahead, take one step, plan again}
+
+A chess player thinks some moves ahead, makes \emph{one}, and thinks again after the answer. A robot can do this many times per second. It simulates many plans for the next moments and gives each one a price. Then it makes one plan out of them, drives its first step, looks where it is and starts again. The robot in \figref{mpc} tries 700 plans in every step. Each plan is a list of commands, speed and turning for every moment. The program takes the average of all 700 lists, and a list counts the more, the cheaper its plan is. So the robot can turn away \emph{before} it touches something, and it can respect the limits of its motors. This is \term{model predictive control}, or MPC. An average has a weak point: the commands of a plan that passes an obstacle on the left and of one that passes on the right can add up to a way through the middle. The average was never tested as a plan of its own. A real robot therefore checks its path once more before it drives. It has driven a small car on a dirt track at the limit of its tyres [\citeref{williams2017}], and it has planned the forces of the feet of a four-legged robot [\citeref{dicarlo2018}]. Lecture C7 explains it.
+
+\fig[.62]{topic9_plan_ahead.png}{Plans of a small robot that drives to the target on the right. The orange disc moves. Thin lines: about 80 of the 700 tested plans. Thick line: the path that the average of all 700 lists of commands gives. Cheap plans count most in this average.}{mpc}
+
+\subsection{When the planner has no answer}
+
+A controller that plans ahead can fail in its own ways, and a careful program is prepared for each of them. Perhaps \emph{no plan fulfils all rules}, because the robot is already too close to the wall. For this case the rules are divided into two groups before the program is written. Wishes, such as a smooth ride, may be given up, the least important one first. Safety rules, such as “do not touch a person”, stay. If no plan fulfils them, the robot brakes in a way that was tested before. Perhaps \emph{the answer comes too late}. The rest of the last plan can bridge one or two steps, but only after a check against the newest measurement, because the obstacles have moved. If it fails the check, the robot brakes. Perhaps \emph{the model is wrong}, because the floor is wet or the load is heavier. Planning again from the measured state corrects small mistakes, and a larger distance to obstacles helps against the others. Perhaps \emph{the planner stops working}. Then a simple controller stops the robot safely.
+
+\subsection{Take the simplest one that does the job}
+
+\tabref{choose} puts the controllers of this chapter in order, together with two that come in later lectures. As a rule the rows need more knowledge or more preparation the further you go down. The third column separates the work before the start from the work in every step.
+
+\begin{tabbox}{Five kinds of controllers, from simple to demanding.}{choose}{P{41mm}P{39mm}Lr}
+\hd{Controller} & \hd{It has to know} & \hd{Before the start $|$ in every step} & \hd{More in}\\\midrule
+PID & the error & tuning $|$ a few sums & \see{A2.5}\\
+PID with the weight known & the masses & weigh the arm $|$ a few more sums & \see{A2.6}\\
+Gains from a price list (LQR) & a simple model near one state & calculate the gains $|$ a few sums & \deeper{A6.G6}\\
+Planning ahead (MPC) & a model and the limits & build the model $|$ a new plan & C7\\
+A learned controller & what is good and bad, from many trials & long training $|$ run the network & \see{D2.1}\\
+\end{tabbox}
+
+The rows also differ in how they treat the limit of the motor. PID and LQR do not know it, and their order is cut off. MPC plans with it. A learned controller knows it if it was part of the training. Start at the top, and go down when you can say \emph{what} is missing. The rows are not rivals. One robot often uses several of them: a planner or a learned controller gives the targets, and PD controllers in the joints follow them.
+
+\begin{keyidea}
+Let the model do what can be known in advance, let the feedback correct the rest, and give each loop only a job that it is fast enough for.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{hold an arm against gravity}{A2_2_lifting_arm}
+\textbf{Guess first,} because the first run starts by itself. The arm of the chapter hangs down, and P alone, with \code{KP = 20}, lifts it towards the green line. Where will it come to rest: on the line, above it or below it? By how many degrees? You can calculate it. Write your answer down. Then open \code{worlds/lifting_arm.wbt} in Webots, and press play if the simulation is paused. The angle is drawn while you watch (\figref{sim}).
+
+After six seconds the console prints a report with five numbers. The first is the mean error of the last half second. If the arm has come to rest, this is the final error. Then follow the highest point above the line, and how much the arm still swings in the last half second. The fourth is the time from which on the arm stays within $2^\circ$ of the line. If it does not stay there for at least the last half second, the report says “never”. The fifth is the average error from second 2 on, for a target that moves. The motor gets a torque and not an angle, so the weight is your problem.
+
+A control panel opens in your browser. Put it beside the Webots window. Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the values, draws the angle, and shows who pushes: P, I, D or the known weight (\figref{panel}). Under \textbf{Your own values} you can change most of them while the arm moves. They also stand at the top of \code{controllers/pid/pid.py}: \code{KP}, \code{KI}, \code{KD}, \code{GRAVITY} (does the program use the weight?), \code{MASS} (the mass that it assumes) and \code{EVERY} (it looks in every so many steps of 2\,ms). If you prefer the program, change them there, save the file and load the world again.
+
+\fig[.50]{simulation_lift.jpg}{The exercise in Webots, with P alone, in the first second. Where will the arm come to rest?}{sim}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=84mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=84mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with the angle of the arm and the torque of each part of the controller.}\label{f:A2_2:panel}\end{figure}
+
+Cover the last columns of \tabref{expb} until you have written down all your predictions. Read on only then. If a value is not named in a row, it stays as it was in the first run.
+
+\begin{tabbox}{Six experiments, with the numbers of the panel. Our runs in Webots R2027a, 6 seconds each. “Close” means within $2^\circ$ of the line until the end of the run, and at least for the last half second.}{expb}{P{52mm}P{32mm}P{22mm}L}
+\hd{Change} & \hd{Mean error, last 0.5\,s} & \hd{Above the line} & \hd{Close after}\\\midrule
+1\enspace Nothing: \codet{KP = 20}, \codet{KI = 0}, \codet{KD = 0} & $10.0^\circ$, swings by $14^\circ$ & $49^\circ$ & never\\
+2\enspace\codet{KD = 1}, then \codet{3} & $10.0^\circ$, $10.0^\circ$ & $14^\circ$, none & never\\
+3\enspace\codet{KD = 3} and \codet{KP = 40}, then \codet{100} & $5.0^\circ$, $2.0^\circ$ & none, $17^\circ$ & never\\
+4\enspace\codet{KP = 20}, \codet{KD = 3}, \codet{KI = 10, 40, 120} & $0.3^\circ$, $0.0^\circ$, $0.0^\circ$ & none, $7^\circ$, $26^\circ$ & 2.0, 1.1, 1.1\,s\\
+5\enspace\codet{KP = 20}, \codet{KD = 3}, \codet{KI = 0}, \codet{GRAVITY = True}, then also \codet{MASS = 0.9} & $0.0^\circ$, $2.5^\circ$ & none & 0.5\,s, never\\
+6\enspace As 5 with \codet{MASS = 1.2}, and \codet{EVERY = 25}, then \codet{40} & $0.0^\circ$, then $10.6^\circ$ and swings by $35^\circ$ & $1^\circ$, $12^\circ$ & 0.7\,s, never\\
+\end{tabbox}
+
+Differences of some tenths of a degree are normal. The first column is a final error only where the arm has come to rest. With \codet{KI = 10} it is still creeping towards the line, from below, and with 80\,ms it swings. The last run is close to the limit of stability, and there small details of a simulation change the numbers. Webots calculates the motion in steps of 2\,ms, our own simulation in \figref{noise} in steps of 0.5\,ms. With a command every 50\,ms the first gives 0.7\,s and the second 0.9\,s, and with 80\,ms the arm swings by $35^\circ$ in the first and by $58^\circ$ in the second. In longer runs in Webots we found the limit: with a command every 60\,ms the arm still comes to rest, with 62\,ms it does not. Experiment 4 shows that a little I removes the error without overshoot. More I is faster at first, and then it only goes further past the line. Compare experiments 4 and 5. Knowing the weight is faster here than finding it out, as long as the number is right. Experiments 7 and 8 are only in the panel. In 7 half a kilogram more hangs on the arm, the program does not know it, and you see what a little I is good for. In 8 you tune the arm yourself.
+
+\begin{takehome}
+\home{A2.4}{A motor works against weight, inertia, coupling and friction. The posture changes the torque that the weight needs.}
+\home{A2.10}{A path says where, a trajectory also says when. The motors decide how fast it may be.}
+\home{A2.5}{P pulls to the target, D calms the motion, I removes the final error. A slow loop spoils all three.}
+\home{A2.6}{Use what you know in advance, and let feedback correct the rest. Inner loops must react faster.}
+\home{A2.9}{If one motor has several jobs, use the whole state. Take the simplest controller that works.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{An arm of 2.4\,kg is horizontal, with its centre of mass 0.25\,m from the joint. Which torque holds it?}{$2.4\cdot9.81\cdot0.25=5.9$\,Nm.}
+\question{A small parcel moves twice as far out on a turning arm. How does its inertia change?}{It becomes four times as large, because the distance counts squared. This holds for a parcel that is small compared with the distance.}
+\question{How long does a move of 2\,cm take, from rest to rest, with 1\,m/s\textsuperscript{2} and at most 0.5\,m/s?}{It never reaches the top speed. The hand speeds up for the first centimetre and slows down for the second one: $2\sqrt{0.02/1}=0.28$\,s.}
+\question{Our arm has only P, with $K_p=50$. How far below the line does it rest?}{$3.53/50=0.071$\,rad, about $4.0^\circ$.}
+\question{An arm rests $5^\circ$ below its target. How large is the D torque?}{Zero. D sees only speed. The $5^\circ$ are a matter for P, for I, or for a better model.}
+\question{After being held for some seconds, an arm shoots far past its target. Why?}{Windup. The sum has grown while the arm was held. Stop adding while the motor is at its limit.}
+\question{A controller works with the joint sensor, but swings with a camera. Why?}{Delay. The picture is late, and the loop runs less often. Keep the joint sensor in the fast loop and let the camera give the target. Or reduce the gains.}
+\question{The position loop orders a speed. Which loop must react faster, and why?}{The speed loop. If it reacts slowly, the orders of the position loop are out of date, and the arm overshoots.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A2.G11}{The equation of motion from energies}
+This section derives the sum of \see{A2.4} in symbols, for one joint, for two joints and for any arm. \term{Lagrange's method} needs two energies, the kinetic energy $T$ and the potential energy $V$, and no forces between the links. With $L=T-V$, each joint angle $q$ gives one equation:
+\begin{equation}
+\frac{d}{dt}\frac{\partial L}{\partial\dot q}-\frac{\partial L}{\partial q}=\tau_{\text{motor}}-\tau_{\text{friction}} .
+\end{equation}
+Friction takes energy away and is not contained in $L$. It is added on the right as a torque.
+
+\textbf{One joint.} Our arm has the inertia $I$ about its joint, the mass $m$ at the distance $c$, and the friction $b$. Its centre of mass is at the height $c\sin q$. So $T=\frac12I\dot q^2$ and $V=mgc\sin q$. The derivative $\partial L/\partial\dot q=I\dot q$ changes at the rate $I\ddot q$, and $\partial L/\partial q=-mgc\cos q$. The result is
+\begin{equation}\label{e:A2_2:one}
+\ct{I\,\ddot q}+\ck{m\,g\,c\,\cos q}=\ca{\tau}-\cg{b\,\dot q},\qquad\text{with numbers}\quad \ct{0.128\,\ddot q}+\ck{3.53\cos q}=\ca{\tau}-\cg{0.1\,\dot q} .
+\end{equation}
+
+\textbf{Two joints.} Take the two-link arm of part 1: links of 0.40 and 0.30\,m, uniform rods with 2.0 and 1.2\,kg, and a load of 0.8\,kg in the hand. We count the load as a part of link 2, which then has the mass $m_2=2.0$\,kg, the centre of mass at $c_2=0.21$\,m, and the inertia $I_2=0.0198$\,kg\,m\textsuperscript{2} about this centre. Link 1 has $m_1=2.0$\,kg, $c_1=0.20$\,m and $I_1=0.0267$\,kg\,m\textsuperscript{2}. The centre of link 2 is at $\bigl(l_1\cos q_1+c_2\cos(q_1{+}q_2),\;l_1\sin q_1+c_2\sin(q_1{+}q_2)\bigr)$. Differentiate, square and add, and the squared speed of this centre is
+\[
+l_1^2\,\dot q_1^2+c_2^2(\dot q_1+\dot q_2)^2+2\,l_1c_2\cos q_2\,\dot q_1(\dot q_1+\dot q_2).
+\]
+The last term contains both joints and the angle between them. It gives the coupling through speed, and a part of the coupling through acceleration. With the short names
+\[
+A=I_1+m_1c_1^2+I_2+m_2(l_1^2+c_2^2)=0.535,\quad D=I_2+m_2c_2^2=0.108,\quad h=m_2l_1c_2=0.168\;\text{(kg\,m\textsuperscript{2})}
+\]
+and $g_1=(m_1c_1+m_2l_1)\,g=11.77$\,Nm, $g_2=m_2c_2\,g=4.12$\,Nm, Lagrange's equations become
+\begin{equation}\label{e:A2_2:two}
+\begin{gathered}
+\ct{M}=\begin{bmatrix}A+2h\cos q_2&D+h\cos q_2\\D+h\cos q_2&D\end{bmatrix},\qquad
+\cs{C}=\begin{bmatrix}-h\,\dot q_2\sin q_2&-h(\dot q_1+\dot q_2)\sin q_2\\h\,\dot q_1\sin q_2&0\end{bmatrix},\\[1ex]
+\ck{g}=\begin{bmatrix}g_1\cos q_1+g_2\cos(q_1+q_2)\\g_2\cos(q_1+q_2)\end{bmatrix}.
+\end{gathered}
+\end{equation}
+Check with a value from the main text: stretched, $q_2=0$, the shoulder feels $M_{11}=0.535+2\cdot0.168=0.871$\,kg\,m\textsuperscript{2}.
+
+\begin{tabbox}{The two-link arm at $q=(30^\circ,60^\circ)$, with $\dot q=(1.5,-2)$\,rad/s and $\ddot q=(3,4)$\,rad/s\textsuperscript{2}. The forearm points straight up, so the elbow carries no weight.}{twolink}{Lrr}
+\hd{} & \hd{Shoulder (Nm)} & \hd{Elbow (Nm)}\\\midrule
+\ct{$M\ddot q$}, speeding up & 2.88 & 1.01\\
+\cs{$C\dot q$}, coupling through speed & 0.29 & 0.33\\
+\ck{$g$}, weight & 10.19 & 0.00\\
+Torque of the motors, without friction & 13.36 & 1.34\\
+\end{tabbox}
+
+\textbf{Any arm.} Now $q$ is a list of all joint angles. The structure stays the same for 2 joints or 30, and it is called the \term{manipulator equation}:
+\begin{equation}\label{e:A2_2:eom}
+\ct{M(q)\,\ddot q}+\cs{C(q,\dot q)\,\dot q}+\ck{g(q)}+\cp{J(q)\Tr F}=\ca{\tau}-\cg{\tau_{\text{friction}}} .
+\end{equation}
+$M$ is the \term{inertia matrix}. Its entries off the diagonal say that accelerating one joint also needs torque in the others, even at the moment when nothing moves yet. $C\dot q$ contains the \textbf{centrifugal}\idx{centrifugal torque} torques, with the squares $\dot q_i^2$, and the \textbf{Coriolis}\idx{Coriolis torque} torques, with the products $\dot q_i\dot q_j$. They grow with the square of the speed and are zero at rest.
+
+Where does $J\Tr F$ come from? Compare powers. Without friction the motors deliver $\tau\Tr\dot q$. This must be the rate at which the energy of the arm grows, plus the power $F\Tr v=F\Tr J\dot q$ that the hand gives to its surroundings. This holds for every $\dot q$, so the torques contain $J\Tr F$. As everywhere in this book, $F$ is the force (and moment) that the \emph{hand exerts on its surroundings}. If a force $F_{\text{ext}}$ \emph{on} the hand is given, for example a push or a hanging bag, then $F=-F_{\text{ext}}$, and the term becomes $-J\Tr F_{\text{ext}}$.
+
+Read the equation backwards, and it can detect contact: measure $\tau$, subtract what the model expects, and look at the rest. Contact is one explanation for a rest that stays. A wrong payload, friction or an offset of the sensor can look the same. So a threshold is needed, and better a second sign as well. This helps a program, but it protects no people. For that a robot needs a safety function that was made and tested for it (\deeper{B2.G24}). Robots with legs and drones have the same equation with a base that moves freely. For its six coordinates there is no motor, and $\tau$ is zero there (lecture B4).
+
+\textbf{Three properties} are used again and again by controllers.
+\begin{itemize}
+\item \emph{$M$ is symmetric and positive definite.} The kinetic energy $\frac12\dot q\Tr M\dot q$ is positive for every motion. So $M$ can be inverted in every posture, and the acceleration can be computed.
+\item \emph{The coupling torques create no energy.} With the usual choice of $C$ (from the Christoffel symbols, as in \eqref{e:A2_2:two}), $\dot M-2C$ is skew-symmetric. In the example it is $\begin{bmatrix}0&0.1455\\-0.1455&0\end{bmatrix}$. With this property \citeref{takegaki1981} proved that PD with gravity compensation brings an arm to rest at its target. The proof assumes an exact model of the weight, motors without limits, no delay and a target that stands still. A real arm has none of these completely, so treat the result as a guide and not as a guarantee.
+\item \emph{The equation is linear in the masses.} For each link the vector $\pi$ holds ten numbers: the mass, the mass times the three coordinates of the centre of mass, and the six inertias about the \emph{joint}. Friction and contact are not in $\pi$, so they go to the other side: $\tau-\tau_{\text{friction}}-J\Tr F=Y(q,\dot q,\ddot q)\,\pi$ with a known matrix $Y$. The choice of the ten numbers matters. For one link the torque contains $m$, $mc$ and $I_c+mc^2$. It is linear in these three numbers, but not in $c$. So a robot can find its own masses: move it along varied trajectories, record angles and torques, take away the friction (or add its numbers to $\pi$), and solve by least squares. This is called \term{identification}. Check these motions in a simulation first, and on the real arm let nobody stand within reach. Only some combinations of the entries can be found, the \textbf{base parameters}\idx{base parameters}, because not every entry influences the torques of an arm that is bolted down.
+\end{itemize}
+Full derivations are in \citeref{lynch2017}, chapter 8, and in the handbook of \citeref{siciliano2016}.
+
+\deeptopic{A2.G12}{Newton-Euler and the inertia matrix}
+This section shows how a program computes the torques of any arm, and which numbers it needs. Lagrange's method is good for pen and paper. With six joints the symbols fill many pages. Programs walk along the arm and calculate with numbers.
+
+\textbf{Ten numbers for each link.} For its motion a stiff body is described by its mass, three numbers for the centre of mass, and six for the \term{inertia tensor}, a symmetric matrix:
+\begin{equation}
+I_c=\begin{bmatrix}I_{xx}&I_{xy}&I_{xz}\\I_{xy}&I_{yy}&I_{yz}\\I_{xz}&I_{yz}&I_{zz}\end{bmatrix}.
+\end{equation}
+On the diagonal stand the inertias about $x$, $y$ and $z$. The eigenvalues are the inertias about three axes at right angles, the \textbf{principal axes}\idx{principal axes}. A box with the edges $a$, $b$, $c$ has $I_{xx}=m(b^2+c^2)/12$, and so on. A rod of $0.60\times0.06\times0.06$\,m with 1.2\,kg has $0.0007$\,kg\,m\textsuperscript{2} about its long axis and $0.0364$ about a cross axis.
+
+Check every model file. All three eigenvalues must be positive, and none may be larger than the sum of the other two, because $I_{xx}+I_{yy}-I_{zz}=2\int z^2\,dm$ cannot be negative. If the test fails, no such body exists. Typical mistakes are a tensor in g\,mm\textsuperscript{2} (a factor of $10^9$), a tensor about the wrong point (a URDF file expects the centre of mass), and a mass of 1\,kg for every link that somebody forgot to replace.
+
+\textbf{Other axes.} \term{Steiner's rule} moves the axis. About a parallel axis at the distance $d$ from the centre of mass, the inertia is $I_c+m\,d^2$. For the rod, turned about its end: $0.0364+1.2\cdot0.30^2=0.144$\,kg\,m\textsuperscript{2}, four times as much as about its centre. The squared distance of \see{A2.4} comes from here.
+
+\textbf{The motor behind a gear.} With a gear ratio $N$ the rotor of the motor turns $N$ times faster than the joint. The torque that its inertia needs is multiplied by $N$ on the way out, and the rotor also accelerates $N$ times as much. So the joint feels
+\begin{equation}
+I_{\text{felt}}=I_{\text{link}}+N^2\,I_{\text{rotor}} .
+\end{equation}
+\begin{tabbox}{A small rotor with $3\cdot10^{-5}$\,kg\,m\textsuperscript{2} behind different gears, compared with the 0.128\,kg\,m\textsuperscript{2} of our arm.}{rotor}{Lrrrr}
+\hd{Gear ratio} & 1 & 10 & 50 & 100\\\midrule
+\hd{Rotor, felt at the joint (kg\,m\textsuperscript{2})} & 0.00003 & 0.003 & 0.075 & 0.300\\
+\hd{Share of our arm} & 0.02\% & 2\% & 59\% & 234\%\\
+\end{tabbox}
+Three things follow from \tabref{rotor}. With a large ratio the motor sees mostly its own rotor. The changes of the arm's inertia are hidden, the joints seem less coupled, and one PID controller for each joint can work well. This is one reason why it is enough for many industrial arms. From outside the arm feels heavy, and in a collision the rotor adds to the impact. And a simulation that forgets the rotor is too lively; in MuJoCo the setting is called \code{armature}. More about gears is in \see{A4.3}.
+
+\subsection{Newton-Euler: motion outwards, forces inwards}
+
+\fig[.66]{G12_two_passes.png}{The two passes through the arm.}{passes}
+
+\citeref{luh1980} arranged the calculation in two passes (\figref{passes}), and the work grows in proportion to the number of joints. \emph{Outwards}, from the base to the hand, each link gets its motion from the link before it. Let $z_i$ be the axis of joint $i$, $p_i$ the vector from joint $i-1$ to joint $i$, and $r_i$ the vector from joint $i$ to the centre of mass of link $i$:
+\begin{equation}
+\begin{aligned}
+\omega_i&=\omega_{i-1}+\dot q_i z_i, & \dot\omega_i&=\dot\omega_{i-1}+\ddot q_i z_i+\omega_{i-1}\times\dot q_i z_i,\\
+a_i&=a_{i-1}+\dot\omega_{i-1}\times p_i+\omega_{i-1}\times(\omega_{i-1}\times p_i), & a_i^c&=a_i+\dot\omega_i\times r_i+\omega_i\times(\omega_i\times r_i).
+\end{aligned}
+\end{equation}
+\emph{Inwards}, from the hand to the base, Newton's and Euler's laws give the force $f_i$ and the moment $n_i$ that link $i-1$ exerts on link $i$:
+\begin{equation}
+\begin{aligned}
+f_i&=f_{i+1}+m_i\,a_i^c,\\
+n_i&=n_{i+1}+I_i\dot\omega_i+\omega_i\times I_i\omega_i+r_i\times m_i a_i^c+p_{i+1}\times f_{i+1},\qquad \ca{\tau_i}=z_i\cdot n_i .
+\end{aligned}
+\end{equation}
+The motor gives only the part of the moment along its axis; the bearings carry the rest. The chain starts at the hand with the force and the moment that the hand exerts on its surroundings. Gravity costs nothing extra: let the base accelerate upwards with 9.81\,m/s\textsuperscript{2}. For a UR5e, MuJoCo needs about 2 microseconds for positions, speeds and this algorithm on the computer used for this book. In a plane the program is short:
+
+\Needspace{24\baselineskip}
+\begin{lstlisting}
+import numpy as np
+
+LINKS = [(0.40, 2.0), (0.30, 1.2)]     # length [m], mass [kg]
+LOAD = 0.8                             # point mass in the hand
+
+def turn(u): return np.array([-u[1], u[0]])            # z x u
+def cross(u, v): return u[0]*v[1] - u[1]*v[0]
+
+def ID(q, dq, ddq, g=9.81):
+    acc = np.array([0.0, g])           # gravity: the base goes up
+    angle = speed = alpha = 0.0
+    parts = []
+    for (l, m), qi, dqi, ddqi in zip(LINKS, q, dq, ddq):   # outwards
+        angle, speed, alpha = angle + qi, speed + dqi, alpha + ddqi
+        r = l * np.array([np.cos(angle), np.sin(angle)])
+        a_c = acc + alpha * turn(r/2) - speed**2 * r/2     # centre
+        acc = acc + alpha * turn(r) - speed**2 * r         # next joint
+        parts.append((r, m * a_c, m * l*l/12 * alpha))
+    f, n, tau = LOAD * acc, 0.0, []
+    for r, f_c, n_c in reversed(parts):                    # inwards
+        n = n + n_c + cross(r/2, f_c) + cross(r, f)
+        f = f + f_c
+        tau.append(n)
+    return np.array(tau[::-1])
+
+print(ID(np.radians([30, 60]), [1.5, -2], [3, 4]).round(3))
+# [13.362  1.335]
+\end{lstlisting}
+
+The result agrees with \tabref{twolink}. Two different methods give the same numbers, and this is a strong test for both. The function \code{ID}, for inverse dynamics, can do more than one job (\tabref{id}).
+
+\begin{tabbox}{One function, five uses. Here \code{z} is a list of zeros, for our arm \code{[0, 0]}, and $e_i$ has a 1 at place $i$ and zeros elsewhere.}{id}{P{62mm}L}
+\hd{You want} & \hd{You call}\\\midrule
+Torques for a planned motion & \codet{ID(q, dq, ddq)}\\
+Weight only, $g(q)$ & \codet{ID(q, z, z)}\\
+Weight and coupling, $C\dot q+g$ & \codet{ID(q, dq, z)}\\
+Column $i$ of $M(q)$ & \codet{ID(q, z, e\_i, g=0)}\\
+Acceleration, for a simulator & Solve $M\ddot q=\tau-{}$\codet{ID(q, dq, z)}\\
+\end{tabbox}
+
+Solving with $M$ costs a number of operations that grows with the cube of the number of joints. For six or seven joints this is small. For long chains there is a faster way: the \term{articulated-body algorithm} finds $\ddot q$ without $M$, and its work grows only in proportion to the number of joints [\citeref{featherstone2008}]. Write the two passes once for learning, then use a library. Pinocchio [\citeref{carpentier2019}] offers these algorithms and their derivatives for a URDF model; MuJoCo has \code{mj_rne}, \code{mj_fullM} and \code{mj_inverse}. The derivatives are needed for the methods of lectures A6 and C7.
+
+\deeptopic{A2.G13}{Time steps and friction in a simulator}
+This section explains why one of the two pendulums went over the top, and shows a simulator as a program. Let $h$ be the time step. \textbf{Explicit Euler}\idx{Euler, explicit and semi-implicit} moves the position with the old speed. \textbf{Semi-implicit Euler} uses the new one:
+\begin{equation}
+\text{explicit:}\;\begin{cases}q_{k+1}=q_k+h\,\dot q_k\\\dot q_{k+1}=\dot q_k+h\,\ddot q(q_k)\end{cases}\qquad
+\text{semi-implicit:}\;\begin{cases}\dot q_{k+1}=\dot q_k+h\,\ddot q(q_k)\\q_{k+1}=q_k+h\,\ca{\dot q_{k+1}}\end{cases}
+\end{equation}
+Take a small swing, $\ddot q=-\omega^2q$. One explicit step multiplies the list $(\omega q,\dot q)$ by the matrix $\begin{bmatrix}1&h\omega\\-h\omega&1\end{bmatrix}$. This matrix turns the list and stretches it by $\sqrt{1+h^2\omega^2}$, so each step multiplies the energy by $1+h^2\omega^2$. For the pendulum of 1\,m, $\omega^2=9.81$\,s\textsuperscript{$-2$}. With $h=0.03$\,s the energy grows by 34\% in each second. For the large swing of \figref{euler} the formula is only approximate; there we measured 166\% of the energy at the start after 2\,s, 259\% after 4\,s and 499\% after 8\,s (\figref{energy}, left). To reach the top it needs 560\%. It has this energy after 9.45\,s and passes the top after 10.29\,s. The semi-implicit version keeps a quantity close to the energy constant. In the example the energy stays between 96\% and 105\%. How large may $h$ be? For a small swing without friction the energy goes up and down and does not run away as long as $h<2/\omega$, here 0.63\,s. This limit for stability comes from the linear equation, and it does not hold for a large swing. The pendulum that starts at $50^\circ$ turns over the top again and again with $h=0.60$\,s. The limit also says nothing about accuracy: with $h=0.3$\,s the energy of this pendulum moves between 68\% and 176\%. The two versions cost the same.
+
+\figtwo{G13_energy.pdf}{G13_friction.pdf}{Left: energy of the two pendulums of \figref{euler}, with $h=0.03$\,s. Right: friction in a joint. The values are examples.}{energy}
+
+The same limit appears in a joint with a P controller. A large $K_p$ is a stiff spring with $\omega=\sqrt{K_p/I}$ and needs a small time step. Damping and contacts change the picture. More methods and their errors are in \see{C2.1}.
+
+\Needspace{14\baselineskip}
+\begin{lstlisting}
+from math import sin
+g, L = 9.81, 1.0           # gravity, length
+angle, speed = 0.87, 0.0   # 50 degrees, at rest
+h = 0.002                  # time step in seconds
+for k in range(round(10 / h)):     # 10 seconds
+    accel = -g / L * sin(angle)    # 1. acceleration
+    speed += h * accel             # 2. speed
+    angle += h * speed             # 3. position
+print(round(angle, 3))             # 0.002
+\end{lstlisting}
+
+Swap the lines 2 and 3, set \code{h} to 0.03, and you have the careless version. To make our arm out of the pendulum, change line 1 to \code{accel = (tau - 0.1*speed - 3.53*cos(angle)) / 0.128}, with the angle measured from the horizontal. To make a robot simulator out of it, line 1 becomes the solution of $M\ddot q=\tau-C\dot q-g$, plus the forces of all contacts. The contacts are the larger part of a physics engine. In plain Python the loop above makes more than ten million steps per second on the computer used for this book.
+
+\subsection{A curve for friction}
+While a joint stands still, friction has no fixed size. It is as large as the torque that tries to move the joint, with the opposite sign, up to a limit $\tau_s$. This is \textbf{static friction}\idx{static friction}. A joint that moves has a friction that depends on the speed (\figref{energy}, right). It falls from $\tau_s$ to the \textbf{Coulomb} part\idx{Coulomb friction} $\tau_c$, which has a constant size, and the \textbf{viscous} part\idx{viscous friction} of the grease grows with the speed. The dip after the start is called the \term{Stribeck effect}. For $\dot q\ne0$:
+\begin{equation}
+\tau_f=\Bigl[\tau_c+(\tau_s-\tau_c)\,e^{-(\dot q/v_s)^2}\Bigr]\operatorname{sign}(\dot q)+b\,\dot q .
+\end{equation}
+The number $v_s$ says how fast the static part fades. In the dip, moving faster makes friction \emph{smaller}. So the motion speeds itself up, and this helps stick-slip to start. The curve in the figure uses $\tau_c=0.6$, $\tau_s=1.0$\,Nm, $v_s=0.12$\,rad/s and $b=0.25$\,Nm\,s/rad. At 2\,rad/s the viscous part has already lifted the sum to 1.1\,Nm, above the static limit.
+
+The jump at zero speed is difficult for a simulator. Most programs replace it by a steep but smooth curve, or they treat sticking as a rule that is solved in each step. A controller can compensate friction by adding $\tau_f$. It should use the \emph{planned} speed, because the measured one jumps around zero and would shake the joint. And it should add a little less than the full amount, because too much makes the joint move by itself. \citeref{armstrong1994} review models and methods. For learning in simulation, friction is one of the first values to vary at random, because it is known so badly (\see{C2.3}).
+
+\deeptopic{A2.G14}{Polynomials, splines and time scaling}
+This section gives the formulas behind the speed profiles, and shows how the torque depends on the speed of a motion. Let $\sigma=t/T$ be the share of the time, $D$ the way, and $s(\sigma)$ the share of the way that is done. Then $q(t)=q_0+D\,s(\sigma)$. Place and speed at both ends are four conditions, and a \textbf{cubic} polynomial fulfils them. Zero acceleration at both ends makes six conditions, for a \textbf{quintic}, a polynomial of degree five:
+\begin{equation}
+s_3=3\sigma^2-2\sigma^3,\qquad s_5=10\sigma^3-15\sigma^4+6\sigma^5 .
+\end{equation}
+The quintic is the minimum-jerk profile of \see{A2.10}: between two points of rest it has the smallest integral of the squared jerk. (The condition for a minimum of $\int(\dddot s)^2$ is that the sixth derivative is zero, and this leaves polynomials of degree five.)
+
+\begin{tabbox}{Three profiles for a way $D$ in the time $T$. The last two rows: 1\,m in 2.5\,s.}{poly}{Lrrr}
+\hd{} & \hd{Trapezoid} & \hd{Cubic} & \hd{Quintic}\\\midrule
+Top speed & $v$, you choose & $1.5\,D/T$ & $1.875\,D/T$\\
+Top acceleration & $v/(T-D/v)$ & $6\,D/T^2$ & $5.77\,D/T^2$\\
+Acceleration jumps & 4 times & at both ends & never\\
+Example, top speed & 0.50\,m/s & 0.60\,m/s & 0.75\,m/s\\
+Example, top acceleration & 1.00\,m/s\textsuperscript{2} & 0.96\,m/s\textsuperscript{2} & 0.92\,m/s\textsuperscript{2}\\
+\end{tabbox}
+
+\tabref{poly} compares the profiles at equal time. For a trapezoid the way is $D=v\,(T-v/a)$. If $D$ and $T$ are given, you choose $v$ between $D/T$ and $2D/T$, and $a=v/(T-D/v)$ follows. With equal \emph{limits} the picture is different. The quintic in the table breaks a speed limit of 0.5\,m/s. To respect it, it would need $1.875\cdot1/0.5=3.75$\,s, while the trapezoid needs 2.5\,s.
+
+\textbf{The time of a trapezoid} has two cases, with the limits $v$ and $a$:
+\begin{equation}
+T=\frac{D}{v}+\frac{v}{a}\quad\text{if }D\ge\frac{v^2}{a},\qquad T=2\sqrt{\frac{D}{a}}\quad\text{if }D<\frac{v^2}{a} .
+\end{equation}
+In the second case, the triangle, half of the way is covered while speeding up, $D/2=\frac12at^2$, and the top speed does not matter. With $v=0.5$\,m/s and $a=1$\,m/s\textsuperscript{2} the border is at 0.25\,m.
+
+\textbf{An S-curve} also limits the jerk $j$. The acceleration rises over the time $a/j$ and does not jump, so the corners of the speed curve become round (\figref{scurve}, left). If the way is long enough to reach $a$ and $v$, this adds $a/j$ to the time. With $j=4$\,m/s\textsuperscript{3} our metre takes 2.75\,s, a quarter of a second longer. In general an S-curve has seven phases, and short ways leave some of them out. Libraries do this case by case. Ruckig [\citeref{berscheid2021}] finds the fastest motion within limits for speed, acceleration and jerk, also from a start in full motion. So a robot can change its goal in the middle of a move. The start itself must be possible. A joint that is at its speed limit and still speeding up cannot stay below the limit, because its acceleration cannot vanish at once.
+
+\figtwo{G14_s_curve.pdf}{G14_spline_speed.pdf}{Left: the acceleration of a trapezoid and of an S-curve with $j=4$\,m/s\textsuperscript{3}. Right: the speed of the joint in \figref{spline}, as a spline and with a stop at every point.}{scurve}
+
+\textbf{All joints together.} One joint must turn by $90^\circ$, another one by $20^\circ$, with $120^\circ$/s and $400^\circ$/s\textsuperscript{2}. The first needs $90/120+120/400=1.05$\,s. The second one makes a triangle and needs $2\sqrt{20/400}=0.45$\,s. Stretch the profile of the faster joint to 1.05\,s, and both start and stop together.
+
+\textbf{A cubic spline} has one cubic for each interval between two points. Neighbouring pieces agree in place, speed and acceleration. With $n$ intervals there are $4n$ unknown numbers: $2n$ conditions for the places, $n-1$ each for speed and acceleration, and two for the ends, such as speed zero. The speeds at the points follow from a system of linear equations with three diagonals. In Python it is one line, \code{CubicSpline(times, points, bc_type='clamped')} from SciPy. Of all curves through the points with zero speed at both ends, this one has the smallest integral of the squared acceleration. It knows nothing about limits. In our example it reaches a top speed of 1.07\,rad/s and not 1.50, but it passes the highest point by 0.14\,rad. If a curve must not overshoot, use more points, choose lower speeds at the points, or use a B-spline, which stays inside the hull of its control points.
+
+\subsection{Time scaling: the same path at another speed}
+Write a path as $q(s)$, and let $s(t)$ run through it. Then $\dot q=q'\dot s$ and $\ddot q=q'\ddot s+q''\dot s^2$. Put this into the equation of motion:
+\begin{equation}
+\tau(t)=\underbrace{Mq'\,\ddot s+\bigl(Mq''+C(q,q')\,q'\bigr)\,\dot s^2}_{\text{motion}}+\underbrace{g(q)}_{\text{weight}} .
+\end{equation}
+Play the same motion $k$ times as fast, and $\dot s^2$ and $\ddot s$ grow by $k^2$. So \textbf{the motion part grows by $k^2$, and the weight part stays the same} [\citeref{hollerbach1984}]. Friction is left out here; Coulomb friction behaves like the weight, and viscous friction grows with $k$.
+
+\begin{tabbox}{Largest shoulder torque (Nm) of the two-link arm with 0.8\,kg in the hand, for one move with a minimum-jerk profile in the joints.}{scaling}{Lrrr}
+\hd{} & \hd{$T=1.0$\,s} & \hd{$T=0.5$\,s} & \hd{Factor}\\\midrule
+Motion & 4.35 & 17.40 & 4\\
+Weight & 13.45 & 13.45 & 1\\
+Together & 17.80 & 30.85 & 1.73\\
+\end{tabbox}
+
+One calculation of both parts along the path is therefore enough to find the fastest speed at which every motor stays below its limit. Suppose the shoulder may give 30\,Nm. A quick estimate takes the two largest values: $k^2=(30-13.45)/4.35=3.80$, $k=1.95$, $T=0.51$\,s. But the two values do not occur at the same moment. The motion part is largest after 21\% of the time, the weight part after 19\%, and the sum of the maxima is only an estimate of the maximum of the sum. So calculate the sum at every point of the path, with its sign, and for every joint. Here this gives $T\ge0.513$\,s. At 0.51\,s the shoulder needs 30.2\,Nm, a little too much. At 0.52\,s it needs 29.5\,Nm, and the elbow 6.8\,Nm. In the other direction, moving 10\% slower saves 19\% of the torque for the motion, because $0.9^2=0.81$. If the weight alone is above the limit, no slower motion helps. The next step is to let the speed change along the path: fast where there is reserve, slow where there is none. \see{C5.5} calculates such speeds, and \seel{C7} improves the way and the speeds together.
+
+\deeptopic{A2.G15}{Gains from a model of the arm}
+This section calculates the gains, so that you do not have to guess them. Assume that the weight is compensated and that the target stands still. With $e=q_{\text{target}}-q$, equation \eqref{e:A2_2:one} and a PD controller give
+\begin{equation}
+I\,\ddot e+(K_d+b)\,\dot e+K_p\,e=0,\qquad \omega_n=\sqrt{\frac{K_p}{I}},\qquad \zeta=\frac{K_d+b}{2\sqrt{I\,K_p}} .
+\end{equation}
+This is a mass on a spring with a shock absorber. Two numbers describe it. The \term{natural frequency} $\omega_n$ tells how fast it is. The \term{damping ratio} $\zeta$ (“zeta”) tells how it comes to rest. Below 1 it swings, above 1 it creeps, and at 1, \term{critical damping}, it is as fast as possible without overshoot. For $\zeta<1$ the overshoot after a step is $e^{-\pi\zeta/\sqrt{1-\zeta^2}}$, for example 5\% at $\zeta=0.7$.
+
+\begin{tabbox}{Our arm with three springs. The friction of the joint, 0.1\,Nm\,s/rad, is included.}{second}{Lrrr}
+\hd{$K_p$} & \hd{$\omega_n$ (rad/s)} & \hd{$K_d$ for $\zeta=1$} & \hd{$\zeta$ with $K_d=3$}\\\midrule
+20 & 12.5 & 3.1 & 0.97\\
+40 & 17.7 & 4.4 & 0.69\\
+100 & 28.0 & 7.1 & 0.43\\
+\end{tabbox}
+
+A stiffer spring needs a stronger brake, but the brake grows only with the square root. This explains experiment 3 of the exercise, where $K_p=100$ overshoots with $K_d=3$. The size of the overshoot does not follow from $\zeta$ alone. At the start the controller asks for more than the motor can give, and the linear formula says nothing about this phase.
+
+\textbf{Turn the formulas round.} Choose how fast the joint should be, and take $\zeta=1$:
+\begin{equation}
+K_p=I\,\omega_n^2,\qquad K_d=2\,\zeta\,I\,\omega_n-b .
+\end{equation}
+For $\omega_n=20$\,rad/s this gives $K_p=0.128\cdot400=51.2$ and $K_d=2\cdot0.128\cdot20-0.1=5.0$. In a simulation with known weight an error of $9^\circ$ falls below $0.18^\circ$, which is 2\%, in 0.30\,s and without overshoot. The theory says 0.29\,s: with $\zeta=1$ the error is $e_0(1+\omega_nt)\,e^{-\omega_nt}$, and it falls to 2\% at $\omega_nt=5.8$. This is the simplest case of a method called \term{pole placement}. More of it comes in lecture A6.
+
+What stops you from choosing a very large $\omega_n$? Four things, and each has its own sign. A slow loop or a delay makes the swing grow. The noise of the sensor makes the motor hum. The motor reaches its limit; with $K_p=51.2$ P alone asks for 12\,Nm at an error of 0.23\,rad, $13^\circ$. The motor also has to carry the weight, so for an arm below the line the limit is already reached at $9.5^\circ$. Let the target follow a trajectory and not jump. And gears and links are springs as well: a controller that is as fast as their own swing excites them.
+
+\subsection{How large may Ki be?}
+With an I part the system becomes third order: $I\,s^3+(K_d+b)\,s^2+K_p\,s+K_i=0$. \term{Routh's test} says for which coefficients such a system comes to rest. All must be positive, and the product of the two middle ones must be larger than the product of the outer ones:
+\begin{equation}
+K_i<\frac{(K_d+b)\,K_p}{I}=\frac{3.1\cdot20}{0.128}=484 .
+\end{equation}
+This number belongs to the linear model, with a motor of unlimited strength and without time steps. A good controller stays far away from it. In our simulation, with the motor limit and the rule against windup, $K_i=120$ already gives $26^\circ$ of overshoot when the arm is lifted from $-90^\circ$. Without the motor limit it would be $36^\circ$. With the limit but without the rule it is $44^\circ$. The sum works with the time $K_p/K_i$. For $K_i=40$ this is 0.5\,s. For 120 it is 0.17\,s, about as fast as the spring and the brake, and then they disturb each other. A useful start is to let the sum work a few times slower than P and D.
+
+\citeref{ziegler1942} went another way. They proposed two experiments, one with a step and one at the limit of stability, and gave rules for the gains. Their rules aim at a swing in which each peak is about a quarter of the one before. For a robot joint, start from the model. Many motor controllers do this for you: they measure the inertia and calculate the gains.
+
+\deeptopic{A2.G16}{PID as a program, and anti-windup}
+This section gives you a controller that you can use, and explains its details. The class remembers three things between calls: the sum of the error, the last measured angle and the filtered speed.
+
+\Needspace{23\baselineskip}
+\begin{lstlisting}
+class PID:
+    def __init__(self, kp, ki, kd, limit, tf=0.005):
+        self.kp, self.ki, self.kd = kp, ki, kd
+        self.limit, self.tf = limit, tf
+        self.sum = self.speed = 0.0
+        self.old = None
+
+    def step(self, target, measured, dt):
+        if self.old is None:
+            self.old = measured
+        error = target - measured
+        raw = (measured - self.old) / dt    # speed
+        self.old = measured
+        self.speed += dt/(dt+self.tf)*(raw-self.speed)
+        u = (self.kp*error + self.ki*self.sum
+             - self.kd*self.speed)
+        if abs(u) < self.limit:             # no windup
+            self.sum += error * dt
+        return max(-self.limit, min(self.limit, u))
+\end{lstlisting}
+
+Use it with \code{pid = PID(20, 40, 3, limit=12)} and, once in every cycle, \code{torque = pid.step(target, angle, dt)}. Angles are in radians and times in seconds. Take one object for each joint. Two joints that share one object share their memory, and this mistake is hard to find. Five details matter in practice.
+\begin{itemize}
+\item \emph{D uses the measured angle.} If the target jumps, the change of the error is a very large spike, a \term{derivative kick}. The angle of the arm does not jump. For a moving target use $K_d$ × (planned speed − measured speed).
+\item \emph{Filter the speed.} One line is enough. The new speed is the old one plus a share dt/(dt + $T_f$) of the difference to the raw value. The old one must be kept between the calls. The delay of the filter costs damping, so $T_f$ must be short compared with $1/\omega_n$, which is 80\,ms for our arm. The class takes 5\,ms.
+\item \emph{Measure dt.} On a normal operating system the steps are not equal. Take the difference of two time stamps.
+\item \emph{Start without a jerk.} An old sum belongs to an old situation. A sum of zero is wrong as well, because our arm would get no torque at first and drop. When the controller takes over, its first torque must equal the present one. (If a person has led the arm by hand before, this person first steps out of its reach.) So the first target is the present angle, and the sum is the present torque divided by $K_i$. For our horizontal arm with $K_i=40$ this is $3.53/40=0.088$\,rad\,s. Without an I part, take the weight from the model. This is called \term{bumpless transfer}.
+\item \emph{Change Ki safely.} If $K_i$ changes while the robot runs, the torque jumps with it. This does not happen if the sum stores $K_i$ × error × dt.
+\end{itemize}
+
+\subsection{Three ways to stop the windup}
+
+\fig[.60]{G16_windup.pdf}{Three rules against windup. The arm starts at $-90^\circ$ with a strong memory of $K_i=120$.}{ways}
+
+\textbf{Stop adding} while the wished torque is above the limit. This is the rule in the class above, with no new number to choose. It has a small weakness: while the torque is above the limit, the sum is also blocked when the error has already changed its sign and would make it smaller. A finer rule blocks the sum only if it would push the motor further into its limit. In our simulations the difference is small.
+
+\textbf{Back-calculation}\idx{back-calculation} feeds the torque that the motor could not give back into the sum, with a gain $k_b$:
+\begin{equation}
+\dot S=e+k_b\,(\ca{\tau_{\text{sent}}}-\tau_{\text{wished}}) .
+\end{equation}
+This pulls the sum towards a value that the motor can follow. At the upper limit the bracket is negative: it slows the growth of the sum, or empties it if the difference is large enough. At the lower limit it is positive and lifts the sum. Between the limits it is zero. The gain must be chosen; in \figref{ways} it is 0.1\,rad/Nm. With smaller values the sum follows more slowly.
+
+\textbf{Limit the sum.} Here the I torque may be 5\,Nm at most. This gives the calmest curve, because we know that the weight needs 3.5\,Nm. With a load that needs more than 5\,Nm, a final error is left.
+
+The overshoots in the figure are $44^\circ$ without protection, $30^\circ$ with back-calculation, $26^\circ$ if the program stops adding, and $3^\circ$ with the limit. The first two methods are described in \citeref{astrom2021}, chapter 11.
+
+\deeptopic{A2.G17}{Computed torque control}
+This section puts the whole equation of motion into the controller. P and D do not order a torque here. They order an \emph{acceleration}, and the model translates it into torques for the present posture and speed:
+\begin{equation}
+\ca{\tau}=\ct{M(q)}\bigl(\ddot q_d+K_d\,\dot e+K_p\,e\bigr)+\cs{C(q,\dot q)\,\dot q}+\ck{g(q)}\quad\Rightarrow\quad \ddot e+K_d\,\dot e+K_p\,e=0 .
+\end{equation}
+Here $q_d$ is the plan and $e=q_d-q$. Put $\tau$ into the equation of motion. Assume one motor for each joint, no friction, no contact, no delay and motors that can give the torque. If the model is also exact, $C$ and $g$ cancel, and $M$ can be divided out, because it can be inverted. What is left is a simple linear equation for each joint: no coupling, no posture. The gains have other units now, $K_p=\omega_n^2$ and $K_d=2\zeta\omega_n$, and they are the same for each joint. With $\omega_n=10$\,rad/s and $\zeta=1$ they are 100 and 20. The method is also called \textbf{inverse dynamics control}\idx{inverse dynamics control}. \tabref{relatives} compares it with its simpler relatives.
+
+\begin{tabbox}{How much of the model is in the controller?}{relatives}{P{35mm}P{45mm}L}
+\hd{Controller} & \hd{From the model} & \hd{Good for}\\\midrule
+PD & nothing & Joints without weight\\
+PD + gravity & $g$ & Holding, slow motion\\
+PD + feedforward & $M$, $C$, $g$ for the planned motion & Fast planned motions\\
+Computed torque & $M$, $C$, $g$ for the measured state & Fast motions, large errors\\
+\end{tabbox}
+
+\textbf{A test.} The two-link arm with 0.8\,kg in the hand draws a circle with a radius of 12\,cm, once per second (\figref{circle}). We changed only the controller. The centre of the circle is at $(0.45,\,0.10)$\,m from the shoulder. The arm starts on the circle with the right speed. The simulation has no friction, no noise and no motor limits, and the control runs every millisecond.
+
+\fig[.84]{G17_circle.png}{Green: the plan. Orange: the hand. The numbers are the average error of the hand.}{circle}
+
+\begin{tabbox}{Mean distance between the hand and the plan in millimetres, from second 2 to second 4.}{circle}{Lrr}
+\hd{Controller} & \hd{1 s per turn} & \hd{2 s per turn}\\\midrule
+PD & 128 & 122\\
+PD + gravity & 38 & 8.8\\
+PD + feedforward & 0.15 & 0.04\\
+Computed torque & 0.14 & 0.05\\
+\end{tabbox}
+
+In the slow motion gravity is almost everything. In the fast one the rest of the model is needed. Feedforward and computed torque are nearly the same, and the small error that is left comes from the time steps. If the program assumes 0.4\,kg in the hand and not 0.8\,kg, the errors come back: on average 26\,mm with feedforward and 31\,mm with computed torque. They change all the time, from 3 to 53\,mm and from 7 to 54\,mm, because the forgotten mass also needs torque for its acceleration. The perfect result needs a perfect model. So measure the load first, and think about better control afterwards.
+
+\begin{tabbox}{What spoils the perfect cancellation.}{spoil}{P{38mm}P{50mm}L}
+\hd{What goes wrong} & \hd{What you see} & \hd{What helps}\\\midrule
+Wrong payload & An error that changes with posture and motion, constant only at rest & Measure or estimate the load, a little I\\
+Friction in the gears & Errors where the motion turns round & Friction model with the planned speed\\
+Noise in the measured speed & Humming at high gains & Model with the planned state, filter\\
+Late calculation & Swinging at high gains & Compute the slow parts in advance\\
+Motor at its limit & The hand leaves its path & Same path in more time (\deeper{A2.G14})\\
+Elastic joints & Slow swinging of the hand after a stop & Model with springs, softer trajectory\\
+\end{tabbox}
+
+With feedforward the model uses the plan, which has no noise and can be computed before the motion. This is why feedforward with small PD gains is often the first choice. The same idea exists in the space of the hand: order an acceleration of the hand, and translate it with the Jacobian and the inertia that the hand feels. It leads to force control (\see{B2.3}). A neural network can learn the part that the model misses. For a legged robot, \citeref{hwangbo2019} learned the behaviour of the motors and put it into the simulator. More about all these controllers is in \citeref{lynch2017}, chapter 11.
+
+\deeptopic{A2.G18}{How fast must the inner loop be?}
+This section shows where the numbers 16\% and 41\% of \see{A2.6} come from. The outer loop orders a speed in proportion to the position error, $v_{\text{order}}=\omega_o(x_d-x)$. The inner loop reaches this speed with a delay of first order, $\dot v=\omega_i(v_{\text{order}}-v)$. With $\dot x=v$ the two together are
+\begin{equation}
+\ddot x+\omega_i\,\dot x+\omega_i\,\omega_o\,x=\omega_i\,\omega_o\,x_d,\qquad \zeta=\tfrac12\sqrt{r},\qquad r=\frac{\omega_i}{\omega_o} .
+\end{equation}
+Compare this with $\ddot x+2\zeta\omega\dot x+\omega^2x$: here $\omega^2=\omega_i\omega_o$ and $2\zeta\omega=\omega_i$. So the damping depends only on $r$, how many times faster the inner loop is.
+
+\begin{tabbox}{Overshoot of a cascade, from the formula in \deeper{A2.G15}.}{cascade}{Lrrrrr}
+\hd{Inner loop faster by $r$} & 10 & 4 & 3 & 1 & 0.3\\\midrule
+\hd{Damping ratio $\zeta$} & 1.58 & 1.00 & 0.87 & 0.50 & 0.27\\
+\hd{Overshoot} & none & none, the limit & 0.4\% & 16\% & 41\%\\
+\end{tabbox}
+
+At $r=4$ the damping ratio is 1, the smallest ratio without overshoot. With more loops, with delay and with noise the ratio must be larger. So a faster outer loop first needs a faster inner loop. “Rate” means here how quickly a loop reaches its order. A loop that computes often but has small gains is still slow. In \figref{casc} position and speed loop are computed equally often. The speed loop must still react faster, and that is a matter of its gains.
+
+\deeptopic{A2.G19}{PID and the training of neural networks}
+This section is for readers who have trained a network. A controller drives an arm to its target, and an optimiser drives weights to a minimum. They can be compared in two ways (\tabref{train}).
+
+\begin{tabbox}{One optimiser, two descriptions.}{train}{P{36mm}P{46mm}L}
+\hd{In training} & \hd{Seen as a rolling ball} & \hd{Seen as a controller}\\\midrule
+Gradient & The slope pulls the ball & \ca{P}: the error of this moment\\
+Momentum $\beta$ & The share of its speed that the ball keeps & \cs{I}: a sum of past gradients that fades\\
+$1-\beta$ & The share that friction takes, like \ct{D} & How quickly the memory fades\\
+Learning rate too large & It jumps from side to side & Gain too high for a slow loop\\
+\end{tabbox}
+
+\textbf{As a ball.} \citeref{polyak1964} described the weights as the place $x$ of a heavy ball in a landscape. The height is the loss $f$:
+\begin{equation}
+m\,\ddot x+c\,\dot x=-\nabla f(x) .
+\end{equation}
+The slope pulls, like P on our arm, and the friction $c$ brakes, like D. A computer calculates this motion in time steps $h$, new speed first and then the place. With $\Delta x_k=x_k-x_{k-1}$ the result is the update that programs for training use:
+\begin{equation}
+\Delta x_{k+1}=\beta\,\Delta x_k-\alpha\,\nabla f(x_k),\qquad \beta=1-\frac{c\,h}{m},\qquad \alpha=\frac{h^2}{m} .
+\end{equation}
+So the momentum $\beta$ is not the mass. It is the share of the last step that is kept, and friction takes away the rest, $1-\beta=c\,h/m$. A momentum close to 1 means a heavy ball or little friction. Then the ball rolls past the minimum and swings.
+
+\textbf{As a controller.} \citeref{an2018pid} read the gradient as the error and the change of the weights as the output. Plain gradient descent is then P. Momentum adds up past gradients, so it is I, with a memory that fades. The authors add a D part, the change of the gradient, and report less overshoot.
+
+In the first view the ball remembers its speed, in the second one the controller remembers a fading sum of gradients. Both describe the same update. Limits exist here as well: gradient clipping works like the limit of a motor. A step that is too large for the curvature of the loss diverges in a zigzag, like a loop that is too slow for its gain. \citeref{lessard2016} use tools from control theory to prove how fast optimisers converge.
+
+\begin{sources}
+\source[Free as a PDF from the authors. Chapters 8, 9 and 11 fit this chapter]{lynch2017}
+\source[A textbook with Python examples]{corke2023}
+\source[Free online from the authors, a good introduction to feedback]{astrom2021}
+\source[Free online book with programs, for lectures A6 and C7]{tedrake_underactuated}
+\source{siciliano2016}
+\source{armstrong1994}
+\source{takegaki1981}
+\source{singer1990}
+\source{flash1985}
+\source{minorsky1922}
+\source{ziegler1942}
+\source{desborough2002}
+\source{maxon_epos4}
+\source{ur_rtde}
+\source{franka_fci}
+\source{px4_controllers}
+\source{kaufmann2023}
+\source{williams2017}
+\source{dicarlo2018}
+\source{luh1980}
+\source{featherstone2008}
+\source{carpentier2019}
+\source{hollerbach1984}
+\source{berscheid2021}
+\source{hwangbo2019}
+\source{polyak1964}
+\source{an2018pid}
+\source{lessard2016}
+\source[Models of the UR5e and of the Skydio X2 in the pictures]{menagerie}
+\end{sources}

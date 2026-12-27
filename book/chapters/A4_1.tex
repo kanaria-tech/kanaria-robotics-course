@@ -1,0 +1,886 @@
+\lecture{A4}{part 1}{Where is the muscle?}{Motors, drivers, gears, and how to choose them}{A4_1}
+A delivery robot stands in front of a ramp. It weighs 20\,kg, carries another 20\,kg, and it should climb 12 degrees at walking pace. Its motors are strong enough; the advertisement says so. It starts well and reaches the middle of the ramp. Then the driver switches off, because the copper wire inside the motor has reached 125\,°C. The robot rolls back.
+
+In \seel{A2_2} an arm received “a torque of up to 12\,Nm”, and we did not ask where it came from. This chapter does. It follows the power from the battery to the floor: electronics switch the current, a motor turns the current into torque, a gear gives up speed for torque, and a wheel pushes against the ground. In every part some of the power becomes heat, and this heat often decides what a robot can do all day. The delivery robot and its motor stay with us through the whole chapter, always with the same numbers. At the end you will choose the right gear for it, and a simulation will check your choice.
+
+You need no experience with motors. Force, torque, current and voltage are explained when they appear. Derivations, control loops and data sheets for readers who build or control robots are in the part “Go deeper” at the end of the chapter.
+
+\answersbox{
+\ans{A4.1}{What makes the force?}
+\ans{A4.2}{What does the driver do?}
+\ans{A4.3}{Why does almost every robot need gears?}
+\ans{A4.4}{Which motor and which gear do I need?}}
+
+\subsection*{Before we start: force and torque}
+
+A \term{force} is a push or a pull. It is measured in newtons (N). A bar of chocolate of 100\,g pulls your hand down with about 1\,N, and a person of 70\,kg presses on the floor with almost 700\,N.
+
+A \term{torque} is the turning effect of a force. Open a door by its handle, and it is easy. Push the same door close to the hinge, and you need much more force (\figref{door}). Two things count: how hard you push, and how far from the axis. Multiply them, and you get the torque:
+\begin{equation}
+\ca{T}=\ca{F}\cdot\cs{d} .
+\end{equation}
+Here $F$ is the force and $d$ the distance from the axis, measured at a right angle to the force. The unit is the newton metre (Nm). At the handle, 0.8\,m from the hinge, 10\,N give 8\,Nm. At 0.2\,m you need 40\,N for the same 8\,Nm. For the door the two pushes are the same; for your arm they are not.
+
+\fig[.74]{intro_door.png}{Three ways to open the same door. A quarter of the distance needs four times the force. The torque is 8\,Nm each time.}{door}
+
+Wheels turn, and the joints of an arm turn. So motors and gears are described by their torque, and you will meet newton metres on almost every page of this chapter.
+
+\subsection*{The chain from the battery to the floor}
+
+Five parts move a robot (\figref{chain}). The battery has the energy. The driver switches the current on and off. The motor makes torque. The gear makes the movement slower and stronger. The wheel, or the hand, does the work. A sixth part, the program, gives the orders, but it needs very little power. When a robot is weak, slow or hot, the reason is in one of these five parts, and the art is to find out in which one.
+
+\fig[.92]{intro_chain.png}{Five parts, from the energy to the movement. A4.1 is about the motor, A4.2 about the driver, A4.3 about the gear. In A4.4 we choose them for one robot.}{chain}
+
+% ------------------------------------------------------------------
+\topic{A4.1}{What makes the force?}
+
+\term{Current} is the flow of electricity through a wire. It is measured in amperes (A). What pushes it is the \term{voltage}, measured in volts (V). Water in a pipe is a good picture: the pressure is the voltage, and the amount of water per second is the current. A thin pipe holds the water back. For a wire this is the \term{resistance}, measured in ohms (Ω). The current is the voltage divided by the resistance: 24\,V at 1.2\,Ω drive 20\,A.
+
+Now put a wire between two magnets and send a current through it. The wire is pushed to the side, at a right angle to the field of the magnets and to the wire (\figref{wire}). Turn the current round, and the push turns round, too. Every motor in this chapter uses this one effect. The force grows with the strength $B$ of the field, with the current $I$ and with the length $l$ of the wire in the field:
+\begin{equation}
+\ca{F}=B\,\cp{I}\,l .
+\end{equation}
+This is valid for a wire at a right angle to the field, as in the figure.
+
+\fig[.66]{s05_a.png}{The effect behind the motors of this chapter. The wire is seen from its end, and the current comes towards you.}{wire}
+
+\subsection{From a push to a turn}
+
+Bend the wire to a loop, and lay the loop into the field (\figref{loop}). On one side the current comes towards you, on the other side it goes away. So one side is pushed up and the other one down, and the loop turns. The push of the magnets has become a torque.
+
+The strength of the magnets, the length of the wire and the radius of the loop are fixed when the motor is built. They can be put into one number, the \term{torque constant} $K$ of the data sheet:
+\begin{equation}
+\ca{T}=K\cdot \cp{I} .
+\end{equation}
+While the robot drives, the current is the only thing that you can change. Our motor has $K=0.05$\,Nm per ampere. With 4\,A it gives 0.2\,Nm. That is the bar of chocolate at the end of a stick of 20\,cm. It is not much, and this is why we will need gears.
+
+\fig[.72]{topic1_loop.png}{A loop of wire in the field. A dot means that the current comes towards you, a cross that it goes away. The two forces turn the loop.}{loop}
+
+After a quarter turn there is a problem. The loop stands upright, one side above the other. The two forces now pull it apart and no longer turn it. Beyond this point the same current would turn it back. So the current in the loop has to change its direction at this moment, and then again after every half turn. Changing the current at the right angle is called \term{commutation}. Every motor needs it. The families of motors differ mainly in who does the work.
+
+\subsection{The brushed motor does it with copper and carbon}
+
+\figref{brushed} shows a \term{brushed motor}, cut open. Two magnets are fixed in the housing. Between them turns the \term{rotor}, an iron core on a shaft, with coils of copper wire. The current has to reach coils that turn. So two pieces of carbon, the \term{brushes}, press on a copper ring on the shaft. The ring is cut into pieces, and each piece is connected to a coil. When the rotor has turned a little, the brush slides to the next piece, and the current in the coil changes its direction (\figref{commutator}). The motor switches itself.
+
+\fig[.80]{topic1_brushed_open.png}{A brushed motor, cut open. The magnets stand still, the coils turn. The brushes press on a copper ring in pieces, the commutator.}{brushed}
+
+One loop alone gives a jerky torque that is sometimes zero. With three loops, evenly spread around the shaft, there is always one in a good position, and the torque stays between 87\% and 100\% of its maximum. Real motors have more. For them $T=K\,I$ is a good description: the average torque of a motor whose current changes at the right moments.
+
+\fig[.74]{topic1_commutator.png}{Left: the brushes always feed the loops so that the push goes the same way round. Right: the torque of one loop and of three loops during one turn.}{commutator}
+
+You connect a battery, and it runs. That is why brushed motors are in toys, electric toothbrushes and car windows. They have two weak points. The brushes wear out, and on the way they make sparks and dust. And the heat is produced in the coils of the rotor, deep inside, where it is hard to get rid of.
+
+\subsection{A turning motor pushes back}
+
+Turn a motor by hand, and it makes a voltage, like the dynamo of a bicycle. It does the same while a battery drives it. The faster it turns, the more it pushes back against the battery. This voltage is called \term{back-EMF} (EMF stands for electromotive force, an old word for voltage). The voltage $U$ at the motor is divided into two parts: one part drives the current through the resistance $R$ of the wire, the other one is needed against the back-EMF:
+\begin{equation}\label{e:A4_1:motor}
+\cs{U}=R\,\cp{I}+K\,\ct{\omega} .
+\end{equation}
+The Greek letter $\omega$ (“omega”) is the speed of rotation in radians per second; one turn is $2\pi=6.28$ radians. The $K$ is the same number as in the torque. This follows from the conservation of energy (\deeper{A4.G1}).
+
+Three cases show what the formula means for our motor with 24\,V and 1.2\,Ω. \emph{Blocked}: nothing pushes back, and the full current flows, $24/1.2=20$\,A. \emph{Running free}: the motor turns so fast that it pushes back with almost 24\,V, and hardly any current is left. \emph{On the ramp}: the driver gives the motor only 19\,V of the 24, as we will see. 15\,V push back, and 4\,V drive a current of 3.4\,A through the wire. So the load decides the current. A loaded motor slows down, pushes back less, and more current flows until the torque is enough. For a short moment a motor that starts is a blocked motor. This is why the light can flicker when a refrigerator switches on.
+
+\begin{example}[Worked example: the two ends]
+Blocked, our motor takes 20\,A and gives $0.05\cdot20=1.0$\,Nm. The heat in the wire is $I^2R=20^2\cdot1.2=480$\,W, a small stove.
+
+Without load it turns until $K\omega=24$\,V. So $\omega=24/0.05=480$\,rad/s, and that is $480\cdot60/6.28$, about 4,600 turns per minute. The torque is zero, and so is the current. (A real motor needs a small current for its own friction. We leave it out here, and add it in \deeper{A4.G1}.)
+\end{example}
+
+\subsection{One line describes the motor}
+
+Put the two formulas together, and you get a straight line from “blocked” to “running free” (\figref{line}, left), the \term{torque-speed line}. You find it in many data sheets. The torque at the left end is the \term{stall torque}. More load moves you along the line to the left. Less voltage, for example from a battery that is almost empty, shifts the whole line down.
+
+The mechanical power is torque times speed. At the left end the speed is zero, at the right end the torque is zero, so the power is zero at both ends. It is greatest in the middle: 120\,W at 2,300 turns per minute. An advertisement often shows the torque of the left end and the speed of the right end next to each other. The motor can give each of them, but not both at the same time.
+
+\figtwo{chart_line.pdf}{chart_power.pdf}{Torque and power of our motor at 24\,V. Every point on the line needs a different current.}{line}
+
+\subsection{Heat sets the limit}
+
+Before you read on, make a guess. The motor is at 25\,°C and should give 0.5\,Nm, half of its stall torque. How long can it do this? Five seconds, a minute, or for ever?
+
+The current heats the copper wire, and the heat grows with the \emph{square} of the current. Twice the torque needs twice the current and makes four times the heat. For 0.2\,Nm our motor needs 4\,A, and $4^2\cdot1.2=19$\,W heat the wire. For 0.5\,Nm it needs 10\,A, and $10^2\cdot1.2=120$\,W go into a few grams of copper. That is as much as two old light bulbs.
+
+The wire is covered with a thin layer of plastic, the \term{insulation}, so that the current cannot take a short cut from one turn of the coil to the next. In our motor the wire may reach 125\,°C, a limit that also stands in the data sheets of real motors [\citeref{maxon_ec60}]. Above it, the insulation does not melt at once. It ages, and it ages fast: by a common rule of thumb every 10\,°C more halve its life [\citeref{medinger2000}]. One day it breaks, and the motor is lost.
+
+\fig[.74]{chart_heat.pdf}{How the winding of our motor warms up. With 4\,A it stays just below the limit. With 6\,A there are 15 seconds, with 10\,A only 4.5. Calculated for a constant current and a constant resistance.}{heat}
+
+\figref{heat} gives the answer to the question: 4.5 seconds. It also shows a current that the motor can stand for hours. With 4\,A the temperature comes close to 125\,°C but does not cross it. This is the \term{continuous current}, and it gives the \term{continuous torque}, here 0.2\,Nm. So every motor has two torques: a large one for a moment and a small one for the whole day. In our motor the ratio is five. When you compare two motors, compare the torques that they can give for ever.
+
+Muscles are similar. You can jump from a crouch, but you cannot hold the crouch for ten minutes. A robot dog that jumps uses the large torque on purpose, for a fraction of a second. How often it may do this is a calculation that comes in \see{A4.4}. A better heat model, with a housing and with copper whose resistance grows, is in \deeper{A4.G3}.
+
+\begin{careful}[Holding is not free]
+An arm that holds a box in the air does no work in the sense of physics, because nothing moves. But its motors need current all the time, and the current makes heat. So many arms have a brake for holding. And a gripper that presses against a hard object for minutes is a common way to burn a motor.
+\end{careful}
+
+\subsection{Brushless: the magnets turn, the coils stand still}
+
+Now turn the motor inside out (\figref{bldc}). In the \term{brushless motor} the magnets sit on the rotor, and the coils stand still around it. The current no longer has to reach a part that turns. There are no brushes, no sparks and no carbon dust. The coils touch the housing, so the heat finds a short way out, and a motor of the same size gives more continuous torque.
+
+\fig[.80]{topic1_bldc_open.png}{A brushless motor, cut open. The rotor carries the magnets. The coils stand still in the housing, in three groups with three colours. Coils of one colour carry the same current. Here there are 12 coils and 10 magnets, and two neighbours always belong to one group. A sensor measures the angle of the rotor.}{bldc}
+
+But the copper ring is gone, and with it the part that changed the current. Electronics must do it now. They send three currents into three groups of coils, one third of a turn apart. Together the three make a magnetic field that turns (\figref{field}). The magnet follows this field, as a compass needle follows a magnet that you move around it. If magnet and field pointed the same way, there would be no torque. The torque is greatest when the field is \emph{a quarter turn ahead}. (This is true for the drawing, whose magnet has one north and one south pole. In a motor with ten poles the field goes round five times for one turn of the shaft, and its quarter turn is only $18^\circ$ of the shaft. Engineers then speak of electrical degrees.) To keep this lead, the driver must know the angle of the rotor. It measures it with a sensor, or it calculates it from the back-EMF.
+
+A brushless motor without a driver does nothing useful. Connected to a battery, it turns a little, holds still and gets hot. Together with its driver it is the muscle of drones, robot arms, robot dogs and many electric cars.
+
+\fig[.74]{topic1_field.png}{The turning field. The fields of the three groups of coils add up to one field of constant strength (yellow arrow). It stays a quarter turn ahead of the magnet.}{field}
+
+\subsection{The stepper counts, and the servo is a team}
+
+A \term{stepper motor} has many small teeth. Switch on one pair of coils, and the nearest teeth jump into line. Then comes the next pair. A common type makes 200 steps per turn, so one step is $360^\circ/200=1.8^\circ$. It can position without a sensor: 100 pulses are half a turn. Many 3D printers work this way.
+
+The motor does not report back. In \figref{stepper} the load is too heavy for a moment. The rotor stays behind, the program goes on counting, and from then on the position is wrong. In \see{A2.5} we called this an open loop: an order without a check. Lost steps come in whole teeth, here one tooth, $60^\circ$. A smaller error is there all the time: under a load that it can still carry, the rotor hangs back a little, and it returns when the load goes away. Steppers are good for printers and small tables. In legs and arms, where unexpected loads are normal, they are rare.
+
+\fig[.74]{topic1_stepper.png}{A simulated stepper motor, simplified to six teeth and eight coils: $15^\circ$ per step. During the overload (orange) it loses one tooth. At the end the program believes 225°, and the rotor is at 165°.}{stepper}
+
+A \term{servo}, in robotics, is a box with a motor, a gear, an angle sensor and a small computer. You send it an angle, and it moves there. Simple servos understand one signal and send nothing back. Smart servos share one cable and report angle, speed, load and temperature. The wheel motor of the small teaching robot TurtleBot3 Burger is a smart servo. It weighs 57\,g and hides a gear of 258.5 to 1; blocked, at 11.1\,V, it gives 1.4\,Nm [\citeref{xl430_manual}]. A servo saves time, but you get the controller that its maker has chosen. And a servo is a system: inside sits one of the other motors, brushed or brushless.
+
+\fig[.62]{s12_a.png}{The parts of a robot joint, pulled apart. From left to right: a cup with magnets that turns, the coils that stand still, the small gear wheel on the shaft, a ring with three more wheels, and the disc that moves the arm. In a servo a sensor, a computer and a driver complete the team.}{servo}
+
+\begin{tabbox}{Four kinds of motor, side by side.}{families}{P{20mm}P{34mm}LP{36mm}}
+\hd{Kind} & \hd{Who switches the current?} & \hd{Good at, weak at} & \hd{Typical place}\\\midrule
+Brushed & The brushes & Cheap, two wires. The brushes wear out & Toys, pumps, car windows\\
+Brushless & A driver that knows the angle & Strong for its size. Needs more electronics & Drones, arms, legs, wheels\\
+Stepper & A driver that counts & Positions without a sensor. Can lose steps, hot at rest & 3D printers, small machines\\
+Servo & Its own electronics & All in one box, quick to use. The controller is closed & Teaching robots, small arms\\
+\end{tabbox}
+
+In all four, current makes torque, and the square of the current makes heat. How to read the data sheet of a real motor, line by line, is in \deeper{A4.G2}.
+
+% ------------------------------------------------------------------
+\topic{A4.2}{What does the driver do?}
+
+The pin of a processor gives a few thousandths of an ampere. Our motor wants up to twenty. Between the two sits the \term{motor driver}, in short the driver: the electronics that switch a strong current with a weak signal.
+
+\subsection{Switch fully on or fully off}
+
+A \term{transistor} is a tap for current that is moved by a weak signal. The first idea is to open the tap halfway and to give the motor half of the voltage. This works, but the transistor takes the other half itself. Say that a motor needs 12\,V and 10\,A, and the battery has 24\,V. Then the transistor has to get rid of $12\,\text{V}\cdot10\,\text{A}=120$\,W of heat. It would need a large cooler and a fan. Old dimmers and old model railways worked like this, and they became hot.
+
+The better plan is to stay out of the middle. Fully off, no current flows. Fully on, almost no voltage is lost. In both cases there is almost no heat. A good transistor has a resistance of 0.005\,Ω when it is on. With 10\,A this makes $10^2\cdot0.005=0.5$\,W, and only half of the time: 0.25\,W on average, almost 500 times less. So a driver switches fully on and fully off, very often, and the motor feels the average.
+
+\subsection{Four switches turn the current round}
+
+One switch can turn a motor on. To drive backwards, the current must flow the other way. Four switches in the shape of an H can do it (\figref{bridge}). This circuit is the \term{H-bridge}. Switches 1 and 4 drive forwards, 2 and 3 backwards. With 3 and 4 on, the two wires of the motor are connected to each other. The turning motor makes its own current. It flows against the direction of the current that drove the motor before, and so it brakes. Nothing goes back to the battery in this state: the energy of the movement becomes heat, almost all of it in the winding. At full speed this current is large, in our motor $24/1.2=20$\,A at the first moment, so a good driver limits it with short pulses. With all switches off, the motor rolls out.
+
+Two switches on the same side must never be on together. They would connect the battery to itself, a short circuit. A good driver makes this impossible. A brushless motor has three wires and needs six switches, two for each wire. The idea is the same.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.92\linewidth]{bridge.png}
+\caption{Four switches and a motor. (a) Switches 1 and 4: forwards. (b) Switches 2 and 3: backwards. (c) Switches 3 and 4 connect the motor to itself while it still turns backwards. It is a generator now: its own current flows the other way and brakes it. (d) Switches 1 and 3: a short circuit of the battery.}\label{f:A4_1:bridge}\end{figure}
+
+\begin{tryit}
+Take a small motor out of an old toy, without the battery. Turn its shaft with open wires. Then hold the two wires together and turn it again. The second time it is clearly harder. You feel the motor brake itself, state (c) in the figure.
+\end{tryit}
+
+\subsection{Short pulses act like a lower voltage}
+
+The switches know only on and off. So the driver changes the share of the time, for example 25\% on and 75\% off. This is \term{pulse width modulation}, PWM. The motor does not jerk, because its winding is a coil, and in a coil the current can only change gradually. It rises slowly and falls slowly (\figref{pwm}). During the pause it needs a way, too. The driver switches on the two lower switches, as in state (c), and the current flows on in a circle through them. A child on a swing is a similar case: short pushes, smooth movement. So the motor feels the average:
+\begin{equation}
+\cs{U_{\text{motor}}}=\text{duty}\cdot U_{\text{battery}} .
+\end{equation}
+The share is called the \term{duty cycle}. A quarter of 24\,V acts like 6\,V, three quarters like 18\,V. This one number is all that a program finally sends, often with a sign: $-0.25$ means 25\% backwards. It cannot be larger than 1. That is the limit that caused trouble for the integrator in \see{A2.5}. A robot that already needs the full voltage on the ramp has nothing left for corrections.
+
+\fig[.74]{topic2_pwm.png}{Voltage pulses and the current that they make, in a simulated winding of our motor. The pulses are slow here, 1,000 per second, so that one can see them. The dotted lines show the averages on which the current settles. After a change its own average comes closer, and in each millisecond the distance shrinks by 63\%.}{pwm}
+
+How often per second should the driver switch? With slow switching the current goes up and down like a saw, and the torque trembles. This up and down is called \term{ripple}. In our motor it is 5\,A at 1,000 pulses per second, 1\,A at 5,000 and only 0.25\,A at 20,000. There is a second reason to be fast. The coils vibrate a little with every pulse, and people hear up to about 20,000 vibrations per second. A slow driver whistles. But every switching costs a little energy, so a driver that is much faster gets hot. So a driver works with about 20,000 pulses per second. The formula for the ripple is in \deeper{A4.G4}.
+
+\subsection{Two ways to feed three wires}
+
+A brushless motor needs a field that turns. The simple way is \term{six-step control}. It divides the circle into six sections. In each section the driver connects two of the three wires. Three small magnetic sensors are enough to know the section. But the field jumps by $60^\circ$ each time while the rotor turns evenly, and so the torque goes up and down (\figref{six}). In a fan or a power tool the mass of the rotor smooths it. In an arm that moves slowly you would see it at the hand.
+
+The better way is \term{field-oriented control}, FOC. The driver calculates three smooth currents, thousands of times per second. The field turns evenly, and the torque stays constant. For this it must know the angle of the rotor at every moment, from a sensor or from an estimate. Why the torque of some motors trembles even without current is in \deeper{A4.G6}.
+
+\fig[.74]{chart_six.pdf}{Calculated torque of a brushless motor with wave-shaped back-EMF. With six-step control it goes down to 87\% of its maximum, six times per turn of the field.}{six}
+
+\subsection{Sit on the magnet and turn with it}
+
+Three currents that change all the time are hard to control. So change your point of view: sit on the magnet and turn with it (\figref{foc}). Imagine a friend on a swivel chair, and yourself walking around the chair at the same speed, always at the right hand of your friend. For the people in the room both of you turn. For your friend you always stand at the same place.
+
+From the magnet, the field of the coils is an arrow that stands still. Two numbers describe it. The part along the magnet is called $d$. It makes no torque. The part across the magnet is called $q$. It makes all of it. So the controller keeps $d$ at zero, sets $q$ to what the program wants, and turns the result back into three currents. The turning back is a rotation matrix, as in \see{A0.3}. We did something similar there: we chose the frame in which the problem becomes simple.
+
+\fig[.76]{topic2_foc.png}{The same motor from two points of view. From outside there are three waves that are never at rest. From the magnet there are two calm numbers, and $q$ makes the torque. In the middle of the animation the program asked for more torque: three waves change, but only one bar.}{foc}
+
+With FOC a program can order \emph{a torque}, and the driver delivers it. Walking robots depend on this. The mathematics, the tuning and an open library to try it are in \deeper{A4.G5}.
+
+\subsection{Three loops, one inside the other}
+
+A driver can also hold a speed or an angle. Then three loops work together, as in \see{A2.6}. The position loop compares the angle with its target and orders a speed. The speed loop orders a torque. The current loop turns this torque into voltage. The inner loop has to be the fastest, because the current changes within a millisecond. An example: 1,000 rounds per second for the position, some thousands for the speed, and 10,000 or more for the current. The rates differ from driver to driver, the order does not. Each loop needs its sensor: an encoder for angle and speed (\seel{A3_1}), and a small current sensor in the driver.
+
+\begin{ailink}
+A neural network that lets a robot dog walk may run only 50 times per second, for example in the work of Rudin and others [\citeref{rudin2022}]. It gives target angles for the joints. A simple controller turns them into torques, and the current loop makes the torques real. So the learned program stands on classical loops that are hundreds of times faster (\see{D2.2}).
+\end{ailink}
+
+\subsection{What a good driver protects you from}
+
+A driver also protects the robot. \tabref{guard} lists four ways to damage a robot, and what a good driver does about them.
+
+\begin{tabbox}{Four dangers, and the answer of the driver.}{guard}{P{33mm}P{40mm}L}
+\hd{What happens} & \hd{Without protection} & \hd{What the driver does}\\\midrule
+The wheel is blocked & Full current until the winding burns & Limits the current to a value that you set\\
+The motor warms up & You notice it when it smells & Follows the temperature and reduces the torque\\
+The robot brakes or rolls downhill & The voltage of the supply rises & Sends the energy to the battery or into a brake resistor\\
+The program hangs & The last command stays active & Stops when no new command arrives in time\\
+\end{tabbox}
+
+The third row surprises many students. When a robot brakes or rolls down a ramp, the motor is a generator. When a robot brakes electrically, and its motor board can send the energy back, the voltage rises. Then the battery must be able to take this energy, or something else must, for example a brake resistor. Electric cars gain range in this way. Many laboratory power supplies cannot take the energy, and the voltage rises until something switches off. If an arm works well on the way up and fails when it moves \emph{down} quickly, look here first. \deeper{A4.G4} calculates this for our robot: without a battery the voltage rises from 24 to 30\,V in three thousandths of a second.
+
+Do not help yourself by connecting a battery in parallel to the power supply. If their voltages differ, a large current flows between them, and nothing limits it.
+
+Set three things before the first run: the current limit, the direction of rotation, and the time after which silence means stop.
+
+% ------------------------------------------------------------------
+\topic{A4.3}{Why does almost every robot need gears?}
+
+An electric motor turns thousands of times per minute, with little torque. A robot joint needs the opposite. The \term{gear} changes one into the other.
+
+\subsection{A gear is a lever that turns}
+
+With a long lever you can lift a heavy stone. Your hand moves far, and the stone moves a little: you give distance and get force. Two gear wheels do the same, all the way round (\figref{lever}). Where the teeth touch, both wheels feel the same force. But the large wheel has the longer lever, so its torque is larger. It also turns more slowly, because its circle is longer.
+
+The \term{gear ratio} $G$ says how many turns of the motor make one turn of the output. In the picture the wheels have 12 and 36 teeth. Tooth by tooth, the small wheel goes round three times while the large one goes round once. The ratio is 3, written 3\,:\,1.
+
+\fig[.76]{topic3_lever.png}{Two gear wheels touch at one point, with the same force. The large one has a lever three times as long. Its torque is three times as large, and its speed three times smaller.}{lever}
+
+A gear cannot make power. Torque goes up by the same factor by which speed goes down, and a part is lost as friction between the teeth, in the bearings and in the grease. The \term{efficiency} $\eta$ (“eta”) says how much remains:
+\begin{equation}
+\ca{T_{\text{out}}}=\eta\,G\,T_{\text{motor}},\qquad\qquad \ct{\omega_{\text{out}}}=\frac{\omega_{\text{motor}}}{G} .
+\end{equation}
+Friction reduces the torque but not the speed, because the teeth cannot slip.
+
+\begin{example}[Worked example: what a gear of 30 does to our motor]
+The gear has an efficiency of 80\%. This is realistic: a maker lists 81\% for planetary gears with two stages [\citeref{maxon_gp42}]. The continuous torque at the wheel is $0.2\cdot30\cdot0.8=4.8$\,Nm, the stall torque $1.0\cdot30\cdot0.8=24$\,Nm. The speed without load falls from 480 to $480/30=16$\,rad/s, about 150 turns per minute. With a wheel of 10\,cm radius this is 1.6\,m/s.
+
+The ramp needs 4.1\,Nm at each wheel, as we will see. The motor alone gives 0.2\,Nm for ever. With the gear it is enough.
+\end{example}
+
+\figref{gears} shows our robot with three gears. Each line is the same motor. The dark line is the force that each wheel needs on the ramp, 41\,N. Where a coloured line crosses it, the robot climbs at constant speed. Gear 60 is strong, but it climbs with only 0.7\,m/s. Gear 30 reaches 1.3\,m/s. Gear 10 looks like the best one: 2.3\,m/s. But at this point the motor would need about 10\,A, and we know what happens after 4.5 seconds. A chart of force and speed does not show the heat. This is the trap in the exercise at the end of the chapter.
+
+\fig[.74]{chart_gears.pdf}{The force of one wheel for three gears, with the motor at 24\,V. At the crossing points the motor needs 10.2\,A with gear 10, 3.4\,A with gear 30 and 1.7\,A with gear 60.}{gears}
+
+\subsection{Inside a gear motor}
+
+Motor and gear often share one housing (\figref{gearmotor}). The most common gear in it is the \term{planetary gear}. The motor turns the small wheel in the centre, the sun. Around it roll three wheels, the planets. Outside stands the ring, with teeth on its inner side. The planets are held by a star-shaped part, the carrier, and the carrier is the output shaft. Input and output lie on one line, and three planets share the force, so the gear can be small and light. The motors of the MIT Cheetah, a robot dog, have such a gear with one stage [\citeref{wensing2017}].
+
+\fig[.80]{topic3_gearmotor_open.png}{A gear motor, cut open. The sun is fast, the carrier with the output shaft is slow and strong. The motor has made 2.4 turns, the output 0.6.}{gearmotor}
+
+How many turns of the sun make one turn of the carrier? It depends only on the numbers of teeth, $Z$:
+\begin{equation}
+G=1+\frac{Z_{\text{ring}}}{Z_{\text{sun}}} .
+\end{equation}
+With 18 teeth on the sun and 54 on the ring the ratio is $1+54/18=4$ (\figref{three}, left). Where does the 1 come from? Sit on the carrier for one turn. From there you see the ring turn once backwards and the sun $54/18=3$ times forwards. But the ring really stands still. So add the one turn of the carrier to both: 0 for the ring and $3+1=4$ for the sun. The complete derivation is in \deeper{A4.G8}.
+
+One such \term{stage} usually gives between 3 and 10. For more, several stages stand one behind the other. Their ratios are multiplied: 5 and then 6 make 30. Every stage adds friction and a small gap between the teeth.
+
+\subsection{Two gears for large ratios}
+
+The \term{strain wave gear}\idx{Harmonic Drive} has a part that bends (\figref{three}, middle). An oval disc turns inside a thin steel cup with teeth and presses it into an oval. Around the cup stands a stiff ring that has \emph{two teeth more}. The teeth touch only at the two ends of the oval. After one turn of the oval the cup has moved by two teeth. With 200 teeth on the cup and 202 on the ring, the ratio is $200/2=100$, in one stage. Makers offer 30 to 160 in one stage, with no gap between the teeth [\citeref{harmonicdrive_gears}]. C.~Walton Musser invented this gear in the 1950s [\citeref{musser1959}], and the wheels of the Moon car of the Apollo missions had one with a ratio of 80 [\citeref{nasa_lrv}]. Today it sits in the joints of most collaborative arms [\citeref{garcia2020}], where it is known by the brand name Harmonic Drive. Its weak point is the thin cup. It is a little elastic, and a hard hit can damage it.
+
+In the \term{cycloidal gear} a disc with waves at its edge sits on an off-centre shaft (\figref{three}, right). When the shaft turns, the disc wobbles and rolls along a ring of pins. It has \emph{one wave less} than there are pins. After one turn of the shaft it has moved on by one wave, in the other direction. The slow rotation gets out through holes in the disc: pins of the output plate sit in them, and the holes are larger than the pins by exactly the wobble. Many pins share the force. One maker allows five times the rated torque in an emergency stop [\citeref{nabtesco_cycloidal}]. This gear carries the lower joints of large industrial arms.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.315\linewidth]{s25_a_gear.png}\hfill\includegraphics[width=.315\linewidth]{s26_a_gear.png}\hfill\includegraphics[width=.315\linewidth]{s27_a_gear.png}
+\caption{Three gears of robots. Left: planetary, 18 and 54 teeth, ratio 4. Middle: strain wave, 60 teeth on the thin cup (teal) and 62 on the ring, ratio 30. Right: cycloidal, 11 waves and 12 pins, ratio 11. The motor drives the orange or yellow part in the centre.}\label{f:A4_1:three}\end{figure}
+
+\begin{tryit}[Try it: a gear made of a paper cup]
+Press a paper cup into an oval from the inside with two fingers. Now move the two fingers around. The oval wanders quickly, and the cup itself hardly turns. This is a strain wave gear without teeth.
+\end{tryit}
+
+\subsection{When the motor sits somewhere else}
+
+A motor in the hand must be carried by the elbow, and both by the shoulder. So many designers move the motors towards the body and send the force along the arm (\figref{other}). A toothed belt is quiet and needs no oil; 3D printers and the wrists of light arms have belts. A cable is very light, but it can only pull, so a joint needs two of them, or a spring. A screw turns rotation into a straight, slow and very strong movement, for lifting columns. A rack is a straight toothed bar for long ways. Your own hand is built like this: hold your forearm and move your fingers, and you feel the strong muscles there. Every gram less at the hand makes the motors behind it smaller.
+
+\fig[.74]{topic3_other.png}{Four ways to send the force somewhere else.}{other}
+
+\subsection{Backlash: a small gap between the teeth}
+
+Between two teeth there must be a little air, or the gear would jam. This gap is called \term{backlash}. When the direction changes, the motor first crosses the gap, and during this time nothing happens at the output (\figref{backlash}). Then the teeth hit the other side. You can feel it on a bicycle: turn the pedal a little backwards and then forwards.
+
+\fig[.74]{topic3_backlash.png}{The driving gear changes its direction, and the output waits: the flat pieces of the teal curve. The gap is drawn much too large.}{backlash}
+
+How much is it? A planetary gear with two stages from a catalogue has $0.8^\circ$ of backlash [\citeref{maxon_gp42}]. At the rim of a wheel with 10\,cm radius this is 1.4\,mm, no problem. At the end of an arm of 1\,m it is 14\,mm. A strain wave gear has no gap between the teeth, and its maker gives an accuracy below one minute of arc, $0.017^\circ$ or 0.3\,mm at one metre [\citeref{harmonicdrive_gears}].
+
+For a controller, backlash is difficult. It pushes, sees no movement, pushes harder, and then it is too much. The arm trembles around its target. If your arm does this, keep your hands away from it. Before anybody touches it, the arm lies down on a support, its power is disconnected, and somebody has checked that nothing moves any more. An emergency stop is not enough. Then hold the motor side and move the output gently by hand. With backlash it moves freely for a little way. A gear without backlash helps, or a second encoder behind the gear, or a load that always presses to the same side. \see{A6.G9} calculates with play and dry friction.
+
+\subsection{A light rotor that feels like 50 kilograms}
+
+Here is another question for a guess. Three robots of 40\,kg are the same, except for the gear: 10, 30 and 100. The motors are switched off, and there is no friction. You push each robot from behind with 20\,N for two seconds. The wheels turn, and through the gears the wheels turn the rotors of the motors. Each rotor weighs only about 250\,g. How much difference does the gear make?
+
+\fig[.74]{topic3_push.png}{Three seconds after the start of the same push. The robots differ only in their gear.}{push}
+
+\figref{push} shows the answer. The robot with gear 100 feels like 140\,kg. Its two small rotors add 100\,kg. The reason has two parts. The rotor turns 100 times as fast as the wheel, so it has to be made 100 times as fast. And the torque for this comes back through the gear 100 times larger. Together this is $100\cdot100$:
+\begin{equation}
+J_{\text{felt}}=\ca{G^2}\,J_{\text{rotor}} .
+\end{equation}
+The letter $J$ is the \term{inertia} of the rotor: how hard it is to make it turn faster. What you feel behind the gear is called \term{reflected inertia}.
+
+\begin{example}[Worked example: from the rotor to kilograms]
+The rotor of our motor has an inertia of $J=0.00005$\,kg\,m². At the edge of a wheel with the radius $r=0.1$\,m it feels like a mass of $G^2J/r^2$. With gear 10 this is 0.5\,kg, with gear 30 it is 4.5\,kg, and with gear 100 it is 50\,kg. The robot has two motors, so the whole robot feels like 41, 49 and 140\,kg.
+\end{example}
+
+So a robot with a small ratio and little friction follows your hand easily. The word for this is \term{backdrivable}, and in \seel{A4_2} a whole family of robots is built on this idea. A large ratio makes a joint strong, but heavy to speed up. In a collision at the same speed it hits harder, because the rotors have to be stopped, too. Inertia is only one half of the story, though. It counts while the speed changes. Whether a joint starts to move at all under your hand depends on friction, and seen from outside the friction of the motor is multiplied by the ratio. The experiment had no friction, to show one effect alone. In a simulator the reflected inertia is a parameter of the robot model. In MuJoCo it is called \emph{armature}. If it is missing, the legs of the simulated robot are too quick. The derivation, and the ratio that gives the fastest start, are in \deeper{A4.G7}.
+
+\begin{tabbox}{Which gear for which robot? The words are a rough judgement; there are exceptions in every column.}{gearsel}{P{27mm}LLL}
+ & \hd{Planetary} & \hd{Strain wave} & \hd{Cycloidal}\\\midrule
+Ratio & 3 to 10 per stage & 30 to 160 in one stage & 30 to 300 with a first stage\\
+Backlash & $0.6^\circ$ to $1^\circ$ in a common type & none between the teeth & very small\\
+Hard hits & good & sensitive, the cup is thin & very good\\
+Pushing by hand & often easy with one stage & hard & hard\\
+Price & low & high & high\\
+Typical place & Wheels, robot dogs & Collaborative arms & Large industrial arms\\
+\end{tabbox}
+
+Decide first whether the joint should be stiff and exact, or light and gentle. The gear follows from the answer. Measured efficiencies, and gears that cannot be pushed backwards at all, are in \deeper{A4.G9}.
+
+% ------------------------------------------------------------------
+\topic{A4.4}{Which motor and which gear do I need?}
+
+Now the calculation. It needs a pencil and five steps, and it saves weeks of trouble. The method is always the same: start at the end, at the wheel, and work back to the motor.
+
+\subsection{Step 1: what does the wheel need?}
+
+\figref{ramp} shows the robot. Together with its load it weighs 40\,kg. A part of this weight pulls it down the ramp:
+\begin{equation}
+\ca{F}=m\,g\,\sin\alpha=40\cdot9.81\cdot\sin12^\circ=\ca{82\,\text{N}} .
+\end{equation}
+Here $m$ is the mass, $g=9.81$\,m/s² the pull of the Earth, and $\alpha$ the angle of the ramp. Two wheels are driven, so each one must push with 41\,N. The wheel has a radius of 0.1\,m, and its torque is $41\,\text{N}\cdot0.1\,\text{m}=4.1$\,Nm. For 1\,m/s it must turn with $1/0.1=10$\,rad/s, about 95 turns per minute.
+
+\fig[.60]{s33_a.png}{Step 1 looks only at the robot and the floor.}{ramp}
+
+So each wheel needs \textbf{4.1\,Nm and 10\,rad/s}. No motor has been mentioned yet. We left some things out on purpose: the friction of the rolling wheels, door sills, and the force for speeding up, 40\,N more to reach 1\,m/s in one second. Step 4 comes back to them.
+
+\subsection{Step 2: two limits for the gear}
+
+Our motor gives 0.2\,Nm for ever, and the gear has an efficiency of 80\%. The gear must turn 0.2\,Nm into 4.1\,Nm. This is a limit from below, and its reason is heat:
+\begin{equation}
+\ca{G}\;\geq\;\frac{4.1\,\text{Nm}}{0.8\cdot0.2\,\text{Nm}}\approx\ca{26} .
+\end{equation}
+The limit from above comes from the voltage. The motor turns $G$ times as fast as the wheel. The faster it turns, the more it pushes back, and there are only 24\,V. A part of them, here 2.9\,V, drives the current through the wire \eqref{e:A4_1:motor}. The rest must be enough for the speed. The 2.9\,V depend on the ratio, too, because a larger ratio needs less current. So we tried: gear 40 needs 23.1\,V, gear 42 needs 23.9\,V, and gear 43 needs 24.3\,V, a little too much. For gear 42 the formula reads
+\begin{equation}
+\ct{G}\;\leq\;\frac{24\,\text{V}-2.9\,\text{V}}{0.05\cdot10}\approx\ct{42} .
+\end{equation}
+(Without trying: the needed voltage is $0.5\,G+122.4/G$. Set it to 24, and the quadratic equation gives $G=42.2$.)
+Below 26 the motor becomes too hot. Above 42 the robot is too slow. Between the two lies a window (\figref{window}), and we choose gear 30.
+
+\fig[.72]{s34_c.png}{The window for the gear. It belongs to this motor, this robot and this ramp.}{window}
+
+\begin{example}[Worked example: check gear 30]
+\textbf{Current:} $4.1/(30\cdot0.8\cdot0.05)=3.4$\,A. Allowed are 4\,A.\\
+\textbf{Voltage:} the motor turns with $30\cdot10=300$\,rad/s and pushes back with $0.05\cdot300=15$\,V. The wire needs $1.2\cdot3.4=4.1$\,V. Together 19.1\,V, and the battery has 24\,V.\\
+Both conditions are fulfilled.
+\end{example}
+
+What if the window is empty? Then no gear can help. You need a motor with more power, or a robot that weighs less. Suppose the customer wants 2\,m/s on the ramp. The upper limit falls to 16, the lower one stays at 26, and the window is closed.
+
+This is a search with two conditions and one unknown. With 50 motors and 30 gears in a table, a program of ten lines finds all the solutions.
+
+\subsection{Step 3: the whole day, not one moment}
+
+A robot does not climb all day. In our example one delivery takes a minute: 5\,s over a door sill with 8\,A, 10\,s on the ramp with 3.4\,A, and 45\,s on the flat with 0.6\,A (\figref{cycle}). The peak is twice the continuous current. Is this too much?
+
+\fig[.42]{chart_cycle.pdf}{The current of one motor during one delivery. The times are invented for the example.}{cycle}
+
+Heat grows with the square of the current. So we take the average of the squares, and then the root. The result is the \term{effective current}, also called RMS current\idx{root mean square} (root mean square). It is the constant current that would make the same heat:
+\begin{equation}
+\cp{I_{\text{rms}}}=\sqrt{\frac{8^2\cdot5+3.4^2\cdot10+0.6^2\cdot45}{60}}=\cp{2.7\,\text{A}} .
+\end{equation}
+This is less than the continuous current of 4\,A. One more check is always needed, because the effective current gives only the \emph{average} temperature, here 72\,°C. The hottest moment lies above it. With the heat model of A4.1 the winding goes up and down between 41 and 108\,°C. It does not reach 125\,°C, so the cycle is allowed. The plain average, 1.7\,A, would hide the heat of the peak. You may know the same idea from machine learning, where the error measure RMSE punishes large errors.
+
+A short time does not make a high current safe. With 10\,A for only two seconds and then 11 seconds of rest, the effective current is 3.9\,A, less than 4\,A. The winding still reaches 142\,°C. So always calculate both, the effective current and the hottest moment. \deeper{A4.G10} shows one more case, and a quick check for the pencil.
+
+\subsection{Step 4: how much reserve is left?}
+
+Our calculation is clean. A real floor adds friction, a real battery gets empty, and somebody will add a camera. So we need a \term{reserve}. \tabref{reserve} shows it for several gears. A larger ratio saves current but needs more voltage. The two reserves pull in opposite directions.
+
+\begin{tabbox}{Reserve of our motor on the ramp at 1\,m/s, rounded down. 17\% means: the motor could give 17\% more current for ever than it needs. The last column shows how much more voltage than needed an almost empty battery has.}{reserve}{P{18mm}P{24mm}P{24mm}P{30mm}L}
+\hd{Gear} & \hd{Current} & \hd{Voltage} & \hd{Reserve of current} & \hd{Reserve of voltage, battery at 21\,V}\\\midrule
+20 & 5.1\,A & 16.1\,V & \ca{too hot} & 30\%\\
+26 & 3.9\,A & 17.7\,V & 1\% & 18\%\\
+30 & 3.4\,A & 19.1\,V & 17\% & 10\%\\
+35 & 2.9\,A & 21.0\,V & 37\% & 0\%\\
+40 & 2.5\,A & 23.1\,V & 56\% & \ca{too slow}\\
+\end{tabbox}
+
+With gear 30 the reserve of current is 17\%. The friction of rolling on a hard floor, about 1.5\% of the weight, takes almost half of it: 9\% remain. For a first design we plan 50\% more torque than calculated, because not everything has been calculated. The number is our choice, no law. Our motor cannot give that with any gear: with gear 40 the current is fine, but the voltage is not. Seven lithium cells give about 29\,V when they are full and 21\,V when they are almost empty. Always calculate with the lower value, as in the last column. The full 24\,V would show 25\% for gear 30, and even 4\% for gear 40. But in the evening gear 40 is too slow. With 21\,V the window reaches only from 26 to 35, and with the friction of rolling from 28 to 34. Gear 30 lies in all of them. So gear 30 is a good choice for this ramp, and for a product we would take a stronger motor. The answer depends on how much of the world is in the calculation.
+
+\begin{example}[Worked example: where do 65 watts go?]
+\term{Power} is energy per second, measured in watts (W). It is force times speed, or torque times speed of rotation, or voltage times current. Follow it through the chain, for one motor with gear 30 on the ramp.
+
+$19.1\,\text{V}\cdot3.4\,\text{A}=65$\,W go into the motor. 14\,W heat the copper wire ($3.4^2\cdot1.2$). 51\,W arrive at the shaft: 0.17\,Nm at 300\,rad/s. The gear loses another 10\,W as friction. 41\,W arrive at the wheel: 4.1\,Nm at 10\,rad/s, or 41\,N at 1\,m/s. So 63\% of the electricity lift the robot.
+
+One detail: the battery gives only 2.7\,A, although 3.4\,A flow in the motor. The driver takes $24\,\text{V}\cdot2.7\,\text{A}=65$\,W and gives $19.1\,\text{V}\cdot3.4\,\text{A}=65$\,W. It exchanges voltage for current, as a gear exchanges speed for torque.
+\end{example}
+
+\subsection{Step 5: which motor would you buy?}
+
+Three motors have a similar price (\tabref{catalogue}). Which one fits our robot? Calculate two numbers for each motor before you read on: the continuous torque at the wheel, and the speed at the wheel on the ramp.
+
+\begin{tabbox}{Three motors. They are invented for this exercise, with typical numbers.}{catalogue}{P{43mm}LLL}
+ & \hd{Motor A} & \hd{Motor B} & \hd{Motor C}\\\midrule
+The advertisement says & “35 Nm!” & “120 watts” & “quiet and smooth”\\
+Continuous torque of the motor & 0.05\,Nm & 0.20\,Nm & 0.60\,Nm\\
+Stall torque of the motor & 0.5\,Nm & 1.0\,Nm & 3.0\,Nm\\
+Speed without load, at 24\,V & 1,000\,rad/s & 480\,rad/s & 250\,rad/s\\
+Gear and efficiency & 100\,:\,1, 70\% & 30\,:\,1, 80\% & 10\,:\,1, 90\%\\
+Weight with gear & 0.4\,kg & 0.9\,kg & 1.6\,kg\\
+\end{tabbox}
+
+The torque is easy: torque of the motor, times ratio, times efficiency. For the speed we need the torque-speed line of A4.1, because the largest torque and the largest speed belong to different points of it. The load takes away a part of the speed:
+\begin{equation}
+\ct{\omega_{\text{motor}}}=\ct{\omega_{\text{no load}}}\Bigl(1-\frac{T_{\text{needed}}}{T_{\text{stall}}}\Bigr),\qquad\qquad T_{\text{needed}}=\frac{4.08\,\text{Nm}}{\eta\,G} .
+\end{equation}
+
+Motor A gives $0.05\cdot100\cdot0.7=3.5$\,Nm at the wheel. That is too weak. On the ramp it would need 0.058\,Nm, and its speed at the wheel would be $1{,}000\cdot(1-0.058/0.5)/100=8.8$\,rad/s. That is also too slow. The “35 Nm” were the stall torque behind the gear, $0.5\cdot100\cdot0.7$, which the motor can give only for a moment and only at rest. Motor B is ours: 4.8\,Nm and 13.3\,rad/s on the ramp. It fits, with little reserve. Motor C gives $0.6\cdot10\cdot0.9=5.4$\,Nm and 21.2\,rad/s. It fits too. It is heavier. Its small ratio can make the robot easier to push by hand when the battery is empty. But that also depends on the inertia of its rotor and on the friction, and the table names neither of them. Motor C is larger, so its rotor is probably heavier, too: ask the seller, or push one and measure. With an almost empty battery of 21\,V, motor B still gives 11.2\,rad/s and motor C 18\,rad/s. So the answer is B or C, depending on what else you want. A good answer names the reason.
+
+When a shop shows only one torque, ask: for how long? At which voltage? At the motor or behind the gear?
+
+\begin{careful}[Six frequent mistakes]
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item Comparing the stall torques of two motors. Compare the torques that they can give for ever.
+\item “The arm only holds the weight, so it needs no power.” Holding needs current and makes heat.
+\item Calculating with the arm in a comfortable position. Take the worst one: stretched out, fully loaded, and with all the motors on it. Begin at the hand and work towards the base.
+\item Calculating with a full battery. The robot must also climb in the evening.
+\item Forgetting to accelerate. The force is the part of the weight along the ramp plus mass times acceleration.
+\item Forgetting the limit of the gear. Hits break teeth, and the data sheet of the gear names the highest torque.
+\end{itemize}
+Write three columns into every design: needed, available, reserve.
+\end{careful}
+
+% ------------------------------------------------------------------
+\simulation{climb the ramp}{A4_1_climb_the_ramp}
+The robot of this chapter stands in front of its ramp with 20\,kg of load and gear 10 (\figref{sim}). Does it arrive? \textbf{Write down your answer before you open the world}, because this first run starts by itself. Then watch what happens to speed, current and temperature. The motor in the program is three lines of Python, and you can now read all of them:
+\needspace{7\baselineskip}
+\begin{lstlisting}
+motor_speed = GEAR * wheel_speed
+current = (voltage - K * motor_speed) / RESISTANCE
+torque_at_wheel = K * current * GEAR * EFFICIENCY
+\end{lstlisting}
+One more line follows in the program. When the wheel turns the motor, for example when the robot slips back, the friction in the gear helps to brake, and the torque at the wheel is divided by the efficiency (\deeper{A4.G9}).
+
+Find the gears that arrive, look at the speed that they reach on the ramp, and choose the one that you would buy. A board in the simulation shows three curves: speed, current and temperature.
+
+\fig[.58]{simulation_start.png}{The exercise a moment after the start, with gear 10 (above) and gear 30 (below). Which robot arrives?}{sim}
+
+\subsection*{The control panel}
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers. Each finished run becomes a line in a table and one mark on a map: its gear and its hottest temperature. The number at a green dot is its speed on the ramp. A cross did not arrive. Under \textbf{Your own values} you can change \codet{GEAR}, \codet{SPEED}, \codet{LOAD} and \codet{BATTERY} yourself. They also stand at the top of \code{controllers/climb/climb.py}. If you prefer the program, change them there, save the file and load the world again.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=74mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=74mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with the temperature of the wire and the map. The map is still empty: a mark appears when a run is finished.}\label{f:A4_1:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. Write down your prediction first, then run.}{exp}{P{62mm}L}
+\hd{Experiment, with the change in climb.py} & \hd{Predict}\\\midrule
+1\enspace gear 10, as delivered & Does the robot arrive?\\
+2\enspace\codet{GEAR = 5} & What happens at the foot of the ramp?\\
+3\enspace\codet{GEAR = 30}, then \codet{100} & Which one is faster, which one cooler?\\
+4\enspace\codet{SPEED = 2.0} with gear 30, 20, 15 & Which of the three is the fastest?\\
+5\enspace gear 30, speed 1.0, \codet{LOAD = 20}, then \codet{60} & Twice the total mass: how much more heat?\\
+6\enspace gear 40, load 20, \codet{BATTERY = 24}, then \codet{18} & What does a weak battery take away on this ramp?\\
+\end{tabbox}
+
+The panel has two more tasks. Number 7: find the window with your own gears. Which ones arrive, and which ones almost keep 1\,m/s? Number 8: the robot climbs more slowly than we ordered; repair this with an I part in \code{climb.py}.
+
+\subsection*{What we measured}
+Read on after your own runs. \figref{simend} and \tabref{expres} show ours.
+
+\fig[.80]{simulation.png}{The end of the two runs. Above: gear 10 is too hot after 5.5 seconds. Below: gear 30 is at the top after 5.9 seconds.}{simend}
+
+\begin{tabbox}{Our results. The temperature is the hottest one of the winding.}{expres}{P{34mm}P{36mm}P{25mm}L}
+\hd{Experiment} & \hd{Time to the top} & \hd{Hottest} & \hd{What it shows}\\\midrule
+1\enspace gear 10 & too hot after 5.5\,s & 125\,°C & Strong, but only for some seconds\\
+2\enspace gear 5 & too hot after 4.2\,s & 125\,°C & Stands on the ramp, the motor is blocked\\
+3\enspace gear 30, then 100 & 5.9\,s, 12.2\,s & 41\,°C, 28\,°C & A large ratio is cool and slow\\
+4\enspace 2\,m/s, gear 30, 20, 15 & 4.2\,s, 3.3\,s, 3.2\,s & 39, 53, 71\,°C & The best gear depends on the speed you want\\
+5\enspace load 60\,kg & 6.1\,s & 78\,°C & 594 instead of 180\,J: 3.3 times the heat\\
+6\enspace gear 40, 18\,V & 7.3 instead of 5.8\,s & 34\,°C & The same current, but less speed\\
+\end{tabbox}
+
+On the ramp gear 10 needs 10.2\,A and gear 30 needs 3.4\,A, as calculated. But we ordered 1\,m/s, and the robot climbs with only 0.65\,m/s in the first run and 0.96\,m/s in the second. The program gives the voltage for the wanted speed without load, and a P controller adds a part for the error. So there is torque only while there is an error between the wanted and the real speed (\see{A2.5}). An I part removes the error: this is number 8 in the panel. With ours, gear 30 climbs with 1.00\,m/s and arrives after 5.7\,s. For gear 10 it is no help, because the motor is then too hot after 4.8\,s.
+
+Gear 5 would need 20.4\,A. The program gives 14.6\,A when the wheels stand still, so the robot comes 0.4\,m up the ramp and stops after 2.9\,s. Then it stands there: the current is too small to climb, and the friction in the gear keeps the robot from slipping back. The motor is blocked, and all the electricity becomes heat. After 4.2\,s the winding is too hot, the driver switches off, and the robot rolls back.
+
+In experiment 6 the ramp needs the same current as before, so this run loses only speed. The greatest torque of the motor at rest becomes smaller, too, by a quarter. This ramp does not need it, a steeper one might.
+
+\figref{valley} shows many runs. On the left the motor gets hot, on the right the robot gets slow. Between 25 and 40 hardly anything changes. Good designs sit in the middle of such a flat region: if the load or the battery changes a little, nothing bad happens.
+
+\figtwo{chart_valley_heat.pdf}{chart_valley_time.pdf}{The window, found by the simulation. Each column is one run. Gear 10 is missing, because it does not arrive.}{valley}
+
+Our calculation said 26 to 42, but in the simulation gears from 15 to 100 arrive. Who is right? Both, because they answer two different questions. The calculation asks for 1\,m/s on a ramp without an end. The simulation asks only: is the robot at the top of these four metres before a motor is too hot?
+
+So look at the two edges one by one. The lower edge comes from heat, and heat needs time. With gear 15 the robot is at the top before its motor is too hot. On an endless ramp the winding with gear 20 would reach 187\,°C, with gear 30 it would stay at 97\,°C. The upper edge comes from the voltage and from the speed that we ordered. It does not depend on the length of the ramp. Up to gear 40 the speed on the ramp grows: 0.84\,m/s with gear 15, 0.91 with 20, 0.96 with 30 and 0.98 with 40. The rest is missing because of the simple controller. Then the 24\,V are not enough any more, and the speed falls: 0.95\,m/s with gear 45, 0.86 with 50, 0.73 with 60 and 0.46 with 100. These robots arrive, cool and late. If that is fast enough for you, a larger ratio is allowed.
+
+A test that is too short is a frequent mistake in machine learning as well: a program walks for ten seconds in the simulation and falls after a minute on the robot.
+
+What the simulation simplifies: the rotor is a disc on the axle that is as hard to turn as the rotor behind its gear while the motor drives (when the robot rolls back, it should be a little harder to turn), the resistance is constant, and the motor has one temperature, that of the winding. It leaves out the friction inside the motor, the losses in its iron, and the current limit that a real driver would have. Every run begins with a cold motor. And a real delivery robot needs a brake that holds without electricity: here it rolls back when the driver switches off.
+
+\begin{keyidea}
+Current makes torque, and its square makes heat. The gear decides how much current you need: start at the wheel, find the window, and check the heat of the whole day.
+\end{keyidea}
+
+\begin{takehome}
+\home{A4.1}{Current makes torque, speed makes voltage, and the square of the current makes heat. Heat decides what a motor can do for ever.}
+\home{A4.2}{A driver switches fully on or off, thousands of times per second. With field-oriented control the program orders a torque and gets it.}
+\home{A4.3}{A gear gives up speed for torque. A large ratio makes a joint strong, but also heavy: the rotor counts with the square of the ratio.}
+\home{A4.4}{Start at the wheel. Torque and speed give a window for the gear. Then check the heat of the whole day and the reserve.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A motor for 24\,V has a winding of 1.2\,Ω. Which current flows when it is blocked? How much heat is that?}{$24/1.2=20$\,A, and $20^2\cdot1.2=480$\,W. A small stove.}
+\question{A joint needs three times the torque. How much more heat does the same motor make?}{Three times the torque needs three times the current: nine times the heat.}
+\question{What do the brushes do in a brushed motor? Who does this work in a brushless one?}{They change the direction of the current in the coils at the right angle. In a brushless motor the driver does it with electronic switches, and it must know the angle of the rotor.}
+\question{The duty cycle is 0.25 at 24\,V. Which voltage does the motor feel? Why does it not jerk?}{$0.25\cdot24=6$\,V. The winding is a coil, and in a coil the current can only change gradually.}
+\question{A planetary gear has 12 teeth on the sun and 60 on the ring. The ring stands still. What is its ratio?}{$1+60/12=6$.}
+\question{Why is it so hard to push an arm with a gear of 100\,:\,1 by hand?}{Friction and inertia. Seen from outside, the friction of the motor is multiplied by 100, and the gear adds its own. To speed the arm up, the hand must also speed up the rotor, and its inertia counts with the square of the ratio: $100^2=10{,}000$ times.}
+\question{An arm works well when it moves up. When it moves down quickly, the laboratory power supply switches off. Why?}{The motor works as a generator and sends energy back. The power supply cannot take it, the voltage rises, and it switches off. A battery that may be charged, or a brake resistor, helps.}
+\question{An arm holds 10\,kg at a distance of 0.5\,m. The motor can give 0.4\,Nm for ever, and the gear has an efficiency of 80\%. Which ratio do you need at least?}{The force is $10\cdot9.81=98$\,N and the torque $98\cdot0.5=49$\,Nm. Divided by $0.4\cdot0.8$ this is 153.3. So the ratio must be at least 153.3\,:\,1, for example 154\,:\,1. This is without the weight of the arm itself and without a reserve.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A4.G1}{The torque-speed line, derived}
+This section derives the line of the data sheet, finds the points of greatest power and best efficiency, and tells how fast a motor can react. A DC motor is described by two differential equations, one for the electricity and one for the movement:
+\begin{equation}\label{e:A4_1:two}
+\cs{U}=R\,\cp{I}+L\,\frac{\mathrm d\cp{I}}{\mathrm dt}+K\,\ct{\omega},\qquad\qquad
+J\,\frac{\mathrm d\ct{\omega}}{\mathrm dt}=K\,\cp{I}-\ca{T_{\text{load}}}-T_{\text{friction}} .
+\end{equation}
+The voltage feeds the resistance $R$, the inductance $L$ of the winding and the back-EMF. The torque $KI$ drives the load, covers the friction and speeds up the rotor with its inertia $J$. Our motor has $R=1.2$\,Ω, $L=1.2$\,mH, $K=0.05$\,Nm/A and $J=5\cdot10^{-5}$\,kg\,m². The same model is in the textbook of \citeref{lynch2017} and in the simulator MuJoCo, whose document derives it with friction, heat and cogging [\citeref{mujoco_dcmotor}].
+
+Why is it the same $K$ in both equations? The back-EMF takes the electrical power $K\omega I$. The shaft gives the mechanical power $KI\omega$. Losses in the wire are already in the term with $R$, so the two must be equal. Two numbers with different names, one for the torque and one for the voltage, are one number in SI units.
+
+At constant speed and constant current both derivatives are zero. Eliminate the current, and the line appears:
+\begin{equation}
+\ca{T}=\frac{K}{R}\,(\cs{U}-K\,\ct{\omega}) .
+\end{equation}
+Its slope is $-K^2/R$. It does not depend on the voltage, so less voltage shifts the line without turning it.
+
+\subsection{Power and efficiency}
+The mechanical power $T\omega$ is a parabola with its top at half of the no-load speed. For our motor this is 120\,W at 2,290 turns per minute. With a little friction, as in \figref{eff}, it is 118\,W at 2,270. At this point about half of the electrical power becomes heat, and the current is 10\,A: a place for seconds, not for hours.
+
+The efficiency has its best point elsewhere, far to the right (\figref{eff}). Without any friction it would be $K\omega/U$ and would reach 100\% at the no-load speed. But a real motor needs a small current $I_0$ even when it runs free. With this current the best efficiency is
+\begin{equation}
+\eta_{\max}=\Bigl(1-\sqrt{I_0/I_{\text{stall}}}\Bigr)^2 ,
+\end{equation}
+at the current $\sqrt{I_0\,I_{\text{stall}}}$. With the assumption $I_0=0.2$\,A and $I_{\text{stall}}=20$\,A the best value is 81\%, at 2\,A and about 4,100 turns per minute. The rule for the designer: choose the gear so that the motor turns fast during normal work.
+
+\fig[.74]{chart_G1_efficiency.pdf}{Power and efficiency of our motor at 24\,V with a no-load current of 0.2\,A. The two best points are far apart.}{eff}
+
+\subsection{How fast it reacts, and how good it is}
+The equations contain two time constants, and a third number that compares motors:
+\begin{equation}
+\tau_{\text{el}}=\frac{L}{R},\qquad \tau_{\text{mech}}=\frac{J\,R}{K^2},\qquad K_{\text m}=\frac{K}{\sqrt R} .
+\end{equation}
+After the time $\tau_{\text{el}}$ the current has come 63\% of the way to its new value, if the voltage makes a step and the rotor stands still. In our motor this takes 1.0\,ms. A torque controller can be faster only if it has extra voltage. The mechanical time constant says the same for the speed of the free motor; here it is 24\,ms. A real motor of similar size, the maxon EC~60 flat, has 0.6\,ms and 13\,ms, calculated from its data sheet [\citeref{maxon_ec60}].
+
+The \term{motor constant} $K_{\text m}$ gives the torque that one watt of heat can make: $T=K_{\text m}\sqrt{P_{\text{heat}}}$. Wind the same motor with thinner wire and twice as many turns. $K$ doubles and $R$ becomes four times as large, so $K_{\text m}$ stays the same. The winding only fits the motor to a voltage. How good the motor is, torque for heat, is decided by its magnets, its size and the copper that it holds. Our motor has 0.046\,Nm per $\sqrt{\text W}$, the EC~60 flat 0.096.
+
+A brushless motor with FOC follows equations of the same form (\deeper{A4.G5}), but there the numbers need care. If current and voltage are counted as amplitudes of one phase, the constant for the torque is $\frac32$ times the constant for the voltage. The power has the same factor in front, and no energy is lost.
+
+The model has limits. Iron saturates at high current, and $K$ falls. Losses in the iron grow with the speed. The resistance grows with temperature (\deeper{A4.G3}). Brushes have a voltage drop of their own.
+
+\deeptopic{A4.G2}{Reading a real data sheet}
+This section goes through the data sheet of a real brushless motor and shows which line answers which question. \tabref{sheet} lists the values of a maxon EC~60 flat for 24\,V, as its product page showed them in December 2026 [\citeref{maxon_ec60}].
+
+\begin{tabbox}{Lines of a real data sheet, and what they are for. Motor: maxon EC 60 flat, 24\,V, part number 411678.}{sheet}{P{33mm}P{45mm}L}
+\hd{Line} & \hd{Value} & \hd{What it is for}\\\midrule
+No-load speed & 4,240 rpm & Largest gear ratio\\
+\textbf{Nominal torque} & \textbf{0.28\,Nm at 5.4\,A} & Smallest gear ratio. This is the continuous torque\\
+Stall torque & 4.18\,Nm at 78\,A & Short peaks, and what the driver must survive\\
+Torque constant & 53.4\,mNm/A & From current to torque\\
+Speed constant & 179\,rpm/V & From voltage to speed\\
+Resistance & 0.307\,Ω between two wires & Heat, and the voltage for the current\\
+Rotor inertia & 1,210\,g\,cm² & Acceleration, reflected inertia\\
+Thermal resistance & 3.8 and 2.49\,K/W & Winding to housing, housing to air\\
+Time constants of the heat & 40\,s and 90\,s & Winding and complete motor\\
+Highest temperature & 125\,°C & Winding\\
+\end{tabbox}
+
+Start with the nominal torque. It is valid for an air temperature of 25\,°C and with the cooling that the maker used. The stall torque is 15 times as large and says nothing about daily work. Then check the numbers against each other. $24/0.307=78$\,A, and $78\cdot0.0534=4.2$\,Nm: the stall values are calculated, not measured. $24\cdot179=4{,}300$\,rpm, a little more than the 4,240 with friction. If such a check fails, two lines belong to different conditions. For every number ask: for how long, and at which temperature?
+
+\subsection{One constant with three names, and a factor of 1.15}
+The torque constant is often written $K_t$, in Nm/A. The voltage constant is $K_e$, in volts per radian per second. In SI units they are the same number. Sellers of drone motors give the inverse, $K_V$, in turns per minute per volt:
+\begin{equation}
+K\,[\text{Nm/A}]=\frac{60}{2\pi\,K_V\,[\text{rpm/V}]} .
+\end{equation}
+179\,rpm/V give 0.0533\,Nm/A, as in the table. A hobby motor with “1000 KV” has 0.0095\,Nm/A. The V stands for volt, not for kilovolt.
+
+With three wires, one more question appears: how were voltage and current counted? \tabref{kfactor} compares three common ways for one motor with wave-shaped back-EMF. A controller with FOC usually counts the amplitude of the phase current. If the controller calculates its current with the first value of the table instead of the second, the torque comes out 13\% too small. The right current is 15\% larger. The third value, for RMS currents, differs from the first by 22\%. If a torque is wrong by such a factor, check the convention before the hardware.
+
+\begin{tabbox}{The same motor, three values of $K$. With $p$ pole pairs and the flux $\lambda$ of the magnet the first is $\sqrt3\,p\lambda$, the second $\frac32\,p\lambda$, the third $\frac{3}{\sqrt2}\,p\lambda$.}{kfactor}{P{88mm}L}
+\hd{How K was measured} & \hd{Factor}\\\midrule
+Voltage between two wires, amplitude, per rad/s & 1\\
+Torque per ampere, amplitude of the current of one phase (FOC) & 0.87\\
+Torque per ampere, RMS value of the current of one phase & 1.22\\
+\end{tabbox}
+
+The reliable way is to measure. Turn the motor with a drill at a known speed, and look at the voltage between two wires with an oscilloscope. For this the motor is clamped, its wires go only to the oscilloscope, and hands, hair and sleeves stay away from the drill and the shaft. Or let the motor hold a known weight on a lever, and read the current from the driver. Then a stop stands just below the weight, and nobody has a hand or a foot under it.
+
+\deeptopic{A4.G3}{Heat in detail}
+This section makes the heat model good enough for a design, and lists what else can fail. The winding is one body with the heat capacity $C$. It loses its heat to the air through the \term{thermal resistance} $R_{\text{th}}$, which says how many degrees each watt adds in the long run:
+\begin{equation}\label{e:A4_1:heat}
+C\,\frac{\mathrm d\vartheta}{\mathrm dt}=\cp{I}^2R(\vartheta)-\frac{\vartheta-\vartheta_{\text{air}}}{R_{\text{th}}} .
+\end{equation}
+Our motor has $C=5$\,J/K and $R_{\text{th}}=5.2$\,K/W, so the time constant is $C\,R_{\text{th}}=26$\,s. With a constant resistance the solution is the set of curves in \figref{heat}.
+
+\subsection{Hot copper has more resistance}
+Copper gains 0.39\% of its resistance per degree:
+\begin{equation}
+R(\vartheta)=R_{25}\,\bigl(1+0.0039\,(\vartheta-25)\bigr) .
+\end{equation}
+From 25 to 125\,°C this is 39\%. So a resistance without a temperature is only half an answer. In this chapter 1.2\,Ω is the value of the \emph{hot} winding; cold it has 0.86\,Ω, and blocked at 24\,V it takes 28\,A for a moment instead of 20. If 1.2\,Ω were the cold value, the same 4\,A would heat the winding to 188\,°C, and only 3.3\,A would be allowed for ever.
+
+With a constant current and a growing resistance the motor has a little more time than in the simple model, because it starts with less heat: 18\,s instead of 15\,s at 6\,A, 5.4\,s instead of 4.5\,s at 10\,A. The simple model is on the safe side here. The resistance is also a thermometer. At standstill, voltage divided by current gives $R$, and with it the temperature of the winding.
+
+\subsection{The housing warms up slowly}
+A real motor has at least two bodies. The winding is small and warms up in seconds. The housing is heavy and needs minutes. In \figref{twobodies} we divided the resistance of our motor into 1.7\,K/W from the winding to the housing and 3.5\,K/W from there to the air, with 15.3\,J/K for the winding (about 40\,g of copper) and 120\,J/K for the housing. With 6\,A the simple model reaches the limit after 15 seconds, this one after 143 seconds. Two things help here: the housing takes heat, and the winding is heavier than in the simple model. With the light winding of the simple model it would be 101 seconds.
+
+\fig[.74]{chart_G3_two_bodies.pdf}{Heating with 6\,A. Both models have the same total resistance to the air. The values of the second body are invented for the comparison.}{twobodies}
+
+Two things follow. A short overload is less dangerous than the simple model says. But a motor that has worked for an hour starts from a warm housing and has much less reserve. Good drivers calculate the temperature all the time, also when the motor rests. And cooling helps at the housing: a motor that is bolted to an aluminium frame has a smaller second resistance. The first one is decided by the maker.
+
+\subsection{What else can fail?}
+\begin{tabbox}{Limits beside the average heat.}{limits}{P{31mm}P{62mm}L}
+\hd{Part} & \hd{What happens} & \hd{What to do}\\\midrule
+Insulation & Rule of thumb: 10\,°C more halve its life [\citeref{medinger2000}] & Keep the winding well below its limit\\
+Magnets & Hot magnets lose field, and a large current peak can weaken them for ever & Respect the peak current, also for milliseconds\\
+One phase at standstill & It can get twice the average heat & Allow less torque at rest\\
+Iron & It saturates: more current, hardly more torque & Read the torque curve, not only $K$\\
+Gear & It has its own limits for torque and temperature & Compare them with the stall torque\\
+\end{tabbox}
+
+The third row of \tabref{limits} is easy to miss. In a turning motor the three phases share the heat. In a joint that only holds, the currents stand still. In the worst position one phase carries the full amplitude all the time. The square of the amplitude is twice the mean square of a wave, so this phase gets twice the heat.
+
+\deeptopic{A4.G4}{Inside the driver}
+This section calculates what a driver does to the current, and what comes back from the motor when the robot brakes.
+
+\subsection{The ripple of the current}
+While the switch is on, the coil sees the battery voltage $U$ minus the average voltage $DU$, where $D$ is the duty cycle. The current rises for the time $D/f$ with the slope $(1-D)U/L$. The product is the ripple from the lowest to the highest value:
+\begin{equation}
+\Delta\cp{I}=\frac{D\,(1-D)\,U}{L\,\ca{f}}\;\leq\;\frac{U}{4\,L\,\ca{f}} .
+\end{equation}
+It is largest at $D=0.5$. For our motor with 20,000 pulses per second this is 0.25\,A. We neglected the resistance during one pulse and assumed that the bridge switches between $+U$ and 0. If it switches between $+U$ and $-U$, the ripple is twice as large. Flat motors have little inductance, so they need more pulses per second. A good moment to measure the current is the middle of a pulse, because there the value is the average.
+
+\subsection{Dead time}
+When the two switches of a half bridge change places, the driver keeps both off for a moment. Otherwise they would short-circuit the battery. During this pause, the \term{dead time}, the direction of the current decides the voltage. On average a little voltage is lost, always against the current:
+\begin{equation}
+\Delta U=U\cdot t_{\text{dead}}\cdot f=24\,\text{V}\cdot0.5\,\text{µs}\cdot20{,}000\,/\text{s}=0.24\,\text{V}
+\end{equation}
+for each half bridge in our example. An H-bridge has two of them and loses up to 0.48\,V, the voltage for 0.4\,A in our motor. From outside this looks like friction in the joint: small commands do nothing. In a three-phase motor the direction of the currents changes six times per turn of the field, and the torque trembles in this rhythm. A good driver adds the lost voltage again, with the sign of the measured current [\citeref{jeong1991}]. Near zero the sign is uncertain, and a smooth transition works better than a switch.
+
+\subsection{Energy that comes back}
+Our robot rolls down the ramp at 1\,m/s and holds its speed with the motors. The ramp delivers 82\,W. With the same efficiency of 80\% in the gears, 65\,W arrive at the shafts of the motors, and after the losses in the copper 54\,W are left as electricity. They come back only if the driver keeps a way to the battery open, and if the back-EMF is larger than the voltage that the current needs in the wire. Here it is, 15\,V against 2.6\,V. (If the driver connects the two wires of the motor with each other, as in \figref{bridge}\,(c), the motor brakes too, but all the energy becomes heat in the winding.) A battery takes the 54\,W, if its electronics allow charging. If there is only a power supply, the energy goes into the capacitor at the input of the driver:
+\begin{equation}
+U(t)=\sqrt{U_0^2+\frac{2\,P\,t}{C}} .
+\end{equation}
+With $C=1{,}000$\,µF the voltage rises from 24 to 30\,V in 3\,ms and passes 36\,V before 7\,ms are over (\figref{brake}). A \term{brake resistor} solves the problem: an extra switch connects it when the voltage is too high. At 28\,V it needs $28^2/54$, about 14\,Ω, and it must stand 54\,W for the whole descent. The value has to be a little smaller than this, so that the voltage falls when the resistor is connected. The same can happen with a battery that is completely full, because a full lithium battery must not be charged.
+
+\fig[.74]{chart_G4_voltage.pdf}{A robot that brakes without a battery. The voltage at the driver rises within milliseconds.}{brake}
+
+\deeptopic{A4.G5}{Field-oriented control}
+This section gives what you need to write or to tune a current controller for a brushless motor: two changes of axes, the torque, the loop with its gains, and the limits of the voltage. The change to axes that turn with the rotor is almost a hundred years old. Park published it in 1929 for large generators [\citeref{park1929}]. A textbook for readers without a background in electrical engineering is \citeref{hughes2019}.
+
+\subsection{From three currents to two}
+The three phase currents add up to zero, because all the electricity that flows in must flow out again. So two numbers are enough. (With three current sensors the sum is also a test of the sensors. It does not find a broken wire: the currents in the other two wires still add up to zero.) The \term{Clarke transform} gives the components $\alpha$ and $\beta$ of the current arrow in axes that stand still. The \term{Park transform} turns them by the electrical angle $\theta$ of the rotor (\figref{axes}):
+\begin{equation}
+i_\alpha=i_a,\qquad i_\beta=\frac{i_a+2\,i_b}{\sqrt3},\qquad\qquad
+\begin{bmatrix}i_d\\\cp{i_q}\end{bmatrix}=\begin{bmatrix}\cos\theta&\sin\theta\\-\sin\theta&\cos\theta\end{bmatrix}\begin{bmatrix}i_\alpha\\i_\beta\end{bmatrix} .
+\end{equation}
+
+\fig[.82]{G5_axes.png}{Left: three currents along the directions of the three coils, and their sum. Middle: the same arrow in the axes $\alpha$ and $\beta$, which stand still. Right: in the axes of the magnet the arrow is pure $q$.}{axes}
+
+In the example of the figure the phase currents are 3.06, 0.69 and $-3.76$\,A. Their sum is zero up to rounding. Clarke gives $i_\alpha=3.06$\,A and $i_\beta=2.57$\,A. The magnet points to $\theta=-50^\circ$, and Park gives $i_d=0$ and $i_q=4.0$\,A. Four amperes, and all of them make torque.
+
+The electrical angle is the angle of the rotor times the number $p$ of pole pairs. With 7 pole pairs one turn of the rotor is 7 turns of the field. This version of the Clarke transform keeps the amplitude. Another version keeps the power and has a factor $\sqrt{2/3}$ in front. Do not mix them.
+
+\subsection{The torque, and a wrong angle}
+With the flux $\lambda$ of the magnet and the inductances $L_d$ and $L_q$ along the two axes the torque is
+\begin{equation}
+\ca{T}=\tfrac32\,p\,\bigl(\lambda\,\cp{i_q}+(L_d-L_q)\,i_d\,\cp{i_q}\bigr) .
+\end{equation}
+In motors with magnets on the surface of the rotor, $L_d\approx L_q$, and the second term disappears. Then $i_d=0$ gives the most torque per ampere. In motors with buried magnets $L_d<L_q$, and a negative $i_d$ adds torque.
+
+Suppose that the controller orders only $q$ current, but believes a wrong angle, with an error $\delta$. Then a motor without the second term keeps only the share $\cos\delta$ of its torque. At $10^\circ$ it is 98.5\%, at $30^\circ$ 87\%, at $90^\circ$ nothing, and beyond that the torque changes its direction. These are electrical degrees: with 7 pole pairs, $10^\circ$ are only $1.4^\circ$ of the shaft. So after assembly the encoder must be calibrated against the magnets. The driver sends a current along $d$, the rotor turns into line, and the driver stores the angle. The rotor jumps when it does this, so the joint must be free to move, without a load, and hands stay away. The cosine is true only for the target $i_d=0$. With $i_d=-3$\,A and $i_q=4$\,A, an error of $30^\circ$ leaves 49\% of the torque if it goes to one side, and gives 124\% if it goes to the other side. A delay acts like a wrong angle, too (\see{A6.3}). At 4,240 turns per minute and 7 pole pairs the field turns by $18^\circ$ in a tenth of a millisecond. Drivers calculate the angle for the moment at which the voltage will act.
+
+\subsection{The loop and its gains}
+The driver repeats five steps, many thousands of times per second:
+\begin{enumerate}
+\item Measure two currents and the angle. The third current follows from the sum.
+\item Clarke and Park: from three currents to $i_d$ and $i_q$.
+\item Two PI controllers, one for $d$ with the target 0, one for $q$ with the wanted torque. They see almost constant values, and so they can hold them without a lasting error.
+\item Turn the two voltages back to $\alpha$ and $\beta$, and from there to the three phases.
+\item Send them to the six switches as pulse widths.
+\end{enumerate}
+For each axis the winding is a resistance and an inductance in series. If the zero of the controller cancels the pole of the winding, the closed loop is a first-order low-pass with the bandwidth $\omega_c$ [\citeref{harnefors1998}]:
+\begin{equation}
+K_P=L\,\omega_c,\qquad K_I=R\,\omega_c .
+\end{equation}
+For a bandwidth of 1,000\,Hz, $\omega_c=6{,}283$\,rad/s, our motor needs $K_P=7.5$\,V/A and $K_I=7{,}540$\,V/(A\,s). $L$ and $R$ are the values of \emph{one} phase; if a data sheet gives them between two wires, take half. (Here we used the numbers of our DC motor.) A common rule keeps the bandwidth below one tenth of the sampling rate, because a new voltage acts only one to one and a half samples after the measurement. In a program the integral grows by $K_I$ times error times sample time. At high speed the two axes disturb each other, and the driver adds the cross terms $-\omega_e L_q i_q$ and $\omega_e(L_d i_d+\lambda)$ to the voltages. If the arrow of the two voltages is longer than the limit below, shorten it, keep its direction, and stop both integrators, as in \see{A2.5}. An open library that shows every step is SimpleFOC [\citeref{skuric2022}, \citeref{simplefoc_docs}].
+
+\subsection{More speed than the battery allows}
+From 24\,V, three sine waves reach an amplitude of 12\,V per phase. The common point of the three coils is not connected to anything. So one may shift all three voltages together, and the motor does not notice. With the right shift the amplitude reaches $U/\sqrt3=13.9$\,V, 15.5\% more. This is \term{space vector modulation} [\citeref{vanderbroeck1988}]. A simple way to do it: calculate the three voltages, and subtract the average of the largest and the smallest one from all three.
+
+At high speed the voltage is the limit. Both axes together must stay inside a circle:
+\begin{equation}
+\sqrt{(R\,i_d-\omega_e L\,i_q)^2+(R\,i_q+\omega_e L\,i_d+\omega_e\lambda)^2}\;\leq\;\frac{U}{\sqrt3} .
+\end{equation}
+Here $\omega_e$ is the electrical speed, and the inductance is the same along both axes. A negative $i_d$ makes the second bracket smaller. It works against the magnet, and the motor turns faster, with less torque. This is \term{field weakening}. The current has a circle as well, $i_d^2+i_q^2\leq I_{\max}^2$. So a current along $d$ leaves less room along $q$, at most $\sqrt{I_{\max}^2-i_d^2}$. With a limit of 5\,A, 3\,A along $d$ leave 4\,A along $q$. There is a danger in it: if the driver switches off at high speed, the full back-EMF appears at once and can be higher than the battery voltage.
+
+The angle can also be estimated from the back-EMF, without a sensor. This works in drones and fans. At standstill there is no back-EMF, and a robot joint has to give a reliable torque at standstill. So it usually has an encoder. Methods without one exist: they add a small voltage with a high frequency and use the difference between $L_d$ and $L_q$.
+
+\deeptopic{A4.G6}{Why the torque trembles}
+This section explains two regular disturbances of the torque in a brushless motor, and how to tell them apart.
+
+\textbf{Six-step control.} In each of the six sections the field stands still for $60^\circ$ while the rotor moves on. The angle between them runs from $60^\circ$ to $120^\circ$, so it is at most $30^\circ$ away from the best value:
+\begin{equation}
+\ca{T}(\varphi)=\ca{T_{\max}}\cos\varphi,\qquad -30^\circ\leq\varphi\leq30^\circ .
+\end{equation}
+The torque goes down to $\cos30^\circ=86.6$\% of its maximum, and its average is $3/\pi=95.5$\% (\figref{six}). This is true for a wave-shaped back-EMF. Motors that are built for six-step control have a back-EMF with a flat top of $120^\circ$, and then the torque is almost constant. The reverse is a mistake, too: smooth currents in a motor with a flat-topped back-EMF make a ripple. In names the difference appears as BLDC (flat top) and PMSM (wave), but many sellers mix the two words.
+
+\textbf{Cogging.} Disconnect the wires of a brushless motor and turn it by hand. It moves in small steps, because the magnets prefer positions in front of the iron teeth. This is \term{cogging}. The number of steps per turn is the least common multiple of the number of slots and the number of poles. 12 slots and 14 poles make 84 steps, 12 and 10 make 60, and 12 and 8 only 24. A high number usually means weak and fine steps, though the shape of teeth and magnets counts as well.
+
+Cogging depends only on the angle. So it can be measured once and compensated. Turn the motor very slowly under position control, forwards and backwards, and record the $q$ current over the angle. The average of the two directions is cogging, half of their difference is friction. MuJoCo's motor model can include cogging in a simulation [\citeref{mujoco_dcmotor}].
+
+To tell the two apart, disconnect the wires of the motor and turn it by hand. Six-step control trembles with current, cogging without. The three wires must not touch each other, or the motor brakes itself.
+
+\deeptopic{A4.G7}{Reflected inertia and the best ratio}
+This section derives reflected inertia, finds the ratio for the fastest start, and explains a parameter of simulators.
+
+The rotor turns with $G\omega$. Compare its energy with that of a body at the output:
+\begin{equation}
+\tfrac12\,J\,(\ca{G}\,\ct{\omega})^2=\tfrac12\,(\ca{G^2}J)\,\ct{\omega}^2 .
+\end{equation}
+Seen from the output, the rotor is a body with the inertia $JG^2$. At a wheel with the radius $r$ it acts like a mass of $JG^2/r^2$. The way over the torques gives the same: the rotor needs $J\cdot G\dot\omega$, and at the output this is $G$ times as much.
+
+A real case: the rotor of the EC~60 flat has $1.21\cdot10^{-4}$\,kg\,m². Behind a gear of 100 it becomes 1.21\,kg\,m², like a mass of 1.2\,kg at the end of a rod of 1\,m. A light arm can have more inertia in its motors than in its links. In a collision this inertia adds to that of the arm, unless something soft lies between them. In a strain wave gear the oval disc turns with the motor. Its inertia must be added to that of the rotor before squaring.
+
+\subsection{The ratio for the fastest start}
+A small ratio gives little force. A large ratio spends the torque on its own rotor. Between them lies a best value. With the motor torque $T$, the mass $m$ per motor and no friction the acceleration of our robot is
+\begin{equation}
+a(G)=\frac{T\,G/r}{m+J\,G^2/r^2},\qquad\qquad \ca{G^*}=\sqrt{\frac{m\,r^2}{J}}=\sqrt{\frac{0.2}{5\cdot10^{-5}}}\approx\ca{63} .
+\end{equation}
+At the best ratio the reflected inertia of the rotor equals that of the load (\figref{bestratio}). Gear 30 reaches 78\% of the best acceleration. The curve is flat near its top: between 40 and 100 the loss is less than 10\%. So the rule gives a region, and speed, heat and impacts decide inside it. With a constant load, such as a ramp, the best ratio is larger, because the force of the load has to be carried first [\citeref{pasch1984}]. The rule matters for machines that start and stop all the time, such as robots that sort parcels.
+
+\fig[.74]{chart_G7_best_ratio.pdf}{Acceleration of our robot on the flat with 0.2\,Nm per motor, without losses. The top is at gear 63.}{bestratio}
+
+\subsection{Contact, learning and the word “armature”}
+When a leg hits the ground, the rotor has to stop as well. At the same speed the peak force grows with the reflected inertia. The same rotor behind 6\,:\,1 and behind 100\,:\,1 differs by a factor of $100^2/6^2=278$. So the MIT Cheetah and many robot dogs after it use motors with a large diameter and small ratios [\citeref{wensing2017}]. With a small ratio the motor current also tells the force at the foot, because little friction hides it. But the motor gets hot when the leg only stands. This is the topic of \seel{A4_2}.
+
+In MuJoCo the reflected inertia is the joint parameter \code{armature}, in kg\,m² for a joint that turns. For the rotor above and a ratio of 6 it is $1.21\cdot10^{-4}\cdot36=0.0044$. A program that learned without it orders movements that the real motor cannot follow. Check the values in published robot models before you train: the order of size, the unit, and whether the moving part of the gear is included. Some models contain more armature than the real robot, because it also makes the simulation more stable.
+
+\deeptopic{A4.G8}{Where gear ratios come from}
+This section derives the ratios of the three gears from one idea: look at the gear from the carrier. From there the planets only turn on the spot. Sun and ring are two normal wheels that turn in opposite directions, coupled by the planets. That gives the \term{Willis equation}:
+\begin{equation}
+\frac{\omega_{\text{sun}}-\omega_{\text{carrier}}}{\omega_{\text{ring}}-\omega_{\text{carrier}}}=-\frac{Z_{\text{ring}}}{Z_{\text{sun}}} .
+\end{equation}
+Hold one of the three parts still, set its speed to zero, and read off the ratio (\tabref{willis}). Automatic gearboxes of cars use this: they hold a different part for each gear.
+
+\begin{tabbox}{One planetary gear with 18 and 54 teeth has three ratios.}{willis}{P{28mm}P{34mm}L}
+\hd{Stands still} & \hd{Input, output} & \hd{Ratio}\\\midrule
+Ring & sun, carrier & $1+54/18=4$\\
+Carrier & sun, ring & $-54/18=-3$, turns the other way\\
+Sun & ring, carrier & $1+18/54=1.33$\\
+\end{tabbox}
+
+The numbers of teeth are not free. The ring needs the teeth of the sun plus twice those of a planet: $54=18+2\cdot18$. And three planets at equal distances fit only if sun plus ring can be divided by three: $72/3=24$.
+
+Strain wave and cycloidal gears follow the same equation. Their only “planet” is almost as large as the ring. Both have inner contact, so the minus sign disappears, and the oval or the off-centre shaft is the carrier. With the ring fixed, one turn of the input moves the planet by the difference of the teeth:
+\begin{equation}
+\frac{\omega_{\text{in}}}{\omega_{\text{out}}}=-\frac{Z_{\text{inner}}}{Z_{\text{ring}}-Z_{\text{inner}}} .
+\end{equation}
+200 and 202 teeth give $-100$, 11 waves and 12 pins give $-11$. The minus sign means that the output turns against the input, and the program must know this. If the inner part is held and the ring is the output, the ratio grows by one, to $+101$ and $+12$, and the direction is that of the input.
+
+The oval of a strain wave gear touches at two ends, and the teeth must fit at both of them at the same time. So the difference must be an even number, and it is usually 2. The patent allows a multiple of the number of contact places, but warns that many advantages get lost [\citeref{musser1959}]. The cycloidal disc needs only a difference of 1. Why is there a lower limit of about 30 for the strain wave gear? A small ratio means few teeth, and with them a large difference in diameter. The cup would have to bend too far, twice in every turn of the motor.
+
+\deeptopic{A4.G9}{Efficiency and back-driving}
+This section shows how much power gears lose, and when they can no longer be pushed backwards. \tabref{stages} shows one family of planetary gears from a catalogue. Each stage keeps about 90\% of what it gets: 0.9, then $0.9^2=0.81$, $0.9^3=0.73$ and $0.9^4=0.66$.
+
+\begin{tabbox}{Planetary gears of one family (maxon GP 42 C) [\citeref{maxon_gp42}].}{stages}{P{52mm}LLLL}
+\hd{Stages} & \hd{1} & \hd{2} & \hd{3} & \hd{4}\\\midrule
+Largest efficiency & 90\% & 81\% & 72\% & 64\%\\
+Backlash without load & $0.6^\circ$ & $0.8^\circ$ & $1.0^\circ$ & $1.0^\circ$\\
+\end{tabbox}
+
+These are the largest values, at full load. A part of the friction comes from seals, bearings and grease and does not depend on the load. With a small load the efficiency is much lower. Seen from the output, friction on the motor side is multiplied by the ratio. The EC~60 flat alone needs 482\,mA to run at its no-load speed [\citeref{maxon_ec60}]. That is 0.026\,Nm, and behind a gear of 100 it is 2.6\,Nm. The value contains losses that grow with the speed. How hard a joint is to move from rest has to be measured. The arm lies on a support, its power is disconnected, and somebody has checked it. Then pull at the output with a spring scale until it moves.
+
+\subsection{Pushing from the wrong side}
+Now the output drives and the motor is pushed. The friction in the teeth is about the same, but it is subtracted from a smaller input. In a simple model with equal losses in both directions, the backward efficiency is
+\begin{equation}
+\eta_{\text{back}}=2-\frac1\eta .
+\end{equation}
+A gear with 90\% forwards has 89\% backwards, one with 80\% has 75\%, one with 70\% only 57\% (\figref{backeff}). At 50\% the backward efficiency is zero, and below that the formula gives a negative number. In this model the gear is then \term{self-locking}: no torque at the output moves it. This is useful for a lift that must hold without current. It is bad for a hand or a leg that should feel a touch. The model has one assumption, the equal losses, and the friction at rest can be larger than in motion. If a machine depends on holding, ask the maker for the static value. Wang and Kim studied how the direction of the power flow changes the efficiency of gears for legged robots [\citeref{wang2015}]. Do not rely on self-locking alone when people are below the load. Vibration can loosen it, so lifts have a brake.
+
+\fig[.74]{chart_G9_back.pdf}{Backward efficiency in the simple model. A gear with 50\% forwards cannot be pushed backwards.}{backeff}
+
+\subsection{Three types at the same ratio}
+A review of robot gears compares products with ratios near 100 [\citeref{garcia2020}]. \tabref{types} has its ranges of efficiency. They are values of the makers for selected products, for the best case, and the products have different torques. So the table is no ranking. In these examples the planetary gear loses least, but it needs several stages and is long. The strain wave gear is the lightest. The cycloidal gear is stiff and strong. According to the review, cycloidal gears with a planetary first stage had over 60\% of the market for robot gears in 2018. The three-stage planetary gear of \tabref{stages}, with 72\%, is outside the range of the review. This shows how wide one word is: an exact gear for an arm and a compact gear from a catalogue are different products. Compare gears at the same ratio, the same torque and the same load.
+
+\begin{tabbox}{Gears with a ratio of about 100. Efficiency from \citeref{garcia2020}.}{types}{P{28mm}LLL}
+ & \hd{Planetary} & \hd{Strain wave} & \hd{Cycloidal}\\\midrule
+Efficiency & 84 to 94\% & 70 to 84\% & 74 to 87\%\\
+Strong point & low losses & light, exact & stiff, survives hits\\
+Weak point & long, backlash & elastic, wears & heavy, needs torque to start\\
+Typical robot & wheels, legs & collaborative arms & large industrial arms\\
+\end{tabbox}
+
+\deeptopic{A4.G10}{Sizing with a load cycle}
+This section sizes the motor for a whole delivery instead of one point, and shows why the effective current alone is not enough. The delivery of 60 seconds has six phases (\tabref{cyc}). For each phase we calculate the force at the wheels, then torque, current and voltage of one motor, now with a rolling resistance of 1.5\% of the weight, with acceleration, and with the inertia of the rotors.
+
+\begin{tabbox}{One delivery: 40\,kg, 1\,m/s, ramp of 12° and 10\,m, gear 30, efficiency 80\%. The cycle is invented.}{cyc}{P{26mm}LP{32mm}P{30mm}P{26mm}}
+\hd{Phase} & \hd{Time} & \hd{Force of the robot} & \hd{Current per motor} & \hd{Highest voltage}\\\midrule
+Start & 1\,s & 46\,N & 2.2\,A & 17.7\,V\\
+Flat & 20\,s & 6\,N & 0.2\,A & 15.3\,V\\
+\textbf{Ramp} & \textbf{10\,s} & \textbf{88\,N} & \textbf{3.6\,A} & \textbf{19.4\,V}\\
+Flat & 14\,s & 6\,N & 0.2\,A & 15.3\,V\\
+Brake & 1\,s & $-34$\,N & $-1.2$\,A & 13.5\,V\\
+Wait & 14\,s & 0 & 0 & 0\\
+\end{tabbox}
+
+The effective current of the cycle is
+\begin{equation}
+\cp{I_{\text{rms}}}=\sqrt{\frac{\sum I_i^2\,t_i}{\sum t_i}}=1.5\,\text{A},
+\end{equation}
+far below 4\,A, and the winding stays between 30 and 55\,°C. The negative current of the brake phase sends energy back, if the driver has a way for it: 16\,W per motor at 1\,m/s. Below 0.1\,m/s the back-EMF is smaller than the 1.45\,V that this current needs in the wire. From there on the motor takes a little energy to brake. With gear 20 the effective current is 2.3\,A, the winding reaches 92\,°C, and the ramp needs only 16.6\,V. So this gear is possible for the delivery, although an endless ramp would make it too hot. With gear 40 the effective current is 1.2\,A and the winding stays at 42\,°C, but on the ramp the motor needs 23.3\,V. An almost empty battery has only 21\,V.
+
+\figref{points} shows the phases in the map of the motor, with the speed to the right and the torque upwards. Driving and waiting are points. Start and brake are lines, because the speed changes. Everything must lie below the line of the battery voltage. Take the line of the almost empty battery, not of the full one. Points above the continuous torque are allowed for a short time. The effective torque at the average speed, here 0.077\,Nm at 2,150 turns per minute, must lie inside the area for continuous work. A larger ratio moves the points of the flat and the ramp to the right and down, and the point for waiting stays at zero. The lines of start and brake must be calculated again, because a part of their torque speeds up the rotor itself, and this part grows with the ratio. The braking torque of the motor is 0.078\,Nm with gear 20 and 0.054\,Nm with gear 40: twice the ratio, but far more than half of the torque. For many motors and gears a program can do this: calculate the cycle for each pair, remove the forbidden ones, and sort the rest by weight. Roos and others describe such a method [\citeref{roos2006}].
+
+\fig[.72]{G10_points.png}{The phases of the delivery in the map of the motor, for gear 30. The orange ring is the effective torque at the average speed.}{points}
+
+\subsection{Where the effective current misleads}
+Load the robot with 60\,kg instead of 20\,kg. On the ramp each motor now needs 7.3\,A and 23.8\,V. A full battery can just do that, an almost empty one with 21\,V cannot. Over the whole minute the effective current is 3.1\,A, and the rule says: allowed. But the heat model \eqref{e:A4_1:heat} says 145\,°C at the end of the ramp. The effective current gives only the average temperature of the repeated cycle, here $25+3.06^2\cdot1.2\cdot5.2=83$\,°C. The real temperature goes up and down around it.
+
+Is the rule safe when the heavy work is very short? No. Take 10\,A for 2 seconds and then 11 seconds of rest, again and again. Two seconds are less than a tenth of the 26\,s that the winding needs to warm up, and the effective current is 3.9\,A, still allowed. But the winding reaches 142\,°C. How far the peak lies above the average depends on the current squared times the time, not on the time alone. So calculate both, always: the effective current and the hottest moment.
+
+For the hottest moment there is a quick check with a pencil. The winding is never hotter than the average temperature plus the heat of one whole cycle, divided by $C$:
+\begin{equation}
+\vartheta_{\max}\;\leq\;\vartheta_{\text{air}}+I_{\text{rms}}^2\,R\,R_{\text{th}}+\frac{R\sum I_i^2\,t_i}{C} .
+\end{equation}
+For the short example this is $121+240/5=169$\,°C. If the sum stays below the limit, the cycle is allowed. If not, as here, the check proves nothing yet, and the temperature has to be calculated step by step. For the delivery with 40\,kg and gear 30 the check gives 74\,°C, and it is enough. In the exercise, experiment 5 has the same total mass, and the winding reaches only 78\,°C, because that ramp is short.
+
+The order of work for a real project: write down the cycle; find the window of the ratio from the worst phase; calculate the effective current; calculate the temperature for the longest heavy phase; compare the peaks with the limits of gear, driver and magnets; and look at the reserve.
+
+\begin{sources}
+\source[Free as a PDF from the authors. Chapter 8.9: motors, gears and friction]{lynch2017}
+\source[Motors and drivers for readers without a background in electrical engineering]{hughes2019}
+\source[The chapter on the control of joints]{corke2023}
+\source[Open access. Compares the three types of gear]{garcia2020}
+\source{xl430_manual}
+\source{maxon_ec60}
+\source{maxon_gp42}
+\source{harmonicdrive_gears}
+\source{nabtesco_cycloidal}
+\source{musser1959}
+\source{nasa_lrv}
+\source{medinger2000}
+\source{rudin2022}
+\source{skuric2022}
+\source{simplefoc_docs}
+\source[Open hardware of a robot dog]{katz_driver}
+\source{mujoco_dcmotor}
+\source{park1929}
+\source{vanderbroeck1988}
+\source{harnefors1998}
+\source{jeong1991}
+\source{wensing2017}
+\source{pasch1984}
+\source{wang2015}
+\source{roos2006}
+\end{sources}
+{\noindent\sffamily\footnotesize\color{grey}The delivery robot, its motor and the three motors of step 5 are invented; the numbers are typical. Results of the exercise: measured in Webots R2027a, December 2026. All pictures were made for this course.\par}

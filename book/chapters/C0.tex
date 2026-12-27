@@ -1,0 +1,766 @@
+% Chapter for lecture C0 (single deck)
+\lecture{C0}{}{Can you see it without a network?}{Light, thresholds, shapes, limits, and a boxing glove for bad biscuits}{C0}
+A belt carries biscuits past a camera. Most of them smile. Some are burnt, some are broken, and from some a piece is missing at the edge, because the night shift was hungry. A program looks at each picture and says one word. If the word is “glove”, a boxing glove takes the biscuit off the belt.
+
+There is no neural network in this program. A person has written every step and can explain it. Programs of this kind checked parts in factories long before anybody trained networks with millions of pictures, and many still do. In this chapter you follow one from the light to the decision, and in the exercise you set its limits and write its last rule. At the end a small network gets the same job with the same pictures, and we see what each of them is good at.
+
+\fig[.66]{opening_job.png}{The job of this chapter: 60 places on the belt in one shift. The camera looks straight down.}{job}
+
+In one shift 60 places pass the camera (\figref{job}). On 38 of them lies a single good biscuit. On 4 of them two biscuits have grown together in the oven. They are good, too, so there are 46 good biscuits. The other 18 are bad: 6 burnt, 6 broken, 6 with a bite. Beside about two of three biscuits lie crumbs. A good biscuit in the bin is waste. A bad one in the tray is a complaint.
+
+This world is invented, and it is the world of the exercise. The biscuits are drawn by a program, and the simulator takes the pictures. When a number in this chapter has no other source, we measured it there, usually in ten shifts with 600 places. The numbers belong to this world. The kind of job is real. A vision system called Consight sorted castings from a moving belt in a foundry of General Motors in Canada. The report of 1982 names three robots and up to six kinds of castings [\citeref{baumann1982}]. An earlier paper describes the robot system behind it, which picked up parts that lay anywhere on the belt [\citeref{holland1980}].
+
+\answersbox{
+\ans{C0.1}{What does the program get from the camera?}
+\ans{C0.2}{Which pixels belong to the biscuit?}
+\ans{C0.3}{How do we clean the picture?}
+\ans{C0.4}{Which thing is it, and how does it lie?}
+\ans{C0.5}{How large is it, and where is the limit?}
+\ans{C0.6}{When do you need a network?}}
+
+\figref{steps} shows the way from the picture to the decision. The camera turns light into numbers. One comparison makes each pixel white or black. The program throws away what is too small. It measures the thing that is left. A few comparisons with these measures decide. Every step throws something away, and at the end 12,288 pixels have become one word. Such a chain is called an \term{image processing pipeline}. You can look at the picture after every step, and so you can see where it goes wrong.
+
+\fig[1]{opening_steps.png}{A biscuit with a bite on its way through the five steps. All pictures and numbers come from the program.}{steps}
+
+% ------------------------------------------------------------------
+\topic{C0.1}{What does the program get from the camera?}
+
+You see a face. The program gets a table with numbers.
+
+\subsection{A picture is a table}
+
+The camera divides its picture into small squares, the \term{pixels} (\see{A3.2}). Our camera is coarse: 128 pixels in a row and 96 rows. A phone has about 4,000 in a row. We use few pixels because you can count them, and because simple Python is then fast enough. The recipe stays the same.
+
+\fig[.66]{topic1_table.png}{One eye of the biscuit, as the program gets it: 11 × 11 numbers.}{table}
+
+Each pixel has a \term{brightness}: 0 is black, and 255 is as bright as the camera can say. This odd number comes from the computer. One brightness gets 8 bits, and 8 bits can count from 0 to 255. Cover the left half of \figref{table}, and look for the eye in the numbers. It is there: a group of numbers around 60 between numbers around 140. The program has nothing else. It has never seen a biscuit, and it does not know what an eye is. It can compare numbers.
+
+The rows are counted from the top. The first pixel of a picture is the one at the upper left, and $y$ grows downwards. When you turn a place in the picture into a place on the belt, you have to turn the direction of $y$, too. Almost everybody forgets this once.
+
+\subsection{Three numbers for each pixel}
+
+A colour camera sends three numbers for each pixel: how much red, how much green, how much blue. Together they are called \term{RGB}. If one number is enough, take the mean of the three. We call it the brightness.
+
+\begin{tabbox}{Colours in our world in the morning. Middle values of many pixels, rounded.}{colours}{Lrrrrr}
+\hd{What the pixel shows} & \hd{Red} & \hd{Green} & \hd{Blue} & \hd{Brightness} & \hd{Red minus blue}\\\midrule
+Belt & 43 & 61 & 103 & 69 & $-60$\\
+Good biscuit & 183 & 150 & 92 & 142 & 91\\
+Burnt biscuit & 83 & 65 & 48 & 65 & 35\\
+\end{tabbox}
+
+Look at the column with the brightness in \tabref{colours}. The good biscuit is far from the belt. The burnt one is not. From three numbers to one, something gets lost, and here it is the colour. (Many programs give green more weight in this mean, because our eyes are most sensitive to green. For our job the plain mean is good enough.)
+
+\subsection{The histogram}
+
+Take all 12,288 pixels and forget where they are. Count how many have the brightness 69, how many have 70, and so on, and draw a bar for each group. This chart is called a \term{histogram}. In \figref{fill} the pixels of the belt make a high hill on the left, and the biscuit makes a small one on the right. Between them lies a valley that is nearly empty. As long as there is a valley, the program has a chance.
+
+\fig[.62]{topic1_fill.png}{A good biscuit and the histogram of its picture. Each bar counts three neighbouring values. The hill of the belt goes on to more than 2,500.}{fill}
+
+Now a burnt biscuit comes. You see it at once, it is nearly black on dark blue. Before you turn the page: what will its histogram look like? Two hills again? Which one is on the left?
+
+\fig[.62]{topic1_hidden.png}{A burnt biscuit. In the lower picture, which shows only the brightness, you have to search for it.}{hidden}
+
+There is one hill (\figref{hidden}). The burnt biscuit has a brightness of 65, the belt of 69, and all numbers of a camera jump up and down a little. The two groups lie on top of each other. Your eye finds the biscuit by its colour, brown on blue. No threshold for the brightness parts its pixels from the belt. What you see easily can be missing in the numbers. So look at the numbers before you write a program.
+
+\subsection{Too short, too long}
+
+The camera collects light for a short time, the \term{exposure}. Ours needs 4\,ms. With 1\,ms all numbers are small, and the two hills move together. With 16\,ms the belt and the biscuit are both almost white (\figref{exposure}).
+
+\fig[.62]{topic1_exposure.png}{The same biscuit with three exposures.}{exposure}
+
+Twice the time gives twice the numbers, until a pixel is full. More than 255 it cannot say.
+
+\begin{example}
+A good biscuit sends 183, 150 and 92 in 4\,ms. In 16\,ms, four times as long, it should send 732, 600 and 368. The camera says 255, 255 and 255: white. The difference between red and blue was 91. Now it is 0. No program can calculate it back.
+\end{example}
+
+A full pixel is called \term{saturated}\idx{saturation (full pixel)}. (In the next section the word saturation has a second meaning, the strength of a colour. Both are common.) Too dark can be repaired a little, by multiplying, although the noise is multiplied, too. Full is lost for ever. So before anything else, count how many pixels of the thing are at 255.
+
+A phone chooses a new exposure for each picture. This is pleasant for photos and bad for measuring, because the number 140 then means something else in every picture. In a factory the exposure is fixed. Why not take a long one, to be safe? The belt moves. \deeper{C0.G9} calculates how much a picture is smeared.
+
+\subsection{The sun comes in}
+
+In the afternoon the sun reaches the belt of our bakery, and a patch of light wanders over it (\figref{sun}). Now the belt in the sun has a brightness of 137, a burnt biscuit in the sun 138, and a good one in the shade 142. The number 140 can mean three different things. The program worked all morning. Nobody has changed a line, and now it is wrong.
+
+\fig[.62]{topic1_sun.png}{The belt in the afternoon, and six values of brightness.}{sun}
+
+Each number of a pixel contains the light and the thing together, multiplied with each other. They never come apart by themselves. Stories like this happen in real halls. A system is set up in December, and in March the sun shines through the window at four o'clock for the first time.
+
+People who build such systems for a living start with the light and not with the program (\figref{lights}). A \textbf{hood} keeps the sun and other lamps away. A \textbf{strong lamp} makes the rest of the light unimportant and allows a short exposure. Light \textbf{from below} turns the thing into a black outline on a white ground. This is perfect for holes and screws, and useless for burnt biscuits, because the colour is gone. Light \textbf{from the side} leaves a flat surface dark and lets scratches and printed letters throw small shadows. The book by Steger, Ulrich and Wiedemann begins with a long chapter on such things [\citeref{steger2018}].
+
+\fig[1]{topic1_lights.png}{Four ways to arrange the light.}{lights}
+
+\begin{keyidea}
+Half of the program is the light. A piece of sheet metal can be worth more than a hundred lines of code.
+\end{keyidea}
+
+\begin{tryit}[Before you write a program]
+Take the camera of your phone and choose a small job: coins on a table, or screws in a box.
+\begin{enumerate}
+\item Take twenty pictures: good things, bad things, and the empty table. Keep them.
+\item Open them in a program that shows a histogram. Which numbers has the thing, and which has the ground?
+\item Is any part of the thing at 255 or at 0? Then move the lamp, or change the exposure.
+\item In which number do the two hills lie apart: in the brightness, in red, or in a difference of two colours?
+\item Think of the worst day: evening, somebody with a white shirt, dust on the lens. Take pictures then, too.
+\end{enumerate}
+If no number parts the hills, one threshold cannot do the job. Then go back to the light first.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{C0.2}{Which pixels belong to the biscuit?}
+
+One comparison for each pixel answers this question. It sounds too simple, and it does half of the job.
+
+\subsection{The threshold}
+
+Choose a number, the \term{threshold}. Pixels above it become white, all others black. White means: “I belong to the thing.” The result is a picture with only two values. It is called a \term{binary image} or a \term{mask}. In Python it is one line:
+\begin{lstlisting}
+white = [[value > threshold for value in row] for row in picture]
+\end{lstlisting}
+
+\fig[.62]{topic2_threshold.png}{The threshold 100 lies in the valley of the histogram. The white bars belong to the white pixels.}{threshold}
+
+In \figref{threshold} the threshold lies in the valley. Between 85 and 105 the picture hardly changes. A wide valley forgives small changes of the light. Outside the valley every step costs pixels.
+
+Try to foresee it. The belt has about 69, the good biscuit about 142, and both jump by a few steps. The biscuit has a true area of 2,776\,mm². What will you see with the thresholds 60, 100 and 140? Draw three small pictures, then look at \figref{three}.
+
+\fig[.66]{topic2_three.png}{One biscuit, three thresholds.}{three}
+
+With 60 almost every pixel is above it, and the program finds one huge thing: the belt. With 140 the biscuit falls into 32 pieces. This one is a little darker than most, and 85\% of its pixels are not above 140. With 100 it is one biscuit. But the eyes, the mouth and the darker rim are missing, and the area comes out as 2,621\,mm², 155\,mm² too small. Even a good threshold gives a white thing that is not exactly the biscuit.
+
+There is a second lesson in the left picture. The program does not know that 27,405\,mm² is nonsense for a biscuit. You know it. So let the program check whether its answer is possible, for example with a largest area. One line finds many mistakes of this kind.
+
+\subsection{Let the program choose}
+
+If the lamp gets weaker, all numbers shrink, and the threshold should shrink with them. Nobuyuki Otsu published a method for this in 1979 [\citeref{otsu1979}]. The program tries all thresholds. Each one divides the pixels into two groups, below and above. It keeps the one that parts the two groups best: their means lie far apart, and both groups are large enough. This needs no examples, only the histogram. The formula is short, and \deeper{C0.G2} derives it.
+
+\fig[.60]{topic2_otsu.png}{Above, the histogram. Below, how well each threshold parts the two groups. The curve is flat in the valley, so many thresholds are almost equally good.}{otsu}
+
+For the biscuit of \figref{otsu} the program chooses 98. For the 380 single good biscuits of ten shifts it chose 95 to 109. Then a burnt biscuit comes, with its one hill. The method looks for the best threshold and finds one, as always: 67. This number lies in the middle of the hill of the belt. So 61\% of all pixels become white, by chance (\figref{nothing}).
+
+\fig[.62]{topic2_nothing.png}{The automatic threshold for a burnt biscuit.}{nothing}
+
+Nothing in the program says “I do not know”. Many methods in this book behave like this, also the network of \seel{D0}: they give the best answer they can, even to a question that makes no sense. The best of all bad answers is still a bad answer. A cure is to ask whether the two groups are really far apart. For a good biscuit their means differ by about 63, for the burnt one by about 6. Below 30, let the program say “I am not sure” and send the biscuit to a person or into the bin. In our ten shifts this catches 56 of the 60 burnt ones, and no other biscuit. With the last four, bright crumbs make the second group. And “I am not sure” must not end like “the place is empty”, because an empty place passes.
+
+\subsection{Look for a better number}
+
+No threshold for the brightness can part the burnt biscuit from the belt. (A program can still count: on burnt places at most 80 pixels were brighter than 100, on all others at least 652. But this helps only if it knows that a biscuit lies on every place.) So stop looking for a better threshold, and give the threshold a better number. The last column of \tabref{colours} shows one: \textbf{red minus blue}. It is $-60$ for the blue belt, 35 for the burnt biscuit and 91 for a good one. Now there are three hills, and the belt lies alone (\figref{colour}). The threshold can be 0, which means “more red than blue”. The step is the same as before, one comparison. Only the number is another one.
+
+\fig[.62]{topic2_colour.png}{Red minus blue for a good and a burnt biscuit.}{colour}
+
+This works because the belt is blue, and hardly any food is blue. The choice of the belt was a part of the program. The better number has a price. The noise of a difference is larger than the noise of a mean, here 8.5 steps instead of 3.5. With hills so far apart it does not matter.
+
+Finding the burnt biscuit is not the same as throwing it away. The program now sees it, and it is large and round. It needs a second rule: a good biscuit has a brightness of at least 100.
+
+\subsection{Which colour, how strong, how bright}
+
+The three numbers of a pixel can also be written in another way (\figref{hsv}). The \term{hue} says which colour it is, as an angle on a wheel: red at 0°, green at 120°, blue at 240°. The \term{saturation} says how strong the colour is, from grey to pure. The \term{value} says how bright it is. This is HSV\idx{HSV}, described by Alvy Ray Smith in 1978 for people who draw with computers [\citeref{smith1978}].
+
+\fig[.62]{topic2_hsv.png}{Four colours of our world on the wheel of hue and saturation.}{hsv}
+
+Belt and biscuit lie on opposite sides of the wheel, at 222° and 38°. The good and the burnt biscuit have nearly the same hue. They differ in the value, 72\% and 32\%. If the sun shines on the belt, its hue changes by only 6°, while saturation and value change a lot. So “orange, not too grey, not too dark” is a rule that you can write down and discuss. Three traps are waiting. Red lies at 0° and at 360°, so a range for red has two parts. A grey or a very dark thing has a hue that is mostly chance (\deeper{C0.G8}). And in the program library OpenCV the hue of usual pictures goes from 0 to 179, half of the angle, so that it fits into 8 bits [\citeref{opencv_imgproc}].
+
+\subsection{The sun again}
+
+Half of the belt lies in the sun, half in the shade (\figref{sunagain}). With the brightness, the sunny belt and the biscuit become one thing of 14,638\,mm². The automatic threshold does not help, because one limit for the brightness cannot fit two kinds of light. Red minus blue works: a sunny blue belt is still more blue than red. The biscuit is measured as 2,972\,mm² instead of 2,970. The table in the figure uses the same other limits for both numbers.
+
+\fig[.62]{topic2_sun.png}{The same biscuit with two numbers, and the mistakes of one afternoon.}{sunagain}
+
+A good number changes little when the light changes. Red minus blue is good at this, but not perfect. In the sun a burnt biscuit is as bright as a good one in the shade, so the second rule, “at least 100”, lets it pass. Over ten afternoons 28 of 60 burnt biscuits came through in this way. The hood is one way out. Another one is to compare the biscuit with the belt right beside it. We divided the brightness of the biscuit by the brightness of the belt in the same columns of the picture. Burnt ones reached at most 1.1, all others at least 1.4. With a limit of 1.25 no burnt one passed and no good one was lost, also in 30 more afternoons that we had not looked at before.
+
+\subsection{Two other ways}
+
+You can compare each pixel with the \textbf{mean of its neighbours} instead of a fixed number. For thin things on uneven light this is excellent: the scale of a gauge, the letters of a receipt, a crack (\figref{local}). For large things it fails. Inside the biscuit all neighbours are bright, too, so the biscuit gets holes. The neighbourhood must be larger than the thing. Bradley and Roth name the same limit for their method, and they show how to calculate the mean of any window with four look-ups in a table of sums [\citeref{bradley2007}].
+
+\fig[.62]{topic2_local.png}{One threshold for the whole picture, and one for each neighbourhood of 21 × 21 pixels. We drew the gauge with a program.}{local}
+
+Or you store a picture of the \textbf{empty} belt and subtract it from each new picture. What is left has changed, so it must be the biscuit, whatever colour it has (\figref{difference}). We compared the result with the mask of red minus blue, in the same 114 pictures of good biscuits. In the morning 0.04\% of all pixels are different. In the afternoon the light has changed as well, and 40\% are different. In the morning the method also sees the burnt biscuits: it finds 99.8\% of the pixels of their masks. The method finds every change, and light is a change, too. It also needs a camera that never moves. A camera above a table or in a corridor can use it, a camera on a robot that drives cannot.
+
+\fig[.62]{topic2_difference.png}{Picture minus empty belt, in the morning and in the afternoon.}{difference}
+
+\tabref{which} puts the ways in order. Try them from top to bottom, and stop as soon as one works on your worst day.
+
+\begin{tabbox}{Which threshold for which job?}{which}{P{48mm}P{48mm}L}
+\hd{Method} & \hd{Good for} & \hd{Fails when}\\\midrule
+One fixed threshold & fixed lamp, fixed exposure, clear valley & the light changes\\
+Automatic threshold & a lamp that gets weaker, two clear hills & there is only one hill, or two kinds of light\\
+Another number: a colour difference & things and ground of different colours & things are grey, or the light is coloured\\
+A threshold for each neighbourhood & thin lines, letters, scales & things are larger than the neighbourhood\\
+Difference to the empty place & fixed camera, unknown things & the camera moves, or the light changes\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C0.3}{How do we clean the picture?}
+
+After the threshold there are white dots that belong to nothing, black dots in the biscuit, and crumbs. All of them are small. This is what the program can use.
+
+\subsection{Noise}
+
+Take two pictures of the same belt and move nothing. The numbers still differ (\figref{noise}). This is \term{noise}. Light arrives in small portions, and the electronics of the camera add their own small errors. In our camera about two of three pixels of the belt lie within 3.5 steps of their mean, the others further away. This width is the standard deviation of \see{A0.5}. Noise is not a fault of your program, and your program must live with it. (How camera makers measure it is written down in a standard, EMVA 1288 [\citeref{emva1288}].)
+
+\fig[.62]{topic3_noise.png}{The same 35 pixels in two pictures, and the spread of all pixels of the belt.}{noise}
+
+With little light the signal shrinks and the noise stays. With 1\,ms of exposure, red minus blue of the belt is only $-15$, and its noise is still 8.5. The threshold 0 is then less than two standard deviations away. So 3.6\% of the pixels of the belt jump over it, on average 376 white pixels in a picture.
+
+\subsection{Mean and median}
+
+A pixel seldom lies alone. Look at it together with its eight neighbours. You can take the \textbf{mean} of the nine numbers, or the \term{median}: put them in order and take the one in the middle.
+
+\begin{example}
+Nine neighbours have the values 69, 71, 66, 70, 240, 68, 72, 67 and 69. One of them is clearly wrong. The mean is $792/9=88$. The one wrong number has pulled it up by about 20. In order they are 66, 67, 68, 69, \textbf{69}, 70, 71, 72, 240. The median is 69. The wrong number stands at the end of the row and changes nothing.
+\end{example}
+
+If you do this for every pixel, you have a \term{filter}. Against the small noise that all pixels have, the mean is a little better. In our pictures it brings 3.5 steps down to 1.1, the median to 1.5. Against single wrong pixels the median is far better. The simple way is to sort the nine numbers for each pixel. Huang, Yang and Tang found a fast way in 1979: when the window moves on by one pixel, most of its numbers stay [\citeref{huang1979}].
+
+\fig[.62]{topic3_edge.png}{Belt on the left, biscuit on the right, and a few wrong pixels. Below, the brightness along one row.}{edge}
+
+\figref{edge} shows what the two filters do to an edge. The mean turns the dots into grey spots and the sharp step into a ramp. Where is the edge now? The median takes the side that has the majority in the window, so the step stays a step. For the same reason it rubs out thin lines. In a window of nine, a line of one pixel is always the minority. (Whoever looks for scratches needs the tool of \deeper{C0.G11}.) Cleaning always costs something. Ask what it takes away. \deeper{C0.G1} shows that the mean belongs to a large family of filters, and that some of them do the opposite and look for edges.
+
+\subsection{Shrink and grow}
+
+Now the picture is white and black, and two very simple steps clean it (\figref{openclose}). \textbf{Shrink}: a white pixel stays white only if all its eight neighbours are white. Every white thing loses its rim, and what has only a rim disappears. \textbf{Grow}: a black pixel becomes white if at least one neighbour is white. Every thing gets a new rim.
+
+\fig[1]{topic3_openclose.png}{Upper row: shrink, then grow. The dots are gone, the holes remain. Lower row: grow, then shrink. The holes are closed, and the dots on the right have become a chain.}{openclose}
+
+First shrink, then grow: the dots vanish in the first step and do not come back in the second, because nothing of them is left. The large thing gets nearly its old shape back. This is called \term{opening}. First grow, then shrink: holes and gaps are filled, and the outside goes back to its old size. This is called \term{closing}. Closing also connects dots that lie close together. So most programs open first and close afterwards. Books call shrinking \term{erosion} and growing \term{dilation}. Haralick, Sternberg and Zhuang explained the whole field to engineers in a paper of 1987 and proved its rules [\citeref{haralick1987}]. \deeper{C0.G4} has the most useful ones.
+
+If you shrink twice and then grow twice, dots up to four pixels wide disappear, because each step eats from all sides. So how much is good? Our program throws a biscuit away if it finds more than one thing, and a crumb is a thing. The mouth of the face is a line about two pixels wide, the biscuit has 40 pixels. Which number leaves the fewest good biscuits in the bin: one, two, or six pixels?
+
+\fig[1]{topic3_clean.png}{The things that the program finds, with four settings, and the mistakes in one shift with 46 good and 18 bad biscuits. The result of the uncleaned program belongs to the exercise.}{clean}
+
+With one pixel 16 good biscuits are thrown away, because some crumbs are larger. With two pixels it is none (\figref{clean}). With six pixels it is 14. A white piece survives six steps only if a full square of $13\times13$ pixels fits into it. Between eyes, mouth and rim there is hardly room for one, and most biscuits vanish completely. Then the program believes that the place on the belt is empty, and an empty belt needs no glove. This explains the strange last number: 15 bad biscuits pass, because they have disappeared, too.
+
+\subsection{From pixels to things}
+
+So far there are only white pixels. The program does not know yet that 1,200 of them are one biscuit. It reads the picture row by row. A white pixel gets the name of its white neighbour. If it has none, it gets a new name. If two names meet, they become one. At the end each group of pixels that hang together is a \textbf{thing}, in books a \term{connected component} (\figref{label}). Rosenfeld and Pfaltz described this way in 1966 [\citeref{rosenfeld1966}]. Another way walks around the rim of each thing and stores its outline [\citeref{suzuki1985}].
+
+\fig[.60]{topic3_label.png}{Ten things. The single pixel at the top right of thing 1 touches it only with a corner. Here this counts as touching.}{label}
+
+Now the crumbs are easy (\figref{crumbs}). In the first shift the program finds 167 things on 60 places. The largest crumb has 65\,mm², and the smallest piece of a biscuit has 1,568\,mm². Between them there is nothing. A limit is easy to choose where nothing is. We say that a thing below 100\,mm² does not count. Unlike shrinking and growing, this rule leaves the shape of the biscuit as it is. Shrinking is the better tool if the dots touch the thing, or if two things hang together by a thin bridge.
+
+\fig[.62]{topic3_crumbs.png}{The areas of all things of one shift. Each step to the right on the scale means ten times as large.}{crumbs}
+
+% ------------------------------------------------------------------
+\topic{C0.4}{Which thing is it, and how does it lie?}
+
+About 1,200 white pixels are left. From now on the program uses only a few numbers that describe them, and never the picture again. Such a number is called a \term{feature}.
+
+\subsection{Eight numbers}
+
+\figref{numbers} shows them for a broken biscuit. The \textbf{area} is the number of pixels, times the area of one pixel. The \textbf{light} is the mean of their brightness. The \textbf{middle} has two numbers, $x$ and $y$. \textbf{Length}, \textbf{width} and \textbf{angle} say how the thing lies. For the last one, \textbf{full}, put a rubber band around the thing. Which part of its inside does the thing fill? (In the exercise each thing also has the number of its \textbf{holes}.)
+
+\fig[.62]{topic4_numbers.png}{A broken biscuit and its numbers.}{numbers}
+
+The middle and the angle are for the gripper. The others are for the decision. They should differ between good and bad things, and stay the same when the thing is moved or turned. To find such numbers is the art of this kind of program. In a network nobody chooses them. It finds numbers of its own in its examples (\see{D0.5}), and usually nobody can say what they mean.
+
+\subsection{The middle}
+
+Cut the thing out of cardboard. The point where it balances on a pencil is its middle, the \term{centroid}. In numbers it is the mean of all $x$ and the mean of all $y$. A pixel is 1.5\,mm wide, which is coarse. Yet for all 380 single good biscuits the middle was wrong by less than 0.2\,mm (\figref{middle}). More than 1,000 pixels vote together, and their small errors cancel. This is why a simple camera can guide a suction cup quite precisely. The robot then still has to know where the camera hangs (\see{D1.4}).
+
+\fig[.60]{topic4_middle.png}{Left: what the middle means. Right: its error for 380 biscuits. The square is one pixel.}{middle}
+
+\subsection{The direction}
+
+Two biscuits have grown together. How must a gripper turn to take them? The program looks for the direction in which the pixels are spread most. This is the length, and the width lies across it (\figref{direction}). For all 40 pairs of ten shifts the angle was wrong by less than 0.4°. The gripper closes across the length, because this is the short way.
+
+\fig[.60]{topic4_direction.png}{Middle and direction are all that a simple gripper needs.}{direction}
+
+For a pair the calculation says that it is 131\,mm long and 60\,mm wide. A ruler says 120\,mm. The formula gives the length of an ellipse with the same spread, and two circles are not an ellipse. So these numbers are good for comparing and less good for measuring. \deeper{C0.G5} has the calculation. Such sums are called moments and come from mechanics. Hu used them in 1962 to recognise shapes in pictures [\citeref{hu1962}].
+
+\begin{careful}[A round thing has no direction]
+The program gives an angle for a round biscuit, too. It is chance, because the width is 59\,mm in one direction and 60\,mm in another (\figref{round}). Use the angle only if the length is, for example, at least 1.2 times the width. A long thing has a direction, but it has two ends. A screw that lies at 26° could also lie at 206°. The angle does not say where its head is. For this you need a second rule, for example: the head is on the wider side.
+\end{careful}
+
+\fig[.60]{topic4_round.png}{Orange: the calculated direction of three round biscuits. Teal: the real top of the face. The two have nothing to do with each other.}{round}
+
+\subsection{Which number finds the bite?}
+
+A bite takes away about 130\,mm² of 2,800\,mm². Which number will find it best: the area, the brightness, the length and the width, or the rubber band? Decide before you look at \figref{full}.
+
+\fig[.62]{topic4_full.png}{380 good biscuits and 60 with a bite, sorted by two numbers.}{full}
+
+The area is the first idea of most people, and it is a poor one. Good biscuits have 2,601 to 3,128\,mm², because no two are equally large. Those with a bite have 2,516 to 2,950\,mm². A large biscuit with a bite is as large as a small whole one. The rubber band does not care about the size. It goes straight over the bite, so a part of its inside stays empty, in a large biscuit and in a small one. Good biscuits fill 95.9 to 97.3\% of it, bitten ones 92.2 to 95.6\%. A limit at 95.5\% makes 2 mistakes in 440. We took this limit from the biscuits of another shift.
+
+Books call the rubber band the \term{convex hull}, and there are fast ways to calculate it [\citeref{andrew1979}]. It has a weakness of its own. The broken biscuit in \figref{numbers} is 97\% full, because a straight break has no dent. For broken biscuits the area is the right number, and for the bites it is the rubber band.
+
+\subsection{Edges}
+
+You can also look for the \textbf{outline} of a thing instead of its area. Subtract neighbouring pixels. On the belt the difference is about 0. Where the belt ends, it jumps to more than 20 (after a little smoothing, as in the figure). A place with such a jump is an \term{edge} (\figref{edges}). A threshold asks how bright a pixel is. An edge asks how different it is from its neighbour. So edges survive a slow change of the light across the picture. They find every jump, however, also the rim of the sunny patch.
+
+\fig[.62]{topic4_edges.png}{The size of the jump at every pixel looks like a drawing. Below, the numbers along the orange line.}{edges}
+
+These edges are thick and have different strengths. John Canny's method of 1986 makes them one pixel thin and keeps weak pieces only where they hang on strong ones [\citeref{canny1986}]. \deeper{C0.G3} shows its four steps. How the directions of the jumps lead to corners, which a robot can find again in the next picture, is in \see{C3.G2}.
+
+\subsection{Points vote}
+
+A robot walks through a plant and reads old gauges. Where does the needle point? Take all dark points between the middle and the scale. Most of them belong to the needle, some are dirt. Now every point \textbf{votes for all straight lines} that pass through it. A line along the needle gets many votes, because many points lie on it. Any other line gets only a few. In \figref{gauge} the needle wins with 47 votes, and the best line across it has 4. The program reads 6.37\,bar. We had set 6.40.
+
+\fig[.62]{topic4_gauge.png}{The line with the most votes. The gauge is drawn by a program, with noise.}{gauge}
+
+This is the \term{Hough transform}. Paul Hough patented it in 1962 for the tracks of particles in physics [\citeref{hough1962}]. Duda and Hart gave it the form that is used today [\citeref{duda1972}]. Its strength is the crowd: single wrong points are outvoted, and gaps do not matter. We read 200 drawn gauges in this way. The usual error was 0.03\,bar and the largest 0.12. Then we made the light weaker, to 60\%, and kept the threshold for “dark”. The white face now had a brightness of about 129, close to the threshold of 125, and the noise pushed a quarter of the pixels in the ring below it. All of them voted, and 90 of the 200 readings were wrong by more than half a bar. With a threshold that went down with the light, the largest error was 0.12 again. The voting was fine. The threshold before it was not.
+
+Points can also vote for the \textbf{middle of a circle}, if its radius is known, here 30\,mm. Each point of the rim votes for the place 30\,mm further inside. Kimme, Ballard and Sklansky published an early method for circles in 1975 [\citeref{kimme1975}]. A pair of biscuits gets two clear winners, so the program knows that there are two, and where each of them is (\figref{circle}). A broken biscuit still has a part of its round rim, and these points agree on the middle of the whole circle, to 1\,mm on average. The middle of its area lies almost 9\,mm beside it. Voting finds a shape even if a part of it is missing. In the same way a robot finds the hole for a screw, although a cable hides a part of it. \deeper{C0.G6} shows the table of the votes.
+
+\fig[.62]{topic4_circle.png}{Votes for circles of 30\,mm radius. Left, two middles. Right, the circle that the broken biscuit once was.}{circle}
+
+\begin{tabbox}{Which tool for which question?}{tools}{P{52mm}P{46mm}L}
+\hd{You want to know} & \hd{Tool} & \hd{Trap}\\\midrule
+Is something there, and how large? & area of the thing & a wrong threshold changes the area\\
+Where is it? & middle of the area & a missing part moves the middle\\
+How does it lie? & direction of the length & round things have none, long things have two\\
+Is a piece missing at the rim? & rubber band & it does not see a straight break\\
+Where is a needle, a hole, a screw? & edges that vote for lines and circles & the edges need good light, too\\
+Where is this printed mark? & compare with a stored piece (\deeper{C0.G7}) & it must not be turned\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C0.5}{How large is it, and where is the limit?}
+
+A number in pixels says nothing about the biscuit, and a number in millimetres is not yet a decision. This section makes both steps. The second one is the same for every machine that has to say yes or no.
+
+\subsection{From pixels to millimetres}
+
+Put a ruler under the camera once. (At a real belt, only after trained and authorised people have made the machine safe, see \see{C0.6}.) 128 pixels show 192\,mm, so one pixel is 1.5\,mm wide. To find this number is a \term{calibration}\idx{calibration (camera scale)}. The area of one pixel is $1.5\cdot1.5=2.25$\,mm². Lengths are multiplied by 1.5, areas by 2.25. To use 1.5 for both is a common mistake.
+
+\begin{example}
+The biscuit of \figref{three} has 1,236 white pixels if we use red minus blue. Its area is $1{,}236\cdot2.25=2{,}781$\,mm². The true area is 2,776\,mm². With the brightness it was 2,621\,mm². The camera is the same. The better mask gives the better measurement.
+\end{example}
+
+\subsection{Only at one height}
+
+Near things look larger. Our camera hangs 400\,mm above the top of a biscuit, and only there one pixel is 1.5\,mm. A flat disc on the belt lies 8\,mm lower. Seen from 408\,mm it looks 2\% smaller, and its area is wrong by 4\% (\figref{height}). This is 112\,mm², nearly as much as a bite. On a box, 50\,mm above the top of the biscuits, its area would be wrong by 31\%. A camera measures angles. To get millimetres it needs a known distance. So calibrate at the height at which you measure, or measure the height, too, for example with a depth camera (\see{C3.1}).
+
+\fig[.62]{topic5_height.png}{The same disc of 60\,mm at four heights.}{height}
+
+\subsection{Finer than a pixel}
+
+The rim of the biscuit runs through the middle of a pixel. This pixel is partly belt and partly biscuit, and its number says how much. If the belt has 69, the biscuit 142, and the pixel 116, then the part
+\begin{equation}
+\frac{\cs{116}-69}{142-69}=\ct{0.64}
+\end{equation}
+of it is biscuit. So the edge is known to a fraction of a pixel (\figref{subpixel}). In a calculation with 2,000 made edges this brought the usual error from 0.29 pixels down to 0.05. A grey pixel at the rim is information.
+
+\fig[.62]{topic5_subpixel.png}{An edge inside pixel 4.}{subpixel}
+
+It works only if the picture is sharp, if the noise is small, and if no pixel is full. In the pictures of our exercise it brought nothing: both ways were wrong by 0.6\,mm. Probably the simulated camera does not mix the light in a pixel well enough. We have not tested this reason, and we had not expected the result. So test such a trick with your own camera before you believe in it. More careful methods use several pixels across the edge [\citeref{tabatabai1984}, \citeref{steger2018}].
+
+\subsection{The same biscuit, thirty times}
+
+Before you trust a measuring system, let it measure one thing thirty times. We did this with the brightness and the threshold 100. The results lie between 2,615 and 2,626\,mm² (\figref{thirty}). They \textbf{repeat} well. And all of them are about 156\,mm² too small, because the smile and the dark rim are missing in each picture. They are not \textbf{true}. The mean of a thousand pictures would not help. Only another mask or a correction does. So test the system with a thing whose size you know.
+
+\fig[.60]{topic5_thirty.png}{Close together does not mean right.}{thirty}
+
+How the errors of the camera, the height and the ruler add up, and how far a limit should keep away from them, is in \deeper{C0.G10}.
+
+\subsection{Two kinds of mistakes}
+
+Now we decide. For the moment we use only the area: a biscuit that is smaller than the limit gets the glove. In \figref{two} the limit is 2,700\,mm². Of the 380 single good biscuits, 37 lie below it and are thrown away. Of the 60 with a bite, 28 lie above it and are let through. Move the limit to the right, and more good ones are lost. Move it to the left, and more bites pass. As long as the two hills overlap, no limit is without mistakes. You can choose which mistake you make more often.
+
+\fig[.62]{topic5_slide.png}{The areas of good biscuits and of those with a bite. Dark bars are mistakes.}{two}
+
+You find this pair in all kinds of machines. A smoke detector can ring for toast, or stay silent in a fire. The threshold of a network that finds chairs has the same two mistakes (\see{C3.5}). In the inspection of goods they are called the risk of the producer and the risk of the consumer [\citeref{jcgm106-2012}].
+
+Suppose that a good biscuit in the bin costs 1, and a bad one in the tray costs 10, for the complaint and a free bag of biscuits. Those with a bite have 2,708\,mm² on average, the good ones 2,824\,mm². Which limit would you choose: 2,600, 2,700, 2,800 or 2,950? Write it down.
+
+\fig[.62]{topic5_limit.png}{Both mistakes for every limit.}{limit}
+
+\figref{limit} shows what is possible, and it does not say what is best. For this you need the price (\figref{cost}). We tried all limits in steps of 10\,mm². If both mistakes cost the same, 2,670\,mm² is the cheapest. If a bad biscuit costs ten times as much, it is 2,790. Compare it with 2,700: the bakery throws away 87 more good biscuits, 124 instead of 37, and stops 18 more bites. That costs 87 and saves 180. The camera is the same, and so is the program. The people changed the price, and the limit moved.
+
+\fig[.62]{topic5_cost.png}{The cost of all mistakes in ten shifts, for two prices.}{cost}
+
+\begin{keyidea}
+A limit is a decision about costs. The programmer does not know them. Ask the people who pay, and write their answer next to the limit.
+\end{keyidea}
+
+This holds for biscuits. If a mistake can hurt somebody, a price is the wrong tool. Then laws and safety standards say how large the risk may be (\seel{E3}).
+
+\subsection{One shift is a small sample}
+
+A student tries the limits 2,700 and 2,800 in the first shift. The costs are 15 and 17, so she takes 2,700. In nine more shifts 2,800 is cheaper seven times (\figref{shifts}). All ten together cost 317 with 2,700 and 234 with 2,800. The student made no mistake. One shift has six biscuits with a bite, and six are too few to choose a limit. In real factories this is worse. If one part in a thousand is bad, you have to look at many thousands of parts to see a few bad ones. Choose a limit with many bad examples, and test it with new ones. How many you need is the question of \see{C2.G19}.
+
+\fig[.62]{topic5_shifts.png}{The cost of the same two limits in ten shifts.}{shifts}
+
+\subsection{A better number beats a better limit}
+
+All this work with the limit brought the cost down to 224, with the cheapest limit in steps of 10\,mm² for these ten shifts. Then we go back to the rubber band and write five rules:
+\begin{enumerate}
+\item There is exactly one thing on the place (crumbs do not count).
+\item It has a brightness of at least 95.
+\item If its area is at least 4,249\,mm², it is a pair, and it is good.
+\item Otherwise its area is at least 2,516\,mm²,
+\item and it fills at least 95.5\% of its rubber band.
+\end{enumerate}
+We took all limits from the pictures of one other shift. Three of them part good from bad, in the middle between the last bad and the first good biscuit. The limit for pairs parts good from good, in the middle between the largest single biscuit (3,008\,mm²) and the smallest pair (5,490\,mm²). In the ten shifts of the test no good biscuit was thrown away, and 2 of 180 bad ones passed, both with a bite. The cost is 20. (None does not mean never. The good biscuits lay on 420 places, and as a rule of thumb up to 3 in 420 would still fit this result.) All of this uses red minus blue above 0, and a thing below 100\,mm² does not count. A person can read these rules and explain them to the boss.
+
+So the order is: first the light, then the number, then the limit.
+
+% ------------------------------------------------------------------
+\topic{C0.6}{When do you need a network?}
+
+Our five rules make 2 mistakes in 600 pictures. In \seel{D0} a network found its rules in examples. Which way is better? We let both look at the same pictures.
+
+\subsection{The bet}
+
+The network is small. It has 58,529 numbers and starts from random ones. It gets pictures with the right answer, “tray” or “glove”, and nothing else. The test has 600 pictures that it has never seen, those of our ten shifts. 180 of them show a bad biscuit, so somebody who calls everything good makes 180 mistakes. (For those who want to repeat it: 1,200 training steps with AdamW [\citeref{pytorch_adamw}], mirrored pictures as free extra examples, and five trainings for each number of examples.) How many pictures does the network need until it is as good as the rules: 30, 300, 1,800, or more?
+
+\fig[.66]{topic6_examples.png}{Mistakes in 600 test pictures. Each small dot is one trained network. Each starts with other random numbers and, below 1,800 examples, gets other pictures.}{examples}
+
+With 30 examples it makes about 120 mistakes, with 600 about 42, and with 1,800 still about 40 (\figref{examples}). It has to find out by itself what we had put into the rules: that crumbs do not matter, that the place in the picture does not matter, and that a bite does. If the rules first find the biscuit and cut it out for the network, it needs far fewer examples. With 1,800 of them it makes 0 to 2 mistakes, like the rules.
+
+Is the difference between 40 and 2 chance? Even the best of the five networks made 26 mistakes. Both sides saw the same pictures, so only those count on which one was right and the other wrong. There are at least 24 for the rules and at most 2 for the network. With two equally good methods this would happen less than once in 100,000 comparisons (\see{D2.G23}). Between 0 to 2 mistakes and 2 mistakes there is no difference that we could claim. This does not prove that both are equally good. A small difference would not show in 600 pictures.
+
+\begin{careful}[What this test does not show]
+It does not show that rules are better than networks. Our network is small and learned from nothing. Networks that start with the numbers from another training often do better on new pictures [\citeref{yosinski2014}]. And our little world is made for rules: one kind of biscuit, one belt, everything lies flat and apart. The rules also had help. A person had looked at many pictures before she thought of the rubber band.
+\end{careful}
+
+\subsection{In the sun}
+
+All of them were made in the morning. Now they get 600 pictures from the afternoon (\figref{netsun}). The network alone becomes much worse: 158 to 410 mistakes with 1,800 examples, although two of these networks looked almost the same in the morning. More pictures from the morning did not help here. If half of its examples come from the afternoon, it makes about 53 mistakes in the sun. This is the main sentence of \see{D0.6} again: the examples must come from the days on which the machine will work.
+
+\fig[.66]{topic6_sun.png}{The same networks and rules in the afternoon. All except the yellow ones have learned from pictures of the morning.}{netsun}
+
+The rules make 33 mistakes in the sun, 31 of them with burnt biscuits. They are not immune either. But a person knows why they fail and can repair it, with a hood or with a rule that looks at the belt beside the biscuit. A rule breaks at a place that you can see. A network can break where nobody has looked.
+
+\subsection{A new wish}
+
+The boss has a new idea. Some biscuits look sad now, and they must go. The five rules see no difference at all: size, brightness and rubber band are the same. All 300 sad biscuits of the test pass (\figref{wish}).
+
+\fig[.58]{topic6_wish.png}{A new wish, and four ways to deal with it.}{wish}
+
+For a person this means a new idea. We wrote 25 lines: find the dark things in the biscuit, call the longest one the mouth and the two largest others the eyes, and ask whether the ends of the mouth lie nearer to the eyes than its middle. This was right for all 2,400 pictures that we had. For the network no new idea is needed. The same training program gets new examples. With 30 to 120 of them it is hardly better than a coin, with 300 it makes about 34 mistakes, and with 600 none in this test.
+
+This is the real difference between the two ways. Rules cost ideas, networks cost examples. Think of the next wish: “It should look friendly.” It is hard to write a rule for this, but people can sort pictures.
+
+\subsection{Something that nobody thought of}
+
+A steel nut lies on the belt. If it gets into the tray, somebody may break a tooth. We put it there in 60 pictures. Our five rules throw every nut away, because they ask for exactly one thing with the right size. The program of the exercise, as you get it, does so, too. But change it to red minus blue and let things below 100\,mm² not count, and 11 of the 60 nuts pass. A nut is grey, and grey has no red minus blue. The few dots that are left count as crumbs. So the place looks empty, and an empty place passes. With only one of the two changes no nut passes. “I found nothing” does not mean “there is nothing”.
+
+So let a program first refuse everything, and then allow what it knows. This is a good habit for all programs that decide, and it is no guarantee. Look at our third rule once more: a thing of at least 4,249\,mm² is a pair. It has no upper limit. A piece of orange cloth that covers the whole picture has 27,648\,mm², and our rules would pack it for the shop. Every rule that people write has such holes, so they need a second person who looks for them.
+
+The networks with 30 examples let up to 9 of 60 nuts pass, those with more examples none. This was one kind of nut in 60 pictures and proves nothing about a screw or a wasp. We also did not test a nut beside a good biscuit. Its few reddish pixels could count as crumbs. A real food factory has a metal detector in addition. There is a third way for such jobs: show the machine only good things, and let it report everything that looks different. The collection MVTec AD was made for this. It has fifteen kinds of things and surfaces, and its training pictures show no defects [\citeref{bergmann2019}].
+
+\subsection{Often both together}
+
+Look at the orange line in \figref{examples} once more. With 120 examples the network alone makes 96 mistakes. Behind the rules it makes 37. The rules do what they are good at. They find the thing and cut it out. The network does what is hard to write down. It judges (\figref{both}). (The cut-out has 60 × 60 pixels, so this network is a little smaller, 52,385 numbers, and the ends of a pair are missing in its picture.) The other order works, too: a network finds the cup in a full room (\see{C3.5}), and then the tools of this chapter measure its middle and its direction.
+
+\fig[.54]{topic6_both.png}{Rules find, the network judges.}{both}
+
+\begin{tabbox}{Rules or a network?}{choose}{P{60mm}P{38mm}L}
+\hd{Question} & \hd{Rules} & \hd{Network}\\\midrule
+Can you say in one sentence what makes a thing good? & yes: size, colour, shape & no: “it looks friendly”\\
+Do you control the light, the camera and the ground? & yes, as at a belt & no, as in a kitchen or a street\\
+How many examples with answers do you have? & a few dozen & hundreds or many more\\
+Must somebody explain each decision? & easy: a number and a limit & hard\\
+Do you need millimetres? & yes, this is their strength & only with a step that measures\\
+What happens when the wish changes? & a person thinks again & new examples, new training\\
+\end{tabbox}
+
+\begin{careful}[A hand is not a biscuit]
+Our program knows one question: good biscuit or not. We have not tested what it does with a hand, and nobody should try. A program that has learned to see hands does not protect them either: it can be wrong, slow, dirty or switched off, and does not notice it. Nobody reaches into a running belt, also not for the last biscuit.
+
+Only trained and authorised people touch such a machine, after its written procedure. The idea (not a complete procedure): they disconnect and lock every source of energy, electricity and also compressed air. They let out or hold back what is stored: air, tight springs, raised loads. Then they test that it is really off: they try to start it, and switch back to off [\citeref{osha1910_147}]. “Nothing moves” alone proves nothing: a machine under power can wait for a signal. An emergency stop is not enough: somebody can release it. What protects people are fences, covers and light curtains, made and tested for this job and separate from the program that sorts (\seel{E3}).
+\end{careful}
+
+% ==================================================================
+\simulation{only good biscuits}{C0_good_biscuits}
+The exercise is the bakery of this chapter. You need Webots and Python 3.8 or newer, and no other package.
+
+\textbf{Guess first,} because the first run starts by itself as soon as the world is open. The program that you get is simple. A pixel with a brightness above 100 is white. A place on the belt gets the glove if the program finds more than one thing there, or a thing below 2,000\,mm². It does not clean, and there are crumbs. There are 46 good biscuits and 6 burnt ones. How many of the good ones will it throw away? And how many of the burnt ones will end in the tray? You know all the parts of the answer. Write both numbers down.
+
+Then open \code{worlds/good_biscuits.wbt} in Webots. One shift takes about 40 seconds. A red plate under a biscuit marks a mistake. At the top of the window you see the picture after every step (\figref{board}), and it is made of the numbers with which the program really works. If a decision is wrong, look for the first of the four pictures in which something looks wrong. This is the step to repair.
+
+\fig[.95]{exercise_board.png}{The top of the Webots window: camera, one number for each pixel, white or black, and the things that were found. Grey things are too small and do not count.}{board}
+
+In your browser a control panel opens (\figref{panel}). Each experiment has a question, and you choose an answer before you press Run. You can also set all nine values yourself: light, exposure, the number for each pixel, threshold, cleaning, the size of crumbs, the smallest area, the darkest brightness, and the shift.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.47\linewidth}\includegraphics[width=\linewidth]{exercise_panel_predict.png}\end{minipage}\hfill
+\begin{minipage}[c]{.49\linewidth}\includegraphics[width=\linewidth]{exercise_panel_histogram.png}\end{minipage}
+\caption{Parts of the control panel. Left: an experiment asks for your prediction. Right: the histogram of the last picture and your threshold.}\label{f:C0:panel}\end{figure}
+
+In the tenth experiment you write the rule. The program calls your function for each picture with a list of the things that it found:
+\begin{lstlisting}
+def decide(things):
+    """True: into the tray.  False: the glove."""
+    if not things:
+        return True                  # nothing found
+    if len(things) > 1:
+        return False                 # crumbs, or pieces?
+    thing = things[0]
+    return thing.area >= SMALLEST and thing.light >= DARKEST
+\end{lstlisting}
+Each thing has \code{area}, \code{light}, \code{x}, \code{y}, \code{length}, \code{width}, \code{angle}, \code{holes} and \code{full}. Start with the button 2,500 of experiment 5, so that the program looks at red minus blue and forgets the crumbs. Then change the function, save it, and reload the world. Look at the first two lines of the rule. When is it a mistake that a place passes on which nothing was found? Can you get below three mistakes in a shift, and does the same rule also work in the shifts 2 to 5?
+
+\begin{tabbox}{A selection of the experiments; all are in the README. Cover the last two columns until you have written down your guesses. Shift 1 with 46 good and 18 bad biscuits (experiment 7: shift 3). In brackets the sums of the shifts 1 to 10, with 460 good and 180 bad ones. From experiment 3 on, things below 100\,mm² do not count. “Colour rule”: red minus blue above 0, brightness at least 100, area at least 2,500\,mm².}{exp}{Lrr}
+\hd{Experiment} & \hd{Good ones thrown away} & \hd{Bad ones let through}\\\midrule
+1\enspace As delivered & 28 (287) & 5 (39)\\
+2\enspace Below 100\,mm² is a crumb & 0 (0) & 12 (125)\\
+\hphantom{2}\enspace Clean with 1 pixel & 16 (181) & 9 (70)\\
+\hphantom{2}\enspace Clean with 2 pixels & 0 (0) & 13 (131)\\
+\hphantom{2}\enspace Clean with 6 pixels & 14 (157) & 15 (154)\\
+3\enspace Threshold 60 & 0 (0) & 15 (170)\\
+\hphantom{3}\enspace Threshold 140 & 41 (403) & 7 (79)\\
+\hphantom{3}\enspace Automatic threshold & 0 (0) & 12 (105)\\
+4\enspace Red minus blue & 0 (0) & 13 (136)\\
+\hphantom{4}\enspace The same, and brightness at least 100 & 0 (0) & 7 (76)\\
+5\enspace Colour rule & 0 (0) & 6 (60)\\
+\hphantom{5}\enspace Area at least 2,700\,mm² & 5 (37) & 1 (28)\\
+\hphantom{5}\enspace Area at least 2,800\,mm² & 17 (144) & 0 (9)\\
+6\enspace Sun, brightness above 100 & 14 (133) & 17 (146)\\
+\hphantom{6}\enspace Sun, colour rule & 0 (0) & 6 (88)\\
+7\enspace Shift 3, sun, colour rule & 0 & 10\\
+\hphantom{7}\enspace Shift 3, sun with the hood & 0 & 6\\
+8\enspace Colour rule, exposure 2\,ms & 46 (460) & 0 (0)\\
+\hphantom{8}\enspace Colour rule, exposure 16\,ms & 0 (0) & 18 (180)\\
+10\enspace The five rules of \see{C0.5} & 0 (0) & 0 (2)\\
+\end{tabbox}
+
+\textbf{What came out} (read on after your own runs). In the first run the program throws good biscuits away because crumbs lie beside them. Four burnt ones end in the tray, because they are as dark as the belt and the place looks empty. The two other burnt ones get the glove, but only for their crumbs. So the program was often right for the wrong reason. This explains why a better program can let more bad ones pass: in experiment 2 the crumbs no longer catch them. In experiment 4 the burnt ones are found and still pass, because finding is not judging. In experiment 8 every limit belongs to the light. With half the light all biscuits are “burnt”. With four times the light, red and blue are full nearly everywhere on the biscuits that are not burnt, and their difference is 0. What remains is smaller than a crumb, so the belt looks empty. The burnt ones are still found, and now they are bright enough to pass. For experiment 9 see \figref{shifts}.
+
+\textbf{What this small world leaves out.} The belt stops for each picture. All biscuits lie flat, and none lies on another. They all have the same face, and there is no flour on the lens. The noise is equally strong everywhere, while a real camera has more of it in bright places. No biscuit breaks when it falls. And the simulator knows the truth. In a factory a person must check many biscuits to know how often the machine is wrong.
+
+\begin{takehome}
+\home{C0.1}{A picture is a table of numbers. Half of the program is the light.}
+\home{C0.2}{A threshold is one comparison. If none works, look for a better number and not for a better threshold.}
+\home{C0.3}{Shrink and grow remove dots, grow and shrink fill gaps. Every cleaning takes something away.}
+\home{C0.4}{A few numbers describe a thing. Choose those that stay the same when it is turned.}
+\home{C0.5}{Every limit makes two kinds of mistakes. Count both on many examples, and ask what they cost.}
+\home{C0.6}{Rules cost ideas, networks cost examples. Often they work together.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Nine neighbours have the values 70, 68, 71, 255, 69, 70, 72, 66 and 69. What are the mean and the median?}{The sum is 810, so the mean is 90. In order: 66, 68, 69, 69, 70, 70, 71, 72, 255. The fifth is 70, the median. One wrong pixel moves the mean by 20 and the median hardly at all.}
+\question{One pixel shows $0.5\times0.5$\,mm. A coin has 1,520 white pixels. What is its area?}{One pixel has $0.5\cdot0.5=0.25$\,mm². The coin has $1{,}520\cdot0.25=380$\,mm², a circle of 22\,mm. Whoever multiplies by 0.5 gets twice as much.}
+\question{A pixel at an edge has the value 90. The ground has 50, the thing has 130. Which part of the pixel belongs to the thing?}{$(90-50)/(130-50)=0.5$, half of it.}
+\question{A limit throws away 30 good parts and lets 4 bad ones pass. Another limit: 10 and 7. A bad one costs 5, a good one 1. Which limit is cheaper? And if a bad one costs 10?}{$30+4\cdot5=50$ against $10+7\cdot5=45$, so the second one. With a price of 10: $30+40=70$ against $10+70=80$, so the first one.}
+\question{A program finds black screws on a white table. In the evening it finds one huge screw. What has happened, and what do you change first?}{In the evening there is less light, and the table is below the threshold, too. So everything is “black”. Change the light first: a fixed lamp that is stronger than the daylight. An automatic threshold can also help, and a check whether the area is possible for a screw.}
+\question{You shrink and then grow a picture of a comb. What is left of it?}{The back of the comb. If the teeth are thinner than the window, they vanish in the first step and do not come back.}
+\question{Why does the automatic threshold give a useless picture of an empty belt?}{It always parts the pixels into two groups. With one hill it cuts through the middle of the noise, and about half of the pixels become white by chance. The program should ask whether the means of the two groups are far apart.}
+\question{A friend wants to sort old photos into “funny” and “not funny”. Rules or a network?}{A network, with many examples, because nobody can say in numbers what is funny. It will learn the taste of the person who sorted the examples. Other people may sort them in another way.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C0.G1}{Filters as small tables}
+You see that blurring and finding edges are the same calculation with other weights. Let $\cs f$ be the picture and $\ca w$ a table of $3\times3$ weights. The filtered picture is
+\begin{equation}
+\ct g(x,y)=\sum_{i=-1}^{1}\sum_{j=-1}^{1}\ca{w_{ij}}\,\cs f(x+i,\,y+j) .
+\end{equation}
+If all weights are 1/9, this is the mean of nine. With the weights 1, 2, 1 in both directions, divided by 16, near pixels count more, and the blur looks softer. With minus on the left and plus on the right the answer is 0 wherever nothing changes, and large at an edge (\figref{weights}). Strictly, this sum is a \term{correlation}. A \term{convolution} turns the table by 180° first. For symmetric tables there is no difference, and the “convolutional” layers of networks calculate a correlation, too. There nobody chooses the weights. They are learned.
+
+\fig[.66]{G1_weights.png}{One small picture with a wrong pixel, three tables of weights, three answers.}{weights}
+
+\textbf{Splitting.} Some tables are the product of a column and a row:
+\begin{equation}
+\frac1{16}\begin{pmatrix}1&2&1\\2&4&2\\1&2&1\end{pmatrix}=\frac14\begin{pmatrix}1\\2\\1\end{pmatrix}\cdot\frac14\begin{pmatrix}1&2&1\end{pmatrix} .
+\end{equation}
+Then two passes with three weights do the work of one pass with nine. For a table of $15\times15$ weights this means 30 multiplications for each pixel instead of 225. It is possible if the matrix of the weights has rank 1.
+
+\textbf{Noise.} If the noise of the pixels is independent, with the standard deviation $\sigma$, the variances add with the squares of the weights:
+\begin{equation}
+\ct{\sigma_{\text{after}}}=\cs\sigma\sqrt{\textstyle\sum\ca{w_{ij}}^2} .
+\end{equation}
+For the mean of nine this gives $\sigma/3$, for the weights 1, 2, 1 it gives $0.375\,\sigma$, for the mean of $5\times5$ it gives $\sigma/5$. From 3.5 steps this makes 1.17, 1.31 and 0.70. With random numbers we measured 1.16, 1.31 and 0.70. The median is no filter of this kind, because no fixed weights can describe it. At the border of the picture neighbours are missing. Programs copy the border, mirror it, or leave it out, and this is a frequent reason for strange numbers there. Szeliski's book has a whole chapter on filters [\citeref{szeliski2022}].
+
+\deeptopic{C0.G2}{The automatic threshold}
+You get the formula behind Otsu's method, the reason why it is so short, and its limit. A threshold $\ca T$ parts the pixels into two groups with the shares $w_0$ and $w_1$, the means $\mu_0$ and $\mu_1$ and the variances $\sigma_0^2$ and $\sigma_1^2$. The variance of all pixels has two parts:
+\begin{equation}
+\cs{\sigma^2}=\underbrace{w_0\sigma_0^2+w_1\sigma_1^2}_{\text{within the groups}}+\underbrace{w_0w_1(\mu_1-\mu_0)^2}_{\text{between the groups}} .
+\end{equation}
+To see this, write the variance as the sum over the groups of $w_k(\sigma_k^2+(\mu_k-\mu)^2)$ and insert $\mu=w_0\mu_0+w_1\mu_1$. The left side does not depend on $\ca T$. So the threshold with the smallest part within is also the one with the largest part between, and that part needs only shares and means:
+\begin{equation}
+\ca T=\arg\max_T\ w_0(T)\,w_1(T)\,\bigl(\mu_1(T)-\mu_0(T)\bigr)^2 .
+\end{equation}
+The program walks once through the histogram and keeps two running sums, the number of pixels and the sum of their values. That is 255 steps, however large the picture is.
+
+\fig[.60]{G2_variance.png}{The two parts of the variance for the picture of a good biscuit (rounded).}{variance}
+
+For the biscuit of \figref{variance} the part between is $0.905\cdot0.095\cdot(131.6-68.7)^2=340$, and the whole variance is 362. The ratio $340/362=0.94$ says how well the two groups are parted. For one hill cut in half it is much lower, for a normal distribution 0.64. This ratio can be the missing “I do not know”. (If all pixels have the same number, there are no two groups, and a program needs an answer of its own. Ours returns this number, and nothing is white.)
+
+\textbf{How small may the thing be?} If the thing covers only a tiny share $p$ of the picture, the right threshold gives a tiny $w_1$ and a small part between. We made pictures with two clean hills, the ground at 69 with a standard deviation of 3.5 and the thing at 142 with 8, and let the thing become smaller, twenty pictures for each size. Down to 0.2\% of the picture the threshold stays near 83. At 0.1\% it falls to 69, into the hill of the ground (\figref{share}). A short calculation explains it. To cut the large hill in the middle gives two halves whose means are $1.6\,\sigma$ apart, and the part between is $0.25\cdot(1.6\cdot3.5)^2=7.8$. The small thing gives about $p\cdot73^2$, which is 10.6 at 0.2\% and 5.3 at 0.1\%. The larger one wins. (This compares only two of all thresholds, so it is no exact border.) So look only at the region in which the thing can be.
+
+\fig[.60]{G2_share.png}{The threshold for things of different size. Between the two hills there is nothing, so all thresholds there are equally good, and our program takes the first of them.}{share}
+
+\deeptopic{C0.G3}{Thin edges after Canny}
+You see how thick, uncertain edges become lines that are one pixel wide (\figref{canny}). The filter with minus and plus of \deeper{C0.G1} gives the change to the right, $\cs{g_x}$. Turned by 90° it gives the change downwards, $\cs{g_y}$. Together they are the \term{gradient}, with a size and a direction:
+\begin{equation}
+\ct m=\sqrt{\cs{g_x}^2+\cs{g_y}^2},\qquad \ct\alpha=\operatorname{atan2}(\cs{g_y},\cs{g_x}) .
+\end{equation}
+It points across the edge to the brighter side.
+\begin{enumerate}
+\item \textbf{Smooth} the picture a little, because differences make noise larger, and calculate the gradient.
+\item \textbf{Thin:} keep a pixel only if its $m$ is at least as large as that of its two neighbours along the gradient.
+\item \textbf{Two limits:} above the high one a pixel is an edge. Below the low one it is not.
+\item \textbf{Follow:} a pixel between the limits is an edge only if it is connected with one that is, over one of its eight neighbours or a chain of them.
+\end{enumerate}
+
+\fig[1]{G3_stages.png}{The four steps for one biscuit, with the limits 5 and 10 steps per pixel.}{canny}
+
+In this picture 796 pixels have a jump above 5. After the thinning there are 236, and 230 of them are above 10. The six weak ones touch no strong one and disappear. The two limits are called \term{hysteresis}. With one limit, a line of changing strength would fall into dashes. Canny asked for the best filter for a step in noise and derived its shape [\citeref{canny1986}]. The function of OpenCV has the two limits as parameters. Its gradient is not divided by 8, and if you do not ask for the root it takes $|g_x|+|g_y|$ as the size. So its limits are larger than ours and cannot be copied [\citeref{opencv_imgproc}]. Corners, where the gradient has more than one direction, are in \see{C3.G2} [\citeref{harris1988}].
+
+\deeptopic{C0.G4}{Shrink and grow as sets}
+You see why opening twice is the same as opening once, and how a program can cut two biscuits apart. Let $\cs A$ be the set of white pixels and $\ca B$ the window, a symmetric set of offsets that contains $(0,0)$. $\ca{B_z}$ is the window moved to the place $z$. Then
+\begin{equation}
+\cs A\ominus\ca B=\{z\mid\ca{B_z}\subseteq\cs A\},\qquad \cs A\oplus\ca B=\{z\mid\ca{B_z}\cap\cs A\neq\varnothing\} .
+\end{equation}
+Shrinking keeps the places where the whole window fits into the thing. Growing keeps the places where it touches the thing. Opening and closing are
+\begin{equation}
+\cs A\circ\ca B=(\cs A\ominus\ca B)\oplus\ca B\ \subseteq\ \cs A\ \subseteq\ (\cs A\oplus\ca B)\ominus\ca B=\cs A\bullet\ca B .
+\end{equation}
+Opening only takes away, closing only adds. The opening is the union of all windows that fit into the thing. So choose the window like a sieve: what is smaller falls through. From this picture the second rule follows at once. Every window that fits into $\cs A$ also fits into $\cs A\circ\ca B$, therefore $(\cs A\circ\ca B)\circ\ca B=\cs A\circ\ca B$. In all 600 pictures of our ten shifts opening twice gave the same as opening once. Closing is the opening of the black pixels. Haralick, Sternberg and Zhuang prove these rules, also for grey pictures, where shrinking becomes the minimum of the window and growing the maximum [\citeref{haralick1987}]. (If the window is not symmetric, books mirror it in one of the two steps. Read the definition of your library first.)
+
+\fig[1]{G4_distance.png}{From a pair of biscuits to two things.}{distance}
+
+\textbf{Cutting two things apart.} For each white pixel, calculate the distance to the next black one. In a round thing this distance has a peak in the middle (\figref{distance}). All pixels above 0.7 times the highest distance form two islands for a pair, and one for a single biscuit. Now turn the landscape upside down, so that the peaks become valleys, and let water rise from the two islands. Where the two lakes meet, there is the cut. This method is the \term{watershed}, and Vincent and Soille gave a fast algorithm for it [\citeref{vincent1991}]. It parted all 40 pairs of our ten shifts and left all 560 single biscuits whole. The middles of the parts were wrong by 0.3\,mm on average and by 1.0\,mm in the worst case. Before the first step we grow and shrink once, because each small black hole makes the distances around it small and can make extra peaks. We also fell into a trap. The function \code{watershed} of OpenCV compares the colours of neighbours and does not use the heights of a landscape. With the distances as its input the middles were wrong by 11.5\,mm on average, so we wrote the flooding ourselves, in 15 lines.
+
+\deeptopic{C0.G5}{Middle, spread, direction}
+You see how three sums over the pixels give the direction, the length and the width. Let $\bar x$ and $\bar y$ be the middle of the $n$ pixels, with $x$ to the right and $y$ downwards, as in a picture. The three sums are
+\begin{equation}
+\ct{s_{xx}}=\frac1n\sum(\cs x-\bar x)^2,\quad \ct{s_{yy}}=\frac1n\sum(\cs y-\bar y)^2,\quad \ct{s_{xy}}=\frac1n\sum(\cs x-\bar x)(\cs y-\bar y) .
+\end{equation}
+The first two say how far the pixels are spread to the right and downwards. The third one says whether both grow together. Turn the axes until the third sum is 0. This happens at the angle
+\begin{equation}
+\ca\theta=\frac12\operatorname{atan2}\bigl(2\,\ct{s_{xy}},\ \ct{s_{xx}}-\ct{s_{yy}}\bigr) ,
+\end{equation}
+and the spreads along the new axes are
+\begin{equation}
+\lambda_{1,2}=\frac{\ct{s_{xx}}+\ct{s_{yy}}\pm\sqrt{(\ct{s_{xx}}-\ct{s_{yy}})^2+4\,\ct{s_{xy}}^2}}2 .
+\end{equation}
+In the words of linear algebra, the three sums form a symmetric matrix, the $\lambda$ are its eigenvalues and the axes its eigenvectors. For a filled circle with the radius $r$ the spread in each direction is $r^2/4$, so its diameter is $4\sqrt\lambda$. For an ellipse the same holds along each axis. This is how our program calculates length and width.
+
+\fig[.60]{G5_moments.png}{A pair of biscuits and the ellipse with the same spread.}{moments}
+
+For the pair of \figref{moments}, $2\cdot59/(469-106)=0.325$. The angle with this tangent is 18.0°, and half of it is 9.0°. Because $y$ counts downwards, this angle turns clockwise, as in the figure. The exercise counts the other way, so there the same pair lies at $-9.0$°. Further, $\lambda_1=478$ and $4\sqrt{478}\cdot1.5$\,mm $=131$\,mm. The program should use atan2, because the plain arctangent cannot tell $\theta$ from $\theta+90$°. For a perfectly round thing $\ct{s_{xx}}=\ct{s_{yy}}$ and $\ct{s_{xy}}=0$, and no direction is better than another. (A pixel is a small square and not a point. This adds 1/12 to $\ct{s_{xx}}$ and $\ct{s_{yy}}$, and our numbers contain it.) Hu combined higher sums of this kind into seven numbers that stay the same when a shape is moved, turned or made larger [\citeref{hu1962}].
+
+\deeptopic{C0.G6}{Votes for lines and circles}
+You see the table in which the votes are counted, and a hint that saves 89 of 90 votes. A line is described by its distance $\ca d$ from a fixed point and by the direction $\ca\theta$ of its normal:
+\begin{equation}
+\ca d=\cs x\cos\ca\theta+\cs y\sin\ca\theta .
+\end{equation}
+Through one point $(\cs x,\cs y)$ pass many lines, for each $\ca\theta$ one with its $\ca d$. In a table with the axes $\ca\theta$ and $\ca d$ they form a curve (\figref{votes}). The curves of all points on one line meet in one cell, and the cell with the most votes is the line. Hough's patent described lines by their slope and their height at zero. A vertical line then has an infinite slope. Duda and Hart took the angle, and the table became finite [\citeref{duda1972}]. Hart later told the story of the method [\citeref{hart2009}].
+
+\fig[.62]{G6_votes.png}{116 dark points of a gauge, and the 116 curves of their votes.}{votes}
+
+The size of the cells is a compromise. If they are too fine, the points of one line fall into neighbouring cells. If they are too coarse, two lines become one. Our table has steps of half a degree and one pixel, so 116 points cast 41,760 votes. At the end we take a weighted mean of 13 neighbouring directions. The weight of a direction is what its votes have above 60\% of the best cell. This gives 37.06° instead of 36.5°. Others fit the line again to the points that voted for it, by least squares. Long lines win against short ones, and regular patterns vote for lines that nobody drew. A relative of this method, RANSAC, draws a few points by chance, proposes a line, and counts who agrees [\citeref{fischler1981}]. \see{D1.1} uses it for table tops.
+
+\textbf{Circles.} If the radius $r$ is known, each point of the rim could vote for all middles at this distance, a circle in the table (\figref{votecircles}). The gradient of \deeper{C0.G3} saves this work. We take it from the white picture, made a little smoother. It points across the rim to the brighter side, here into the biscuit, so one vote is enough:
+\begin{equation}
+(\ca a,\ca b)=(\cs x,\cs y)+r\,\frac{(g_x,\,g_y)}{\sqrt{g_x^2+g_y^2}} .
+\end{equation}
+
+\fig[1]{G6_circles.png}{Votes for the middle of a circle, without and with the direction of the edge.}{votecircles}
+
+For the pair in the picture 286 points cast 286 votes instead of 25,740 (90 directions each). The direction of a gradient has a small error, so we blur the table a little before we look for its peaks. The second peak divided by the first tells pairs from single biscuits. It was at least 0.67 for our 40 pairs and at most 0.27 for the 560 others. If the radius is not known, the table gets a third dimension, or one votes along the whole ray of the gradient and finds the radius in a second step.
+
+\deeptopic{C0.G7}{Comparing with a template}
+You see how a stored piece is compared with a picture, and when this fails. The stored piece $\ca t$, the \term{template}, is laid on every place of the picture. $\cs f$ is the part of the picture below it. The score is
+\begin{equation}
+\ct s=\frac{\sum(\cs f-\bar f)(\ca t-\bar t)}{\sqrt{\sum(\cs f-\bar f)^2\ \sum(\ca t-\bar t)^2}},\qquad -1\le\ct s\le1 .
+\end{equation}
+In statistics this is the correlation coefficient. If the light multiplies all numbers, or adds to them, the score does not change, as long as no pixel is full. (A piece without any pattern makes the root 0, and the score is not defined.) Turning is another matter (\figref{template}). For a piece from the middle of a face the score is 0.93 on a second picture of the same biscuit, 0.86 after a turn of 10°, 0.51 after 30°, and 0.41 after 40°. Then it rises again to 0.72 at 90°, because the mouth lies over other dark places. So a high score is no proof.
+
+\fig[.62]{G7_template.png}{The score of a stored piece while the face turns.}{template}
+
+This tool is good for things that always look the same and lie the same way, for example a printed mark on a circuit board. For turned things one stores many turned pieces, or turns the picture first, with the angle of \deeper{C0.G5}. The work is the size of the picture times the size of the piece. Programs therefore search in a small copy of the picture first and refine only near the best places. Lewis showed how to calculate the sums below the root quickly [\citeref{lewis1995}].
+
+\deeptopic{C0.G8}{The colour formulas}
+You calculate a hue by hand, and see when you must not trust it. Let max and min be the largest and the smallest of the three numbers of a pixel. Then
+\begin{equation}
+\ct V=\max,\qquad \ct S=\frac{\max-\min}{\max},\qquad \ct H=60^\circ\cdot\frac{\cs G-\cs B}{\max-\min}\quad\text{if red is the largest.}
+\end{equation}
+If green is the largest, $\ct H=120^\circ+60^\circ(\cs B-\cs R)/(\max-\min)$. If blue is, $\ct H=240^\circ+60^\circ(\cs R-\cs G)/(\max-\min)$. A negative angle gets 360° more [\citeref{smith1978}]. The good biscuit has 183, 150 and 92. The difference is 91, so $S=91/183=0.50$ and $H=60^\circ\cdot58/91=38^\circ$. The value is 183, or $183/255=72\%$ of the full scale. For black one sets $S=0$. For grey, max and min are equal, and there is no hue at all.
+
+\fig[.60]{G8_hue.png}{The spread of the hue, always with the same noise of 6 steps in each colour.}{hue}
+
+The difference $\max-\min$ stands below the line. If it is small, a few steps of noise turn the angle a lot. As long as the spread is small, it is about $60^\circ\cdot6\sqrt{1.5}/(\max-\min)$, for the good biscuit 4.8°. We measured 5.0°. For a burnt biscuit with a quarter of the light it is 61°, and for a nearly grey thing (150, 152, 155) it is 82° (\figref{hue}). These hues are chance. So a rule should ask for enough saturation and enough value before it uses the hue. Angles have one more trap: the mean of 350° and 10° is 0° and not 180°. Differences such as red minus blue have no such jumps. This is one reason why we used one.
+
+\deeptopic{C0.G9}{Light, lens and time}
+You calculate a lens, an exposure and a flash for our belt. The \term{field} is the width that the camera must see, 192\,mm. The sensor is 5\,mm wide, and the camera hangs 400\,mm above the biscuits (\figref{lens}). The ratio of sensor and field is the ratio of the distances behind and in front of the lens. Together with the lens equation $1/f=1/g+1/b$ this gives the \term{focal length}
+\begin{equation}
+\ca f=\frac{\text{sensor}\cdot\text{distance}}{\text{field}+\text{sensor}}=\frac{5\cdot400}{192+5}\text{\,mm}\approx10\text{\,mm} .
+\end{equation}
+
+\fig[.60]{G9_lens.png}{Sensor, lens and field.}{lens}
+
+You buy the nearest lens that exists and correct the distance. A shorter $f$ sees more and bends straight lines more. A longer $f$ needs more distance, and the height of a thing then disturbs less. Special lenses, called telecentric, show a thing in the same size within a certain range of heights, but they must be at least as wide as the field. How many pixels do you need? As a rule of thumb, the smallest thing that you want to see should cover at least three to five pixels. Our bite covers about ten.
+
+\textbf{A moving belt.} In our exercise the belt stops for each picture. A real one often runs on, and the picture is smeared by
+\begin{equation}
+\text{smear}=\cs v\cdot\ca t=0.4\,\tfrac{\text{m}}{\text{s}}\cdot4\text{\,ms}=1.6\text{\,mm} ,
+\end{equation}
+about one pixel (\figref{smear}). To keep it below a fifth of a pixel, 0.3\,mm, the exposure must be shorter than 0.75\,ms, and the lamp must give more than five times as much light. This is why lamps for inspection are so strong, and why they flash.
+
+\fig[1]{G9_smear.png}{One biscuit on a belt that runs at 0.4\,m/s.}{smear}
+
+A flash also beats the sun. In our world a good biscuit gets 142 steps from the lamp in 4\,ms, and in the sunny patch 74 more from the sun. A flash that is 40 times as strong gives the same light in 0.1\,ms and leaves the 142. If the camera is open only for these 0.1\,ms, the sun adds $74/40\approx2$ steps, less than the noise. If the camera stays open for 4\,ms, the flash does not help against the sun. A light barrier or a counter at the belt tells the camera and the flash when to start. Two warnings. Cheap cameras often expose one row after the other (rolling shutter), and moving things then look bent. And strong flashes disturb people and can trigger seizures in some of them, so put a cover around them.
+
+\deeptopic{C0.G10}{Uncertainty and margin}
+You see how the error of a measurement and a limit belong together. Suppose that a biscuit must have a true area of at least 2,700\,mm². Each measurement has a \term{standard uncertainty} $\cs u$. In our world the difference between the measured and the true area has a standard deviation of 6.8\,mm² (380 biscuits, red minus blue). A biscuit of 2,695\,mm² can then be measured as 2,702 and pass.
+
+One can move the limit for the measured value away from the limit for the true value. The international guide JCGM 106 calls the first one the acceptance limit, the second one the tolerance limit, and the space between them the \term{guard band} [\citeref{jcgm106-2012}]:
+\begin{equation}
+\ca{\text{acceptance limit}}=\text{tolerance limit}+\ca w,\qquad \ca w=2\,\cs u=13.6\text{\,mm² (here)} .
+\end{equation}
+Suppose that the true areas are spread normally around 2,800\,mm² with a standard deviation of 100. Without a guard band 0.63\% of all biscuits are too small and pass, and 0.68\% are large enough and are thrown away. (We assume that the error has nothing to do with the true area.) With $w=2u$ it is 0.014\% and 3.6\% (\figref{guard}). This is the exchange of \see{C0.5} again, and the guide says in general that lowering one risk raises the other. With a worse camera, $u=30$ and again $w=2u$, 19.3\% of all biscuits are good and are thrown away, and still 0.055\% are too small and pass, four times as many. (Together with those that are really too small, 35.1\% get the glove.) A wider margin does not replace a better measurement.
+
+\fig[.60]{G10_guard.png}{The two risks as the guard band grows. Own calculation for normal distributions.}{guard}
+
+\textbf{Where does the uncertainty come from?} \tabref{budget} lists the sources for a biscuit of 2,800\,mm². The area goes with the square of the distance, so 1\,mm of 400\,mm makes $2\cdot0.25\%$. If the sources are independent and all numbers are standard uncertainties, their squares add [\citeref{jcgm100-2008}]: $\sqrt{6.8^2+14^2+15^2}=22$\,mm². The height and the ruler count most. (If 1\,mm and 0.5\,mm are the largest possible errors, divide them by $\sqrt3$ first. Then the sum is 14\,mm².) A camera with more pixels would change little. The last line is another kind of error. It always goes to the same side: $-156$\,mm² for this biscuit, $-116$ to $-220$ for 114 others. No mean removes it, and it has to be corrected before anything is added.
+
+\begin{tabbox}{Sources of error for the area of a biscuit. The third and the fourth line are assumptions, calculated from the geometry.}{budget}{P{58mm}P{48mm}L}
+\hd{Source} & \hd{How we know it} & \hd{Effect}\\\midrule
+Noise: the same picture again & thirty pictures, nothing moved & 0 to 3\,mm²\\
+Place and shape: other pixels at the rim & 380 biscuits against the truth & 6.8\,mm²\\
+Height wrong by 1\,mm of 400\,mm & geometry, $2\cdot0.25\%$ & 14\,mm²\\
+Ruler read wrong by 0.5\,mm of 192\,mm & geometry, $2\cdot0.26\%$ & 15\,mm²\\
+Wrong mask (brightness above 100) & thirty pictures against the truth & $-156$\,mm², always the same side\\
+\end{tabbox}
+
+\deeptopic{C0.G11}{Thin lines and scratches}
+You see how one subtraction finds thin dark lines although the light is uneven. A metal plate is bright on the left and dark on the right, with a thin scratch. One threshold for the picture finds the dark side. The closing of the grey picture with a window $\ca B$ that is wider than the scratch fills the scratch: first the maximum of the window, then the minimum. The slow change of the light stays. Subtract the picture itself, and only the thin dark things are left (\figref{scratch}). Here $\cs f$ is the picture after a little smoothing, a weighted mean of the neighbours (Gaussian filter, $\sigma=0.9$ pixels):
+\begin{equation}
+\ct h=(\cs f\bullet\ca B)-\cs f .
+\end{equation}
+Books call this the \term{black hat} or bottom hat\idx{bottom hat}. For bright lines take the picture minus its opening, the \term{top hat}.
+
+\fig[1]{G11_scratch.png}{A plate with a scratch. The last picture keeps only groups that are at least 18 pixels long.}{scratch}
+
+We made 200 plates with a scratch and 200 without. The scratch was 26 steps darker than the plate, the noise had 4 steps. The window is a round disc in a square of $9\times9$ pixels. Pixels that touch, also at a corner, form a group, and only groups that are at least 18 pixels wide or high count. If $\ct h$ must be above 9 steps, the program finds 183 of the 200 scratches, and the 17 others fall into shorter pieces. Above 7 steps it finds all 200, and gives no false alarm. So we took 7 and tested it with new plates: 400 of 400 scratches, and no false alarm on 400 clean plates. (None in 400 still allows a rate of up to about 0.75\%.) The smoothing is a part of this result. Without it the same limit gave a false alarm on all 400 clean plates, and the limit had to go up to 12. Our plates are friendly. Real metal has grain, oil and fingerprints, and there a low limit gives false alarms: two kinds of mistakes, as always. A more careful method by Steger gives the middle and the width of a line more exactly than one pixel, and it corrects the shift that appears when the two sides of the line are unequally bright [\citeref{steger1998}].
+
+\begin{sources}
+\source[Book on computer vision, free to read on the page of the author]{szeliski2022}
+\source[Book on inspection: light, lenses and programs]{steger2018}
+\source[Tutorials with programs for most steps of this chapter]{opencv_imgproc}
+\source{hipr2}
+\source{baumann1982}
+\source{holland1980}
+\source{otsu1979}
+\source{bradley2007}
+\source{smith1978}
+\source{huang1979}
+\source{haralick1987}
+\source{rosenfeld1966}
+\source{suzuki1985}
+\source{vincent1991}
+\source{hu1962}
+\source{andrew1979}
+\source{canny1986}
+\source{harris1988}
+\source{hough1962}
+\source{duda1972}
+\source{hart2009}
+\source{kimme1975}
+\source{fischler1981}
+\source{lewis1995}
+\source{tabatabai1984}
+\source{steger1998}
+\source{jcgm106-2012}
+\source{jcgm100-2008}
+\source{emva1288}
+\source{yosinski2014}
+\source{bergmann2019}
+\source{pytorch_adamw}
+\source{osha1910_147}
+\item All pictures and measured numbers were made for this course, with the programs in the folder \code{source/C0} and with the exercise. The biscuits, the gauge and the metal plates are drawn by programs. Their numbers do not describe a product.
+\end{sources}

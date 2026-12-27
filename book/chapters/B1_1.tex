@@ -1,0 +1,1120 @@
+% Chapter for lecture B1, part 1. Model: A2_1. Figures: source/B1/B1_part1_book_figures.py
+\lecture{B1}{part 1}{How does it~roll?}{Wheeled bases, odometry, path tracking}{B1_1}
+Stand at one end of a long, empty corridor, close your eyes and walk, with a friend beside you who can stop you. After five steps you know quite well where you are. After thirty steps you put out a hand, because the wall could be anywhere. You have counted every step. Still, the picture in your head and the real corridor have slowly moved apart.
+
+A robot on wheels has the same problem. It counts the turns of its wheels, calculates from them where it must be, and is a little wrong from the first centimetre. This chapter has three parts. The first one is about the wheel itself, because each type of wheel allows some movements and prevents others. The second one follows the counting and shows where the errors come from and which of them can be repaired. In the third part the robot knows its position and its path, and a program has to steer.
+
+One rule runs through all three parts: \textbf{a wheel rolls and does not slip.} The first part asks what follows from this rule, the second what happens when it is broken a little, and the third how the robot reaches its goal all the same. You need speeds in metres per second and angles in degrees. Everything else is explained where it is used. The equations behind the chapter are at the end, in the items B1.G1 to B1.G10, for readers who want them.
+
+\answersbox{
+\ans{B1.1}{What can wheels do?}
+\ans{B1.2}{Where have I been?}
+\ans{B1.7}{How do I stay on the path?}}
+
+% ------------------------------------------------------------------
+\topic{B1.1}{What can wheels do?}
+
+\subsection{A wheel rolls, turns, and resists the side}
+
+Seen from above, a wheel can do two things. It rolls in its own direction, and it can be turned on the spot. The third movement, straight to the side, it resists (\figref{wheel}). If you push hard enough, it moves to the side all the same, but then the rubber scratches over the floor.
+
+\fig[.60]{topic1_wheel.png}{A wheel seen from above. It rolls and it turns, but the floor holds it against every push from the side.}{wheel}
+
+This resistance is useful. A wheel that does not slip moves exactly as far as it rolls. So we can calculate the way of the robot from the turns of its wheels, without looking at the world. It is also a limit. A robot on ordinary wheels cannot step to the left as you do when somebody comes towards you in a corridor. It has to manoeuvre, like a driver at a parking space.
+
+As an equation: a wheel that points in the direction $\theta$ and moves with the speeds $\dot x$ and $\dot y$ in the hall fulfils
+\begin{equation}
+\dot x\,\sin\theta-\dot y\,\cos\theta=0 .
+\label{b11:side}
+\end{equation}
+In words: the speed to the side is zero. \deeper{B1.G1} writes this rule for a wheel at any place on a robot and derives the equations of every base in this chapter from it.
+
+\subsection{Two motors are enough: differential drive}
+
+The \term{differential drive} has two wheels side by side, each with its own motor, and one or two small free wheels that keep the robot from falling over. Robot vacuum cleaners, many warehouse robots and the small teaching robot TurtleBot3 are built like this. If both wheels are equally fast, the robot drives straight on. If one is faster, it drives a curve. If they turn equally fast in opposite directions, it turns on the spot. The \emph{difference} between the two wheel speeds makes the curve, and it gave the drive its name.
+
+In a curve the whole robot turns about one point. This \term{turning point} (in the literature: the instantaneous centre of rotation) lies on the line through the two wheels (\figref{diff}). Straight on is the limit in which the point is infinitely far away. A robot that stands still has none.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,line cap=round]
+ \newcommand\rob{\fill[ink] (-9.4,-4) rectangle (-6.6,4) (6.6,-4) rectangle (9.4,4); \fill[sense,rounded corners=2.4mm] (-6.6,-6.6) rectangle (6.6,6.6); \fill[amber] (0,4.2) circle (1.1);}
+ \tikzset{ar/.style={act,line width=1.5pt,-{Stealth[length=2.6mm]}},lab/.style={font=\sffamily\scriptsize,text=ink}}
+ \begin{scope}
+  \rob \draw[ar] (-8,0)--(-8,17); \draw[ar] (8,0)--(8,17);
+  \node[lab] at (0,-18.5) {equally fast: straight on};
+ \end{scope}
+ \begin{scope}[xshift=62mm]
+  \draw[think,dashed,line width=.7pt] (-24,0)--(8,0); \draw[think,line width=.7pt] (-24,0)--(8,18.67);
+  \rob \draw[ar] (-8,0)--(-8,9.33); \draw[ar] (8,0)--(8,18.67);
+  \draw[think,line width=1.3pt] (-25.4,-1.4)--(-22.6,1.4) (-25.4,1.4)--(-22.6,-1.4);
+  \draw[think,<->,line width=.6pt] (-24,-8.8)--(0,-8.8); \node[lab,text=think,fill=white,inner sep=1pt] at (-14,-8.8) {$R$};
+  \node[lab,anchor=east,text=act] at (-9.6,12.2) {$v_L$}; \node[lab,anchor=west,text=act] at (9.6,17) {$v_R$};
+  \node[lab] at (-6,-18.5) {right wheel faster: curve to the left};
+ \end{scope}
+ \begin{scope}[xshift=106mm]
+  \rob \draw[think,line width=.7pt] (-8,-14)--(8,14); \draw[ar] (-8,0)--(-8,-14); \draw[ar] (8,0)--(8,14);
+  \draw[think,line width=1.3pt] (-1.4,-1.4)--(1.4,1.4) (-1.4,1.4)--(1.4,-1.4);
+  \node[lab] at (2,-18.5) {equal and opposite: on the spot};
+ \end{scope}
+\end{tikzpicture}
+\caption{Differential drive from above. The line through the tips of the two speed arrows meets the axle in the turning point (violet cross).}\label{f:B1_1:diff}\end{figure}
+
+\subsection{Two wheel speeds make one curve}
+
+Let $v_R$ and $v_L$ be the speeds of the right and the left wheel, and $b$ the distance between them. The middle of the robot moves with the mean of the two speeds. The robot turns with their difference, divided by the distance. Speed divided by turning rate is the radius $R$ of the curve:
+\begin{equation}
+\cs{v}=\frac{\ca{v_R}+\ca{v_L}}{2},\qquad \ct{\omega}=\frac{\ca{v_R}-\ca{v_L}}{b},\qquad R=\frac{\cs{v}}{\ct{\omega}} .
+\label{b11:diff}
+\end{equation}
+The turning rate $\omega$ (omega) comes out in radians per second. One radian is $57.3^\circ$. A positive $\omega$ is a turn to the left. Why the distance $b$ stands in the denominator: with the wheels farther apart, the same difference of speed turns the robot less.
+
+\begin{example}[A curve of the TurtleBot3]
+The wheels are $b=0.16$\,m apart [\citeref{turtlebot3}]. The left one rolls at 0.10\,m/s, the right one at 0.20\,m/s. The robot moves at $v=0.15$\,m/s and turns with $\omega=0.10/0.16=0.625$\,rad/s, which is $36^\circ$ per second. The radius is $0.15/0.625=0.24$\,m, to the left. These are the proportions of the middle picture in \figref{diff}. A full circle takes 10 seconds.
+\end{example}
+
+The same idea with four or six fixed wheels, or with tracks, is called \term{skid steer}. The equations look the same, but in every curve the wheels must also slip sideways. We come back to this in the section on slip, and again in \see{B1.5}.
+
+\subsection{The car: four wheels, one turning point}
+
+A car steers with its front wheels. If no wheel is to scratch over the road, the lines through the axles of all wheels must meet in one point (\figref{acker}, left). The inner front wheel is nearer to this point than the outer one, so it must be turned more. This is called \term{Ackermann steering}. It was patented in 1818 for coaches [\citeref{graces_ackermann}]. A similar design by Erasmus Darwin, the grandfather of Charles Darwin, is sixty years older [\citeref{kinghele2002}].
+
+\fig[.92]{s06_s07.png}{Left: a car with a steering angle of $35^\circ$. The left and right wheels are 1.55\,m apart. The inner front wheel stands at $41^\circ$ and the outer one at $30^\circ$, and all lines meet in the violet point. Right: two opposite curves backwards move the car two metres to the side.}{acker}
+
+For calculations one usually replaces the car by a bicycle, with one front wheel and one rear wheel in the middle (\figref{carradius}). This is the \term{bicycle model}. Two numbers then decide the curve. The \textbf{wheelbase}\index{wheelbase} $L$ is the distance from the front axle to the rear axle, and $\delta$ (delta) is the steering angle. The axles of the two wheels meet in the turning point, and with $L$ and the radius $R$ they form a triangle with a right angle at the rear wheel. In this triangle $\tan\delta=L/R$, so
+\begin{equation}
+R=\frac{L}{\tan\ca{\delta}}=\frac{2.7\,\text{m}}{\tan 35^\circ}=\ct{3.9\,\text{m}} .
+\label{b11:car}
+\end{equation}
+
+\fig[.60]{topic1_car_radius.png}{The bicycle model. The angle at the turning point is the same as the steering angle, because both are $90^\circ$ minus the same third angle.}{carradius}
+
+The radius is measured at the middle of the rear axle, because this is the point that follows the direction of the car. The front corner of a real car needs more space than this circle. A car drives fast and steadily with one motor. It cannot turn on the spot: with $\delta=35^\circ$ it needs a road almost eight metres wide for a half circle of the rear axle alone.
+
+\subsection{You can go everywhere, but not directly}
+
+A car cannot move sideways, but drivers park between two cars every day. They use two curves (\figref{acker}, right): backwards to the right, then backwards to the left. The two rotations cancel out, and a shift to the side remains, in the figure two metres.
+
+So the forbidden direction can be reached. Three numbers describe where a car stands: $x$, $y$ and its direction. The driver has only two controls, the pedal and the steering wheel, and still every combination of the three numbers can be reached in a free car park. Equation~\eqref{b11:side} forbids a \emph{speed}, not a \emph{place}. Such a condition is called \term{nonholonomic}. A train is the opposite case: the rails forbid places, and no manoeuvre brings it beside them.
+
+The manoeuvre costs distance, time and free space. For a planner this has a clear consequence: a path made of straight lines and sharp corners is useless for a car. The planner must know the smallest radius (\see{C5.4}). \deeper{B1.G2} counts which movements a base can make at once and shows why four short moves shift a robot sideways.
+
+\begin{tryit}[Move a sheet of paper sideways]
+Put a sheet of paper on the desk. One of its short edges is the rear axle. The only movement that is allowed is to turn the sheet about a point on this edge, or on the line that continues it to the left and right, a different point each time if you like. Can you bring the sheet ten centimetres to the side, with the same direction as before? After a few attempts you will find the two curves of the parking car.
+\end{tryit}
+
+\subsection{Omni wheels: sideways is allowed}
+
+An \term{omni wheel} has small free rollers around its rim. It still pushes in its own direction, but it lets itself be pulled sideways, because then the rollers turn. Three such wheels, $120^\circ$ apart, can move the robot in every direction and turn it at the same time: three motors for three numbers.
+
+Each wheel makes only the part of the movement that points in its own direction. The rollers let the rest pass. \figref{omni} shows a robot that drives a square and never turns. Each side of the square needs another mixture of the three wheel speeds. While the robot moves towards the first wheel or away from it, this wheel stands still, and the other two run at 87\% of the speed of the robot, in opposite directions. On the other two sides the first wheel runs at full speed and the others at half speed. The matrix behind these numbers is in \deeper{B1.G3}.
+
+\fig[.66]{topic1_omni.png}{A base with three omni wheels drives a square without turning. Right: the speed of each wheel, divided by the speed of the robot. The numbers belong to the present moment.}{omni}
+
+Such bases are common in robot football, and some service robots use them, for example Stretch~4 [\citeref{stretch4_page}].
+
+\subsection{A mecanum wheel pushes at an angle}
+
+On a \term{mecanum wheel} the rollers are mounted at $45^\circ$ to the axle (\figref{mecwheel}). A free roller cannot push in the direction in which it rolls. It can only push along its own axis. So the motor turns the wheel forwards, and the floor pushes the robot \emph{diagonally}: as much to the side as to the front. There are left and right mecanum wheels, with rollers slanted in opposite ways, and a robot needs two of each. The Swedish engineer Bengt Ilon patented the wheel in the 1970s [\citeref{ilon1975}].
+
+\fig[.60]{topic1_mecanum_wheel.png}{One mecanum wheel from above. The black roller is the one that touches the floor. Left: across its axis it rolls, so the floor cannot hold it. Right: along its axis it grips, so the push points this way.}{mecwheel}
+
+One such wheel alone would pull the robot to the side. Four together can cancel what is not wanted (\figref{mecanum}). The robot feels the sum of the four pushes. In this list all turning wheels are equally fast:
+\begin{itemize}
+\item \textbf{All forwards.} The parts to the side cancel out. The robot drives straight on.
+\item \textbf{Two forwards, two backwards, crosswise.} Now the parts to the front cancel out. The robot slides to the side.
+\item \textbf{Only two wheels turn}, on opposite corners. The robot drives diagonally.
+\item \textbf{Left side against right side.} The sum of the pushes is zero, but they act beside the middle and in opposite directions. The robot turns on the spot, like a differential drive.
+\end{itemize}
+No wheel is steered. The four speeds and their signs decide. “Crosswise” in the second case is important: front left and rear right turn one way, the other two the other way. So is “equally fast”: with $-1$, 2, 2 and $-1$\,m/s (front left, front right, rear left, rear right) the platform also moves forwards.
+
+\fig[.86]{s09_four.png}{Four mecanum wheels from above. Orange arrows show the push of each wheel. The sum of the arrows shows where the platform goes, and their places show whether it turns. In the diagonal drive two wheels stand still.}{mecanum}
+
+If you build one, check the wheels before you write a program. Seen from above, the rollers of the four wheels must form an X, as in the figure. (You see the upper rollers. Those on the floor stand the other way, in the direction of the orange arrows.) If two wheels are swapped, the robot still drives forwards, and its movements to the side are wrong.
+
+\subsection{Which base is good at what?}
+
+\tabref{bases} compares the common bases. The rows at the bottom allow more movements, and they need more energy, a smoother floor or more motors for it. The rollers of omni and mecanum wheels make the robot vibrate, and dirt, cables and thick carpet stop them. The \term{swerve drive} steers and drives each wheel separately. It has ordinary tyres with good grip and still moves in every direction, but it has up to eight motors, and if the software sets one angle wrongly, the wheels work against each other.
+
+\begin{tabbox}{Six bases for robots on wheels and tracks. Summary for this course, after \citeref{siegwart2011}, chapters 2 and 3.}{bases}{P{31mm}P{17mm}P{15mm}P{16mm}LL}
+\hd{Base} & \hd{Motors} & \hd{On the spot?} & \hd{Sideways?} & \hd{Good at} & \hd{Difficult}\\\midrule
+Differential drive & 2 & yes & no & indoors, cheap, easy to calculate & thresholds at doors\\
+Skid steer, tracks & 2 to 4 & slipping & no & mud, stones, heavy loads & curves cost energy and rubber\\
+Car & 1 + steering & no & no & speed, long distances & needs space for its curves\\
+Omni wheels & 3 & yes & yes & narrow rooms, football & needs a smooth floor\\
+Mecanum wheels & 4 & yes & yes & heavy platforms in halls & vibrates, slips, loses energy\\
+Swerve & 4 to 8 & yes & yes & full freedom with good grip & many motors, much software\\
+\end{tabbox}
+
+Try it on five jobs before you read on: meals in a hospital; a platform of five tonnes that must be placed exactly under the wing of an aircraft; spraying between fruit trees, in earth and mud; parcels in the city at 25\,km/h; robot football. For each job ask: What does the floor look like? How narrow is it? How fast, how heavy? Is a movement to the side needed?
+
+Our answers. In the hospital a differential drive, because the floor is smooth and the robot can turn on the spot; a car would need too much space. Under the wing mecanum wheels or a swerve drive, because the platform must move by centimetres in every direction. Between the trees skid steer or tracks: they have grip in mud and can turn at the end of a row, while rollers would fill with earth. In the city a car, which is steady at this speed and saves energy; skid steer would wear out its tyres. On the football field omni wheels, because the robot moves to the side and turns at the same time. In every case the floor and the space decided first.
+
+\subsection{From “go there” to the speed of a wheel}
+
+A navigation program does not think in wheels. It orders two numbers, the forward speed $v$ and the turning rate $\omega$. In ROS~2 the message with this order is called \textbf{Twist}\index{twist}. Each base translates the order for its own wheels. For two wheels, solve equation~\eqref{b11:diff} for the wheel speeds:
+\begin{equation}
+\ca{v_L}=\cs{v}-\tfrac12\ct{\omega}\,b,\qquad \ca{v_R}=\cs{v}+\tfrac12\ct{\omega}\,b .
+\label{b11:inverse}
+\end{equation}
+The order $v=0.20$\,m/s, $\omega=1.5$\,rad/s becomes $0.20-0.75\cdot0.16=0.08$\,m/s on the left and 0.32\,m/s on the right. With $v=0$ the same $\omega$ gives $-0.12$ and $0.12$\,m/s, a turn on the spot. Because the translation is separate, the same navigation program can drive robots with very different wheels.
+
+The program must order only what the base can do. The third order, $v=0$ with $\omega=1.5$, is easy for two driven wheels and impossible for a car. From equation~\eqref{b11:car} follows its limit: $|\omega|$ can be at most $|v|\tan\delta_{\max}/L$, and at $v=0$ this is zero. The same is useful to know for a neural network that drives a robot. Let it order $v$ and $\omega$, or for a car $v$ and the steering angle, and not a shift in $x$ and $y$.
+
+\subsection{Too fast for one wheel? Slow both down}
+
+The TurtleBot3 in its version Burger drives at most 0.22\,m/s [\citeref{tb3_manual}], so we allow each wheel this speed. The order above needs 0.32\,m/s on the right. What should the program do? \figref{limit} compares two answers.
+
+\fig[.66]{topic1_speed_limit.png}{Three robots after the same time. Green path: the circle that was ordered. If only the right wheel is cut off, the robot drives another circle. If both wheels are slowed down by the same factor, it drives the ordered circle and needs more time.}{limit}
+
+\begin{careful}[Cut off one wheel, and you change the curve]
+If only the right wheel is cut off at 0.22\,m/s, the ratio of the two wheels changes. The radius grows from 13 to 17\,cm, and the robot leaves its path. If both wheels are made slower by the same factor, $0.22/0.32$, they run at 0.055 and 0.22\,m/s, and the radius is still 13\,cm. First keep the direction, then the speed.
+\end{careful}
+
+This mistake is hard to find, because the robot follows its path well at low speed and leaves it only in fast curves. The program that does it right is short; it is in \deeper{B1.G4}, together with the odometry of the next section.
+
+% ------------------------------------------------------------------
+\topic{B1.2}{Where have I been?}
+
+\subsection{Count the turns of the wheel}
+
+An \term{encoder} is a sensor on the motor that counts small steps of rotation (\see{A3.1}). In the TurtleBot3 it counts 4,096 steps in one turn of the wheel [\citeref{xl430_manual}]. The wheel has a radius of 33\,mm [\citeref{turtlebot3}], so one turn moves it forwards by its circumference, $2\pi\cdot33=207$\,mm. One count is a twentieth of a millimetre, and 1,000 counts are 51\,mm.
+
+This looks very exact, and as a measurement of the \emph{wheel} it is. The encoder sees the turning of the wheel. It does not see the floor. The step from the first to the second is the rule of this chapter: the wheel rolls and does not slip.
+
+\subsection{From two wheels to one small step}
+
+Many times per second the program asks how far each wheel has rolled since the last time, $d_L$ and $d_R$. The mean of the two distances is the distance $d$ that the robot has moved. Their difference, divided by the distance between the wheels, is its turn $\Delta\theta$ (\figref{step}). Then the program adds this small step to the old position, along the direction that the robot had in the middle of the step. Adding up small steps like this is called \term{odometry}, or dead reckoning. As equations:
+\begin{equation}
+\begin{aligned}
+\cs{d}&=\tfrac12(\ca{d_L}+\ca{d_R}) &\qquad x&\leftarrow x+\cs{d}\,\cos(\theta+\tfrac12\ct{\Delta\theta})\\
+\ct{\Delta\theta}&=\tfrac1b(\ca{d_R}-\ca{d_L}) & y&\leftarrow y+\cs{d}\,\sin(\theta+\tfrac12\ct{\Delta\theta})\\
+&&\theta&\leftarrow\theta+\ct{\Delta\theta}
+\end{aligned}
+\label{b11:odo}
+\end{equation}
+The cosine and the sine split the distance $d$ into a part along $x$ and a part along $y$.
+
+\fig[.62]{topic2_step.png}{One step of the odometry, seen from above. The right wheel has rolled farther, so the robot has turned to the left.}{step}
+
+\begin{example}[One step by hand]
+The left wheel reports 1,000 counts, the right one 1,200. That is 50.6 and 60.7\,mm. The way is 55.7\,mm, and the turn is $(60.7-50.6)/160=0.063$\,rad, or $3.6^\circ$. If the robot stood at $x=1.000$\,m, $y=2.000$\,m with the direction $30^\circ$, the direction in the middle of the step is $31.8^\circ$. The new position is $x=1.047$\,m, $y=2.029$\,m, and the new direction is $33.6^\circ$.
+\end{example}
+
+\subsection{Large steps make their own error}
+
+Why the half turn in equation~\eqref{b11:odo}? The program calculates in straight pieces, so a circle becomes a polygon (\figref{polygon}). If each piece uses the direction from the \emph{beginning} of the step, it always points a little too far outwards. With the direction in the \emph{middle} of the step, the old direction plus half of the turn, most of this error disappears (\tabref{polygon}).
+
+\fig[.62]{topic2_polygon.png}{A circle with a radius of 62.5\,cm, driven at 0.5\,m/s and calculated with the old direction in each step.}{polygon}
+
+\begin{tabbox}{Largest distance between the calculated and the true circle of \figref{polygon}.}{polygon}{LP{30mm}P{30mm}P{30mm}}
+\hd{Direction used for the step} & \hd{2 steps per second} & \hd{10 steps per second} & \hd{50 steps per second}\\\midrule
+at the beginning of the step & 12.9\,cm & 2.5\,cm & 0.5\,cm\\
+in the middle of the step & 0.8\,cm & 0.03\,cm & 0.00\,cm\\
+\end{tabbox}
+
+This error is made by the program and not by the robot, and it costs nothing to remove it. All the errors that follow come from the world, and no formula removes them.
+
+\subsection{Errors that are always the same}
+
+No robot is built exactly as it is drawn. One tyre is a little larger. The wheels stand 165\,mm apart, and the program believes 160. Such errors are \term{systematic}: every drive is wrong in the same way. What is always the same can be measured and then corrected in the program. This is called \term{calibration}.
+
+A well-known test is a square, driven once to the left and once to the right [\citeref{borenstein1996}]. The robot believes at the end that it is back at the start. The distance to the real start shows the error. \figref{square} shows our simulated robot on a square of two metres. If the right wheel is 1\% larger, it rolls 2\,cm farther on each side. Divided by the 16\,cm between the wheels, this is a turn of $7^\circ$ on every side, and the robot ends about 70\,cm beside its start. If the wheels are 3\% farther apart than the program believes, each corner is turned $2.6^\circ$ too little, and it ends 26\,cm beside the start.
+
+\fig[.68]{s16_a.png}{The program believes that it drives two perfect squares, one to the left (orange) and one to the right (violet). Unequal wheels and a wrong wheel distance lead to different end points.}{square}
+
+\subsection{Why the square is driven both ways}
+
+One square to the left does not show which fault the robot has. Two faults can even hide each other (\tabref{twofaults}). The robot in the last row comes back almost to its start when it drives to the left, and is wrong by a metre and a half when it drives to the right. Somebody who tests only one direction would call it calibrated.
+
+\begin{tabbox}{Distance between the start and the end of a square of 2\,m. In the last row the wheels are 8.7\% farther apart than believed. Own simulation.}{twofaults}{LP{38mm}P{38mm}}
+\hd{The fault} & \hd{Square to the left} & \hd{Square to the right}\\\midrule
+Right wheel 1\% larger & 66\,cm & 74\,cm\\
+Wheels 3\% farther apart & 26\,cm & 26\,cm\\
+Both faults together & \cs{6\,cm} & \ca{150\,cm}\\
+\end{tabbox}
+
+So the test is driven in both directions, several times each. From the end points one can calculate both faults and correct two numbers in the program. In the original experiments, with a square of four metres, the error became at least ten times smaller, in one case 21\,mm where it had been 317\,mm [\citeref{borenstein1996}]. Do the test with the usual load, because a loaded tyre has a smaller radius. During the test the robot drives by itself and sees nobody, so keep the whole area free of people. The formulas and a complete example are in \deeper{B1.G5}.
+
+\subsection{Errors that are different every time}
+
+Some errors remain after calibration. They come from small stones, joints between tiles, and a little slip. These errors are \term{random}. One drive says nothing about the next one. \figref{cloud} shows 400 simulated robots that get the same command, eight metres straight on. They end up far apart to the side, with a spread (standard deviation) of 64\,cm, and close together along the way, with 5\,cm. All of them have driven nearly the same distance in slightly different directions, so they lie on a part of a circle around the start.
+
+\fig[.70]{s17_a.png}{Four hundred robots, one command. The size of the random errors was chosen for this example. The cloud is wide and thin, because the direction is the weak point.}{cloud}
+
+Odometry should therefore not only say “I am here”. It should add \emph{how unsure} it is. The usual way is a small table of numbers, the \term{covariance}, that describes the size and the shape of the cloud. In ROS every odometry message has a place for it. The filters in \see{C3.2} and the maps in \seel{C4} use this information. How the cloud grows, and when an ellipse is no longer a good description, is shown in \deeper{B1.G4}.
+
+\subsection{A small turn becomes a large distance}
+
+Why does the cloud spread to the side? Because of the direction. A robot that is turned by only $2^\circ$ at the beginning leaves its line more and more (\figref{smallturn}):
+\begin{equation}
+\text{side error}\approx\text{distance}\times\ca{\text{error of direction}},\qquad
+10\,\text{m}\cdot\frac{2^\circ\,\pi}{180^\circ}=\ca{35\,\text{cm}} .
+\label{b11:sideerror}
+\end{equation}
+The factor $\pi/180^\circ$ changes degrees into radians. An error in the distance grows, too, but it is usually smaller: if the wheels report 1\% too much, because their radius is wrong by a third of a millimetre, the robot is wrong by 10\,cm after ten metres. Two degrees are the width of a thumb at the end of a stretched arm.
+
+\fig[.64]{topic2_small_turn.png}{The green line was planned. The orange robot started with a direction that is wrong by two degrees. The angle is drawn six times as large as it is.}{smallturn}
+
+The rule also says what to buy. A better sensor for the direction usually helps more than a better sensor for the distance. This is why many robots carry a \textbf{gyroscope}\index{gyroscope}, the chip that measures how fast something turns (\see{A3.1}).
+
+\subsection{When the wheel slips}
+
+The errors so far grow slowly. Slip is different: it comes suddenly, and it is large. \tabref{slip} collects typical cases.
+
+\begin{tabbox}{Five situations in which the wheels do not tell the truth. The numbers are examples.}{slip}{P{39mm}LLP{38mm}}
+\hd{What happens} & \hd{The wheels say} & \hd{The truth} & \hd{Who notices it?}\\\midrule
+Fast start on a wet floor & 30\,cm driven & 10\,cm, the wheels spin & camera, laser scanner\\
+Robot pushes against a door & it is driving & it stands & motor current, laser scanner\\
+Tracks in a curve & turned by $90^\circ$ & turned by $60^\circ$ & gyroscope\\
+Thick carpet & straight on & it drifts to one side & camera, laser scanner\\
+Somebody lifts the robot & nothing has happened & it is in another room & accelerometer\\
+\end{tabbox}
+
+Look at the last column. The encoder of a slipping wheel looks normal, so another kind of sensor must notice it. (A base with more wheels than it needs can sometimes see from the wheels alone that they contradict each other, \deeper{B1.G1}. When all of them slip in the same way, it cannot.) The rovers on Mars drove through loose sand and measured their slip with cameras: the program compared how far the ground had moved in two pictures with how far the wheels had turned [\citeref{maimone2007}]. This method is the topic of \see{C3.7}. What happens in the small area where the tyre touches the ground is explained in \deeper{B1.G6}.
+
+\subsection{A second sensor finds the slip}
+
+\figref{slipchart} shows an example. A robot on tracks turns on the spot. For a second it stands on a wet place, and the tracks slip. From the turns of the tracks the program calculates $90^\circ$. The gyroscope measures the turning of the body: $61^\circ$. The two curves have the same slope before and after the wet place, and a different one on it.
+
+\fig[.56]{chart_slip.pdf}{A turn on the spot with slip between second 1.0 and second 1.9. Own simulation. The true angle at the end is $60^\circ$; the last degree is an error of the gyroscope.}{slipchart}
+
+Here the program should believe the gyroscope. On a slow, straight drive the wheels are better, because a gyroscope reports a small turning rate even when it stands still, and this adds up over minutes. Combining sensors by their strengths is called \textbf{sensor fusion}\index{sensor fusion} (\seel{C3}). The general rule is short: never test a sensor only against itself.
+
+\subsection{Look at the world from time to time}
+
+\figref{improve} compares three ways to know the position, over a drive of 60 metres. The curves show the typical error of 300 simulated robots, their root mean square: a kind of average in which large errors count more.
+\begin{itemize}
+\item \textbf{Wheels alone:} up to 4.6\,m.
+\item \textbf{Direction from a gyroscope, distance from the wheels:} up to 1.7\,m.
+\item \textbf{Plus a known object every 10 metres,} for example a door or a printed marker: up to 0.35\,m.
+\end{itemize}
+These are typical values and no limits. The worst single robot was wrong by 10.8, 5.5 and 1.2\,m.
+
+\fig[.56]{chart_improve.pdf}{The typical error of the calculated position, 300 robots. The curves go up and down because the path swings to both sides; look at the tops. The first two grow without limit, the third one does not.}{improve}
+
+A known object like this is called a \term{landmark}. The first two errors grow without limit. The third one is cut back at every landmark. No calibration replaces this look at the world. Still, both belong together: between two landmarks the green curve grows, because it uses the same odometry. The better the odometry, the fewer landmarks are needed. How to mix the two correctly, when the landmark says 3\,m and the odometry says 3.4\,m, is the subject of the Kalman filter (\see{C3.3}).
+
+\subsection{A corrected position jumps}
+
+\figref{jumps} shows one simulated robot on a round of 32 metres, with a mark on the floor every four metres. The teal robot is the real one. The orange one is where the wheel counts place it. The green one is corrected at every mark. At a mark the green position jumps, here by 4 to 33\,cm. The real robot has not moved in that moment. A program that steers with the green position suddenly sees a large error, and jerks the wheels. The orange position never jumps, but after 32 metres it is wrong by almost a metre.
+
+\fig[.70]{topic2_two_positions.png}{The same drive in three versions: the real robot (teal), the position from the wheels alone (orange, “odom”), and the position that is corrected at every mark (green, “map”). Own simulation.}{jumps}
+
+Robots therefore keep two positions at the same time. In ROS, the common robot software, they are measured in two frames, called \idx{odom frame}\code{odom} and \idx{map frame}\code{map}, and a convention describes them [\citeref{rep105}]. The frames form a chain: \code{map}, \code{odom}, robot. The position in \code{odom} comes from the wheels, often with a gyroscope. It is smooth and drifts away. The position in \code{map} is corrected with the world, and jumps at each correction. Its error stays small as long as the robot sees landmarks. A correction does not touch the position in \code{odom}. It shifts the whole frame \code{odom} inside \code{map}. Steering and braking need the smooth one: “there is a box one metre ahead” must not change by 30\,cm from one moment to the next. Planning needs the corrected one: “the charging station is here”. You will use both in \see{C1.2}.
+
+% ------------------------------------------------------------------
+\topic{B1.7}{How do I stay on the path?}
+
+\subsection{Two errors: distance and direction}
+
+The path is known, because a planner has drawn it (\seel{C5}). The position is known, too. We look for one number, many times per second: how strongly must the robot turn now?
+
+Two errors say how well the robot follows (\figref{errors}). The first is the distance $e$ to the path. The second is $\psi$ (psi), the difference between the direction of the path and the direction of the robot. Both are needed. A robot that stands exactly on the path but points across it has $e=0$, and leaves the path in the next moment. In this chapter both errors are positive when the robot must steer to the left. Every book and every program chooses its own signs. The control panel of the exercise shows the distance the other way round: there, above zero means that the \emph{robot} is left of the line. A program that mixes two conventions steers away from the path.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,line cap=round]
+ \tikzset{lab/.style={font=\sffamily\scriptsize,text=ink}}
+ \draw[ok!45,line width=2.4pt] (-22,17)--(62,17); \node[lab,text=ok,anchor=south east] at (62,18) {the path};
+ \draw[act,line width=1.2pt] (0,0)--(0,16.2); \node[lab,text=act,anchor=east] at (-1.5,10.5) {$e$\enspace distance};
+ \draw[grey,dashed,line width=.6pt] (0,0)--(44,0); \node[lab,text=grey,anchor=south] at (36,.6) {direction of the path};
+ \draw[sense,line width=1.2pt,-{Stealth[length=2.6mm]}] (0,0)--(-26:40); \node[lab,text=sense,anchor=west] at (-26:41) {direction of the robot};
+ \draw[think,line width=1pt] (24,0) arc (0:-26:24); \node[lab,text=think,anchor=west] at (-12:25.5) {$\psi$};
+ \begin{scope}[rotate=-26]
+  \fill[ink] (-3.6,5.2) rectangle (3.6,7.6) (-3.6,-7.6) rectangle (3.6,-5.2);
+  \fill[sense,rounded corners=1.8mm] (-6.4,-5.2) rectangle (6.4,5.2); \fill[amber] (4,0) circle (1.1);
+ \end{scope}
+\end{tikzpicture}
+\caption{The two errors of path following. Here the path lies to the left of the robot and points more to the left than the robot does, so both are positive.}\label{f:B1_1:errors}\end{figure}
+
+\subsection{Path or trajectory?}
+
+A \term{path} says only where: “drive along this line”. A \term{trajectory} says where \emph{and when}: “at 10:00:03 you are here”. Wheeled robots mostly follow a path. If the robot has to wait, it goes on later. With a trajectory it would now be late and would have to race to catch up. Trajectories are needed where several movements must fit together in time: a show with many drones, an arm that takes parts from a moving belt (\see{A2.10}), overtaking on a road. In this chapter we follow paths.
+
+\begin{careful}[A path follower sees no people]
+The steering rules of this chapter know a line and a position, and nothing else. They do not stop for a person. A robot that drives among people needs a separate protective function that sees the person and stops the motors, with a zone that grows with the speed (\see{E3.1}). A low speed alone protects nobody.
+\end{careful}
+
+\subsection{The robot sees the past}
+
+A camera takes a picture, a program searches in it, a message travels to the controller. All this takes time. When the position arrives, it is already old. In our exercise it is 0.15 seconds old. The way during this time is speed times delay. At 0.4\,m/s the robot is 6\,cm farther than its program believes, at 1.0\,m/s it is 15\,cm (\figref{past}). This time is called the \term{delay}. It makes a robot swing, and it does more harm when the robot is fast. We need it to understand everything that follows.
+
+\fig[.62]{topic7_old_position.png}{The same delay at two speeds. Teal: the robot. Pale: where its program believes that it is.}{past}
+
+\subsection{First attempt: react to the distance}
+
+Too far to the right? Steer to the left. \figref{firsttry} shows three ways to do this. With full steering to one side or the other, the robot swings more and more. With steering in proportion to the distance it is softer, but it swings, too. There are two reasons. The first needs no delay: on the line the distance is zero, so the order is “straight on”, but the robot still points across the line and drives over it. The distance says where the robot is. It does not say where it is going. The second reason is the delay. In the figure the robot crosses the line while its program still sees it beside the line and still orders a turn. So the swings grow.
+
+\fig[.70]{topic7_first_attempt.png}{Three robots start beside the line, and all of them know their position 0.15 seconds late. The first two react to the distance and swing. The third one aims at a point ahead.}{firsttry}
+
+This is the movement of a mass on a spring: the spring pulls it back to the middle, and it arrives there with speed and runs through. What is missing is a damper, a term that reacts to the direction. One can add it, and this is the D of a PID controller (\see{A2.5}). Then two or three numbers must be tuned, and tuned again for each speed. The third robot in the figure needs only one number, in metres: how far ahead does it look?
+
+\begin{tryit}[Look at your toes]
+Find a long joint between floor tiles. Walk along it while you look straight down at your toes. You will swing. Now walk again with your eyes three metres ahead. You know this from cycling: the faster you ride, the farther you look. (Do not look at your toes on a bicycle.)
+\end{tryit}
+
+\subsection{Pure pursuit: chase a point}
+
+Draw a circle around the robot. Its radius is the \term{lookahead} $L$. Where the path leaves this circle lies the \textbf{goal point}. Now drive on the arc that leads from the robot to this point (\figref{pursuit}). It is an arc and not a straight line, because the robot can only leave in the direction in which it points. A moment later the robot and the point have both moved, and the program calculates a new arc. It never reaches the point. In the exercise a new arc is calculated a hundred times per second. Near the end of the path no point lies far enough ahead. The exercise then prolongs the last line by one lookahead, and stops when the robot crosses the end of the path.
+
+This method is called \term{pure pursuit}. It was used on outdoor robots in the 1980s, and a report by Craig Coulter made it widely known [\citeref{coulter1992}].
+
+\fig[.56]{s24_a_c.png}{Pure pursuit. Grey circle: the lookahead. Yellow: the goal point. Dashed: the arc that the robot would drive if nothing were calculated again. The thin teal line behind the robot shows that it cuts the bend a little.}{pursuit}
+
+\subsection{One formula gives the curve}
+
+Look at the goal point from the robot. How far does it lie to the \emph{left}? This is $y$. How far away is it? This is $L$, normally the lookahead. The \term{curvature} $\kappa$ (kappa) of the arc is then
+\begin{equation}
+\ca{\kappa}=\frac{2\,\cs{y}}{\ct{L}^2} .
+\label{b11:pp}
+\end{equation}
+Curvature is one divided by the radius. A large curvature means a tight curve, and zero means straight on. A goal point on the right has a negative $y$, and the robot turns to the right, so left and right need no separate cases.
+
+Two things are easy to forget. For $L$ the program must take the \emph{real} distance to the goal point. Near the end of the path, on the prolonged line, the goal can be almost two lookaheads away. And the goal must lie ahead of the robot. If the robot points the wrong way, the goal can lie exactly behind it. Then $y=0$, and the formula says “straight on”. A program for a real robot checks this first and turns on the spot (\deeper{B1.G7}).
+
+\fig[.60]{topic7_arc.png}{The arc to a goal point that is 50\,cm away and lies 10\,cm to the left.}{arc}
+
+\begin{example}[From the goal point to the wheels]
+The goal point is 50\,cm away and 10\,cm to the left (\figref{arc}). $\kappa=2\cdot0.10/0.50^2=0.8$ per metre, a radius of $1/0.8=1.25$\,m. The turning rate is speed times curvature: at 0.4\,m/s the robot turns with $\omega=0.4\cdot0.8=0.32$\,rad/s, or $18^\circ$ per second. Equation~\eqref{b11:inverse} makes two wheel speeds of it. A car solves equation~\eqref{b11:car} for the steering angle: $\tan\delta$ is the wheelbase times $\kappa$.
+\end{example}
+
+The square in the denominator matters. With half the lookahead and the same $y$ the robot steers four times as strongly. The lookahead is therefore the setting that decides how hard the robot corrects. The derivation of the formula takes two lines and stands in \deeper{B1.G7}, together with the program.
+
+\subsection{The one number that decides}
+
+In \figref{look} three robots drive the same path with the same program at 0.4\,m/s. Only the lookahead is different. With 10\,cm the robot corrects too strongly and swings around the line. With 80\,cm it is calm and cuts the corners, because its goal point already lies behind the corner. Between shelves this can be an accident. With 30\,cm it stays within about 4\,cm of the line.
+
+\fig[.80]{s26_a.png}{Only the lookahead is different. The largest errors are 9\,cm, 4\,cm and 27\,cm. The first robot loses much time by its swinging: when the others have arrived, it is still far from the end. Own simulation, position 0.15\,s old.}{look}
+
+Seen as time, the three robots look 0.25, 0.75 and 2 seconds ahead. The position of the first one is already 0.15 seconds old. It looks hardly farther than its delay.
+
+\subsection{Faster means: look farther}
+
+\figref{valley} repeats the drive with many values of the lookahead and with three speeds. Every point of these curves is one complete drive. On the left, each curve has a valley. Left of the valley the robot swings, right of it the robot cuts the corners. At 0.4\,m/s the best lookahead is about 20\,cm, at 0.8\,m/s it is about 43\,cm. So a lookahead that was tuned at one speed is wrong at another speed. And even the best value is less exact when the robot drives fast.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_valley_metres.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_valley_seconds.pdf}
+\caption{Two series of drives with the same robot on the same path. Left: the lookahead was chosen in metres. Right: it was chosen as a time, and this time multiplied by the speed gives the lookahead. Own simulation on the path of the exercise, position 0.15\,s old.}\label{f:B1_1:valley}\end{figure}
+
+For the right chart we repeated the simulation, now with the lookahead chosen in seconds: the robot looks as far ahead as it drives in this time. Now all three valleys lie at the same place, a little above half a second. So store the lookahead as a \emph{time}. The program multiplies it by the present speed and adds a small fixed length for very slow driving:
+\begin{equation}
+\ct{L}=L_0+\cs{t}\cdot v ,
+\label{b11:look}
+\end{equation}
+with a few centimetres for $L_0$ and, as a start value, half a second to one second for $t$. The pure pursuit controller in Nav2, the navigation software of ROS~2, can do this, too: when the setting is switched on, it looks ahead by speed times 1.5 seconds, but not less than 0.3 and not more than 0.9\,m (default values in December 2026) [\citeref{nav2_rpp}]. Where the time comes from is calculated in \deeper{B1.G7}: it follows from the delay.
+
+\subsection{Every bend has a highest speed}
+
+In a bend the floor must push the robot to the side. This push, per kilogram, is the side acceleration $a=v^2/R$. The faster the robot drives and the tighter the bend, the stronger it must be. Twice the speed needs four times the push. If it is too strong, the wheels slide, a tall robot tips over, or the coffee spills. So choose a limit for $a$, and every radius has its highest speed:
+\begin{equation}
+\ca{v}=\sqrt{a\,R}=\sqrt{0.5\cdot0.3}=\ca{0.39\,\text{m/s}}
+\end{equation}
+for a gentle limit of 0.5\,m/s² and a radius of 30\,cm. With the same limit a radius of 10\,cm allows 0.22\,m/s, and a radius of one metre 0.71\,m/s.
+
+\subsection{Brake before the bend, not in it}
+
+\figref{profile} shows the path of the exercise. The grey line is the highest speed that each place of the path allows. In every bend it drops at once. No robot can lose its speed at once, so the orange line brakes \emph{before} each bend and accelerates after it. Such a plan is called a \term{speed profile}. \deeper{B1.G9} shows how a program calculates it in two passes over the path.
+
+\fig[.60]{chart_speed.pdf}{The plan for the path of the exercise, with at most 1.0\,m/s, 0.5\,m/s² to the side and 0.6\,m/s² for braking and accelerating. With this plan the drive takes 18.2 seconds.}{profile}
+
+There is a second reason to brake early. The grip of a tyre is limited, and in the bend it is needed for the push to the side. Whoever brakes hard in a bend has less grip left for steering. For all this the program must look for the \emph{next} bend. A program that looks only at the present place brakes in the middle of the bend, and that is too late. The program of the exercise looks 60\,cm ahead.
+
+\subsection{A year and a half between two races}
+
+In March 2004 the US research agency DARPA sent 15 vehicles without drivers through the Mojave desert. The route was 229\,km long, and the best vehicle travelled 12\,km. On 8 October 2005 the race was repeated. Five vehicles finished the whole route [\citeref{darpa_grandchallenge}]. The first was \emph{Stanley}, a Volkswagen from Stanford University. It drove 212\,km in 6 hours and 53 minutes, which is 31\,km/h on average [\citeref{thrun2006}]. The cars were similar in both races. The software had become better at finding the road in the data of laser scanners and cameras, and at handling the errors of the sensors. The rule with which the car steered became known under its name.
+
+\subsection{Stanley's rule: two angles, added}
+
+\term{Stanley's rule} has no lookahead. It measures both errors at the \emph{front wheel} and adds two angles [\citeref{hoffmann2007}]:
+\begin{equation}
+\ca{\delta}=\ct{\psi}+\arctan\frac{k\,\cs{e}}{v} .
+\label{b11:stanley}
+\end{equation}
+The first angle turns the wheel until it is parallel to the path. The second one steers back to the path. It grows with the distance $e$, and the distance is divided by the speed $v$ of the front wheel: the faster the car, the more gently it steers back. The arctangent is the angle that has this tangent. It keeps the second angle below $90^\circ$, however far the car is from the path. The number $k$ is tuned. With $k=2.5$ per second and $e=1$\,m the second angle is $27^\circ$ at 5\,m/s and $6^\circ$ at 25\,m/s.
+
+\fig[.66]{topic7_stanley.png}{Stanley's rule at one moment. The path points more to the left than the car, which gives $+20^\circ$. The path lies to the right of the front wheel, which gives $-40^\circ$. The sum is $-20^\circ$: steer to the right.}{stanley}
+
+On smooth paths the rule is exact. For the race the team reported a root mean square error to the side of 0.1\,m, less than half the width of a tyre. When the path has sharp corners, pure pursuit does better, because it sees them earlier. \deeper{B1.G8} shows why the rule always leads back to the path and where it ends.
+
+\subsection{Try a thousand futures}
+
+Both rules do not see obstacles. Another method does, and it uses random numbers (\figref{mppi}). In every round the program does the following:
+\begin{enumerate}
+\item Take the plan of the last round and add random changes to it, 1,000 times. Each result is a complete plan for the next three seconds.
+\item Calculate with the equations of this chapter where each plan would lead.
+\item Give penalty points: some for being far from the path, very many for touching an obstacle.
+\item Mix the orders of the plans. Plans with few penalty points count more.
+\item Check the mixture: does it hit anything? If not, drive its first small step, and start again.
+\end{enumerate}
+
+\fig[.76]{topic7_mppi.png}{One moment of MPPI. Grey: some of the 1,000 random futures. Orange: some of the best 100. Black: the result of the averaged orders, of which the robot drives the first step. The animation is a simplified version of the method.}{mppi}
+
+The method is called \term{MPPI}, model predictive path integral control [\citeref{williams2017}]. Its strength is that a penalty can be anything that a program can calculate: “stay away from obstacles”, “do not drive backwards”. But a penalty is a wish and no guarantee. Where people are, a separate protective device must stop the robot (\see{E3.1}). Nav2 contains a ready-made version. Its default values (December 2026) are 1,000 plans of 56 steps, together 2.8 seconds, and its documentation reports more than 100 rounds per second on an ordinary processor [\citeref{nav2_mppi}]. The general idea, plan far, drive one step, plan again, is called \textbf{model predictive control}\index{model predictive control}. Pure pursuit is a very small relative of it.
+
+\subsection{The good futures count more}
+
+How are the plans mixed? With an average in which each plan has a weight. Few penalty points give a large weight: each point more makes the weight 2.7 times smaller. The program averages the \emph{orders} of the plans, here their turning rates, and not their lines on the map.
+
+\begin{example}[Three futures]
+Plan A stays close to the path and gets 1 penalty point. Plan B leaves the path: 2 points. Plan C hits the obstacle: 5 points (\figref{average}). The weights are proportional to $e^{-1}=0.368$, $e^{-2}=0.135$ and $e^{-5}=0.007$. Divided by their sum, 0.510, they are 72\%, 27\% and 1\%. The plans order turning rates of $+0.12$, $+0.45$ and $-0.35$\,rad/s, so the robot turns with $0.72\cdot0.12+0.27\cdot0.45-0.01\cdot0.35=+0.20$\,rad/s: mostly A, with a little of B.
+\end{example}
+
+\fig[.60]{topic7_average.png}{Three futures and their weighted average (dashed). Plan C is not deleted. It gets almost no weight.}{average}
+
+\begin{ailink}[This average is a softmax]
+The formula for the weights is the one in the last layer of a classifier, with minus the penalty in the place of the score. The factor of 2.7 per point is the number $e$. A setting called the temperature changes this factor and so makes the choice stricter or softer (\deeper{B1.G10}). Nothing is learned here: the search starts again in every round, with a model that somebody has written down. It can only find what the random numbers happen to try. In a dead end all 1,000 futures are bad, and the way out must come from the planner.
+\end{ailink}
+
+\subsection{Which one would you take?}
+
+\tabref{which} compares five ways. PID (\see{A2.5}) reacts to the present error, to the sum of the old errors, and to the change of the error. Our advice is to begin with pure pursuit. A first version runs after one afternoon. Change when you can say in one sentence what is missing.
+
+\begin{tabbox}{Five ways to stay on a path. Summary for this course.}{which}{P{27mm}P{25mm}LLP{30mm}}
+\hd{Controller} & \hd{Looks at} & \hd{Good at} & \hd{Difficult} & \hd{Typical use}\\\midrule
+PID on the distance & the present distance & one cheap sensor is enough & swings when the robot is fast & line on the floor\\
+Pure pursuit & one point ahead & one number to tune, robust & cuts corners, blind to obstacles & indoor robots, tractors\\
+Stanley's rule & the front wheel & exact on smooth paths & sharp corners, driving backwards & cars\\
+MPPI & 1,000 futures & obstacles, any kind of wish & many settings, much computing & robots in busy halls\\
+Neural network & the camera picture & situations that are hard to describe & hard to test and to explain & research, driver assistance\\
+\end{tabbox}
+
+An example of the last row is a network of NVIDIA from 2016 that turned the camera picture directly into a steering command, on real roads [\citeref{bojarski2016}]. Many systems today let a network plan the path and leave the steering to one of the other controllers.
+
+\subsection{It does not follow the path. What is wrong?}
+
+A robot that leaves its path shows by the way it does so where to look first (\tabref{trouble}).
+
+\begin{tabbox}{What you see, and what is probably the reason.}{trouble}{P{44mm}LL}
+\hd{What you see} & \hd{Probable reason} & \hd{What to do}\\\midrule
+Swings around the line & lookahead too short, or the position is older than you think & look farther ahead, drive more slowly, measure the delay\\
+Good when slow, bad when fast & lookahead fixed in metres & give it in seconds\\
+Always a little to one side & wheels of different size & calibrate the odometry\\
+Turns the wrong way & a wrong sign, or degrees for radians & test one order with the wheels in the air (see below)\\
+Jerks every few seconds & it steers with “map” & steer with “odom”\\
+Jumps to another part of the path & it searches for the nearest point on the whole path & search only near the last point\\
+Turns in circles at the end & the goal point lies behind the robot & slow down, stop near the end\\
+\end{tabbox}
+
+Pure pursuit does not add up old errors, so it never corrects a robot that is always a little to one side. The cause must be repaired. Test a new robot in this order: signs, a straight line slowly, one bend, and more speed at the end.
+
+\begin{careful}[The first test: wheels in the air]
+Before you touch or lift the robot: power disconnected, and checked, so try to start it, and nothing moves (\see{A5.7}). An emergency stop is not enough, because the energy is still connected. Put the robot on a firm support, so that no wheel touches anything. Keep hands, hair and sleeves away. Only then connect the power and order $v=0.1$\,m/s and $\omega=+0.5$\,rad/s, a curve to the left. Both wheels must turn forwards, and the right one faster. Disconnect the power again before you take the robot down.
+\end{careful}
+
+\begin{keyidea}
+A wheel rolls and does not slip: from this rule the robot calculates where it is. The rule is broken a little on every metre, so the robot looks at the world from time to time, and it steers towards a point ahead.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{follow the path}{B1_1_follow_the_path}
+A robot with two driven wheels follows a green line of 9.5\,m with seven bends between three shelves (\figref{sim11}). The program is pure pursuit. The robot learns its position 0.15 seconds late. If it is more than 30\,cm away from the line, it counts as lost. The shelves are only drawn: a robot that cuts a corner too much drives through them, and nothing stops it.
+
+The first run starts by itself, so write your guess down before you open the world: on which side of the line will the robot be in the bends, on the inside, on the outside, or exactly on the line? Then open \code{worlds/follow_the_path.wbt} in Webots. If the simulation is paused, press play. A control panel opens in your browser. Put it beside the Webots window.
+
+\begin{figure}[!ht]\centering
+\includegraphics[width=.50\linewidth]{s33_a.png}
+\caption{The exercise in Webots at the end of experiment 5. Below: the way from above, and the distance from the line against time.}\label{f:B1_1:sim11}\end{figure}
+
+\subsection{The control panel}
+
+Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, the robot appears on the map, and every finished run becomes a line in a table (\figref{panel}). Under \textbf{Your own values} you can change the five numbers yourself (\tabref{fivenumbers}). They also stand at the top of \code{controllers/follow/follow.py}. If you prefer the program, change them there, save the file and reset the simulation.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the first run, before the first bend. In the lower chart the robot is left of the line when the curve is above 0.}\label{f:B1_1:panel}\end{figure}
+
+\begin{tabbox}{The five numbers of the exercise.}{fivenumbers}{P{40mm}P{24mm}L}
+\hd{In follow.py} & \hd{Start value} & \hd{What it is}\\\midrule
+\codet{SPEED} & 0.4\,m/s & speed on a straight line\\
+\codet{LOOKAHEAD} & 0.30\,m & how far ahead the goal point lies, $L_0$ in equation~\eqref{b11:look}\\
+\codet{LOOKAHEAD\_TIME} & 0.0\,s & $t$ in equation~\eqref{b11:look}: adds speed times this time\\
+\codet{SIDE\_LIMIT} & \codet{None} & planned push to the side in the bends of the line; with 0.5\,m/s² the robot brakes before them\\
+\codet{DELAY} & 0.15\,s & how old the position is\\
+\end{tabbox}
+
+\codet{SIDE\_LIMIT} is a number for planning and no limit for the robot. The program looks for the sharpest bend of the \emph{line} within the next 60\,cm and orders the speed at which this bend needs exactly this push to the side. The robot itself swings a little around the line, so its real push can be larger for a moment. With 0.5\,m/s² it reached up to 0.95, calculated from its measured way.
+
+\subsection{Seven experiments}
+
+\begin{tabbox}{Seven experiments. The numbers are the same as in the panel. Write down your answer before you run each one, for number 1 before you open the world.}{exp11}{P{41mm}P{49mm}L}
+\hd{Experiment} & \hd{The same in follow.py} & \hd{Write down first}\\\midrule
+1\enspace As delivered & nothing & On which side of the line is it in the bends?\\
+2\enspace Look very closely & \codet{LOOKAHEAD = 0.10} & More exact, or less?\\
+3\enspace Look far ahead & \codet{LOOKAHEAD = 0.60} & What happens at the corners?\\
+4\enspace Drive fast & \codet{SPEED = 1.0} & Does it arrive?\\
+5\enspace Fast, longer lookahead & \codet{SPEED = 1.0}, \codet{LOOKAHEAD = 0.15}, \codet{LOOKAHEAD\_TIME = 0.3} & How far does it look at full speed?\\
+6\enspace Fast, brakes before bends & number 4, then number 5, each with \codet{SIDE\_LIMIT = 0.5} & Is number 4 saved? How much later does number 5 arrive?\\
+7\enspace Who is to blame? & \codet{LOOKAHEAD = 0.10}, \codet{DELAY = 0.0} & Lost again, as in number 2?\\
+\end{tabbox}
+
+Number 8 in the panel is a race: who is fastest without ever being more than 10\,cm away from the line? Cover the next table until you have run the experiments. A wrong prediction is the interesting one, because it shows where your picture of the robot is not right yet.
+
+\Needspace{12\baselineskip}
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a. Small differences on your computer are normal.}{res11}{P{44mm}P{30mm}P{36mm}L}
+\hd{Experiment} & \hd{Time} & \hd{Average distance} & \hd{Largest distance}\\\midrule
+1\enspace As delivered & 23.7\,s & 1.0\,cm & 4.7\,cm\\
+2\enspace Look very closely & \ca{lost} after 18.1\,s & &\\
+3\enspace Look far ahead & 22.4\,s & 5.0\,cm & 21.8\,cm\\
+4\enspace Drive fast & \ca{lost} after 5.9\,s & &\\
+5\enspace Fast, longer lookahead & 9.7\,s & 1.5\,cm & 6.4\,cm\\
+6\enspace Number 4 with brakes & 18.6\,s & 1.3\,cm & 5.4\,cm\\
+6\enspace Number 5 with brakes & 18.7\,s & 1.0\,cm & 4.0\,cm\\
+7\enspace Who is to blame? & 23.8\,s & 0.1\,cm & 0.9\,cm\\
+\end{tabbox}
+
+\fig[.86]{exercise_tracks.png}{The measured ways of the robot in experiments 1 to 6. Number 6 is number 4 with brakes. Thick and green: the path. Grey: the shelves.}{tracks}
+
+In experiment 1 the robot is mostly on the inside of the bends, because its goal point is already behind the bend. In number 3 it cuts the corners by up to 22\,cm. Its way is shorter, so it even arrives earlier. In number 4 it is lost after the second bend.
+
+To learn from experiments, compare runs that differ in \emph{one} thing. Numbers 4 and 5 differ only in the lookahead, 30 and 45\,cm: lost becomes arrived, and this is our fastest run. Number 4 without and with brakes differ only in the braking, and this saves the run, too. So a fast robot must look farther ahead or brake before the bend. What does braking cost? For this compare number 5 without and with brakes: it arrives about 9 seconds later and is more exact, with at most 4.0\,cm instead of 6.4. Number 4 with brakes and number 5 without them differ in two things, so they do not answer this question.
+
+Number 5 gives its lookahead as $0.15\,\text{m}+0.3\,\text{s}\cdot v$. The program puts the \emph{ordered} speed into this formula. In number 5 the order is 1.0\,m/s all the time, so the lookahead is 0.45\,m from the first moment, and a fixed 0.45\,m would do the same. The formula shows its advantage when the order changes. With brakes the lookahead changes during the drive, between 0.26\,m for the tightest bends and 0.45\,m on the straight parts, and it becomes shorter already before the bend. The same two values also fit a slow robot. You can try it under \textbf{Your own values}: at 0.4\,m/s the robot looks 0.27\,m ahead, arrives after 23.8\,s, and in our run it was never more than 3.6\,cm beside the line.
+
+The average and the largest distance say different things. In number 3 the average is large, because the robot is wrong in every corner. A run with 0.8\,m/s and 30\,cm has an average of only 2.3\,cm and a largest distance of 17.5\,cm: one bad moment. The distance is measured a hundred times per second, from the true position of the robot to the nearest place on the line. The clock stops when the robot crosses the end of the line. The program that steers knows nothing of this. It only gets the late position.
+
+The errors in Webots are larger than those of \figref{look}. The simple simulation behind that figure has ideal wheels, and the robot in Webots has mass, motors and tyres.
+
+\subsection{Who was to blame?}
+
+Experiment 2 looks 10\,cm ahead and gets lost. Experiment 7 looks 10\,cm ahead, too, and is the most exact run of all: never more than 0.9\,cm beside the line (\figref{blame}). The only difference is the age of the position. At 0.4\,m/s and 0.15\,s the robot is 6\,cm farther than it believes, so more than half of the 10\,cm is already used up. Up to the first bend, after 6.5 seconds, both runs are the same: on a straight line nothing starts the swinging. The bend gives the first push.
+
+\fig[.60]{chart_blame.pdf}{Experiments 2 and 7, measured in Webots. Both look 10\,cm ahead. Above 0 the robot is left of the line.}{blame}
+
+If you cannot shorten the delay, look farther ahead or drive more slowly. This is a general rule for every feedback: the older the information, the more gently one must react.
+
+\begin{takehome}
+\home{B1.1}{A wheel rolls and does not move to the side. This makes the way of the robot easy to calculate, and parking difficult.}
+\home{B1.1}{Moving to the side is possible with rollers. They need a smooth floor. So look at the floor first.}
+\home{B1.2}{Odometry adds up small steps. Its error grows without limit, most of all because of the direction.}
+\home{B1.2}{Calibrate the errors that are always the same. For the others, look at the world from time to time.}
+\home{B1.7}{Steer to a point ahead. The faster the robot and the older its position, the farther ahead the point must be.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Two wheels, 40\,cm apart: left 0.1\,m/s, right 0.3\,m/s. How fast is the robot, and how large is the radius of its curve?}{$v=(0.3+0.1)/2=0.2$\,m/s, $\omega=(0.3-0.1)/0.4=0.5$\,rad/s, $R=0.2/0.5=0.4$\,m, to the left.}
+\question{A car has a wheelbase of 2.5\,m and a steering angle of $30^\circ$. How large is the radius of the curve?}{$R=2.5/\tan30^\circ=4.3$\,m, measured at the middle of the rear axle.}
+\question{Two mecanum wheels turn forwards, two backwards, crosswise and equally fast. Why does the robot slide to the side?}{Each wheel pushes diagonally. The parts of the pushes to the front cancel out, because two wheels turn forwards and two backwards, all equally fast. The parts to the side add up.}
+\question{The direction is wrong by $1^\circ$. How far is the robot from its line after 30\,m?}{$30\,\text{m}\cdot\pi/180=0.52$\,m.}
+\question{Name a systematic and a random error of odometry. How do you tell them apart?}{Systematic: one wheel is larger, or the distance between the wheels is wrong. Random: small stones, joints between tiles, a little slip. Repeat the same drive several times: what is the same every time is systematic.}
+\question{The goal point is 80\,cm away and 20\,cm to the right. Which curvature does pure pursuit order?}{$2\cdot(-0.2)/0.8^2=-0.625$ per metre: a radius of 1.6\,m, to the right.}
+\question{A robot follows a path well at 0.4\,m/s. At 0.8\,m/s it swings. What do you change?}{The lookahead is probably fixed in metres. Give it as a small fixed length plus a time multiplied by the speed. At twice the speed the second part is twice as long: with 0.15\,m and 0.3\,s the lookahead grows from 0.27 to 0.39\,m. Also measure the age of the position.}
+\question{A bend has a radius of 8\,m, and the passengers accept 2\,m/s² to the side. How fast may the bus drive?}{$v=\sqrt{2\cdot8}=4$\,m/s, about 14\,km/h.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{B1.G1}{Wheel equations for any vehicle}
+This section gives you wheel equations for \emph{any} vehicle, so that you do not have to look for a formula for each new base. It needs vectors and matrices. The derivation follows \citeref{muir1987}; \citeref{siegwart2011} give the same result in other coordinates.
+
+\subsection{The speed of the floor under any wheel}
+The frame of the robot has $x$ forwards and $y$ to the left. The robot moves with $(v_x,v_y)$ and turns with $\omega$. A wheel sits at the point $(p_x,p_y)$, and its rolling direction makes the angle $\beta$ with the $x$ axis (\figref{coords}). The speed of the mounting point over the floor is the speed of the robot plus a part from the turning, $\omega$ times the lever arm:
+\begin{equation}
+\begin{bmatrix}\cs{v_x}-\ct{\omega}\,p_y\\ \cs{v_y}+\ct{\omega}\,p_x\end{bmatrix}.
+\label{b11:lever}
+\end{equation}
+Check it with the right wheel of a differential drive, at $(0,-b/2)$. Its speed forwards is $v_x+\omega b/2$, the formula of \see{B1.1}.
+
+\fig[.54]{G1_wheel_coordinates.png}{The coordinates of one wheel.}{coords}
+
+\subsection{Two conditions: it rolls, and it does not slide}
+Project this speed onto the rolling direction and onto the axle. The rim of a wheel with the radius $r$ and the turning speed $\dot\varphi$ moves with $r\dot\varphi$. An ordinary wheel fulfils two conditions:
+\begin{align}
+\text{rolling:}\quad&\cos\beta\,(\cs{v_x}-\ct{\omega}p_y)+\sin\beta\,(\cs{v_y}+\ct{\omega}p_x)=r\,\ca{\dot\varphi},\label{b11:roll}\\
+\text{not sliding:}\quad&-\sin\beta\,(\cs{v_x}-\ct{\omega}p_y)+\cos\beta\,(\cs{v_y}+\ct{\omega}p_x)=0 .\label{b11:noslide}
+\end{align}
+Both hold with and without a motor. With a motor, the motor sets $\dot\varphi$. Without one, the movement of the robot sets it, and the wheel only measures. For a fixed wheel $\beta$ is a constant. For a steered wheel the steering motor sets $\beta$. A free castor turns itself into the right direction and gives no condition at all. A wheel with rollers keeps only one condition. Let $\gamma$ be the angle between the rolling direction and the axis of the roller that touches the floor. The motor sets only the speed along this axis:
+\begin{equation}
+\cos(\beta+\gamma)\,(\cs{v_x}-\ct{\omega}p_y)+\sin(\beta+\gamma)\,(\cs{v_y}+\ct{\omega}p_x)=r\,\ca{\dot\varphi}\cos\gamma .
+\label{b11:rollers}
+\end{equation}
+For an omni wheel $\gamma=0$, and for a mecanum wheel $\gamma=\pm45^\circ$. All these conditions are linear in the speeds. Therefore the rest is linear algebra.
+
+\subsection{One row per condition: the matrix of a base}
+Write one row for each condition. Two driven wheels at $(0,\pm b/2)$ give two rows for rolling and one for not sliding. (They share an axle, so a second row for not sliding would be a copy.)
+\begin{equation}
+\underbrace{\begin{bmatrix}1&0&-\tfrac b2\\1&0&\tfrac b2\\0&1&0\end{bmatrix}}_{A}\begin{bmatrix}\cs{v_x}\\\cs{v_y}\\\ct{\omega}\end{bmatrix}=\begin{bmatrix}r\,\ca{\dot\varphi_L}\\r\,\ca{\dot\varphi_R}\\0\end{bmatrix}.
+\end{equation}
+Multiply the matrix by a wanted movement, and you get the wheel speeds for it. Solved for the movement, with measured wheel speeds, the equation gives odometry. With the general row a program can handle every base; you only measure $p_x$, $p_y$, $\beta$ and $\gamma$ for each wheel:
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+def row(px, py, beta, gamma=0.0):
+    a = beta + gamma
+    return np.array([np.cos(a), np.sin(a),
+                     px * np.sin(a) - py * np.cos(a)]) / np.cos(gamma)
+
+b, r = 0.16, 0.033
+A = np.array([row(0,  b/2, 0),           # left wheel rolls
+              row(0, -b/2, 0),           # right wheel rolls
+              row(0,  b/2, np.pi/2)])    # no sliding
+\end{lstlisting}
+
+\subsection{More wheels than freedoms: least squares}
+Four mecanum wheels give four rows for three unknowns, and measured speeds never fit exactly. The best movement in the sense of \term{least squares} makes the sum of the squared remaining errors as small as possible. With the measured speeds of the rims in $w$ and $\xi=(v_x,v_y,\omega)$ it is
+\begin{equation}
+\hat\xi=(A\Tr A)^{-1}A\Tr\,\ca{w} .
+\end{equation}
+A program calls \code{np.linalg.lstsq(A, w, rcond=None)}, which is numerically safer than the inverse in the formula.
+What remains is called the \term{residual}. A small one is always there, from noise. A large one says that the wheels contradict each other: one of them slips, or a number in $A$ is wrong. If all wheels slip in the same way, the residual stays zero, and only another sensor can notice it. Example: three wheels report 1.0\,m/s and the rear right one 0.8\,m/s, with $k=0.3$\,m (the length of \deeper{B1.G3}). The best movement is 0.95\,m/s forwards, 0.05\,m/s to the left and a turn of $-0.167$\,rad/s, and each row keeps a residual of $\pm0.05$\,m/s. Which wheel slips cannot be seen from this: a slip at any of the four gives the same pattern with other signs. A gyroscope adds one more row and helps.
+
+\deeptopic{B1.G2}{Mobility, steerability, and the parking car}
+This section shows which movements a base can make at once, which only by manoeuvring, and why.
+
+\subsection{Count the freedoms}
+Collect the rows for not sliding, equation~\eqref{b11:noslide}, of all fixed and steered wheels in a matrix $C$. Every movement that the wheels allow fulfils $C\xi=0$. The \term{mobility} $\delta_m$ counts the movements that remain free at this moment. The \term{steerability} $\delta_s$ counts the steering angles that can be chosen independently; $C_s$ holds only the rows of the wheels that are steered independently:
+\begin{equation}
+\ct{\delta_m}=3-\operatorname{rank}C,\qquad\ca{\delta_s}=\operatorname{rank}C_s .
+\end{equation}
+The two front wheels of a car stand at different angles, $41^\circ$ and $30^\circ$ in \figref{acker}. As two free rows they would have the rank 2, but one steering wheel sets both. So replace the car by its bicycle model before you count: one steered wheel, one row.
+
+Under some general assumptions (a stiff body, wheels that do not slip) there are only five families of wheeled robots [\citeref{campion1996}] (\tabref{families}). The sum of the two numbers tells how freely the turning point can be chosen: with 3 it can lie anywhere, with 2 it is bound to a line. A robot with four swerve wheels belongs to the last family. Only two of its four steering angles are free, and the others must follow, or wheels scratch. The mobility describes one moment. Which poses can be reached in the end is another question, and the next section answers it.
+
+\begin{tabbox}{The five families of wheeled robots, after \citeref{campion1996}.}{families}{LP{26mm}P{26mm}P{52mm}}
+\hd{Base} & \hd{Mobility} $\delta_m$ & \hd{Steerability} $\delta_s$ & \hd{The turning point can lie}\\\midrule
+Omni, mecanum & 3 & 0 & anywhere, at once\\
+Differential drive & 2 & 0 & on the line of the axle\\
+One steered wheel, free castors & 2 & 1 & on the line of its axle\\
+Car & 1 & 1 & on the line of the rear axle\\
+Two or more steered wheels & 1 & 2 & anywhere, after steering\\
+\end{tabbox}
+
+\subsection{Why four short moves shift a robot sideways}
+A differential drive has two controls, “drive” and “turn”. As arrows in the space of $(x,y,\theta)$ they are
+\begin{equation}
+g_1=\begin{bmatrix}\cos\theta\\\sin\theta\\0\end{bmatrix},\qquad g_2=\begin{bmatrix}0\\0\\1\end{bmatrix},\qquad
+[g_1,g_2]=\frac{\partial g_2}{\partial q}\,g_1-\frac{\partial g_1}{\partial q}\,g_2=\begin{bmatrix}\ca{\sin\theta}\\\ca{-\cos\theta}\\0\end{bmatrix},
+\end{equation}
+with $q=(x,y,\theta)$. Do four short moves: drive, turn, drive back, turn back (\figref{fourmoves}). The robot does not come back to its start. With the way $a$ and the angle $\varphi$ it ends $a\sin\varphi$ to the right and $a(1-\cos\varphi)$ in front of it. For small moves the part to the front disappears much faster than the part to the side. What remains is the direction of the \term{Lie bracket} $[g_1,g_2]$, straight to the side. In the order turn, drive, turn back, drive back the shift goes to the left.
+
+\fig[.92]{G2_four_moves.png}{Four moves with $a=50$\,cm and $\varphi=20^\circ$. The robot ends 17\,cm to the right of its start (and 3\,cm in front of it).}{fourmoves}
+
+Together with $g_1$ and $g_2$ the bracket fills all three dimensions, at every place. This is the condition for reaching every pose from every other one [\citeref{lavalle2006}, chapter 15]. It is also the proof that the rule “not to the side” cannot be written as a rule for the position. For a car the turning needs driving, too. One more bracket is needed, and the shift per manoeuvre is smaller. \citeref{murray1993} steer such systems with sine waves that produce the wanted bracket.
+
+\subsection{What this costs, and what a planner does}
+With a way of $a$ and an angle of $\varphi$ the shift is $a\sin\varphi$. With $a=0.5$\,m the robot drives one metre in total and gains 17.1\,cm with $20^\circ$, 8.7\,cm with $10^\circ$ and 4.4\,cm with $5^\circ$. Half the size of each move gives a quarter of the shift, so small manoeuvres in a narrow place are expensive.
+
+Planners for cars therefore join pieces that a car can drive: arcs of the smallest radius and straight lines. The shortest such curves are known, for cars that only drive forwards and for cars that also drive backwards (\see{C5.4}).
+
+\deeptopic{B1.G3}{Omni and mecanum wheels in numbers}
+This section gives you the matrices of the common omnidirectional bases, and the answer to the question “what if one motor fails?”.
+
+\subsection{Three omni wheels as a matrix}
+The wheels sit at $\alpha_i=90^\circ,210^\circ,330^\circ$ on a circle with the radius $d$. Each row is equation~\eqref{b11:rollers} with $\gamma=0$, and $w_i$ is the speed of the rim:
+\begin{equation}
+\ca{w_i}=-\sin\alpha_i\,\cs{v_x}+\cos\alpha_i\,\cs{v_y}+d\,\ct{\omega},\qquad
+\begin{bmatrix}\ca{w_1}\\\ca{w_2}\\\ca{w_3}\end{bmatrix}=\begin{bmatrix}-1&0&d\\\tfrac12&-0.87&d\\\tfrac12&0.87&d\end{bmatrix}\begin{bmatrix}\cs{v_x}\\\cs{v_y}\\\ct{\omega}\end{bmatrix}.
+\end{equation}
+Read it by columns. The first column says what the wheels do for a drive along $x$, the second for $y$, the third for turning. The matrix is square and has an inverse for every $d>0$. So every movement has exactly one set of wheel speeds, and the wheels never work against each other. The top speed depends on the direction. With wheels limited to 1\,m/s this base reaches 1.0\,m/s along $x$, where the first wheel is the limit, and $1/0.87=1.15$\,m/s along $y$.
+
+\subsection{Four mecanum wheels, three movements}
+With $x$ forwards and $y$ to the left, the rows for front left, front right, rear left and rear right contain only plus and minus signs and one length $k$, half the distance between the axles plus half the distance between left and right wheels [\citeref{taheri2015}]:
+\begin{equation}
+\begin{bmatrix}\ca{w_{FL}}\\\ca{w_{FR}}\\\ca{w_{RL}}\\\ca{w_{RR}}\end{bmatrix}=\begin{bmatrix}1&-1&-k\\1&1&k\\1&1&-k\\1&-1&k\end{bmatrix}\begin{bmatrix}\cs{v_x}\\\cs{v_y}\\\ct{\omega}\end{bmatrix},\qquad
+\ca{w_{FL}}+\ca{w_{FR}}=\ca{w_{RL}}+\ca{w_{RR}} .
+\label{b11:mecanum}
+\end{equation}
+Four motors make three movements, so one combination of wheel speeds moves nothing: front wheels against rear wheels, $(1,1,-1,-1)$. Then the wheels only work against each other. A good program orders speeds that fulfil the condition on the right of \eqref{b11:mecanum}. If the motors do not follow exactly, the difference becomes slip and heat. For odometry the columns are at right angles to each other, so the way back is easy: $v_x=\tfrac14(w_{FL}+w_{FR}+w_{RL}+w_{RR})$, $v_y=\tfrac14(-w_{FL}+w_{FR}+w_{RL}-w_{RR})$ and $\omega=\tfrac1{4k}(-w_{FL}+w_{FR}-w_{RL}+w_{RR})$.
+
+\subsection{One motor fails: can it still move sideways?}
+It depends on how the motor fails (\tabref{onemotor}). If the wheel turns freely, three rows remain, and their matrix still has the rank 3. Every movement is possible, and the floor turns the free wheel. If the wheel is blocked, its row becomes a condition, “this speed is zero”. For the front left wheel this is $v_x-v_y-k\omega=0$. Two free movements remain, and pure sideways is not one of them, because it would need this wheel to turn. A motor with a high gear ratio is hard to turn from outside. It acts more like a blocked wheel.
+
+\begin{tabbox}{A mecanum platform after a failure of the front left motor.}{onemotor}{LP{40mm}P{46mm}}
+\hd{Front left wheel} & \hd{Turns freely} & \hd{Is blocked}\\\midrule
+What its row says & nothing & $v_x-v_y-k\omega=0$\\
+Free movements & 3 & 2\\
+Forwards & yes & only with a turn\\
+Exactly to the side & yes & \ca{no}\\
+Diagonal, forwards and left & yes & yes\\
+\end{tabbox}
+
+\deeptopic{B1.G4}{Odometry: the program, and how the uncertainty grows}
+This section gives you the program for two driven wheels, and a way to calculate how unsure the position is.
+
+\subsection{Orders out, position in}
+\code{drive} turns an order $(v,\omega)$ into two wheel speeds and keeps the curve at the speed limit. \code{odometry} adds one step to the position; \code{dl} and \code{dr} are the ways of the two wheels since the last call.
+
+\Needspace{16\baselineskip}
+\begin{lstlisting}[language=Python]
+from math import cos, sin
+B, LIMIT = 0.16, 0.22      # metres, metres per second
+
+def drive(v, w):
+    left, right = v - w * B / 2, v + w * B / 2
+    k = LIMIT / max(abs(left), abs(right), LIMIT)
+    return k * left, k * right
+
+def odometry(x, y, angle, dl, dr):
+    way, turn = (dl + dr) / 2, (dr - dl) / B
+    middle = angle + turn / 2
+    return x + way * cos(middle), y + way * sin(middle), angle + turn
+\end{lstlisting}
+
+Test both with the numbers of the main part. \code{drive(0.20, 1.5)} gives 0.055 and 0.22\,m/s. One step with 50.6 and 60.7\,mm from $(1,2,30^\circ)$ gives $(1.047,2.029,33.6^\circ)$. On a real robot two more details matter. A counter of 32 bits jumps from its largest to its smallest value; take the difference as a signed 32-bit number, and the jump disappears. And for the speed divide by the \emph{measured} time between two calls, never by the planned time.
+
+\subsection{The exact step on an arc}
+If both wheel speeds stay constant during a step, the robot drives an arc with the radius $R=d/\Delta\theta$, and the new position can be written exactly:
+\begin{equation}
+x'=x+R\,\bigl(\sin(\theta+\Delta\theta)-\sin\theta\bigr),\qquad y'=y-R\,\bigl(\cos(\theta+\Delta\theta)-\cos\theta\bigr).
+\end{equation}
+For a very small turn $R$ becomes huge and the formula divides by almost zero, so a program needs a second case. The middle direction of equation~\eqref{b11:odo} has no such case. The straight line between the ends of an arc points exactly in the middle direction, and only its length differs: the way is too long by a factor of about $1+\Delta\theta^2/24$. For a turn of $23^\circ$ in one step this is 0.7\%. At 50 steps per second the difference is far below the other errors.
+
+\subsection{Carrying the uncertainty along}
+The covariance $P$ is a $3\times3$ table. Its diagonal holds the squared spreads of $x$, $y$ and $\theta$. Each step changes it in two ways:
+\begin{equation}
+P\leftarrow F\,P\,F\Tr+G\,Q\,G\Tr,\qquad
+F=\begin{bmatrix}1&0&-d\sin\bar\theta\\0&1&d\cos\bar\theta\\0&0&1\end{bmatrix},\qquad
+Q=\begin{bmatrix}k^2|d_L|&0\\0&k^2|d_R|\end{bmatrix}.
+\label{b11:cov}
+\end{equation}
+Here $\bar\theta$ is the direction in the middle of the step. $F$ carries the old uncertainty along: an error of the direction turns into an error of the position. $G$ adds the new random errors of the two wheels. Its columns are the derivatives of the step with respect to $d_L$ and $d_R$:
+\begin{equation}
+G=\begin{bmatrix}\tfrac12\cos\bar\theta+\tfrac{d}{2b}\sin\bar\theta & \tfrac12\cos\bar\theta-\tfrac{d}{2b}\sin\bar\theta\\[1mm]
+\tfrac12\sin\bar\theta-\tfrac{d}{2b}\cos\bar\theta & \tfrac12\sin\bar\theta+\tfrac{d}{2b}\cos\bar\theta\\[1mm]
+-\tfrac1b & \tfrac1b\end{bmatrix}.
+\end{equation}
+A common model lets the \emph{variance} of each wheel grow in proportion to its way [\citeref{chong1997}; \citeref{thrun2005}]. Small independent errors add up like this, and the result does not depend on the length of the step. Some programs let the \emph{spread} grow with the way of each step. Then the result changes when the program runs faster, which is a mistake. The unit of $k$ is metres per square root of a metre. In our simulation $k=0.0055$: a spread of 5.5\,mm after one metre and 11\,mm after four.
+
+\subsection{How fast does the cloud grow?}
+On a straight line of the length $s$, for small angles and independent errors of the two wheels, the equations can be solved:
+\begin{equation}
+\sigma_\theta=\frac{\sqrt2\,k}{b}\sqrt{s},\qquad \sigma_y=\frac{\sqrt2\,k}{b}\sqrt{\frac{s^3}{3}} .
+\end{equation}
+The spread of the direction grows with the root of $s$. The spread to the side grows with $s^{1.5}$: twice as far, 2.8 times as wrong. With our numbers it is 2.8, 7.9, 22, 64 and 180\,cm after 1, 2, 4, 8 and 16 metres. In both formulas $b$ stands in the denominator, so with the same random errors a robot with twice the distance between its wheels has half the spread. \citeref{kelly2004} gives solutions for other paths and shows that on closed paths some errors cancel.
+
+\fig[.70]{G4_ellipses.png}{The cloud of 400 simulated robots, and the ellipse that should contain 95\% of them.}{ellipses}
+
+An ellipse cannot be bent. \figref{ellipses} shows that it fits well after two metres. After eight metres only half of the robots lie inside the “95\%” ellipse. In other coordinates, the exponential coordinates of the group of poses, a normal distribution describes the bent cloud much better [\citeref{long2012}]. It is still an approximation. Modern filters use this.
+
+\deeptopic{B1.G5}{Calibrating a robot with two driven wheels}
+After this section you can calibrate a robot with two driven wheels. You need a tape measure and an hour. The method is the square test of \citeref{borenstein1996}, known as UMBmark\index{UMBmark}. The robot drives by itself in this test and sees nobody. Keep the whole area free of people, and before you kneel down beside the robot to measure: power disconnected, and checked.
+
+\subsection{What to measure}
+\begin{enumerate}
+\item Drive a square slowly, five times to the left and five times to the right, with a short stop after every side and turns on the spot. The original square had sides of 4\,m.
+\item After each square measure where the robot really stands. Subtract the position that its odometry reports: true position minus odometry. The other way round, both corrections go in the wrong direction.
+\item Take the middle of the five points for each direction. The spread around it is random, the middle is systematic.
+\end{enumerate}
+The two faults leave different traces. A wrong distance between the wheels makes every corner wrong by an angle $\alpha$, while the robot turns. Unequal wheels bend every side by an angle $\beta$, while it drives straight on. To the left the second error adds to the turning, to the right it takes away from it. A third fault, both wheels larger than believed, looks like the first one. If both are 1\% larger, every corner becomes $90.9^\circ$, and on a square of 2\,m the robot ends 9\,cm beside the start. The square alone cannot tell the two apart. So drive one long straight line first and correct the radius. The result of the test is the distance from the start to the middle point of the worse group. Before you begin, check the pressure of the tyres and load the robot as in real use.
+
+\subsection{From the end points to two corrections}
+Place the start at $(0,0)$ and the first side along $+x$. Let $(x_L,y_L)$ be the middle of the end points of the squares to the left, $(x_R,y_R)$ of those to the right, and $D$ the side of the square. The two angles, in radians, are
+\begin{equation}
+\ct{\alpha}=\frac{(x_R+x_L)+(y_R-y_L)}{-8D},\qquad \ca{\beta}=\frac{(x_R-x_L)+(y_R+y_L)}{-8D} .
+\end{equation}
+The paper gives one formula from the $x$ values and one from the $y$ values, for small angles. We take the mean of both, because with large errors it is better than each one. From the angles follow the ratio $E_b$ of the true to the believed distance between the wheels, and the ratio $E_d$ of the right to the left wheel. A bent side is an arc with the radius $R=(D/2)/\sin(\beta/2)$. The outer wheel rolls on $R+b/2$ and the inner one on $R-b/2$. This gives
+\begin{equation}
+\ct{E_b}=\frac{\pi/2}{\pi/2-\ct{\alpha}},\qquad \ca{E_d}=\frac{R+b/2}{R-b/2}=\frac{D+b\,\sin(\ca{\beta}/2)}{D-b\,\sin(\ca{\beta}/2)} .
+\end{equation}
+Use the last form in a program. For $\beta=0$ the radius is infinite, and the last form still gives 1.
+Three new numbers go into the program. $c_L$ and $c_R$ multiply the ways of the two wheels and keep their mean as it was:
+\begin{equation}
+c_L=\frac{2}{\ca{E_d}+1},\qquad c_R=\frac{2}{1/\ca{E_d}+1},\qquad b_\text{new}=\ct{E_b}\,b .
+\end{equation}
+
+\subsection{A complete example with numbers}
+Our simulated robot has a right wheel that is 1\% larger, and its wheels are 3\% farther apart than believed. It drives squares of 2\,m. First without random errors: the end points are $(0.333,-0.234)$\,m to the left and $(-0.463,-0.899)$\,m to the right. This gives $\alpha=2.84^\circ$ and $\beta=6.91^\circ$, then $R=16.6$\,m, $E_d=1.0097$ (true: 1.010) and $E_b=1.0326$ (true: 1.030). The three numbers for the program are $c_L=0.9952$, $c_R=1.0048$ and $b_\text{new}=1.0326\cdot160=165.2$\,mm (true: 164.8). With them the worse end point moves from 101\,cm to 4\,cm.
+
+\fig[.76]{G5_clusters.png}{Ten squares before and ten after the correction, with random errors. Crosses: the middle of each group.}{clusters}
+
+With random errors and five squares each way the result is less exact (\figref{clusters}): $E_d=1.0094$ and $E_b=1.045$. The distance of the worse group still falls from 113 to 22\,cm. What remains is mostly random, and more squares would help. In the original experiments the errors fell by a factor of 10 to 22. That robot had its wheels 34\,cm apart, and by \deeper{B1.G4} a wider robot has smaller random errors.
+
+\subsection{Without a square: least squares on varied drives}
+Several different measured drives can calibrate the robot, too. The change of the direction is linear in two unknowns, $r_R/b$ and $r_L/b$:
+\begin{equation}
+\theta_N-\theta_0=\ca{\frac{r_R}{b}}\sum\Delta\varphi_R-\ca{\frac{r_L}{b}}\sum\Delta\varphi_L .
+\end{equation}
+The sums are the angles through which the wheels have turned during one drive, from the encoders. Write one line for each drive and solve by least squares, as in \deeper{B1.G1}. Count full turns: the change of the direction must not jump from $180^\circ$ to $-180^\circ$.
+
+The positions then give $b$, if at least one drive ends clearly away from its start. Calculate each drive once with the two ratios and $b=1$. This gives a displacement $z_i$. The measured one, $p_i$, is $b$ times as large, so
+\begin{equation}
+\hat b=\frac{\sum_i z_i\Tr p_i}{\sum_i z_i\Tr z_i} .
+\end{equation}
+The method also estimates its own uncertainty [\citeref{antonelli2005}]. With a laser scanner on the robot no tape measure is needed, and the place of the scanner on the robot is found at the same time [\citeref{censi2013}]. The drives must be different. The table with the sums, one line for each drive, must have the rank 2, so at least two drives need a different ratio of left to right. Straight lines alone say nothing about $b$. Full circles alone do not give it either: they end where they began, every $z_i$ is zero, and the formula becomes $0/0$. Drives that are nearly alike turn small errors of the measurement into large errors of the result. Open curves in both directions are a good choice.
+
+\deeptopic{B1.G6}{Slip: what happens under the wheel}
+This section shows why a real wheel always slips a little, and how to calculate with it. The definitions follow \citeref{rajamani2012}.
+
+\subsection{Slip ratio and slip angle}
+The \term{slip ratio} $s$ compares the speed of the rim $r\omega$ (here $\omega$ is the turning speed of the wheel) with the speed $v_x$ of the wheel over the floor, in the direction in which it rolls. The \term{slip angle} $\alpha$ is the angle between the direction in which the wheel points and the direction in which it moves:
+\begin{equation}
+\ca{s}=\frac{r\,\omega-v_x}{\max(|r\,\omega|,\,|v_x|)},\qquad\ct{\alpha}=-\arctan\frac{v_y}{|v_x|} .
+\end{equation}
+When the robot moves forwards, $s=0$ means no slip in the direction of rolling, $s=1$ spinning on the spot, and $s=-1$ a blocked wheel that slides. As long as rim and floor move in the same direction, $s$ stays between $-1$ and 1. A wheel that turns backwards while the robot still slides forwards has a value below $-1$. (Books use different signs.) When both speeds are almost zero, the ratio has no meaning, and a program needs its own rule. In the first row of \tabref{slip} the wheels report 30\,cm and the robot has moved 10\,cm, so $s=0.67$. The slip ratio says nothing about slip to the side. For this there is the slip angle, in a program \code{-atan2(vy, abs(vx))}. With this sign a positive $\alpha$ gives a force to the left, $F_y=C\alpha$ with a positive stiffness $C$, as in \deeper{C9.G1}. The minus sign is easily lost. A wheel that moves with 0.30\,m/s forwards and 0.03\,m/s to the left has $\alpha=-5.7^\circ$, so the force points to the right, against the sideways movement. Without the minus sign it would push the wheel even further to the left.
+
+A rolling tyre passes on a force only with a little slip. The rubber is stretched while it carries the force. Each piece enters the contact area unstretched and leaves it stretched, so the wheel turns a little more than it moves, although no point needs to slide. For odometry this means that a robot that accelerates often, or pulls a load, measures too long a way. A measuring wheel without a motor slips much less.
+
+\subsection{More slip, more grip, and then less}
+\figref{grip} shows the force that a wheel can pass on, divided by its load, against the slip. On the left side more slip gives more force. This part is stable. Behind the top the force drops, the wheel spins faster, and the force drops further. A traction control keeps the wheel on the left of the top.
+
+\fig[.54]{G6_grip.pdf}{Force divided by load against the slip, for three kinds of ground. The parameters are our own examples and not measured.}{grip}
+
+The shape comes from a formula of Hans Pacejka [\citeref{pacejka2012}], here in a short form:
+\begin{equation}
+\mu(s)=D\,\sin\bigl(C\arctan(B\,s)\bigr).
+\end{equation}
+$D$ is the height of the top, $C$ the shape, and $B\,C\,D$ the slope at the beginning. The numbers are fitted to measurements; the formula describes the tyre and does not explain it. The force to the side has the same kind of curve against the slip angle, with the sign from above. Both forces share one budget. Whoever brakes hard has less grip for steering, which is the second reason for braking before the bend.
+
+\subsection{Skid steering: a wider robot in the calculation}
+With four fixed wheels or tracks every curve needs slip to the side, and the exact forces depend on the ground and the load. A simple model works well in practice: calculate as for two wheels, but with a larger distance $\chi b$ (\figref{skid}). The reason is that each track has a turning point of its own that lies farther outside, and on one kind of ground these points stay nearly in the same place. This was shown for tracks [\citeref{martinez2005}] and for wheels [\citeref{mandow2007}].
+\begin{equation}
+\ct{\omega}=\frac{\ca{v_R}-\ca{v_L}}{\chi\,b},\qquad\chi=\frac{\text{angle from the wheels}}{\text{true angle}} .
+\end{equation}
+Find $\chi$ (chi) by experiment: turn on the spot, and compare the angle from the wheels with the angle from a gyroscope. If the tracks say $90^\circ$ and the robot has turned by $60^\circ$, $\chi$ is 1.5. Turn ten full turns and not a quarter, then the error of the measurement becomes small. Nobody stands within reach while the robot turns. The number changes with the ground, the load and the radius of the curve. On a robot that changes ground, a gyroscope is better than any $\chi$.
+
+\fig[.56]{G6_skid_steer.png}{A robot on tracks turns to the left. Only at the violet crosses, outside the tracks, would the track not slip.}{skid}
+
+\deeptopic{B1.G7}{Pure pursuit: derivation, program, stability}
+This section derives the formula, gives the program, and shows how short the lookahead may be for a given delay.
+
+\subsection{Derivation and program}
+Put the robot at the origin, with $x$ forwards and $y$ to the left. The arc starts straight ahead, so its centre lies beside the robot, at $(0,R)$. The goal point $(x,y)$ lies on this circle and at the distance $L$:
+\begin{equation}
+x^2+(y-R)^2=R^2\;\Rightarrow\;x^2+y^2=2Ry\;\Rightarrow\;\ca{\kappa}=\frac1R=\frac{2\,\cs{y}}{\ct{L}^2}\quad\text{with }L^2=x^2+y^2 .
+\end{equation}
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}[language=Python]
+from math import sin, cos, hypot
+
+def pure_pursuit(x, y, heading, goal):
+    dx, dy = goal[0] - x, goal[1] - y
+    # how far to the left of the robot is the goal?
+    side = -sin(heading) * dx + cos(heading) * dy
+    return 2 * side / hypot(dx, dy) ** 2      # curvature
+
+curvature = pure_pursuit(x, y, heading, goal)
+pilot.drive(speed, speed * curvature)
+\end{lstlisting}
+
+This is the function of the exercise. The line with sine and cosine turns the vector to the goal from the hall into the frame of the robot (\see{A2.1}). To find the goal point, first look for the nearest point of the path, and then go along the path until the distance is $L$ [\citeref{coulter1992}]. This avoids goal points on parts of the path that the robot has already passed. The function divides by the \emph{real} distance to the goal and not by the lookahead that was set. This matters at the end of the path. The exercise prolongs the last line by one lookahead beyond the end point, so there the goal can be almost two lookaheads away. A program that takes the end point itself as the goal gets a distance that shrinks to zero, and must stop before it divides by it.
+
+If $y=0$ and the goal lies ahead, $\kappa$ is zero, and $R$ is infinite: straight on. But $y$ is also zero when the goal lies exactly \emph{behind} the robot, and then straight on is wrong. A program for a real robot therefore also calculates the part forwards, $x=\cos\theta\,\Delta x+\sin\theta\,\Delta y$ with the direction $\theta$ of the robot. If $x$ is not positive, the robot first turns on the spot, and a car needs a new plan. The robot of the exercise starts on the line and points along it, so its program does not need this check.
+
+\subsection{Near the line it is a spring with a damper}
+Take a straight path and small errors. Let $y$ now be the distance of the robot from the line and $\theta$ its direction. The goal point lies at the side $-y-L\theta$. The speed to the side is $v\theta$ and the turning rate $v\kappa$. Together:
+\begin{equation}
+\ddot y+\frac{2v}{\ct{L}}\,\dot y+\frac{2v^2}{\ct{L}^2}\,y=0,\qquad \omega_n=\sqrt2\,\frac{v}{\ct{L}},\qquad \zeta=\frac1{\sqrt2}=0.71 .
+\end{equation}
+This is a mass on a spring with a damper. The damping $\zeta$ is 0.71 for every speed and every lookahead, so the robot returns with almost no overshoot. Only the pace changes: it is proportional to $v/L$, which is one divided by the lookahead \emph{time}. With a constant lookahead time the robot behaves the same at every speed. In this model no lookahead is too short. The swinging must come from something that the model leaves out.
+
+\subsection{With a delay there is a shortest lookahead}
+The controller sees the position from $\tau$ (tau) seconds ago. In the characteristic equation this adds a factor $e^{-\tau s}$:
+\begin{equation}
+s^2+\left(\frac{2v}{\ct{L}}\,s+\frac{2v^2}{\ct{L}^2}\right)e^{-\ca{\tau}s}=0 .
+\end{equation}
+At the limit of stability $s=i\omega$. Write $W=\omega L/v$. Equal sizes give $W^4=4W^2+4$, so $W=2.197$. Equal phases give $\omega\tau=\arctan W$, so $v\tau/L=0.5205$. The robot is stable on a straight line only if
+\begin{equation}
+\ct{L}>1.92\;v\,\ca{\tau} .
+\label{b11:limit}
+\end{equation}
+\figref{delay} shows the solutions. Just above the limit the robot swings for a long time. From about $3\,v\tau$ on it settles quickly. The method, also for circular paths and with experiments on vehicles, is in \citeref{ollero1995} and \citeref{heredia2007}.
+
+\fig[.56]{G7_delay.pdf}{A robot starts 5\,cm beside the line at 0.4\,m/s with a delay of 0.20\,s. The four numbers are $L/(v\tau)$. The limit is 1.92.}{delay}
+
+\subsection{The limit explains the experiments}
+What counts is the whole delay: the age of the position, the computing time, and the time until the motors have reached the new speed. In the exercise the position is 0.15\,s old, and the motors need about 0.05\,s, which is our estimate. To add a delay and the slowness of a motor in this way is a common approximation, not a law. \tabref{limit} compares $L/(v\tau)$ for $\tau=0.20$\,s with the results.
+
+The two lost runs lie clearly below the limit. The run at 0.8\,m/s lies just below it, at 1.87, and arrives with a large error. This is no contradiction. The limit is for small errors on an endless straight line. Just below it a swing grows so slowly that our short path ends first. The other way round, a run above the limit is not safe either, because every bend pushes the robot off the line. So keep a distance from the limit. Our rule: measure the delay first, and begin your tests with a lookahead of about three times speed times delay. In the simple simulation of \figref{valley} the best value was about 0.53\,s for a whole delay of 0.20\,s.
+
+\begin{tabbox}{The stability limit is 1.92. Results measured in Webots.}{limit}{LP{28mm}P{52mm}}
+\hd{Run} & \hd{$L/(v\tau)$} & \hd{Result}\\\midrule
+Experiment 2: $L=0.10$\,m, 0.4\,m/s & \ca{1.25} & lost after 18.1\,s\\
+Experiment 4: $L=0.30$\,m, 1.0\,m/s & \ca{1.50} & lost after 5.9\,s\\
+$L=0.30$\,m, 0.8\,m/s & 1.87 & up to 17.5\,cm beside the line\\
+Experiment 5: $L=0.45$\,m, 1.0\,m/s & 2.25 & up to 6.4\,cm\\
+Experiment 1: $L=0.30$\,m, 0.4\,m/s & 3.75 & up to 4.7\,cm\\
+\end{tabbox}
+
+\Needspace{20\baselineskip}
+You can check the limit of \eqref{b11:limit} on your own computer, without Webots. This program uses the function \code{pure_pursuit} from above. The robot starts 5\,cm beside a straight line, and the program returns how strongly it still swings after seven seconds:
+
+\begin{lstlisting}[language=Python]
+from math import sqrt
+
+def swing(L, v, delay, dt=0.01):
+    x, y, a, seen = 0.0, 0.05, 0.0, []       # 5 cm beside the line y = 0
+    for i in range(1000):                    # 10 seconds
+        seen.append((x, y, a))
+        X, Y, A = seen[max(0, i - round(delay / dt))]     # the old position
+        goal = X + sqrt(max(L * L - Y * Y, 0)), 0.0
+        w = v * pure_pursuit(X, Y, A, goal)
+        x, y, a = x + v * cos(a) * dt, y + v * sin(a) * dt, a + w * dt
+    return 100 * max(abs(p[1]) for p in seen[-300:])      # cm
+
+for L in (0.10, 0.13, 0.30):
+    print(L, round(swing(L, 0.4, 0.15), 1), round(swing(L, 0.4, 0), 1))
+\end{lstlisting}
+
+With a delay of 0.15\,s the limit is $1.92\cdot0.4\cdot0.15=0.115$\,m. The program prints 5.5\,cm for a lookahead of 0.10\,m, 0.1\,cm for 0.13\,m and 0.0\,cm for 0.30\,m. Without the delay it prints 0.0 for all three.
+
+\deeptopic{B1.G8}{Stanley's rule: derivation and convergence}
+This section shows why Stanley's rule always leads back to the path, and where its limits are. It follows \citeref{hoffmann2007}, with the signs of this chapter.
+
+\subsection{What the front wheel does to the distance}
+Here $v$ is the speed of the front wheel, and it is larger than zero. The front wheel moves in the direction in which it is steered. Relative to the path this is the angle $\delta-\psi$. So the distance $e$ shrinks with the part of the speed that points towards the path. Insert the rule, equation~\eqref{b11:stanley}: $\delta-\psi$ is exactly the second angle, and the direction $\psi$ drops out:
+\begin{equation}
+\dot e=-v\,\sin(\ca{\delta}-\ct{\psi})=-v\,\sin\Bigl(\arctan\frac{k\,e}{v}\Bigr)=-\frac{k\,e}{\sqrt{1+(k\,e/v)^2}} .
+\end{equation}
+$e$ and $\dot e$ always have opposite signs, so $e$ goes to zero from every distance. The choice of the point makes this possible. At the front axle the steering acts directly on $e$. Measured at the rear axle, it acts on the direction first, and the direction on the distance. The model assumes no slip, no delay, and a steering that reaches every angle at once. A real steering stops at 30 to 40 degrees, and while it stands at this stop the equation does not hold.
+
+\subsection{Far away and near: two ways to return}
+Far from the path, when $ke$ is much larger than $v$, the car drives straight towards it, and the distance shrinks with the full speed $v$. Near the path the root is almost 1, and $e(t)\approx e_0\,e^{-kt}$. The distance halves in the same time again and again, $\ln2/k=0.28$\,s for $k=2.5$ per second. This time does not depend on the speed. A fast car returns on a longer way, with a smaller steering angle (\figref{return}).
+
+\fig[.54]{G8_return.pdf}{Three speeds, $k=2.5$ per second, start 3\,m beside a straight path.}{return}
+
+\subsection{Where the simple rule ends}
+\begin{itemize}
+\item \textbf{Almost standing.} The rule divides by a tiny speed, and the steering trembles. Add a small constant to $v$.
+\item \textbf{Driving backwards.} The steered wheel is now behind. Another rule for the rear axle is needed.
+\item \textbf{Sharp corners.} The rule begins to turn only at the corner. Use the curvature of the path ahead.
+\item \textbf{A late position.} When distance and direction are both late, the direction no longer drops out, and the car swings when the delay is too long. The limit depends on the speed (below).
+\item \textbf{Fast bends.} The tyres slip to the side, and an error remains. The authors added terms for the tyres and for the slow steering motor, and reported a root mean square error of 0.1\,m in the race.
+\end{itemize}
+
+The limit for a late position follows as in \deeper{B1.G7}. With small errors on a straight path, the wheelbase $\ell$ and $a=v/\ell$, the characteristic equation is
+\begin{equation}
+s^2+\bigl((a+k)\,s+a\,k\bigr)\,e^{-\ca{\tau}s}=0 .
+\end{equation}
+At the limit $\omega^4=(a+k)^2\omega^2+(ak)^2$ and $\tau=\arctan\bigl((a+k)\omega/(ak)\bigr)/\omega$. With $k=2.5$ per second and $\ell=2.7$\,m the longest delay is 0.37\,s at 3\,m/s, 0.27\,s at 6\,m/s and 0.14\,s at 20\,m/s. At high speed the direction is the critical part, and a smaller $k$ alone does not help much. If only the distance were late, the equation would be $\dot e=-k\,e(t-\tau)$ with the limit $k\tau<\pi/2$, so 0.63\,s at every speed. This simple estimate is much too optimistic.
+
+\deeptopic{B1.G9}{Planning the speed along a path}
+After this section you can turn any path into a plan of speeds.
+
+\subsection{Two passes over the path}
+The path is a list of points with the distance $\Delta s$. Each point has a curvature $\kappa_i$: the change of direction divided by the way. If the points are measured, take it over a few points, because over two points it is noisy. Where a straight line meets a bend, use the curvature of the bend: a mean over both would allow a speed that is too high. The bend allows $\sqrt{a_\text{side}/|\kappa_i|}$. From $v^2=v_0^2+2as$ follows how much the speed can change between two neighbours:
+\begin{equation}
+\ca{v_i}=\min\Bigl(v_{\max},\;\sqrt{a_\text{side}/|\kappa_i|},\;\sqrt{v_{i+1}^2+2\,a_\text{brake}\,\Delta s},\;\sqrt{v_{i-1}^2+2\,a_\text{gas}\,\Delta s}\Bigr).
+\end{equation}
+One pass forwards takes care of the acceleration, one pass backwards from the end takes care of the brakes:
+
+\Needspace{14\baselineskip}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from math import sqrt
+
+def plan(curvature, ds, top, side, gas, brake):
+    v = np.minimum(top, np.sqrt(
+            side / np.maximum(abs(curvature), 1e-6)))
+    v[0] = min(v[0], 0.1)                 # start slowly
+    for i in range(1, len(v)):            # forwards
+        v[i] = min(v[i], sqrt(v[i-1]**2 + 2 * gas * ds))
+    for i in range(len(v) - 2, -1, -1):   # backwards
+        v[i] = min(v[i], sqrt(v[i+1]**2 + 2 * brake * ds))
+    return v
+\end{lstlisting}
+
+If the robot must stop at the end, set the last speed to zero before the backward pass. The time is the sum of $2\Delta s/(v_i+v_{i+1})$ over all pieces, because on each piece the mean speed counts. For an arm the same idea works along a path of joint angles, with the limits of all joints.
+
+\subsection{Which limit costs the most time?}
+The plan answers questions about the design before the robot is built. \tabref{speedlimits} uses the path of the exercise. Twice the top speed brings almost nothing, because this path has seven bends in 9.5\,m; the robot would reach only 1.3\,m/s. More push to the side brings the most, and it needs a lower load or better grip. In a long corridor the answer would be different.
+
+\begin{tabbox}{Time for the path of the exercise with different limits. Own calculation.}{speedlimits}{LP{40mm}}
+\hd{Limits} & \hd{Time for 9.5\,m}\\\midrule
+As in the main part: top 1.0\,m/s, side 0.5\,m/s², gas and brake 0.6\,m/s² & 18.2\,s\\
+Top speed 2.0\,m/s & 18.1\,s\\
+Gas and brake 1.2\,m/s² & 16.8\,s\\
+Push to the side 1.0\,m/s² & 14.5\,s\\
+Side 1.0\,m/s², gas and brake 1.2\,m/s² & 13.5\,s\\
+\end{tabbox}
+
+Experiment 5 of the exercise needs only 9.7\,s, without any braking. In the tightest bend of the path, with a radius of 25\,cm, the path needs a push to the side of 4\,m/s² at 1.0\,m/s. From the measured track we calculate up to 3.6. The simulated robot is low and has good tyres. With a cup of coffee on it this would not be possible.
+
+\deeptopic{B1.G10}{MPPI step by step}
+This section gives you the algorithm, its settings, and its typical failures.
+
+\subsection{One round of the calculation}
+$u$ is the present plan, one order for each of the $T$ steps. $\epsilon$ are random changes with the spread $\sigma$. The penalty of plan $i$ is
+\begin{equation}
+\ca{S_i}=\sum_t\Bigl(\operatorname{cost}(x_{i,t+1})+\lambda\,u_t\Tr\Sigma^{-1}\epsilon_{i,t}\Bigr) .
+\end{equation}
+The second term comes from the theory [\citeref{williams2018}]. It can be positive or negative: a change in the same direction as the present order costs something, a change against it gives something back. It corrects for the fact that the random plans were made around the present plan and not around zero, which is called importance sampling. In the program all $K$ plans are calculated at once:
+
+\Needspace{18\baselineskip}
+\begin{lstlisting}[language=Python]
+eps = rng.normal(0, sigma, (K, T, 2))        # K plans with T steps
+x = np.tile(state, (K, 1))
+S = np.zeros(K)
+for t in range(T):
+    x = model(x, u[t] + eps[:, t])           # one step for all K at once
+    S += penalty(x)
+    S += lam * (u[t] * eps[:, t] / sigma**2).sum(1)
+w = np.exp(-(S - S.min()) / lam)
+w /= w.sum()
+u += np.einsum('k,kti->ti', w, eps)          # the new plan
+if collides(state, u):                       # check it in the model
+    u[:] = 0                                 # it hits something: stop
+send(u[0])                                   # drive the first step
+u = np.vstack([u[1:], u[-1:]])               # shift the plan by one step
+\end{lstlisting}
+
+\code{model}, \code{penalty}, \code{collides} and \code{send} belong to your robot. \code{collides} drives the new plan in the model and tells whether it touches an obstacle. The check is necessary, because the average of two good plans can hit what lies between them. If it finds a collision, the program orders “stop” and begins the next round with an empty plan. This helps only if the obstacle was seen and the robot can still brake in the free space. It does not replace a protective device for people.
+
+The last line matters, too. The shifted plan is the start of the next round, so the method improves its plan over many rounds, although each round makes only one step. The model can be the two lines of a differential drive, a model of a car with tyres, or a neural network. In the paper of 2017 it was a network, trained with driving data [\citeref{williams2017}].
+
+\subsection{The temperature: how strict is the choice?}
+The number $\lambda$ (lambda) says how much worse a plan may be and still count. It has the unit of the penalties and is called \term{temperature}, as in the softmax of a neural network:
+\begin{equation}
+\ct{w_i}=\frac{e^{-(\ca{S_i}-\ca{S_{\min}})/\lambda}}{\sum_j e^{-(\ca{S_j}-\ca{S_{\min}})/\lambda}},\qquad n_\text{eff}=\frac1{\sum_i \ct{w_i}^2} .
+\end{equation}
+With a small $\lambda$ a handful of plans decide, and the order trembles from round to round. With a large $\lambda$ many mediocre plans count, and the average becomes careless. The number $n_\text{eff}$ tells how many plans really count (\figref{weights}). For the three futures of the main part, $\lambda=0.3$ gives the weights 97\%, 3\% and 0\%, and $\lambda=5$ gives 44\%, 36\% and 20\%. Subtracting the smallest penalty does not change the weights. It prevents numbers like $e^{-5000}$, which a computer rounds to zero.
+
+\fig[.84]{G10_weights.png}{The same 1,000 random plans with three temperatures. Own simulation.}{weights}
+
+An average of two good plans can be bad. If one passes the obstacle on the left and one on the right, the average drives into it. With many random plans one side usually has the smaller penalty and wins after a few rounds. A small $\lambda$ helps, but it gives no guarantee.
+
+\subsection{Settings, and what goes wrong}
+\begin{tabbox}{Settings of MPPI, with the default values of Nav2 in December 2026 [\citeref{nav2_mppi}].}{mppiset}{P{44mm}P{30mm}L}
+\hd{Setting} & \hd{Default} & \hd{Larger means}\\\midrule
+Number of plans $K$ & 1,000 & smoother, more computing\\
+Steps $T\times$ time step & $56\times0.05$\,s & looks farther ahead\\
+Spread of the speed & 0.2\,m/s & finds more, trembles more\\
+Rounds per plan & 1 & better plan, more computing\\
+\end{tabbox}
+
+Three failures are typical. The robot \emph{stands still in a corner}: all plans hit something, and the planner must help. It \emph{trembles}: too few plans, or $\lambda$ is too small. It \emph{drives into obstacles}: a penalty guarantees nothing. Give a collision a penalty that no sum of the others can reach. This is necessary and not sufficient. If all plans collide, the large penalty is the same for all and cancels out in the weights, and the average of two safe plans can hit what lies between them. Therefore the program above checks the averaged plan before the first order is sent, and stops the robot if it collides. Tune in an empty hall first, with two penalties, path and speed. Then add obstacles, then other wishes one at a time.
+
+\begin{sources}
+\source{borenstein1996}
+\source{coulter1992}
+\source{hoffmann2007}
+\source{darpa_grandchallenge}
+\source{thrun2006}
+\source{williams2017}
+\source{nav2_mppi}
+\source{nav2_rpp}
+\source{rep105}
+\source{tb3_manual}
+\source{turtlebot3}
+\source{xl430_manual}
+\source{stretch4_page}
+\source{maimone2007}
+\source{bojarski2016}
+\source{ilon1975}
+\source{kinghele2002}
+\source{graces_ackermann}
+\source{campion1996}
+\source{muir1987}
+\source{murray1993}
+\source{taheri2015}
+\source{chong1997}
+\source{kelly2004}
+\source{long2012}
+\source{antonelli2005}
+\source{censi2013}
+\source{martinez2005}
+\source{mandow2007}
+\source{rajamani2012}
+\source{pacejka2012}
+\source{ollero1995}
+\source{heredia2007}
+\source{williams2018}
+\source[Chapter 5]{thrun2005}
+\source[To read next: chapters 2 and 3]{siegwart2011}
+\source[To read next: chapter 13. Free PDF from the authors]{lynch2017}
+\source[To read next: chapters 13 and 15. Free online]{lavalle2006}
+\source[Short programs of many controllers]{sakai2018}
+\end{sources}

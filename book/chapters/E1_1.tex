@@ -1,0 +1,1086 @@
+% Chapter for lecture E1, part 1
+\lecture{E1}{part 1}{Many robots without a boss}{Teams, swarms, shared maps, and robots that learn together}{E1_1}
+Three hundred and twenty drones write a butterfly into the evening sky. Who tells each of them where to fly? Most people give one of two answers: a computer on the ground, or “they talk to each other”. Both are possible, and the difference between them is the subject of this chapter.
+
+Until now this book had one robot, with its own sensors, its own map and its own mistakes. Now there are many. Nothing inside the single robot has to change. New are the things \emph{between} the robots: messages, agreement, and the question what happens when one of them is silent. How can many simple robots do something together if none of them gives orders? If you have studied databases or networks, you will recognise much of this. It is a chapter about distributed systems, with wheels.
+
+You need adding, averages and percentages. Everything else is explained here. Formulas and proofs are in the part “Go deeper” at the end.
+
+\answersbox{
+\ans{E1.1}{Does a team need a boss?}
+\ans{E1.2}{How do a hundred robots agree?}
+\ans{E1.5}{How do four maps become one?}
+\ans{E1.7}{What if all of them learn at the same time?}}
+
+% ------------------------------------------------------------------
+\topic{E1.1}{Does a team need a boss?}
+
+\figref{film} shows two evening skies. On the left is a \term{drone show}. The way of every light was planned before the start and copied into the drone. During the flight each drone compares its position with its own path [\citeref{waibel2017}]. If one light fails, its place stays empty. The largest number in the air at the same time, as of December 2026, is 33,615 drones, in China in May 2026 [\citeref{guinness2026b}]. The record for a swarm that is controlled by one computer is 22,580 [\citeref{guinness2026}]. Such a show is like a film. Nobody stands under it, also not the people who prepare it: a drone without power or without its computer falls (\see{B1.4}). On the right is a \term{flock}. No path is planned; each bird looks at a few neighbours and reacts. For an advertisement you want the film, because the picture must stand there at exactly this second. For a search in a forest you want the flock, because the trees are not known in advance. This chapter is mostly about the right side.
+
+\fig[.72]{opening_two.png}{Two ways to fill the sky. Left: every light follows a path that was written before. One light has failed, and its place (grey ring) stays empty. Right: 110 birds with simple rules, calculated before the film was made. No path was given to them.}{film}
+
+\subsection{The team of this chapter}
+
+Ten small round robots stand on a field (\figref{team}). They drive up to 0.6 metres per second. Five times per second each one sends a message: my place, my speed. The radio reaches 2.5 metres, and all robots inside this circle are called \term{neighbours}. Three of the ten are \term{guides}. They know that the goal is in the east. The other seven know only their neighbours. You will meet the same ten in the exercise.
+
+\fig[.62]{opening_team.png}{The team of this chapter. The circle is the range of the radio of one robot. Orange robots know the direction, teal ones do not.}{team}
+
+Why ten small robots, and not one big one? There are three reasons for the ten. They are faster if the work can be divided: later in this chapter four robots explore an office 2.9 times faster than one. They can be in several places at once; one robot cannot hold both ends of a long table. And one of them may fail, while nine go on. There are also three things to pay. They have to talk, and messages are late, get lost or are wrong. More robots are not always faster: twelve explore the office only 3.8 times faster. And somebody has to look after ten batteries and ten copies of the software.
+
+\subsection{Three ways to organise a team}
+
+In a \term{centralised} team one computer has all the data and gives the orders. It can find the best plan, and it is easy to test. If it fails, all stop. In a \term{decentralised} team every robot decides with the data that it has, and it talks to its neighbours. If one robot fails, the others can go on, as long as they still reach each other without it and can do its work. A robot that alone connects two halves of the net is again a place where one failure stops much. And no robot has all the data, so the plan is usually good and not the best. The behaviour of the group is also harder to test, because it is written nowhere. In a \emph{mixed} team small groups have a leader, and the leaders talk to each other. Another mixture is common in warehouses: the plan of the day comes from the centre, and the stop for people is in each robot. This stop is a separate protection with its own sensors (\seel{E3}). It works without the centre, without the radio and without the program that plans the ways.
+
+So “with or without a boss” is a question for each single decision, not for the whole robot. Ask: who has to be alive and reachable, so that this decision can be made?
+
+\subsection{In a big team somebody is always broken}
+
+Suppose a robot works on 98 of 100 days. For one robot this is good. Now take 20 of them. All 20 work on only $0.98^{20}=67\%$ of the days, and with 100 robots it is 13\% (\figref{allwork}). On average less than half a robot of the 20 is broken, and still at least one is missing on every third day. A plan that needs \emph{every} robot fails often.
+
+Now change only the software, so that any 18 of the 20 are enough. The same robots then work on 99.3\% of the days. (We assume that the failures have nothing to do with each other. One storm that hits all robots is a different case.) So ask of every design: whose failure stops the others?
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_all_work.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_gossip.pdf}
+\caption{Left: the part of the days on which \emph{all} robots of a team work, if each one works on 98 of 100 days. Right: how many rounds a piece of news needs until all 40 robots know it, if messages get lost (average of 2,000 random fields for each bar, all with a net in one piece).}\label{f:E1_1:allwork}\end{figure}
+
+\subsection{What happens when the boss falls silent?}
+
+\figref{boss} compares the two ways in a simulation in which every message is calculated. Ten robots mow a field of 30 strips. The rule for the next strip is the same on both sides: take the nearest free one. The only difference is where the list of free strips lives. On the left it is in one computer. On the right every robot has a copy, and tells its neighbours what it knows. A robot that has not been heard of for 3 seconds counts as broken, and its strip is free again.
+
+\fig[.74]{topic1_boss.png}{The same robots with the same rule. After 12\,s one robot broke in both teams, with 7 of the 9 metres of its strip mown. After 30\,s the computer of the left team failed, before it had sent anybody to this rest: nine healthy robots finished their own strips and then waited, with 62\% of the field mown. On the right a second robot failed after 30\,s, and the other eight mowed everything, also the rest of the first strip, in 69\,s.}{boss}
+
+The nine robots on the left have wheels, batteries and blades. They have no orders. The team on the right has another difficulty: all copies of the list must say the same, or some strips are mown twice. For grass this does no harm. For a parcel that is delivered twice it does.
+
+\begin{careful}[Silent does not mean stopped]
+“Not heard for 3 seconds” is a rule for the list of strips. It says nothing about the robot. Perhaps only its radio is broken, and its blades still turn. And a team without a boss goes on by itself, also while somebody walks across the field to fetch the broken robot. So first stop \emph{all} robots, in such a way that none can start again by itself. Then, before anybody touches a robot: robot down on a support, power disconnected, checked. A stop message by radio is not enough, because it can be lost, and a stop button alone is not enough either. In normal work, too, each machine needs its own protection against people in its way. No list, no vote and no rule of this chapter is such a protection.
+\end{careful}
+
+One run proves little, so we repeated it 300 times for each case, with other start places, other lost messages and other moments of failure. \tabref{cost} shows the averages. The least possible time is 45\,s, three strips for each robot without any way between them.
+
+\begin{tabbox}{What both ways cost: ten robots, 30 strips. Own simulation, average of 300 runs for each number.}{cost}{LP{38mm}P{38mm}}
+\hd{Ten robots, 30 strips} & \hd{With a boss} & \hd{With neighbours}\\\midrule
+Everything works & 56\,s & 61\,s\\
+Half of all messages get lost & 64\,s & 62\,s\\
+80\% of all messages get lost & 84\,s & 64\,s\\
+One robot fails & 73\,s & 68\,s\\
+The computer of the boss fails & 63\% mown, 1 run of 5 finished & has no such computer\\
+Data in each radio round & 160 bytes & 1{,}180 bytes\\
+\end{tabbox}
+
+With a good radio the boss is faster, because there is one list and no two robots want the same strip. If the boss divides the field \emph{before} the start, three strips next to each other for everybody, the team needs only 48\,s. The boss also needs less data: a report and an order of 8 bytes for each robot. A neighbour sends its whole list, 118 bytes: 8 for itself, 3 for each of the 30 strips (free, taken or done; by whom; since when) and 2 for each of the ten signs of life. (These packets are our choice. Our two radios are also different: the one of the boss reaches the whole field, and the neighbours hear each other up to 2.5\,m.) The boss suffers more from lost messages. A robot waits until its report has arrived \emph{and} the order has come back. With 80\% loss both together work in only 4 of 100 rounds. Neighbours decide with their own list and do not wait. In the fifth row the computer fails at a random moment between 5 and 40\,s. If it fails late, the last strips are already given out, and the work is finished. This happened in 20\% of the runs. In the others the robots stopped with 54\% mown on average.
+
+\subsection{How many messages does a team need?}
+
+Why does not every robot tell everything to all others? Count letters first. In a team of $n$ robots each one writes to $n-1$ others, so one round needs $n(n-1)$ letters. For 10 robots this is 90, for 100 it is 9,900, and for 1,000 it is 999,000. The number grows with the square of the team. With a boss there are two letters for each robot, a report and an order: $2n$. With six neighbours each there are $6n$, for 1,000 robots 6,000.
+
+A radio call is not a letter. All robots in range hear it, so ten calls are enough for ten robots. But every robot still has to read nine calls, and all calls share the same air. If a robot hears two calls at once, it understands neither. So robots take turns in short \term{time slots}. If all of them are loud, every call reaches the whole field, and only one robot may speak in a slot. If they are quiet, robots that are far apart can speak at the same time (\figref{radio}). This is called \term{spatial reuse}, and mobile phone networks with their many small cells use it too. A quiet call has a weak point: only the neighbours hear it.
+
+\fig[.72]{topic1_radio.png}{The same 26 robots in a field of $13\times11$\,m, one time slot. Orange robots speak, coloured robots hear them. Left: 12 calls in 12 slots, each heard by all. Right: a range of 3\,m, two speakers at least 6\,m apart. 46 calls in 12 slots, each heard by about three robots.}{radio}
+
+\begin{example}[Worked example: how many loud robots fit into one second?]
+One call needs 1 millisecond of air (an assumption), and every robot wants to report 5 times per second. One second has 1,000 slots, and each robot needs 5 of them. So $1{,}000/5=200$ loud robots fit. In reality it is fewer, because the slots are never used perfectly. With quiet radios the limit does not depend on the size of the whole team, only on how many robots stand near each other. The law behind this is in \deeper{E1.G4}.
+\end{example}
+
+\subsection{News travels from neighbour to neighbour}
+
+How does news reach the far end of the field if every call is quiet? One robot finds something and tells all in range. They tell all in \emph{their} range, and so on (\figref{gossip}). This is called \term{gossip}. In 1987 engineers at Xerox kept the copies of a company's database equal in this way. They called it an epidemic algorithm, because the news spreads like an infection [\citeref{demers1987}].
+
+\fig[.62]{topic1_gossip.png}{The number shows the round in which a robot heard the news. 30\% of all messages were lost here, and still all 40 robots knew it after 12 rounds. With five messages per second this is 2.4\,s.}{gossip}
+
+Every robot \emph{repeats} what it knows in every round. If a message is lost, the news comes later, or on another way. \figref{allwork} (right) shows the effect. Without losses the news needs about 5 rounds, with 40\% loss 6, and with 80\% loss 13. The team becomes slower step by step and does not stop suddenly. Engineers call this \term{graceful degradation}. Gossip has two weak points. It does not end by itself, so each message needs a number and an age, and old news is thrown away. And wrong news travels as fast as true news.
+
+\subsection{How far must the radio reach?}
+
+Gossip needs a net in \emph{one piece}: from every robot there must be a way to every other one. \figref{pieces} shows the same 20 robots with three ranges. With 2\,m the team falls into six pieces, with 3\,m there are still two, and with 4\,m the net is whole. A robot cannot see the cut. It only hears fewer others, and works on with a list that becomes more and more wrong.
+
+\fig[.84]{topic1_pieces.png}{The same 20 robots in a field of $10\times10$\,m. Each colour is one piece of the net.}{pieces}
+
+How often is the net in one piece, if the 20 robots stand at random places? With 3\,m in 31\% of the fields, with 4\,m in 88\%. Between them lies a steep slope (\figref{slope}). With 60 robots in the same field it lies at about 2\,m: more robots pass the news on, so each one can be quieter. Plan far away from the slope. Rain or a weak battery makes the range shorter. The 2.5\,m of our ten robots would be too little for 20 robots at random places. They work because the ten start close together, and one of their rules keeps them there.
+
+\fig[.62]{chart_range.pdf}{One metre of range decides whether the net holds together. Own calculation with 3,000 random fields of $10\times10$\,m for each range.}{slope}
+
+\subsection{The boss is silent. Who is next?}
+
+A team with a boss can also repair itself. Every robot has a number, and the highest number is the boss. It sends a sign of life again and again. For three seconds number 8 has not been heard. Number 3 notices it first and calls all higher numbers. Numbers 4 to 7 answer “I am higher”, so number 3 gives up, and the higher ones go on in the same way. Number 7 gets no answer from a higher one and tells all: I am the boss. This is an \term{election}, and the rule is known as the bully algorithm [\citeref{garciamolina1982}].
+
+How long should a robot wait before it calls an election? If it waits too short, a few lost messages look like a dead boss. With five signs per second and 30\% loss, a waiting time of one second gives a false alarm almost surely within an hour. With three seconds it happens in about 2 of 10,000 hours. A longer wait means more time without a boss. \deeper{E1.G5} has a table, and a better kind of election.
+
+\begin{careful}[Two bosses are worse than none]
+How do you know that number 8 is dead? You do not. You only know that you hear nothing. Perhaps it still drives, and only the net is cut in two pieces, with number 8 in the other one. Then the election gives a second boss, both send orders, two robots drive to the same strip, and other strips are forgotten. This is called a \term{split brain}.
+
+The rule against it: a boss needs the votes of \emph{more than half} of the team. If ten robots are cut into six and four, the six can choose a boss. The four cannot, although number 8 is among them. They finish their work and wait. The rule holds for number 8, too: as soon as it hears fewer than half of the team, it must stop giving orders, or there are still two bosses. If it notices this late, one more rule helps. Every order carries the number of the election, and a robot ignores orders with an older number than the newest one that it knows. Two pieces can never both have more than half. If the ten are cut into five and five, no piece can choose, and all wait. That is safe, but nothing is done. This is why such systems often have three, five or seven voters. Raft is a well-known exact version [\citeref{ongaro2014}].
+\end{careful}
+
+\subsection{Who should decide here?}
+
+\begin{tryit}[Six jobs: centre, neighbours or mixed?]
+Decide for each job before you read on: (1) 500 drones write a picture into the sky. (2) 300 robots carry shelves in a warehouse. (3) Six robots map an old mine. (4) Ten robots remove weeds on a large field. (5) Four robots carry one heavy table. (6) Two robots clean the windows of an office. Two questions help. How good is the network? What does a second-best solution cost?
+
+\textbf{Our answers.} (1) Centre, with a plan before the start, because everything is known before. (2) Centre, because the network is good and the traffic is dense. But the stop for people stays in each robot, as a separate protection. (3) Neighbours that exchange maps when they meet, because a mine has no network. (4) Mixed: the field is divided in the morning, and neighbours agree about the borders. (5) Mixed: one leads, and all feel the forces, because the table connects them. (6) Two lists are enough. Not every job with two robots needs a swarm. There is more than one good answer; the reason counts.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E1.2}{How do a hundred robots agree?}
+
+In 1987 Craig Reynolds drew flocks of birds for computer films. To move every bird by hand was too much work. So each bird got three rules, and a flock appeared [\citeref{reynolds1987}]. \figref{rules} shows them. \textbf{Separation}\idx{separation}: too close, so move away. \textbf{Alignment}\idx{alignment}: turn like your neighbours. \textbf{Cohesion}\idx{cohesion}: stay near their middle. The three wishes are added with weights. The program contains nothing else.
+
+\fig[.94]{topic2_rules.png}{The three wishes of one bird (dark). Left, separation: only birds inside the small circle count, and the closer, the stronger the push. Middle, alignment: fly in the average direction. Right, cohesion: go towards the middle of the neighbours, the cross.}{rules}
+
+What is \emph{not} in the rules: the shape of the flock, its size, its direction, a leader. The word for this is \term{emergence}: a behaviour of the group that is written in no single rule. It follows from the rules, and we can calculate it. Starlings live with few neighbours, too. Researchers measured the places of birds in large flocks and found that a starling reacts to six to seven others on average, however far away they are [\citeref{ballerini2008}].
+
+\subsection{The program of one robot}
+
+The function below runs in every robot. It is taken from the exercise, a little shortened. \code{heard} is the list of the neighbours whose messages have arrived; it can be short, old or empty. The function returns a wish for the speed in $x$ and $y$, and the wheels do the rest (\see{B1.1}). The line with 0.6 is no rule of Reynolds. It belongs to the exercise: some robots, the guides, know that the goal is in the east.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def decide(me, heard):
+    vx = vy = 0
+    for n in heard:                      # 1 separation
+        dx, dy = n.x - me.x, n.y - me.y
+        d = max(hypot(dx, dy), 0.01)
+        if d < SPACE:                    # 0.9 m
+            push = SEPARATION * (SPACE - d) / SPACE
+            vx -= push * dx / d
+            vy -= push * dy / d
+    if heard:                            # 2 alignment, 3 cohesion
+        a = ALIGNMENT / me.full_speed    # 0.6 m/s
+        vx += a * mean(n.vx for n in heard)
+        vy += a * mean(n.vy for n in heard)
+        vx += COHESION * mean(n.x - me.x for n in heard)
+        vy += COHESION * mean(n.y - me.y for n in heard)
+    if me.number < GUIDES:
+        vx += 0.6                        # a guide knows: go east
+    return vx, vy
+\end{lstlisting}
+\end{minipage}
+
+The weights are 1.6, 0.8 and 0.4. \code{hypot} (the length of an arrow, from the module \code{math}) and \code{mean} (the average, from \code{statistics}) come with Python. \code{me.full_speed} is the highest speed of our robots, 0.6\,m/s. \code{push} is zero at the distance \code{SPACE} and grows when two robots come closer. For a neighbour at 0.45\,m it is $1.6\cdot(0.9-0.45)/0.9=0.8$. The minus sign means “away”. The number of robots does not appear anywhere. The same program runs in 10 robots and in 1,000, because each one still has only a few neighbours.
+
+What if a robot hears nobody? If it is no guide, the function returns zero, no wish. In the exercise such a robot drives on slowly in its last direction. This is allowed only because nobody walks on the simulated field. A real robot that loses its radio has to go to a safe state, and for a robot on wheels this usually means: stop.
+
+\subsection{Take one rule away}
+
+What is each rule good for? Take it away and see (\figref{norule}). Predict first: which rule do the ten need most? \tabref{rules} has the result, measured in the exercise in Webots, with wheels and friction.
+
+\fig[.72]{topic2_one_rule_less.png}{The same moment with all three rules and with one rule missing. Orange: the three guides. Teal: robots that know only their neighbours. The line is the goal.}{norule}
+
+\begin{tabbox}{What each rule is for. Own measurement in Webots R2027a, average of ten different starts for each row.}{rules}{P{34mm}P{40mm}P{20mm}L}
+\hd{Rules} & \hd{Over the line after 60\,s} & \hd{Bumps} & \hd{Farthest from the middle}\\\midrule
+All three & 10 of 10 & 0 & 1.8\,m\\
+Without separation & 10 of 10 & 39 & 1.4\,m\\
+Without alignment & 0.5 of 10 & 0 & 2.0\,m\\
+Without cohesion & 9.7 of 10 & 0 & 4.4\,m\\
+\end{tabbox}
+
+Without separation they arrive as a heap. They are even faster, because they do not push each other back. Without alignment the seven others do not take over the direction of the guides. The three guides pull, the others follow them only by cohesion, and after 60 seconds the group has come 10 of the 12 metres. Without cohesion they arrive, but far apart. Each rule has one job: separation prevents bumps, alignment carries the \emph{direction} from robot to robot, cohesion keeps the group \emph{together}. If your robot does something strange, ask which wish is strongest at this moment.
+
+\subsection{How many must know the way?}
+
+The guides have no louder voice and give no orders. Their messages look like all others. They only have one more wish: go east. \figref{guides} (left) shows how many are needed. Without a guide the group stays together and drives somewhere. \emph{One} guide of ten is enough: the last robot arrives after 58 seconds. With three guides it takes 48 seconds and with five 30, because fewer robots have to be pulled. So it can be enough to tell a few robots where to go. (Its own place every robot knows in this simulation. What the seven do not know is the direction of the goal.) Biologists found something similar in a simulation of animals: the larger the group, the smaller the part of informed members that it needs [\citeref{couzin2005}].
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_guides.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_wrong_guide.pdf}
+\caption{Left: more guides, less time. The grey run was stopped after 60\,s, because the group had not arrived. Right: robot 7 is broken and pulls west. How many of ten arrive in 60\,s with 0, 1 and 3 right guides? Own measurement in Webots, ten starts for each bar.}\label{f:E1_1:guides}\end{figure}
+
+The same rule can also do harm. Let robot 7 be broken, so that it drives \emph{west} as strongly as a guide drives east. With no other guide the flock follows it, 13 metres in 60 seconds. One right guide against one wrong guide: the two wishes cancel, and no robot arrives. With three right guides 9.8 of ten arrive on average. When all arrive, they need 58 seconds instead of 48. The others cannot see who is right. The rule that spreads good news also spreads wrong news.
+
+\begin{tryit}[Try it with ten friends]
+Choose a free floor without steps, and put bags and cables away. Everybody walks slowly with open eyes, and everybody may say “stop”. There are three rules: keep one arm's length of distance, go in the same direction as your neighbours, stay near the others. Tell one person secretly to go to the door. Watch what the group does. Afterwards ask the others who led them.
+\end{tryit}
+
+\subsection{Agree on a number without a boss}
+
+Alignment is an agreement on a direction. The same idea works for every quantity that has an average: a time, a place, a speed. Our ten robots measure the temperature of the field. Some stand in the shade, some in the sun, and their values lie between 12 and 25\,°C. They want \emph{one} common value. They stand in a ring, and the rule is: take the average of three values, my own and those of my two neighbours. Then again. After 29 rounds, about 6 seconds, all are within 0.1 of 19.0\,°C (\figref{cons}). This is the average of all ten, although each robot has only spoken with two others. Agreement by talking to neighbours only is called \term{consensus} [\citeref{olfatisaber2007}].
+
+\fig[.76]{topic2_agree.png}{Ten thermometers in a ring. Left: the values after 29 rounds. Right: all ten values, round by round. They meet at 19.0\,°C, the average of the first measurements.}{cons}
+
+\begin{example}[Worked example: one round by hand]
+Four robots in a ring have the values 10, 20, 30 and 40. Robot 1 sees 40 on one side and 20 on the other. Its new value is $(10+20+40)/3=23.3$. Robot 2 gets $(10+20+30)/3=20$, robot 3 gets 30, and robot 4 gets $(30+40+10)/3=26.7$. The next round gives 23.3, 24.4, 25.6 and 26.7.
+
+Now add the four values: $100$ at the start, $100$ after one round, $100$ after two. What one robot gains, its neighbours lose. In the end all values are equal, and the sum is still 100. So each robot must have $100/4=25$, the average.
+\end{example}
+
+The robots come to one common value if the net is in one piece, if each one keeps a part of its own value, and if the steps are small enough. This common value is the average if the sum stays. The sum is certain to stay if every connection works in both directions and both sides use the same factor. What happens with one-way connections and lost messages is in \deeper{E1.G2}.
+
+\subsection{Who talks to whom decides the speed}
+
+Give the ten thermometers another net (\tabref{nets}). In a row, news from one end needs nine steps to the other end and is mixed with other values on the way: 111 rounds. One more connection closes the row to a ring, and it takes 29. With four neighbours it takes 9, and if all hear all, 1.
+
+\begin{tabbox}{Rounds until all ten agree on 19.0\,°C (error below 0.1). The values of this example are a hard case; the last column is the average over 1,000 random starts.}{nets}{LP{34mm}P{34mm}P{34mm}}
+\hd{Net} & \hd{Neighbours} & \hd{Our ten values} & \hd{Random values}\\\midrule
+A row & 1 or 2 & 111 & 72\\
+A ring & 2 & 29 & 22\\
+A ring with short cuts & 4 & 9 & 7\\
+All to all & 9 & 1 & 1\\
+\end{tabbox}
+
+A ring is a bad net for a large team. With 20 robots it needs 79 rounds on average, with 40 it needs 279, and with 80 it needs 952. A few long connections help a lot. One number tells how good a net is: \deeper{E1.G1}.
+
+\subsection{Do not move too far in one step}
+
+Write the rule with one number, the \term{step size} $\varepsilon$ (say “epsilon”). Each robot moves by $\varepsilon$ times the difference to every neighbour:
+\begin{equation}\label{e:E1_1:cons}
+x_i\;\leftarrow\;x_i+\ca{\varepsilon}\sum_{j\,\in\,\text{neighbours}}\bigl(\cs{x_j}-x_i\bigr)
+\end{equation}
+Here $x_i$ is my value, $x_j$ is the value of a neighbour, and $\sum$ means: add this for all neighbours. In our ring $\varepsilon=1/3$ gives the average of three. A smaller step is slower. A step that is too large is worse. With $\varepsilon=0.52$ two neighbours jump past each other, and the next time even further (\figref{step}, left). You know this from a narrow corridor: two people step aside to the same side, then both to the other side. The safe rule: $\varepsilon$ must be \emph{smaller} than 1 divided by the largest number of neighbours. For the ring this is 0.5, and with exactly 0.5 the values already swing for ever. Too much gain in a controller has the same effect (\see{A2.5}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.42\linewidth]{chart_step.pdf}\hfill\includegraphics[width=.555\linewidth]{chart_liar.pdf}
+\caption{Left: a step that is a little too large ($\varepsilon=0.52$). The values of three neighbours swing more and more. Right: one broken thermometer always says 60\,°C. With the average of all values the nine healthy robots go to 60. If each robot throws away the highest and the lowest value, they stay near their true average.}\label{f:E1_1:step}\end{figure}
+
+\subsection{One broken thermometer}
+
+Each robot now has four neighbours, and robot 6 is broken: it always says 60\,°C, and it never listens. With the average rule the other nine move towards 60 (\figref{step}, right). After 10 rounds they are at 40\,°C, after 30 rounds at 55. The healthy robots give and take. The broken one never gives way, so all others come to it. It is the same effect as the wrong guide in the flock. A swarm survives robots that are \emph{silent}. The average rule does not survive a robot that is \emph{wrong}.
+
+A small change helps. Collect five values, my own and those of my four neighbours. Throw away the highest and the lowest, and take the average of the other three. Then the nine healthy robots agree on 19.2\,°C; their true average is 18.3. One wrong value cannot pull the team away any more, but the rule also throws away good values, so the result is close and not exact. In 3,000 other teams with random temperatures and one wrong robot that tells all the same, the healthy robots always agreed, on average 1.1\,°C away from their true average and at most 3.6. The rule needs enough neighbours: with two neighbours only the middle one of three values would be left. What two wrong robots can do, and robots that lie, is in \deeper{E1.G3}.
+
+\begin{ailink}
+Swarms and machine learning share much of their mathematics. The function \code{decide} is a small graph neural network written by hand: each node collects messages from its neighbours, takes an average and calculates something new. If you make the function learnable, you have a real one. Equation~\eqref{e:E1_1:cons} is also used in decentralised training: computers learn on their own data and average their weights with their neighbours, a million numbers instead of one. And the rule against the broken thermometer is related to the median, to clipped gradients and to RANSAC (\see{C3.7}): one wild value must not decide.
+\end{ailink}
+
+\subsection{From a meeting point to a formation}
+
+Use the same rule for \emph{places}: move towards your neighbours. Then all robots meet in one point. Now give every robot an \cp{offset} $o_i$, its place in the picture, for example “two metres left of the common point”:
+\begin{equation}\label{e:E1_1:form}
+x_i\;\leftarrow\;x_i+\ca{\varepsilon}\sum_{j}\Bigl((\cs{x_j}-x_i)-\cp{(o_j-o_i)}\Bigr)
+\end{equation}
+Each robot compares how far a neighbour is with how far it \emph{should} be, and corrects a part of the difference. They agree on a common point, which is written in no program, and stand around it in a \term{formation}. Other offsets give another formation, and the program stays the same (\figref{form}). Tractors that drive side by side and ships that search the sea floor in a wide line can use this.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.24\linewidth]{topic2_form_2.png}\hfill\includegraphics[width=.24\linewidth]{topic2_form_1.png}\hfill\includegraphics[width=.24\linewidth]{topic2_form_3.png}\hfill\includegraphics[width=.24\linewidth]{topic2_form_4.png}
+\caption{Ten robots with the same program. Only the table of offsets changes. From left to right: all offsets zero, two rows, a circle, a wedge. The grey lines show that each robot knows only its four neighbours.}\label{f:E1_1:form}\end{figure}
+
+Two conditions are easy to forget. All robots need the same direction “north”, or “left” means something else for each of them. And a robot that is silent must be \emph{forgotten}. We let a circle of ten drive east and stopped robot 1 after 10 seconds. If the others went on using its last message, they were only 0.9\,m ahead of it two minutes later. When a robot that is silent for 2 seconds no longer counted, they were 69\,m ahead. Which sensors a formation needs is in \deeper{E1.G6}.
+
+\subsection{Do not only look at the one in front}
+
+The simplest formation is a row in which each robot keeps 2 metres to the one in front. Let the first of eight robots brake for a moment, from 1.0 to 0.6\,m/s. Every robot reacts half a second late. In this time the gap has become smaller, so each one has to brake harder than the one in front. The sixth robot stands still (\figref{row}). Traffic jams without a visible reason grow in the same way. The technical term is \term{string instability}.
+
+\fig[.78]{topic2_row.png}{Eight robots in a row, a few seconds after the first one has braked. Above, each one looks only at the robot in front. Below, each one also hears the first robot by radio.}{row}
+
+News from the \emph{first} robot helps. It sends its place and its speed all the time, and every robot reacts half to it and half to the one in front. The news does not have to pass through seven robots. Then the last ones never drive slower than about 0.66\,m/s (\figref{rowchart}). Trucks that drive close behind each other also use a radio: each one hears what the truck in front is doing. Tests with real vehicles are described in \citeref{ploeg2014}. The radio makes the row smooth. It does not replace the sensors and the brakes of each vehicle, because a message can be lost.
+
+\fig[.74]{chart_row.pdf}{The lowest speed of each robot while the wave passes. Own simulation with a delay of 0.5\,s.}{rowchart}
+
+\subsection{Talking without a radio}
+
+Ants leave a scent on the ground. Others smell it and prefer this way. On a short way an ant comes back earlier, so more scent collects there, and more scent brings more ants. In an experiment with a real nest and two bridges to the food, most ants used the short one after a few minutes [\citeref{goss1989}]. No ant has measured the two ways. The scent on the ground has compared them. Communication by a change in the surroundings is called \term{stigmergy}. Robots can do it with a common map: “here I have already cleaned”. A method for finding short routes was built on the idea [\citeref{dorigo1996}].
+
+\fig[.60]{topic2_ants.png}{Forty ants and two ways, own simulation. The way below takes twice as long. After some time almost all ants use the short one.}{ants}
+
+Old traces must fade. In our simulation we \emph{block} the short way after 420 steps. The old scent is still there, and it still calls the ants. If the scent loses 1.5\% in every step, 90\% of the ants are on the long way after about 300 steps. If it loses only 0.3\%, they need about 950. If it never fades, 65\% of the groups had not changed after 4,000 steps. A common memory needs a \emph{date} on every entry, or it keeps old mistakes. The constant \code{FORGET} in the exercise does this for messages.
+
+\subsection{How 320 drones change their picture}
+
+Back to the film. An orange shall become a butterfly. Which drone flies to which place? If chance decides, the paths cross in the middle (\figref{show}). Two drones come closer than 1\,cm, and the longest flight is 103\,m. A program can look for the \emph{best} distribution of the places. Then the longest flight is 31\,m and the smallest gap 1.8\,m, about the same as in the standing pictures. Which measure is “best”, and why it also avoids collisions, is in \deeper{E1.G6}. The problem is called \term{assignment}, and \seel{E1_2} begins with it. The drones of the show do not react to each other. Everything was known before they started. The gap of 1.8\,m is calculated without wind, without errors of the position and without a drone that fails. It keeps lights apart in a plan and protects no person. The space under and around the drones stays free of people, and it is decided before the start what a drone does when it loses its radio or its position.
+
+\fig[.60]{topic2_show.png}{From an orange to a butterfly, in the middle of the flight. All drones fly straight, start together and arrive together. Own calculation with 320 points; the picture is about 110\,m wide.}{show}
+
+\subsection{What real swarms can do}
+
+A \term{swarm} is a large team that uses only neighbours and simple rules, without a centre. In 2014 researchers at Harvard let 1,024 Kilobots arrange themselves into a star. These are robots of about 3\,cm that move by vibration, and each one hears only robots within about three times its own width [\citeref{rubenstein2014}]. In 2018 a group in Budapest flew 30 drones outdoors as a flock between obstacles, without a central computer. Real drones have delay, limited acceleration and noisy positions, and this made the work hard, more than the three rules [\citeref{vasarhelyi2018}]. In our exercise, too, old news is the difficult part.
+
+For most products somebody wants to know where the robots are, and who is responsible. Then a mixture is a good choice: a centre makes the plan, and simple rules between neighbours handle the next second.
+
+% ------------------------------------------------------------------
+\topic{E1.5}{How do four maps become one?}
+
+Robots enter a building that they do not know. Each one drives to a place where the known area ends. Such a place is called a \term{frontier} [\citeref{yamauchi1997}]. In \figref{explore} one robot needs 348 steps until everything is seen. The four robots on the right share their map all the time, and each one keeps away from the goals that the others have chosen [\citeref{burgard2005}]. They need 120 steps. (A run ends when 98.5\% of the free floor has been seen.)
+
+\fig[.80]{topic5_explore.png}{The same office after 92 steps. The colours show which robot has seen a place first. Own simulation: an office of $16\times9.5$\,m, all robots start at the door on the left.}{explore}
+
+\subsection{Why four robots are not four times faster}
+
+We repeated it in 40 random offices. Two robots are twice as fast as one. Four are 2.9 times faster, and twelve only 3.8 times (\figref{teamsize}, left). All start at the same door, and the way to the last room does not become shorter, however many robots there are. Even robots that know the building need 55 steps on average to look into its last corner. So no team can be much more than 6 times faster than one robot without a map. Robots also wait for each other: twelve robots lose 14 steps each in narrow places. More robots help as long as there is work that they can do \emph{at the same time}. The same law holds for computers with many processors [\citeref{amdahl1967}]. A second door would shorten the longest way, and more robots cannot do that.
+
+How much does the second rule help, to keep away from the goals of the others? We expected a lot, and we were wrong. In the 40 offices two robots need 171 steps with the rule and 179 without it. With four robots both numbers are 122, and with eight they are 99 and 98. The common map already does most of the work: a place that one robot has seen is no frontier for the others any more. A better rule weighs the way to a frontier against what can be seen from there [\citeref{burgard2005}].
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_team_size.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_echo.pdf}
+\caption{Left: teams in 40 random offices. The dashed line would be a perfect division of the work. Right: how sure a robot becomes if it counts the echo of its own measurement as news.}\label{f:E1_1:teamsize}\end{figure}
+
+\subsection{Where is your zero?}
+
+In this simulation all robots have the same map from the beginning. In a real team this is the hard part. Two robots have entered through different doors. Each one calls its own start $(0,0)$ and its own first direction “forward”. Both maps are correct. But “the kitchen is at $(8,3)$” means two different places.
+
+Then they meet. Robot A measures: B is 4.5 metres in front of me, and looks towards me. This \emph{one} measurement is enough to turn and move the second map into place (\figref{zero}). From now on $(8,3)$ means the same for both. On a flat floor two maps are three numbers apart: $x$, $y$ and one angle. In space there are six. The calculation is a chain of three poses, as in \see{A2.1}, and \deeper{E1.G7} writes it down.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic5_maps_before.png}\hfill\includegraphics[width=.485\linewidth]{topic5_maps_after.png}
+\caption{Left: two correct maps with different zeros. Right: robot A sees robot B, and one measurement moves the second map into place.}\label{f:E1_1:zero}\end{figure}
+
+\subsection{A small angle error becomes large far away}
+
+The angle is the most dangerous of the three numbers. Suppose A measures the direction of B with an error of $2^\circ$. That is little. But the whole second map turns with it, and a room 30 metres away is wrong by $30\cdot\sin2^\circ=1.05$ metres, more than the width of a door (\figref{angle}). Two meetings in different places help. If they are 10 metres apart, and each one gives the position with an error of 5\,cm, the line between the two places fixes the angle to about $0.4^\circ$. Then the room is wrong by only 18\,cm. You do the same when you put up a shelf: measuring the height of both holes is better than measuring the angle at one of them.
+
+\fig[.62]{topic5_angle.png}{Two degrees at the place of the meeting are one metre in a room far away.}{angle}
+
+There are three ways to a common zero. All can \emph{start together} at the same mark on the floor; but a robot that restarts later has lost its zero. They can \emph{meet}; but in a large building somebody has to plan the meeting. Or they \emph{recognise the same place}: A was here an hour ago, B is here now. Then no meeting is needed, but many corners look alike, for example on two floors. This is the loop closure of \see{C4.2}, now through two robots. The three can be combined. Outdoors, satellite navigation gives all robots the same zero (\see{A3.8}). In buildings, mines and under thick trees it does not work well enough.
+
+\subsection{Do not believe one single match}
+
+A program compares the pictures of both robots and says: these five places look alike. Each match is a suggestion. Two different doors can look the same. There is a test that works before anybody knows how the two maps lie, because a distance does not change when a map is turned or moved. From place 1 to place 2 it is 6.0 metres in both maps: the two matches agree. From 1 to 4 it is 8.0 metres in map A and 11.2 in map B: at least one of the two is wrong (\tabref{pairs}).
+
+\begin{figure}[htbp]\centering
+\begin{minipage}{.44\linewidth}\centering\includegraphics[width=\linewidth]{topic5_group.png}
+\caption{Matches 1, 2 and 3 form the same triangle in both maps. Matches 4 and 5 do not fit.}\label{f:E1_1:group}\end{minipage}\hfill
+\begin{minipage}{.52\linewidth}\centering\sffamily\footnotesize\renewcommand\arraystretch{1.2}
+\captionof{table}{Six of the ten pairs. Two distances agree here if they differ by less than 30\,cm.}\label{tab:E1_1:pairs}\vspace{4pt}
+\begin{tabular}{@{}llll@{}}\toprule
+\hd{Two matches} & \hd{Map A} & \hd{Map B} & \hd{Agree?}\\\midrule
+1 and 2 & 6.0\,m & 6.0\,m & \ck{yes}\\
+1 and 3 & 5.9\,m & 5.9\,m & \ck{yes}\\
+2 and 3 & 5.7\,m & 5.7\,m & \ck{yes}\\
+1 and 4 & 8.0\,m & 11.2\,m & \ca{no}\\
+2 and 5 & 10.1\,m & 13.9\,m & \ca{no}\\
+3 and 4 & 5.5\,m & 5.4\,m & yes, by chance\\\bottomrule
+\end{tabular}\end{minipage}\end{figure}
+
+Now take the \emph{largest group} in which every pair agrees: 1, 2 and 3 (\figref{group}). The rest is not used. Matches 3 and 4 agree by chance, but 4 does not agree with 1 and 2 [\citeref{mangelson2018}]. Be strict here. One wrong match can bend the whole map, and a missing match does little harm. The method fails when many wrong matches agree with each other. If two floors have the same plan, every match on the wrong floor agrees with all the others.
+
+\subsection{What should a robot send?}
+
+All robots share a slow radio. \tabref{sizes} compares what a robot could send. A whole grid map would take 40 seconds. A \term{fingerprint} is a list of 512 numbers that a neural network makes from a picture. Similar places get similar numbers. It is 150 times smaller than the picture it comes from.
+
+\begin{tabbox}{What a robot can send. Own calculation without compression; 1\,KB is 1,000 bytes, and 100\,KB per second for the team is an example.}{sizes}{LP{46mm}P{26mm}P{26mm}}
+\hd{What} & \hd{Calculation} & \hd{Size} & \hd{At 100\,KB/s}\\\midrule
+Laser scan & $360\times2$ bytes & 0.7\,KB & 7\,ms\\
+Fingerprint of a picture & $512\times4$ bytes & 2\,KB & 20\,ms\\
+Path of a robot, 1,000 places & $1{,}000\times24$ bytes & 24\,KB & 0.24\,s\\
+Grey picture & $640\times480$ bytes & 307\,KB & 3.1\,s\\
+Grid map, $100\times100$\,m, squares of 5\,cm & $2{,}000\times2{,}000$ bytes & 4,000\,KB & 40\,s\\
+\end{tabbox}
+
+So \emph{ask first, send later}. Robot A sends a fingerprint: “Have you ever seen a place like this?” Robot B looks for the most similar one in its own list and answers: “Yes, place 212. Send me the details.” Only then A sends the picture, or only its corner points. Suppose A takes 100 pictures in an hour, and 5 of them show a place that B knows. Sending all is $100\cdot307$\,KB $=30.7$\,MB. Asking first is $100\cdot2$\,KB $+\,5\cdot307$\,KB $=1.7$\,MB.
+
+\subsection{The echo of my own voice}
+
+Robot A believes with 70\% that there is a wall. It tells B. B says: “I also think that there is a wall.” A hears this and becomes more certain. After four echoes both are almost 99\% sure, because of one weak measurement (\figref{teamsize}, right).
+
+\begin{example}[Worked example: one measurement, counted five times]
+Independent measurements of one square are combined by adding points (\see{C4.1}). A robot that knows nothing begins with 50\%, which is 0 points. A probability $p$ is worth $\ln\frac{p}{1-p}$ points:
+\[
+0.70\;\Rightarrow\;0.847\text{ points},\qquad 2\cdot0.847=1.69\;\Rightarrow\;84\%,\qquad 5\cdot0.847=4.24\;\Rightarrow\;98.6\%.
+\]
+The calculation is right. The assumption is wrong: B has only repeated the words of A, and there was no second measurement. This is called \term{double counting}.
+\end{example}
+
+You know it from rumours. You tell something on Monday, and on Friday three people tell it to you as news. Three methods help. First, \emph{labels}: write on every message who saw it, when, and with which number. Robot 3 hears its own number 412 again and does not count it a second time. For this every robot has to keep a list. Second, \emph{no circles}: news flows only towards one robot, so nothing comes back. But that robot is a boss again. Third, a \emph{careful average} that is never surer than is safe, even if it is unknown what the two estimates have in common. It uses only a part of the information. It is called covariance intersection\idx{covariance intersection}, and \deeper{E1.G8} calculates it for a team.
+
+\subsection{Ten robots, one common mistake}
+
+Ten robots measure where a door is and take the average. Each robot has an error of its own of 1 metre. These errors go up and down and partly cancel. But all ten use the \emph{same} old map as a base, and it is also wrong by 1 metre. This error does not cancel. If the team thinks that all errors are independent, it claims a typical error of 0.45 metres. The real one is 1.05 metres. A hundred robots would claim 0.14 metres, and the real error would still be one metre (\figref{common}). Errors that go together are called \term{correlated}: if I know the error of one robot, I can already guess something about the error of the other. The same reflected satellite signal, the same wrong clock and a neural network trained with the same pictures have this effect. Ask of every average what all of its parts have in common. More robots make an average better only if their errors are different.
+
+\fig[.46]{chart_common.pdf}{What the team claims (dashed) and the real error (solid), if each robot has an error of its own of 1\,m and all share another one of 1\,m. Own calculation.}{common}
+
+\subsection{Eight robots, almost eight kilometres}
+
+Researchers at MIT let up to eight robots drive over their campus: outdoors, through tunnels and through buildings, in the longest test 7.8 kilometres together [\citeref{tian2023}]. Their system, Kimera-Multi, has no centre. Many ideas of this topic are in it: robots in radio range compare fingerprints, ask for details, test the matches, and each one calculates its part of the common map. Wrong matches are handled in another way than above. Every match between robots gets a weight, and the weight becomes smaller step by step if the match does not fit to the rest. The radio lost messages, as in our simulations: in the tunnels the robots used 0.55 megabytes per second on average, and 46\% of the packets did not arrive. In another test three of eight robots failed, two with empty batteries and one with a broken camera. The other five went on.
+
+The researchers also calculated the common map with one central computer and the same data. One calculation took 1.65 seconds on average. The team without a centre needed 174 seconds. With the centre the paths of the robots were also a little more exact, 5.8 against 7.7 metres of error. (These are averages of three trials in which all robots were connected all the time.) It is the same result as in \tabref{cost}. With a boss a team is faster and a little better. Without one it does not need that computer, nor a connection to it. For the map of a building three minutes are acceptable. For two robots at one narrow door they are not.
+
+% ------------------------------------------------------------------
+\topic{E1.7}{What if all of them learn at the same time?}
+
+\seel{D2} is about \term{reinforcement learning}\idx{reinforcement learning}, learning by trying. Three words from there are enough here. After each step the robot gets one number, the \emph{reward}, which says how good the step was. What it learns is a \emph{policy}, a rule that says what to do in every situation. At first it moves by chance. What brought more reward is tried more often, and after thousands of rounds the policy is usually good.
+
+In that chapter one robot learned, and the world stayed as it was. Now two robots learn. For robot A, robot B is a part of the world, and this part changes its behaviour. A move that was good yesterday can be bad today, although A has made no mistake. You know it from the canteen. You find out that it is empty at 12:40, and you tell your friends. A week later it is full at 12:40. Your experience was true, and now it is old. The technical word for such a world is \term{non-stationary}.
+
+This is the first of three difficulties. The second is the number of combinations. With 4 possible actions each, two robots have $4\cdot4=16$ joint actions, five have 1,024, and ten have 1,048,576. The third is the question who has earned the reward, if the whole team gets one. The field that works on these three is called \term{multi-agent reinforcement learning}. There is a free book about it [\citeref{albrecht2024}].
+
+\subsection{Two robots, one narrow corridor}
+
+A wants to go to the right, B to the left. The corridor is too narrow for two, and in the middle there is one niche (\figref{niche}). Both begin with random moves, and each one has its own table (\see{D2.1}). Each step brings exactly one reward: $+10$ if both have now arrived, $-3$ for a bump, and otherwise $-1$. So 8 steps without a bump bring $7\cdot(-1)+10=3$. Both see both places, they cannot change places directly, and a robot that has arrived stays at its goal. A round ends after 40 steps at the latest. After 3,000 rounds of practice they need 8 steps, and a computer search shows that this is the best possible. (In 2 of 200 trainings they need 9.) One robot waits in the niche, the other one passes. No line of the program says who has to give way.
+
+\fig[.66]{topic7_corridor.png}{Above: before the training, random moves. Below: after 3,000 rounds. A waits in the niche while B passes. The circles are the goals. Own calculation with Q-learning.}{niche}
+
+We repeated the training 200 times. In 99 cases A learned to use the niche, in 101 cases B did. In the beginning one of them gets into the niche by chance. The other one learns that it can pass. After that, both keep it. Such a custom is called a \term{convention}. Both customs are equally good. A mixture often fails. Driving on the left or on the right is also a convention.
+
+We can also train \emph{one} brain that decides for both. It has no moving target, because no other robot learns. From about 400 rounds on, both robots arrive in at least 95\% of the tests. Two separate learners need about 800 rounds (\figref{learning}). But it has to choose between all combinations, more than a million with ten robots. It also has to see all robots and reach them in every step. It is the question of \see{E1.1} again, with or without a boss, now for learning.
+
+\fig[.62]{chart_learning.pdf}{Two small brains or one big one: in how many of 200 repetitions do both robots arrive after so many rounds of practice?}{learning}
+
+\subsection{Good partners that have never met}
+
+Now take robot A from one training and robot B from another one. With its own partner each of them works every time. In the upper row of \figref{strangers} both have learned to go \emph{first}. You may expect that they push. But they make one step and then stand still for ever, at a distance from the niche. In both trainings the own partner made the next move in this place, so each robot has learned to do nothing here. In the lower row both have learned to \emph{give way}. You may expect that they wait. But in both trainings the own partner stayed back, and the robot could go through the middle cell into the niche. Now both drive into the middle cell at the same moment and bump, again and again. Nobody reaches the niche. (These are two examples. Other pairs get stuck in other places.) They have not learned “how to pass in a corridor”. They have learned how \emph{one particular} partner behaves.
+
+\fig[.66]{topic7_strangers.png}{Two real pairs from the 200 trainings. All four robots were trained well, but not with this partner.}{strangers}
+
+We let every A meet every B of another training, 39,800 pairs. If both trainings had found the same custom, 93\% of the pairs arrive. If the customs are different, only half of them do (\figref{partners}). When it fails, about half of the pairs stand still, and the other half bump. A test with its own partner shows none of this. So test a learned team also with partners that it has never seen.
+
+\fig[.74]{chart_partners.pdf}{In how many of the pairs do both robots arrive? The last two bars show what helps: training with 20 partners in turn, or a common rule. For the last bar both robots have learned with the rule, so it is another test than the one before. Own calculation.}{partners}
+
+What helps against strangers? \emph{Many partners}: we trained A with several finished partners in turn and tested it with 100 new strangers. With one partner 73\% arrive, with five 80\%, with twenty 92\%. The idea is the same as domain randomisation in \see{C2.3}: vary what you do not know. \emph{A common rule}: we repeated the 200 trainings with the rule “A gives way”, so B was not allowed to enter the niche. Then 97\% of the strangers pass each other. But this is another test, because now all strangers have learned the same rule. If only A knows it and meets the 100 strangers from before, 68\% arrive. So a rule helps when \emph{all} know it, and many partners help also with strangers that know no rule. \emph{A signal}: an arrow on the floor, a light, or a word. Road traffic uses the second and the third way. For a robot in a public corridor every person is a stranger, and \seel{E2} is about people. No custom, rule or signal protects a person: somebody may not know it or not see it. For this the robot needs its own protection (\seel{E3}). \deeper{E1.G10} has the methods.
+
+\subsection{Who has earned the reward?}
+
+Four robots deliver 10 boxes in an hour, and the team gets 10 points. Robot C gets the same 10 points as the others, even if it was only in the way. It is better to ask what would have happened \emph{without} this robot:
+\begin{equation}
+\text{my share}=\text{result of the team}-\text{result without me}
+\end{equation}
+Without A there would be only 6 boxes, so A has earned $10-6=4$ points. Without B there would be 7, without C still 10, and without D 9. So B gets 3, C gets 0 and D gets 1. This is called the \term{difference reward}. It needs a world that did not happen, and in a simulator one can calculate it: the same hour again, without robot C. The shares add up to 8 and not to 10. In this example C and D could both have delivered the last two boxes. If C is missing, D does them, so C “earns” nothing, although it has worked. Another way of sharing gives C one point and adds up to 10; see \deeper{E1.G9}.
+
+\subsection{Train together, work alone}
+
+Can we have both, the fast learning of the big brain and the independence of the small ones? In the simulator everything is allowed. A coach program sees all positions, all cameras and all plans, and judges every move. In reality the coach is gone. Each robot takes home a small policy that needs only its own sensors, and no radio. It is as in a sports team: in training the coach shows the video from above, and in the match all players have only their own eyes. In papers this is called \term{CTDE}, centralised training with decentralised execution. There is a limit. The coach may ask for something that a robot cannot know: “Go left, somebody is coming behind the wall.” The best that the robot can learn is to be careful at this corner. (If a person can stand behind the wall, this is not enough. Then it is a question of safety.)
+
+\begin{careful}[They do what you reward, not what you mean]
+One point for every box that is \emph{handed over}: two robots pass the same box to and fro. One point for the robot that brings the box \emph{to the door}: several robots fight for the last metre. One point for the \emph{whole team} per box: one robot rests while the others work. These three are examples to think about. The next one we measured in our corridor. With minus three for every \emph{bump} and nothing else, no pair arrived in 200 trainings, and none bumped. 85\% of the pairs did not move any more in the last ten steps of the test.
+
+A team finds more holes in a reward than a single robot (\see{D2.7}), because its members can use each other. When a number becomes the goal, it stops being a good measure. This is known as \term{Goodhart's law}, and it holds for people, too [\citeref{strathern1997}]. Reward the result that the customer wants, look at the videos and not only at the curve, and test with one robot more and one less.
+\end{careful}
+
+\subsection{Do real robot fleets learn like this?}
+
+\seel{E1_2} shows how a fleet is controlled with search and rules. Learned models begin to help (as of December 2026). In the summer of 2025 Amazon presented DeepFleet, models trained on the movements of its warehouse robots. The company reports 10\% shorter travel times [\citeref{amazon2025}]. The paper compares four models that predict what the robots will do in the next 60 seconds [\citeref{agaskar2025}]. One sees only the surroundings of a robot: the 30 nearest robots, and the nearest shelves and marks on the floor. It has 97 million parameters, and its predicted paths are wrong by 8.7 metres on average. A small model of 13 million parameters, in which neighbours are linked as a graph, has 10.8 metres. Two much larger ones see the whole floor. They have 840 and 900 million parameters, and their errors are 16.1 and 25.0 metres. The authors warn that the models also differ in the amount of data. Still, their conclusion fits this chapter: to look at the neighbours is a good beginning.
+
+In 2026 a group from MIT and the company Symbotic let a network learn only one decision: \emph{who plans first} [\citeref{zheng2026}]. Each robot then plans its path after the robots before it and has to avoid them. The paths come from a search, as in \seel{E1_2}, and not from the network. In two simulated halls with 80 to 120 robots, the robots reached 25\% more goals on average than with random orders and the same search. This is a result from a simulation, not from a real hall. And no learned order protects a person: the stop for people is a separate part in each robot (\seel{E3}).
+
+Another example: two small humanoids learned to play football one against one in simulation [\citeref{haarnoja2024}]. For a project of your own, write a version with simple rules first. Learning has to beat it.
+
+\begin{keyidea}
+In a team every robot sees only a small part of the world. Ask for each decision how much a robot has to know, from whom, and what happens when that robot is silent, late or wrong.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{a flock with a bad radio}{E1_1_flock_with_bad_radio}
+Ten robots cross a field with three bales of straw (\figref{webots}). Ten separate programs run at the same time, and every robot runs the same file, \code{controllers/flock/flock.py}. They share nothing except messages, five per second. The three robots with an orange flag know the direction. (If you change the number of guides, the robots with the lowest numbers get the flags.) The goal line is 12 metres away. At the end a judge prints a report: who has crossed the line, when, and how many bumps there were. A bump is counted when the middles of two robots come closer than 34.5\,cm; a robot is 34\,cm wide.
+
+\begin{tryit}[Before you open the world: a guess]
+The first run starts by itself as soon as the world is open. So write your guess down now. The program is as delivered, and you have 60 seconds. How many of the ten cross the line? And when does the last one cross it?
+\end{tryit}
+
+\fig[.62]{exercise.png}{The exercise in Webots. The board in the corner shows the robots from above and the radio links between them. The picture was taken 13\,s after the start, with the program of experiment 8.}{webots}
+
+When the world runs, a control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, and every finished run becomes a line in a table. Under \textbf{Your own values} you can change all numbers yourself. You can also change them at the top of the file. Then save it and reload the world:
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SEPARATION = 1.6    # keep a distance
+ALIGNMENT = 0.8     # drive like the others
+COHESION = 0.4      # stay near their middle
+SPACE = 0.9         # metres; closer than this is too close
+GUIDES = 3          # how many know the way
+RADIO_RANGE = 2.5   # metres
+LOSS = 0.0          # part of the messages that get lost
+FORGET = 1.0        # seconds; older news is not used
+BOSS = False        # True: robot 0 decides for all
+BROKEN = None       # number of a robot that breaks after 12 s
+START = 1           # another number: another start
+\end{lstlisting}
+\end{minipage}
+
+\begin{figure}[!ht]\centering
+\begin{minipage}[t]{.45\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_first.png}\end{minipage}\hspace{6mm}\begin{minipage}[t]{.45\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_run.png}\end{minipage}
+\caption{Two parts of the control panel. Left: the first experiment is open. Right: the present run, with the ways of the ten robots. The curve counts the pieces of the radio net: 1 means that every robot is in range of every other one, directly or over robots in between. Lost messages are not counted here. With a boss the net is counted in the same way, but only the messages from and to robot 0 are used.}\label{f:E1_1:panel}\end{figure}
+
+
+Some things are simplified. Every robot knows its own position exactly, the bales are known, and the radio loses messages by chance. A robot that hears nobody drives on slowly, and nobody walks on this field. With real robots both points need a decision about safety first: a safe state without the radio, and a protection for people that works without this program.
+
+\subsection{Seven experiments}
+
+Write down a prediction for each line of \tabref{exp} before you run it: how many of ten arrive within 60 seconds? Change one thing at a time, and set it back before the next experiment. Cover \tabref{res} until you have your own results.
+
+\begin{tabbox}{Seven experiments. Predict first.}{exp}{P{32mm}P{66mm}L}
+\hd{Experiment} & \hd{Line in flock.py} & \hd{Think first}\\\midrule
+1\enspace As delivered & nothing & Do all ten arrive? In how many seconds?\\
+2\enspace Without one rule & \codet{SEPARATION = 0}, then \codet{ALIGNMENT = 0}, then \codet{COHESION = 0} & Which rule is missed most?\\
+3\enspace Other guides & \codet{GUIDES = 0}, then 1, then 5 & How many must know the way?\\
+4\enspace A weak radio & \codet{RADIO\_RANGE = 1.5}, with \codet{START} = 1, 2, 4 & What happens to the group?\\
+5\enspace A boss & \codet{BOSS = True}; then also \codet{BROKEN = 5}, then \codet{BROKEN = 0} & Faster or slower? Who may break?\\
+6\enspace No boss, one breaks & \codet{BOSS = False}, \codet{BROKEN = 0} & What changes for the other nine?\\
+7\enspace Lost messages & \codet{LOSS = 0.5}, then 0.8 & How many of ten arrive?\\
+\end{tabbox}
+
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a, average of ten different starts for each line. The limit is 60\,s.}{res}{P{42mm}P{30mm}P{26mm}L}
+\hd{Experiment} & \hd{Arrived in 60\,s} & \hd{Last one, if all arrive} & \hd{What happened}\\\midrule
+1\enspace As delivered & 10 of 10 & 48\,s & no bumps\\
+2\enspace Without separation & 10 of 10 & 37\,s & faster, with 39 bumps\\
+2\enspace Without alignment & 0.5 of 10 & -- & too slow: 10 of 12 metres\\
+2\enspace Without cohesion & 9.7 of 10 & 52\,s & the group spreads out\\
+3\enspace 0 / 1 / 5 guides & 0 / 10 / 10 of 10 & -- / 58 / 30\,s & one guide is enough\\
+4\enspace Range 1.5\,m & 6.5 of 10 & 51\,s & the net falls into pieces\\
+5\enspace Boss & 9.9 of 10 & 32\,s & faster than without a boss\\
+5\enspace Boss, robot 5 breaks & 8.7 of 9 & 42\,s & most of the others arrive\\
+5\enspace Boss, robot 0 breaks & 0 of 9 & -- & robot 0 was the boss\\
+6\enspace No boss, robot 0 breaks & 9 of 9 & 52\,s & the others go on\\
+7\enspace Half of the messages lost & 6.1 of 10 & 58\,s & between 3 and 10 arrive\\
+7\enspace 80\% of the messages lost & 1.8 of 10 & -- & 25 bumps\\
+\end{tabbox}
+
+\textbf{Your numbers belong to one start.} The same \codet{START} gives the same places at the start and the same lost messages. As long as no robots touch each other, the run is the same again. When they touch, it can differ: without separation the last robot needed 32 to 39\,s in six runs with \codet{START = 1}. Another number gives another start. Without losses our ten starts are close together, 46 to 49 seconds as delivered. With a weak radio or with losses they are not. In experiment 4 all ten arrive in some runs and only three in others. The start in the file is a lucky one. The third column is the average of those runs in which all robots arrive: 8 of 10 runs without cohesion, 3 of 10 with the short range, 9 of 10 with a boss, 7 of 10 if robot 5 breaks, and 2 of 10 if half of the messages are lost. So one run is not enough to compare two programs with a bad radio.
+
+\textbf{Experiment 5.} Why is the boss faster? It uses the same three rules. Our explanation: it compares positions that are nearly equally old, while a neighbour compares its own new position with the older ones of the others. Experiment 8 fits this explanation, but it does not prove it.
+
+\textbf{Experiment 7.} With 80\% loss a robot hears each neighbour only about once per second. In a second a neighbour can move 60 centimetres. The robot reacts to a place where its neighbour no longer is.
+
+\subsection{Experiment 8: where is my neighbour now?}
+
+A message says where a neighbour \emph{was}. It also contains the speed, and the robot knows how old the message is. So it can estimate where the neighbour is \emph{now}, if the neighbour has kept its speed. This is one line in the function \code{where_now}. Write it yourself before you read on, then repeat experiments 1 and 7. A test by hand: the message is 0.8\,s old, it says $x=2.00$\,m, and the neighbour drives with 0.6\,m/s in the direction of $x$. Where is it now?
+
+New place = old place + speed $\times$ time. For the test this is $2.00+0.6\cdot0.8=2.48$\,m, and in the program:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def where_now(news):
+    # before:  return news.x, news.y
+    return (news.x + news.vx * news.age,
+            news.y + news.vy * news.age)
+\end{lstlisting}
+\end{minipage}\par
+
+\fig[.62]{chart_repair.pdf}{Before and after the repair. Average of ten starts for each bar.}{repair}
+
+With the repaired line all ten arrive, also with 80\% loss (\figref{repair}). Before the repair, fewer than two arrived. The bumps fall from 25 to 17 for each run. But the runs are also shorter: per second there are about as many bumps as before. Even with a perfect radio they need only 30 seconds instead of 48. With the boss and the repaired line it is also 30 seconds in nine of ten runs; in the tenth only eight robots arrive. Our explanation: without it every robot believes that its neighbours are further back than they are. The middle of the group seems to lie behind, so each robot brakes, and all of them do. With 90\% loss the line is not enough: 8.0 of ten arrive, with 45 bumps. The radio is as bad as before. The robots use its messages better. You will recognise the line: it is the prediction step of the filters in \see{C3.2}. It assumes that the neighbour has kept its speed; in a curve this is a little wrong.
+
+One detail in the chart looks strange. Why is the old version a little better with 90\% loss than with 80\%? Look at the single runs before you explain it. With 80\% between 0 and 3 robots arrived, with 90\% between 0 and 6. The difference of the averages is smaller than this spread, so ten starts do not prove it.
+
+\begin{tryit}[Going further]
+A robot can also send on what it has \emph{heard}. Then news travels further than the radio, as in gossip. Give every message an owner, a number and a time, and take care that no robot uses its own echo. Repeat experiment 4 with it: does the short range still split the flock? And let robot 7 pull west (\mbox{\code{if me.number == 7: vx -= 0.6}}). How many right guides do you need against one wrong guide, and against two?
+\end{tryit}
+
+\begin{takehome}
+\home{E1.1}{A boss plans better while it and its radio work. Neighbours can go on without one robot, if the others still reach each other.}
+\home{E1.2}{In a net in one piece, small steps towards the neighbours lead to one common value. A flock also needs distance, a formation offsets.}
+\home{E1.5}{First a common zero, then a common map. The same measurement counts only once.}
+\home{E1.7}{While one robot learns, the others learn, too. Test it with partners that it has never met.}
+\home{All}{Messages are late, lost or wrong. Say who saw it and when, and calculate what is true now.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A robot works on 99 of 100 days. On how many of 100 days do all 50 robots of a team work?}{$0.99^{50}=0.605$, so on about 61 of 100 days, if the failures are independent.}
+\question{30 robots write letters. How many letters are needed in each round if all write to all? And if each one writes to six neighbours?}{All to all: $30\cdot29=870$. Six neighbours: $30\cdot6=180$.}
+\question{The net of nine robots is cut into five and four. Which part may choose a boss, and why?}{The part with five, because it is more than half of nine. The four wait, also if the old boss is one of them. Two parts can never both have more than half.}
+\question{Robot 5 has not been heard for 3 seconds, and its strip was given to another robot. You want to fetch robot 5. May you walk onto the field?}{No. Silent does not mean stopped, and the other robots go on. First stop all robots so that none can start by itself. Then, before you touch robot 5: robot down on a support, power disconnected, checked.}
+\question{A flock stays together without bumps, but it follows its three guides much too slowly. Which rule is missing?}{Alignment. The direction of the guides is not passed on from robot to robot.}
+\question{Four robots in a ring average with their neighbours. Why do they agree on the average of the first values, and not on another number?}{What one robot gains, its neighbours lose. So the sum never changes, and in the end each of the four equal values is a quarter of it.}
+\question{One robot of a team always says 100 and never listens. Where does the average rule end, and why?}{At 100. The others move towards it, and it never moves towards them.}
+\question{Five thermometers show 19, 20, 21, 20 and 100. What is the average? What is it without the highest and the lowest value?}{$180/5=36$. Without 19 and 100 it is $(20+21+20)/3=20.3$.}
+\question{Two robots have good maps of two parts of a building. What is missing for one common map, and how can they find it?}{Three numbers: $x$, $y$ and an angle between the two zeros. One robot sees the other, or both recognise the same place.}
+\question{Two robots meet. The measured direction is wrong by $3^\circ$. How wrong is a place that is 20 metres away?}{$20\cdot\sin3^\circ=1.05$\,m.}
+\question{Robot B tells you what you told B a minute ago. Why must you not count it, and how do you notice it?}{It is your own measurement and not a second one. You notice it by the label: who saw it, when, and which number.}
+\question{Two robots were trained perfectly, each one with another partner. Why can they block each other?}{Each pair has found its own custom. Two that both give way, or two that both go first, often block each other. Many partners in the training, a rule that all know, or a signal help.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E1.G1}{Consensus on graphs}
+With two numbers of the net you can predict whether a team agrees, and how fast. This section belongs to equation~\eqref{e:E1_1:cons}.
+
+\subsection{The net as a matrix}
+Put all values into one vector $x$. The net becomes a matrix, the \term{Laplacian} $L=D-A$. On the diagonal ($D$) stands the number of neighbours of each robot. $A$ has a 1 for each link. For the ring of four robots in the worked example:
+\begin{equation}
+L=\ct{D}-\cs{A}=\begin{pmatrix}\ct2&\cs{-1}&0&\cs{-1}\\\cs{-1}&\ct2&\cs{-1}&0\\0&\cs{-1}&\ct2&\cs{-1}\\\cs{-1}&0&\cs{-1}&\ct2\end{pmatrix},
+\qquad x_{k+1}=(I-\ca{\varepsilon}L)\,x_k .
+\end{equation}
+$I$ is the identity matrix and $k$ the number of the round. The second formula is the whole team in one line. Every row of $L$ has the sum 0, so if all values are equal, nothing changes any more. For links in both directions every column has the sum 0, too. Multiply the second formula from the left with $(1,\dots,1)$: the part with $L$ disappears, and the sum of the new values equals the sum of the old ones. This is the proof that the average stays [\citeref{olfatisaber2004}]. The same matrix is used in graph neural networks and in spectral clustering.
+
+\subsection{The best step}
+$L$ is symmetric, and its eigenvalues are $0=\lambda_1\le\lambda_2\le\dots\le\lambda_n$. The error of the team is the part of $x$ that is not constant. In every round the length of this vector shrinks at least by the factor
+\begin{equation}\label{e:E1_1:rho}
+\rho=\max\bigl(|1-\ca{\varepsilon}\cs{\lambda_2}|,\;|1-\ca{\varepsilon}\ct{\lambda_n}|\bigr),\qquad\ca{\varepsilon^*}=\frac{2}{\cs{\lambda_2}+\ct{\lambda_n}} .
+\end{equation}
+$\lambda_2$ is called the \term{algebraic connectivity}. It is the second smallest eigenvalue, 0 if the net is in pieces and larger than 0 if it is in one piece. It is small when the net has a bottleneck. $\lambda_n$ limits the step: $\varepsilon<2/\lambda_n$. Because $\lambda_n$ is never larger than twice the largest number of neighbours, the simple rule of the main part is always on the safe side. The best step $\varepsilon^*$ makes both parts of $\rho$ equal [\citeref{xiao2004}]. It needs knowledge of the whole net, while a safe step needs only the largest number of neighbours. \tabref{lambda} compares the two for the ten thermometers.
+
+\begin{tabbox}{Ten thermometers in four nets, rounds until the error is below 0.1\,°C. “Safe” is 1 divided by (largest number of neighbours + 1).}{lambda}{LP{15mm}P{15mm}P{20mm}P{25mm}P{25mm}}
+\hd{Net} & \hd{$\lambda_2$} & \hd{$\lambda_n$} & \hd{Best step} & \hd{Rounds, best} & \hd{Rounds, safe}\\\midrule
+Row & 0.098 & 3.90 & 0.50 & 74 & 111\\
+Ring & 0.382 & 4.00 & 0.46 & 22 & 29\\
+Four neighbours & 1.764 & 6.24 & 0.25 & 7 & 9\\
+All to all & 10 & 10 & 0.10 & 1 & 1\\
+\end{tabbox}
+
+A check for the ring with the safe step: $\rho=1-\frac13\cdot0.382=0.873$, and $0.873^{29}=0.019$. The factor belongs to the length of the error vector, the root of the sum of the ten squared errors. At the start this is $\sqrt{150}=12.2$ degrees, so after 29 rounds it is at most $0.019\cdot12.2=0.24$. No single error can be larger than this. The largest one is in fact 0.09.
+
+\subsection{Large nets}
+In a ring $\lambda_2=2\,(1-\cos\frac{2\pi}{n})$, for large $n$ about $40/n^2$. So the number of rounds grows almost with the square of the team: 23, 79, 279 and 952 rounds for 10, 20, 40 and 80 robots. A few long links help. In a ring of 40, two random long links reduce the rounds from 274 to 214, four to 162 and eight to 103. (The value for 40 robots is 274 here and 279 above, because other random numbers were used.)
+
+If robots have different numbers of neighbours, one step for all is not the best choice. With \term{Metropolis weights} robot $i$ gives the value of neighbour $j$ the weight $w_{ij}=1/(1+\max(d_i,d_j))$, where $d$ is the number of neighbours, and keeps the rest for its own value. Each pair needs only its own two numbers. The weights are symmetric, so the average stays [\citeref{xiao2005}].
+
+\subsection{Old news}
+A message is one or more rounds old. If a robot compares its own \emph{new} value with the \emph{old} value of a neighbour, the limit of the step stays 0.5 in our ring, and the team only becomes slower (\tabref{delay}). If both values are equally old, the limit falls quickly. For $d$ rounds of delay the step must be smaller than $2\sin\bigl(\frac{\pi}{2(2d+1)}\bigr)/\lambda_n$. In continuous time the rule is: delay times $\lambda_n$ must be smaller than $\pi/2$ [\citeref{olfatisaber2004}]. So compare old news with your own \emph{newest} value. In the ring the common value is then still exactly 19.0, if every robot uses the first values of its neighbours until news arrives. In a net with different numbers of neighbours or different delays it moves a little. If the sum has to stay exact there, both sides must use the same two old values, and the steps must be smaller. A controller with a late sensor has the same difficulty.
+
+\begin{tabbox}{The ring of ten with late news. Second column: the step must be \emph{smaller} than this limit (rounded down). At the limit the values swing for ever, above it the swing grows. Third column: rounds until all ten thermometers agree, with the average of three.}{delay}{P{34mm}LL}
+\hd{Rounds of delay} & \hd{Both values old: limit for the step} & \hd{Only the neighbour's old: rounds}\\\midrule
+0 & 0.500 & 29\\
+1 & 0.250 & 46\\
+2 & 0.154 & 65\\
+3 & 0.111 & 85\\
+4 & 0.086 & 110\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G2}{One-way links, and links that come and go}
+Here you find the value on which a team agrees when some robots hear others but are not heard, a method that still gives the average, and what lost messages do.
+
+\subsection{Who has how much weight?}
+In the left net of \figref{oneway} an arrow points from the speaker to the listener. One-way links appear when one radio is stronger than the other, or when one place is noisy. The Laplacian is then not symmetric. Its rows still have the sum 0, so equal values stay equal. The columns do not, so the average can move. The team agrees on
+\begin{equation}
+x_i(\infty)=\sum_j \cs{q_j}\,x_j(0),\qquad \cs{q}\Tr L=0,\quad \sum_i\cs{q_i}=1 .
+\end{equation}
+The weights $q$ belong to the eigenvalue 0, taken from the left. In the picture robot 3 is heard by two others, so it counts twice: $q=(0.2,\,0.2,\,0.4,\,0.2)$. With the values 10, 20, 30 and 40 the team agrees on $2+4+12+8=26$ and not on 25.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.72\linewidth]{G2_nets.png}
+\caption{Left: links in one direction. Robot 3 counts twice. Right: a net that is never in one piece. In odd rounds one set of pairs talks, in even rounds the other one, and all ten still agree.}\label{f:E1_1:oneway}\end{figure}
+
+When do they agree at all? If at least one robot can be heard by all others, directly or over others. When do they agree on the average? If every robot gives as much weight as it gets; such a net is called balanced [\citeref{ren2005}]. Links in both directions with equal weights are the simplest case, but not the only one. The broken thermometer of the main part is the extreme case. It listens to no other robot, and its news reaches all, so it has all the weight.
+
+\subsection{Push-sum}
+\textbf{Push-sum}\idx{push-sum} gives the exact average over one-way links [\citeref{kempe2003}]. Each robot carries two numbers, its value $s$ and a weight $w$ that starts at 1. In each round it cuts both into equal parts, keeps one part, and sends the others to all who hear it. The estimate is $s/w$. Nothing is lost or invented, so the sum of all $s$ and the sum of all $w$ stay the same. A robot that receives too much value also receives too much weight, and the division corrects it.
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+s_new, w_new = [0] * n, [0] * n       # n robots
+for i, listeners in hears.items():
+    part = 1 / (len(listeners) + 1)   # one stays
+    for j in [i] + listeners:
+        s_new[j] += part * s[i]
+        w_new[j] += part * w[i]
+s, w = s_new, w_new
+estimate = [a / b for a, b in zip(s, w)]
+\end{lstlisting}
+\end{minipage}
+With the four robots of \figref{oneway} all estimates are within 0.1 of the true average 25 after 11 rounds. There are three conditions. Along the arrows there must be a way from every robot to every other one; the net is then called strongly connected. Each robot must know how many others hear it. And no message may be lost, because a lost part is missing in the sum. Extended versions send running totals, so that the next message brings what was missing. Decentralised training of neural networks uses push-sum, too.
+
+\subsection{Losses, and nets that change}
+If a message is lost in one direction only, one side gives and the other does not take. The common value moves. \tabref{losses} shows our ten thermometers in the ring with the average of three. If a message is missing, the robot gives its weight of $\frac13$ to its own value.
+
+\begin{tabbox}{Ring of ten with lost messages, 2,000 runs for each row. Here all values must lie within 0.1\,°C of each other, which is stricter than in the main part (34 rounds instead of 29).}{losses}{P{44mm}LL}
+\hd{Lost, in each direction} & \hd{Common value in 95\% of the runs} & \hd{Rounds}\\\midrule
+none & 19.0\,°C & 34\\
+30\% & 18.2 to 19.8\,°C & 50\\
+50\% & 17.9 to 20.1\,°C & 71\\
+80\% & 17.5 to 20.4\,°C & 183\\
+\end{tabbox}
+
+Losses cost time \emph{and} exactness. If the average must be exact, both sides have to know that a message has arrived.
+
+The net does not have to be in one piece at any moment. It is enough if the links of some rounds together connect the team, again and again. In the right net of \figref{oneway} five separate pairs talk in one round and five others in the next. After 19 rounds all ten agree. Even with one random pair at a time they agree, after 209 meetings on average. The theory is in \citeref{jadbabaie2003} for flocks with changing neighbours, and in \citeref{moreau2005} and \citeref{ren2005} for one-way links. This is why a flock works although the neighbours change all the time.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G3}{Agreement with liars}
+This section shows how many wrong robots a net can bear, and what it needs for that.
+
+\subsection{What trimming guarantees}
+We begin with robots that tell all their neighbours the \emph{same} wrong value. By radio this is the usual case.
+
+The rule of the main part throws away the highest and the lowest of all values, also when this is the robot's own value. The rule of \citeref{leblanc2013} is a little different. Each robot always keeps its own value. Of the values above it, the $f$ highest are thrown away, of the values below it the $f$ lowest. Then it averages the rest:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def new_value(mine, heard, f=1):
+    up = sorted(v for v in heard if v > mine)
+    down = sorted(v for v in heard if v < mine)
+    same = [v for v in heard if v == mine]
+    rest = up[:max(0, len(up) - f)] + down[f:]
+    keep = [mine] + same + rest
+    return sum(keep) / len(keep)
+
+new_value(19, [20, 21, 20, 100])   # 20.0
+\end{lstlisting}
+\end{minipage}
+Suppose at most $f$ robots in the whole net are wrong. Then a wrong value is either thrown away, or it lies between two healthy ones. So the healthy values never leave the range in which they began. This part is easy to prove, and it holds for both rules.
+
+That they also \emph{agree} needs more links. Think of two groups that have each agreed on another value. If every robot hears at most $f$ robots of the other group, it throws these values away as too high or too low, and the two groups never come together. So in at least one of any two groups enough robots must hear more than $f$ others. This property is called \term{robustness}. \citeref{leblanc2013} give the exact condition for their rule. The net does not change, at most $f$ robots in the whole net are wrong, and each of them tells all its neighbours the same: then the net must be $(f+1,f+1)$-robust. For the simple rule of the main part this promise does not hold. Take two groups of three robots, in which everybody hears the whole other group. One group has the value 0, the other 1. With the simple rule a robot of the first group sorts $0,1,1,1$, throws away one 0 and one 1, and takes 1. The other group takes 0. The two groups change their values in every round, for ever. With the rule of the paper all six agree on 0.5. We tested the condition for rings of ten by trying all pairs of groups. With two neighbours the ring bears no wrong robot, with four neighbours one, and with six neighbours two. In 3,000 random teams with one wrong robot and four neighbours, the rule of the paper ended 0.9\,°C away from the true average of the healthy robots (at most 3.3), the simple rule 1.1 (at most 3.6).
+
+\subsection{Two wrong robots}
+\tabref{liars} shows two robots that always say 60\,°C. With four neighbours and one value thrown away on each side the team can be pulled to 60. It depends on the place. If the two are one to four places apart, it happens. If they stand opposite each other in the ring, five places apart, the others end near 21.5\,°C. A test with one lucky arrangement would miss the problem.
+
+\begin{tabbox}{Two robots always say 60\,°C, and the healthy ones use the rule of the paper. They begin between 12 and 26\,°C. The last column is the worst of 500 cases: every distance between the two, 100 random teams each.}{liars}{P{36mm}P{46mm}L}
+\hd{Neighbours} & \hd{Thrown away on each side} & \hd{Worst value of a healthy robot}\\\midrule
+4 & 1 & 60\,°C\\
+6 & 1 & 60\,°C\\
+6 & 2 & 25\,°C\\
+8 & 2 & 25\,°C\\
+\end{tabbox}
+
+\subsection{Robots that tell everybody something different}
+Harder still is a robot that tells each neighbour something \emph{different}. This is called a \term{Byzantine fault}, after a paper about generals of whom some are traitors [\citeref{lamport1982}]. For exact agreement with $f$ such members, and without signatures, a team needs at least $3f+1$ members. For one traitor these are four. With only three, a loyal member hears two different stories and cannot find out which of the other two lies. For averages the robots need more links, too. Let two robots of the ring with six neighbours lie, robots 1 and 6. Robots 2 to 5 have the value 0 and robots 7 to 10 the value 1. The liars tell each healthy robot exactly the value that it already has. With $f=2$ every healthy robot then throws away the few values of the other side, and 0 and 1 stay for ever, although the same ring bears two robots that tell all the same. The condition of the paper for this case: the net of the \emph{healthy} robots alone must be $(f+1)$-robust, wherever the wrong ones are. In our rings four neighbours are enough for one such robot. For two of them six neighbours are too few, and eight are enough. (For nets that change, the paper has a separate result.)
+
+By radio the problem is smaller, because one call reaches all listeners with the same words. In robotics most wrong values come from broken sensors and wrong software, and not from attacks. The calculation is the same.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G4}{Range, connectivity and air time}
+Two laws tell how the needed range and the air time change with the size of a team. We compare them with our own fields.
+
+\subsection{How far must the radio reach?}
+For $n$ robots at random places in a field of the area $F$ choose the range
+\begin{equation}
+r=\sqrt{\frac{F\,(\ln n+c)}{\pi n}}\qquad\Rightarrow\qquad \Pr(\text{one piece})\to e^{-e^{-c}} .
+\end{equation}
+For large $n$ the net is then in one piece with the probability on the right [\citeref{gupta1999}]. $c$ is a safety margin: 0.37 for half of the fields, 4.6 for 99\%. In this formula each robot has on average $\ln n+c$ others in its circle, so a larger team needs a few more neighbours for each robot.
+
+\begin{tabbox}{Range at which half of the fields of $10\times10$\,m are in one piece. “Without edges” means that a robot at the right edge hears those at the left edge, as in some computer games.}{rangelaw}{LP{30mm}P{34mm}P{30mm}}
+\hd{Robots} & \hd{Formula} & \hd{Without edges} & \hd{Real field}\\\midrule
+20 & 2.31\,m & 2.50\,m & 3.24\,m\\
+60 & 1.54\,m & 1.63\,m & 2.01\,m\\
+200 & 0.95\,m & 0.99\,m & 1.15\,m\\
+600 & 0.60\,m & 0.62\,m & 0.71\,m\\
+\end{tabbox}
+
+\tabref{rangelaw} shows two things. The formula is made for large teams, and its error shrinks: 8, 6, 4 and 3\% without edges. And real fields have edges, where half of the circle is empty, so the true range is larger. For a project take the formula with $c=4.6$, add a half for edges, walls and weak batteries, and then measure. Four times as many robots in the same field need about 40\% less range.
+
+\subsection{How much can a large team say?}
+Suppose every robot wants to send messages to one random other robot. With the range $r$ (in a field of size 1) a message needs about $1/r$ hops, and about $1/r^2$ calls fit into the air at the same time. So all robots together get about $1/r$ messages through, and each one $1/(nr)$. With the smallest range that keeps the net whole this becomes
+\begin{equation}
+\text{messages per robot}\sim\frac{1}{\sqrt{n\ln n}}
+\end{equation}
+[\citeref{gupta2000}]. From 100 to 10,000 robots each one can send about 14 times less. If robots talk only to their neighbours, the number stays almost constant. So rules that need only neighbours (flock, consensus, formation, avoiding collisions) can grow with the team. A common picture of everything for everybody cannot.
+
+\subsection{Our loud and quiet radios}
+\begin{tabbox}{After how many time slots has every robot spoken once? Every robot has 5.5\,m$^2$. The quiet range is 3\,m, and two speakers are at least 6\,m apart. Average of 200 random fields, for 416 robots of 12.}{loud}{LP{32mm}P{32mm}P{36mm}}
+\hd{Robots} & \hd{All have spoken, loud} & \hd{All have spoken, quiet} & \hd{Hear a quiet call}\\\midrule
+26 & 26 slots & 10 slots & 3\\
+104 & 104 slots & 13 slots & 3\\
+416 & 416 slots & 14 slots & 4\\
+\end{tabbox}
+In a loud team every new robot takes air from all others (\tabref{loud}). In a quiet team that is 16 times larger, all have spoken after 14 slots instead of 10. The number still grows a little, because in a small field many robots stand at the edge and have fewer others near them, and because in a large team there is nearly always one robot in a crowded place. (Do not divide 26 robots by the 3.8 calls that fit into one slot. This gives 6.8 slots, an average over all calls. But robots at the edge speak more often than those in the middle, so after 7 slots some have not spoken yet.) But count what arrives: with 26 loud robots every robot has been heard by all 25 others after 26 slots. Quiet robots have spoken about four times on average in this time, only to about three others each. For news that \emph{all} must know, loud is better in a small team. In our simulation a program that sees everything gives out the slots. Real radios listen first, wait a random time, and lose a part of the slots.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G5}{Electing a leader}
+The bully algorithm is easy to understand, but with a cut net it gives two bosses. This section describes a better election and how to choose the waiting time.
+
+\subsection{Raft in four steps}
+\term{Raft} [\citeref{ongaro2014}] is used in many programs for computer clusters. Its election has four steps.
+\begin{enumerate}
+\item \textbf{Heartbeat.} The boss sends a sign of life again and again, with the number of its \emph{term}. A term is a period with one election.
+\item \textbf{Silence.} Each member has its own waiting time, chosen by chance. Who hears nothing for that long becomes a candidate.
+\item \textbf{Votes.} The candidate raises the term by 1 and asks all for a vote. Each member gives only one vote per term, and it says no if its own list of decisions is newer than the one of the candidate.
+\item \textbf{Majority.} With more than half of all votes it is the new boss. Whoever hears a higher term gives up, and orders with an older term are ignored.
+\end{enumerate}
+So there are never two bosses \emph{elected in the same term}, because two majorities always share a member, and this member has only one vote. After a cut there can still be an old boss from an earlier term. It may send orders until it hears the higher term, and then it becomes a normal member. This is why every order carries its term. A cut-off boss that no longer reaches more than half of the members should also stop by itself. The bully rule has two weak points in comparison. With a cut net it gives two bosses, and it always prefers the highest number, even if this robot has a weak radio.
+
+Why the list in step 3? Raft does more than elections. The boss writes every decision into a list, together with the term, and sends it to all. A decision of its own term is valid when more than half of the members have stored it, and the older entries before it are then valid, too. A majority of votes alone does not protect them. Take three members. Boss A stores “strip 7 is mown”, and B stores it, too: two of three, so it is valid. C did not hear it. Now A falls silent, and C asks for votes. If B said yes, C would become boss with a list in which strip 7 is still free. With the rule B says no. “Newer” means that the last entry has a higher term, or the same term and the list is longer. Every valid decision is known to more than half, and a new boss needs more than half of the votes. So at least one voter knows the decision, and it votes only for somebody who knows it, too.
+
+An election decides only who gives orders. It stops no robot and protects no person. A robot that hears no valid boss has to go to a safe state by itself. And there are two more limits for robots. The voters must be known in advance, and more than half of them must be in reach: with ten robots six.
+
+\subsection{How long to wait?}
+Five signs of life per second are 18,000 in an hour. The alarm comes when $k$ signs in a row are lost. \tabref{wait} shows how long a robot has to wait, so that a false alarm in one hour has a probability below 1\%.
+
+\begin{tabbox}{Waiting time for less than 1\% false alarms per hour. Own calculation for independent losses, five signs per second.}{wait}{P{40mm}P{50mm}L}
+\hd{Lost messages} & \hd{Signs in a row} & \hd{Waiting time}\\\midrule
+10\% & 7 & 1.4\,s\\
+30\% & 12 & 2.4\,s\\
+50\% & 20 & 4.0\,s\\
+80\% & 58 & 11.6\,s\\
+\end{tabbox}
+
+The three seconds of this chapter are right for up to about 30\% loss. With 50\% loss there is a false alarm in 24 of 100 hours. In the mowing team with 80\% loss some robots were believed to be broken although they worked, and that is one reason why strips were mown twice. Real losses often come in groups, for example behind a wall, and then the time has to be longer.
+
+If two robots become candidates at almost the same moment, the votes can be split, and none of them gets a majority. Random waiting times make this rarer. Take five members, 20\,ms for a message, and waiting times spread evenly over $W$ seconds. A second member becomes a candidate before the first call has arrived with the probability $1-(1-0.02/W)^5$. This is 67\% for $W=0.1$\,s, 29\% for 0.3\,s and 10\% for 1\,s. Split votes are rarer still, because one of the two can have a majority all the same. After a split vote the election is repeated.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G6}{Formations, long rows, light shows}
+This section helps to choose the sensors for a formation, shows why every row that only looks forward makes waves, and proves that a good assignment keeps drones apart.
+
+\subsection{Which measurements hold a formation?}
+\begin{tabbox}{Three ways to hold a formation, after the overview of \citeref{oh2015}. The last column is the smallest possible number.}{hold}{LP{34mm}P{34mm}}
+\hd{Each robot measures} & \hd{Common north?} & \hd{Links needed}\\\midrule
+Its own position & yes & none\\
+The offset to its neighbours & yes & $n-1$\\
+The distance to its neighbours & no & $2n-3$\\
+\end{tabbox}
+In the first way (\tabref{hold}) every robot drives to its own target, like the drones of the show. If one is pushed away, the others do not react. The second way is equation~\eqref{e:E1_1:form}; the common north can come from a compass. In the third way only lengths are measured, and the formation may turn as a whole. It must be \term{rigid}: no part can move without changing a length (\figref{fold}). In the plane each robot has two coordinates, and the whole can move and turn in three ways, so at least $2n-3$ links are needed. For ten robots these are 17. With this smallest number a mirrored shape is often still possible, so more links are used in practice. The control of distances is not linear, and it works only if the robots start near the wanted shape.
+
+\fig[.80]{G6_fold.png}{Left: four robots with four links. The orange shape has the same four lengths. Middle: a diagonal stops the bending, $2\cdot4-3=5$, but one robot can still stand on the other side of it. Right: with six links the shape is fixed.}{fold}
+
+\subsection{Why the wave grows}
+In our row the acceleration of a robot is $k_x$ times the error of the gap plus $k_v$ times the difference of the speeds, both measured $\tau$ seconds ago. $X_i$ is how far robot $i$ is away from its steady drive, and $s$ is the variable of the Laplace transform. Then
+\begin{equation}
+\frac{X_i(s)}{X_{i-1}(s)}=\cs{G(s)}=\frac{(k_vs+k_x)\,e^{-\ca{\tau}s}}{s^2+(k_vs+k_x)\,e^{-\ca{\tau}s}} .
+\end{equation}
+$|G|$ tells how strongly a robot passes on a slow or fast swing (\figref{swing}). With $k_x=0.3$, $k_v=1.0$ and our delay of 0.5\,s, the largest value is 1.37, for a swing with a period of 8.2\,s. After seven robots this is $1.374^7=9.2$. Without any delay the largest value is still 1.18. So the delay makes the wave worse, but it is not the first cause. \citeref{seiler2004} show that every linear controller that looks only at the robot in front and keeps a \emph{fixed distance} makes some swings larger.
+
+\fig[.60]{chart_swing.pdf}{How strongly a robot passes on the swings of the one in front. Above 1 they grow from robot to robot.}{swing}
+
+There are three ways out: news from the first robot, as in the main part (in our row the factor from the first robot to every other one stays between 1.37 and 1.57 and does not grow along the row); a gap that grows with the speed, as in “two seconds behind the car in front”; or the acceleration of the robot in front, sent by radio.
+
+\subsection{Why the best assignment avoids collisions}
+Take the assignment with the smallest sum of \emph{squared} ways. Then drones that fly straight, and that have always done the same part $t$ of their way, never meet. (To start and arrive together is not enough, if one drone speeds up earlier than another.) The method is known as CAPT [\citeref{turpin2014}], and the proof has two steps.
+
+\emph{Step 1.} Drone $i$ flies from $s_i$ to $g_i$, drone $j$ from $s_j$ to $g_j$. If the two exchange their goals, the sum must not become smaller. Multiply out the squares, and what remains is
+\begin{equation}
+(s_i-s_j)\cdot(g_i-g_j)\ge0 .
+\end{equation}
+\emph{Step 2.} Write $\cs{a}=s_i-s_j$ and $\ca{b}=g_i-g_j$. At the time $t$ between 0 and 1 the gap is $(1-t)\cs{a}+t\ca{b}$, and
+\begin{equation}
+\bigl|(1-t)\cs{a}+t\ca{b}\bigr|^2=(1-t)^2|\cs{a}|^2+2t(1-t)\,\cs{a}\cdot\ca{b}+t^2|\ca{b}|^2\;\ge\;\tfrac12\min\bigl(|\cs{a}|^2,|\ca{b}|^2\bigr),
+\end{equation}
+because the middle part is not negative and $(1-t)^2+t^2$ is never below $\frac12$. So the gap never falls below $1/\sqrt2=0.707$ of the smaller of the two gaps in the standing pictures.
+
+\begin{tabbox}{The 320 drones of \figref{show} with three assignments. The first row is the average of several random assignments.}{assign}{LP{26mm}P{26mm}P{28mm}}
+\hd{Places by} & \hd{Average way} & \hd{Longest way} & \hd{Smallest gap}\\\midrule
+Chance, average of 300 & 46\,m & 106\,m & under 1\,cm\\
+Smallest sum of ways & 15\,m & 62\,m & 7\,cm\\
+Smallest sum of squares & 16\,m & 31\,m & 1.8\,m\\
+\end{tabbox}
+In our show the smallest gap in a standing picture is 1.82\,m, so the proof promises 1.29\,m, and the calculation gives 1.82\,m (\tabref{assign}). With plain distances the proof does not work, and the gap falls to 7\,cm. The paths of the best assignment may still cross in the picture, but the drones are at the crossing at different times. Real drones do not fly exactly straight, and the air stream of one pushes the other, so shows are planned with larger gaps.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G7}{From a meeting to a common map}
+This section calculates where the zero of B lies in the map of A and how exact it is, gives a program for the largest group of matches, and shows what must be sent for one map in many robots.
+
+\subsection{One meeting as a chain}
+$A$ and $B$ are the zeros of the two maps, $a$ and $b$ are the two robots at the moment of the meeting. Three poses in a row (\see{A2.1}) lead from one zero to the other:
+\begin{equation}
+\T{A}{B}=\T{A}{a}\cdot\ca{\T{a}{b}}\cdot\bigl(\T{B}{b}\bigr)^{-1} .
+\end{equation}
+They are the place of A in its own map, what A sees, and the way back from B to its zero. The orange one is the measurement. Its error has two parts:
+\begin{equation}
+\sigma_{\text{room}}\approx\sqrt{2\sigma_p^2+(\ca{d}\,\cs{\sigma_\theta})^2} .
+\end{equation}
+$\sigma_p$ is the error of the position in $x$ and in $y$, $\sigma_\theta$ the error of the angle in radians, and $d$ the distance of the place. With 5\,cm, $2^\circ=0.035$ and 30\,m the first part is 7\,cm and the second 1.05\,m, 15 times more. Two meetings 10\,m apart fix the angle by their places to $0.05\cdot\sqrt2/10=0.0071$. The two measured angles of $2^\circ$ add a little, and together it is 0.0068, or $0.39^\circ$. The room is 25\,m away from the middle between the two meetings. So it is wrong by $\sqrt{0.05^2+(25\cdot0.0068)^2}=0.18$\,m. These numbers were checked with 20,000 random repetitions. The errors of A and B \emph{inside} their own maps are not in this formula. They need the graph at the end of this section.
+
+In space a meeting must give six numbers. If both robots measure gravity with their inertial sensors, two of the angles are known, and four numbers are left.
+
+\subsection{The largest group that agrees}
+Each match is a pair of places, one in map A and one in map B. This program returns the largest group in which all distances agree up to 30\,cm:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+from itertools import combinations
+from math import dist
+
+def agree(p, q, limit=0.3):
+    return abs(dist(p[0], q[0])
+               - dist(p[1], q[1])) < limit
+
+def largest_group(matches):
+    for size in range(len(matches), 0, -1):
+        for group in combinations(matches, size):
+            pairs = combinations(group, 2)
+            if all(agree(p, q) for p, q in pairs):
+                return group
+\end{lstlisting}
+\end{minipage}
+For the five matches of \tabref{pairs} it returns 1, 2 and 3. It tries all groups, the largest first. With 5 matches there are 31 groups, with 20 more than a million. Real programs therefore build a graph with an edge for every pair that agrees and look for its largest \term{clique}, exactly or with a good approximation. In a real system the limit is not fixed: the difference is divided by its expected error and compared with a threshold [\citeref{mangelson2018}]. Matches that also measure the turn between the two robots allow a sharper test: go to B with match 1, along the way of B, back with match 2, and home along the way of A. The result must be close to “no movement”.
+
+\subsection{One graph over many robots}
+The common map is a pose graph as in \see{C4.2}, with one more kind of spring, the measurements between robots:
+\begin{equation}
+\min_{T}\;\sum_{\text{robots }r}\;\cs{\sum_{(i,j)\in r}\bigl\|e_{ij}(T)\bigr\|^2}\;+\;\ca{\sum_{\text{between robots}}\bigl\|e_{ij}(T)\bigr\|^2} .
+\end{equation}
+$T$ are the poses of all robots, and $e_{ij}$ is the difference between the measured and the calculated way from pose $i$ to pose $j$, divided by its expected error. With a centre, one computer gets all measurements and minimises the whole sum. Without a centre each robot changes only its own poses. It needs the poses at the other ends of the orange springs, again and again, and this is one reason why the team of the main part needed 174\,s for one calculation instead of 1.65.
+
+Four systems to read about: in \citeref{choudhary2017} the robots take turns. \citeref{tian2021} optimise blocks in parallel and can prove that the result is the best possible one; this method is a part of Kimera-Multi [\citeref{tian2023}]. Swarm-SLAM [\citeref{lajoie2024}] selects a small set of matches between robots that improves the map most, and it uses $\lambda_2$ from \see{E1.G1} as a measure. A pose graph with a bottleneck is badly determined, in the same way as a net with a bottleneck agrees slowly.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G8}{When a whole team is too sure}
+Here you calculate how much the measurements of a team are worth, and how to combine two estimates without claiming too much.
+
+\subsection{How much are ten measurements worth?}
+Every robot has an error with the variance $\sigma^2$. The errors of two robots have the \term{correlation} $\rho$: 0 if they have nothing in common, 1 if they are equal. Then the average $\bar z$ of $n$ robots has the variance
+\begin{equation}
+\operatorname{var}(\bar z)=\sigma^2\Bigl(\frac1n+\bigl(1-\tfrac1n\bigr)\ca{\rho}\Bigr),\qquad n_{\text{eff}}=\frac{n}{1+(n-1)\ca{\rho}} .
+\end{equation}
+The first part shrinks with $n$. The second part stays, however many robots measure. $n_{\text{eff}}$ is the number of independent measurements that would be worth the same. For $\rho>0$ it never exceeds $1/\rho$ (\tabref{worth}). A negative $\rho$ is possible, too: the errors partly cancel, and the team is worth more than $n$. For 100 robots with $\rho=-0.005$ it is $100/(1-99\cdot0.005)=198$. But if all pairs have the same $\rho$, it cannot be smaller than $-1/(n-1)$, here $-0.0101$, because a variance is never negative.
+
+\begin{tabbox}{How many independent measurements would be worth the same, $n_{\text{eff}}$.}{worth}{LP{30mm}P{30mm}P{30mm}}
+\hd{Robots} & \hd{$\rho=0$} & \hd{$\rho=0.1$} & \hd{$\rho=0.5$}\\\midrule
+2 & 2 & 1.8 & 1.3\\
+10 & 10 & 5.3 & 1.8\\
+20 & 20 & 6.9 & 1.9\\
+100 & 100 & 9.2 & 2.0\\
+\end{tabbox}
+
+In the main part every robot had an error of its own of 1\,m, and all shared one of 1\,m. So $\sigma^2=2$ and $\rho=\frac12$, and for ten robots the variance is $2\,(0.1+0.9\cdot0.5)=1.1$, an error of 1.05\,m. To find the common part, compare the robots at places where the truth is known. If their errors often have the same sign, they have a common cause. What helps is variety: other sensors, other maps, other directions, other training data.
+
+\subsection{Covariance intersection for two robots}
+The \term{covariance matrix} $P$ says how wrong each number of an estimate can be, and how the errors hang together (\see{C3.3}). \see{C3.G16} introduced a careful rule for two estimates whose common errors are unknown, \term{covariance intersection} [\citeref{julier1997}]:
+\begin{equation}
+P^{-1}=\ca{\omega}P_A^{-1}+(1-\ca{\omega})P_B^{-1},\qquad P^{-1}x=\ca{\omega}P_A^{-1}x_A+(1-\ca{\omega})P_B^{-1}x_B .
+\end{equation}
+The information of both is added as in a Kalman filter, but with weights that add up to 1, so nothing can count twice.
+
+\begin{example}[Worked example: two robots, two directions]
+Robot A is sure in $y$, robot B is sure in $x$, and their errors may have something in common:
+\[
+\cs{P_A}=\begin{pmatrix}4&0\\0&0.5\end{pmatrix},\qquad \ca{P_B}=\begin{pmatrix}0.7&0.4\\0.4&3.0\end{pmatrix}\quad\text{in m}^2 .
+\]
+The sum of the variances (the trace) is 4.5 for A and 3.7 for B. If we combine them as if they were independent, it becomes 0.99. We tried 20,000 possible connections between the two errors. In 89\% of them the true uncertainty was larger than claimed in at least one direction. Covariance intersection with $\omega=0.456$ gives 1.97: better than each robot alone, and in none of the 20,000 cases was the truth worse than the claim (\figref{ellipses}).
+\end{example}
+
+\fig[.60]{G8_ellipses.png}{The two estimates A and B as ellipses. Orange: combined as if independent, too small. Green: covariance intersection. For every $\omega$ it contains the part that A and B have in common, and this gave the method its name.}{ellipses}
+
+“Never claims too much” is called \emph{consistent}. It is proved under the condition that $P_A$ and $P_B$ themselves are consistent. If the two errors are in fact independent, the result is more careful than necessary.
+
+\subsection{How to choose the weight}
+For every $\omega$ between 0 and 1 the result is safe. The usual choice makes the trace of $P$ as small as possible:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+import numpy as np
+from numpy.linalg import inv
+from scipy.optimize import minimize_scalar
+
+def fuse(xa, Pa, xb, Pb):
+    def P(w):
+        return inv(w * inv(Pa) + (1 - w) * inv(Pb))
+    w = minimize_scalar(lambda w: np.trace(P(w)),
+                        bounds=(0, 1), method="bounded").x
+    x = P(w) @ (w * inv(Pa) @ xa + (1 - w) * inv(Pb) @ xb)
+    return x, P(w), w
+\end{lstlisting}
+\end{minipage}
+With the matrices of the example and the estimates $x_A=(0,0)$ and $x_B=(1,1)$, all as NumPy arrays, it returns $x=(0.78,\,0.15)$, a $P$ with the trace 1.97, and $\omega=0.456$. The smallest determinant, which means the smallest area of the ellipse, gives $\omega=0.50$. (If the two matrices are equal, every $\omega$ gives the same $P$, and the search stops somewhere. The estimate $x$ still depends on $\omega$. Then take 0.5.) If one robot is better in all directions, $\omega$ becomes 1 or 0, and the worse estimate is ignored. \citeref{hurley2002} shows that the rule with the determinant belongs to a general rule for probability distributions, so the idea also works for grid maps. If a part of the errors is known to be independent, one can use the careful rule only for the rest, and less is wasted. And if a team keeps a list of who has met whom, it can calculate exactly [\citeref{bahr2009}].
+
+\subsection{Ten robots that pass estimates around}
+Each robot of a ring measures once, with an error of 1\,m. Then it combines its estimate with those of its two neighbours, round after round. This is the echo of the main part, now with ten robots.
+
+\begin{tabbox}{Ring of ten robots after ten rounds. Each one has measured once.}{ring}{LP{34mm}P{34mm}}
+\hd{Method} & \hd{Claims} & \hd{Real error}\\\midrule
+As if independent & 0.004\,m & 0.34\,m\\
+Covariance intersection & 1.00\,m & 0.34\,m\\
+With labels & 0.32\,m & 0.32\,m\\
+\end{tabbox}
+
+As if independent, the claimed error is divided by $\sqrt3$ in every round, although no measurement is added (\tabref{ring}). A robot that trusts this claim would ignore every new measurement. Covariance intersection with equal weights of $\frac13$ gives the same estimate, but it claims 1\,m: safe, and far too careful, because it cannot know that the ten first measurements were independent. (All claims are equal here, so every choice of the weights gives the claim 1\,m. The estimate and its real error do depend on the weights. The 0.34\,m belong to equal ones.) With labels each robot has all ten measurements after five rounds and claims what is true, $1/\sqrt{10}=0.32$\,m. The cost is memory and longer messages. Between these two there are methods that average information vectors and matrices with consensus and correct for the number of robots [\citeref{battistelli2014}].
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G9}{Learning in teams}
+This section names the standard problem of team learning, explains why it is hard, and describes the three ideas that most methods use: a common critic, a team value made of parts, and credit.
+
+\subsection{What kind of problem is it?}
+The standard description is a \term{Dec-POMDP}, a decentralised partially observable Markov decision process. It is a decision process as in \seel{D2}, in which each robot sees only its own observation and all share one reward. In our corridor the states are the places of A and B. There are 4 actions for each robot, so 16 together. Both move at once, and two in one cell are a bump. The reward of a step is $+10$ if both have arrived, $-3$ for a bump and otherwise $-1$. Both robots see both places, but not the next move of the other. So nothing in the world is hidden from them, and our corridor is a simple special case.
+
+To find the \emph{best} policies for such a team is far harder than for one robot. The problem is NEXP-complete, already for two robots with different observations [\citeref{bernstein2002}]: it is proved that no method can solve all such problems in polynomial time. So practical methods look for good policies and not for the best ones. The simplest way is \term{independent learners}: each robot uses Q-learning as if it were alone [\citeref{tan1993}]. The proof that Q-learning finds the best answer [\citeref{watkins1992}] needs a world that does not change, so it does not hold here. In our corridor it worked all the same, in 200 of 200 trainings. If the robots have different goals, the problem is a game, and “best” is replaced by an equilibrium, in which no robot can improve alone [\citeref{albrecht2024}].
+
+\subsection{A common critic}
+Methods with a policy network (\see{D2.6}) follow the gradient
+\begin{equation}
+\nabla_{\theta_i}J_i=\mathbb E\Bigl[\nabla_{\theta_i}\log\cs{\pi_i(a_i\mid o_i)}\;\ct{A(s,a_1,\dots,a_n)}\Bigr] .
+\end{equation}
+$J_i$ is the expected sum of rewards, and $\theta_i$ are the weights of the policy of robot $i$. The policy $\cs{\pi_i}$ of robot $i$ uses only its own observation $o_i$. The \emph{advantage} $\ct{A}$ says how much better the joint action was than usual. It may use the whole state $s$, because it is needed only in training. If the critic knows the actions of all, the moves of the others are no surprise for robot $i$ any more. This removes one cause of the moving target. The policies of the others still change. The critic is the coach of the main part. MADDPG [\citeref{lowe2017}] has one critic for each robot, which sees all observations and actions, and it also works with different goals. (It uses a gradient for policies without chance, a relative of the formula above.) MAPPO [\citeref{yu2022}] is PPO with a critic that sees the global state; the authors report that it matches or beats more complicated methods in several cooperative games.
+
+With \term{parameter sharing} all robots use one network, with their own number as an input. All experience then trains the same weights.
+
+\subsection{A team value made of parts}
+Each robot learns its own value $Q_i$, and the value of the team is their sum (VDN, \citeref{sunehag2017}), or a function that never falls when one of them rises (QMIX, \citeref{rashid2018}):
+\begin{equation}
+Q_{\text{team}}=\sum_i\cs{Q_i(o_i,a_i)}\qquad\text{or}\qquad\frac{\partial Q_{\text{team}}}{\partial\cs{Q_i}}\ge0 .
+\end{equation}
+Then the best action of each robot alone is also the best for the team. The team does not have to try 1,048,576 combinations. Some teams do not fit into this form (\tabref{box}). If B pushes, pushing is better for A; if B waits, pushing is worse. In a function that only rises, the order of A's actions cannot depend on what B does. If B pushes with the probability $p$, pushing brings A $10p-5(1-p)$ on average and waiting brings $-5p$. So pushing looks bad for A when B pushes in fewer than a quarter of the rounds. If both learn this, they never find the best result.
+
+\begin{tabbox}{Two robots and one heavy box: the reward of the team. Alone, pushing is bad. Together it is best.}{box}{LP{36mm}P{36mm}}
+ & \hd{B waits} & \hd{B pushes}\\\midrule
+A waits & 0 & $-5$\\
+A pushes & $-5$ & $+10$\\
+\end{tabbox}
+
+\subsection{Credit}
+In the main part C earned 0, because D would have delivered the same two boxes. The \term{Shapley value} [\citeref{shapley1953}] asks: how much does a robot add, on average over all orders in which the team can be put together?
+\begin{equation}
+\varphi_i=\sum_{S\not\ni i}\frac{|S|!\,(n-|S|-1)!}{n!}\,\bigl[v(S\cup\{i\})-v(S)\bigr] .
+\end{equation}
+$v(S)$ is the number of boxes that the team $S$ delivers, and $|S|$ is its size. In our example 4 boxes can only be delivered by A, 3 only by B, 1 only by D, and 2 by C or D. The shares now add up to 10 (\tabref{credit}). The Shapley value needs the result of every possible team. With 4 robots these are 16, with 20 more than a million.
+
+\begin{tabbox}{Two ways to share ten boxes.}{credit}{P{24mm}LP{36mm}P{32mm}}
+\hd{Robot} & \hd{Boxes without this robot} & \hd{Difference reward} & \hd{Shapley value}\\\midrule
+A & 6 & 4 & 4\\
+B & 7 & 3 & 3\\
+C & 10 & 0 & 1\\
+D & 9 & 1 & 2\\
+\textbf{Sum} & & 8 & 10\\
+\end{tabbox}
+
+For learning, the difference is enough: what improves my share also improves the team [\citeref{wolpert2001}]. If a prize has to be divided, the sum must be right. COMA [\citeref{foerster2018}] estimates a similar difference with the common critic and without a new simulation. It compares my action with the average over all my possible actions, weighted by my policy, while the others keep theirs:
+\begin{equation}
+A_i=Q(s,a)-\sum_{a'}\cs{\pi_i(a'\mid o_i)}\;Q\bigl(s,(a_{-i},\ca{a'})\bigr) .
+\end{equation}
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G10}{Working with strangers}
+This section gives a test that shows whether a learned team can work with others, and four ways to prepare a robot for strangers.
+
+\subsection{Cross-play}
+\textbf{Self-play}\idx{self-play} is the result with its own partner. \textbf{Cross-play}\idx{cross-play} is the average over all partners from other trainings:
+\begin{equation}
+\text{cross-play}=\frac{1}{m(m-1)}\sum_{i\ne j}J\bigl(\cs{\pi_i^A},\ca{\pi_j^B}\bigr) .
+\end{equation}
+$m$ is the number of trainings, $\pi_i^A$ is robot A from training $i$, and $J$ is 1 if both arrive within 40 steps and 0 if not. In our corridor self-play is 100\% and cross-play 72\%. Always report both. A high self-play with a low cross-play means that the team has found a secret custom. The measure was used by \citeref{hu2020}.
+
+\fig[.50]{G10_partners.png}{One point for each pair. Rows are robots A, columns robots B, sorted by their custom. Teal: both arrive. Orange: they block each other.}{pairsmap}
+
+\figref{pairsmap} shows all pairs. The two teal blocks are pairs with the same custom (93\%), the two mixed blocks are pairs with different customs (50\%). Lines of one colour are robots that arrive, or fail, with many partners of one custom. No robot fails with all strangers: the worst A arrives with 83 of 199, the worst B with 91. How many trainings does such a test need? With groups of only 20 trainings the numbers of the blocks change between 87 and 98\% and between 41 and 62\%. So report the number of trainings and the spread. If the robot shall work with people, the final test is with people. \citeref{strouse2021} did this with a cooking game.
+
+\subsection{Preparing for partners that you do not know}
+\begin{tabbox}{Ways to train for the corridor, and with whom each one was tested. Own calculation.}{prepare}{P{42mm}P{30mm}P{22mm}L}
+\hd{Trained with} & \hd{Tested with} & \hd{Both arrive} & \hd{Weak point}\\\midrule
+One partner & 100 strangers & 73\% & learns the custom of one\\
+20 finished partners & the same 100 & 92\% & needs 20 trainings before\\
+The rule “A gives way” & the same 100 & 68\% & these strangers do not know the rule\\
+The rule “A gives way” & strangers with the same rule & 97\% & all have to know the rule\\
+A group of ten and ten & the same group & 100\% & the group has its own custom\\
+\end{tabbox}
+\emph{A group that learns together.} Ten robots A and ten robots B change partners in every round. In 43 of 60 runs the group ended with one single custom (\tabref{prepare}). It is like a village: everybody inside gets along, and a visitor from another village has the old problem.
+
+\emph{A trained group as a teacher.} First train many partners, then train one robot with all of them. \citeref{strouse2021} also use unfinished versions of the partners, so that the robot meets beginners.
+
+\emph{No arbitrary customs.} In \emph{other-play} [\citeref{hu2020}] the partner sees a mirrored or renamed version of the world during the training. Then “I go left” does not pay, because my left is the right of the partner. What remains are solutions that both can find without a custom. In our corridor there is none, because somebody has to give way.
+
+\emph{A rule or a signal.} If both customs are equally good, a rule or a signal has to decide. The common rule reaches 97\% among robots that all know it, and not 100\%, because some robots have hardly practised the rare situations. The general task, one robot that joins a team of unknown members without a common training, is called \term{ad hoc teamwork} [\citeref{stone2010}].
+
+% ==================================================================
+\begin{sources}
+\source[A free book about teams that learn]{albrecht2024}
+\source[The best first article on consensus]{olfatisaber2007}
+\source{garciamolina1982}
+\source{ongaro2014}
+\source{demers1987}
+\source{waibel2017}
+\source{guinness2026b}
+\source{guinness2026}
+\source{reynolds1987}
+\source{couzin2005}
+\source{ballerini2008}
+\source{rubenstein2014}
+\source{vasarhelyi2018}
+\source{leblanc2013}
+\source{ploeg2014}
+\source{goss1989}
+\source{dorigo1996}
+\source{yamauchi1997}
+\source{burgard2005}
+\source{amdahl1967}
+\source{mangelson2018}
+\source{tian2023}
+\source{strathern1997}
+\source{agaskar2025}
+\source{amazon2025}
+\source{zheng2026}
+\source{haarnoja2024}
+\source{olfatisaber2004}
+\source{ren2005}
+\source{moreau2005}
+\source{jadbabaie2003}
+\source{xiao2004}
+\source{xiao2005}
+\source{kempe2003}
+\source{lamport1982}
+\source{gupta1999}
+\source{gupta2000}
+\source{seiler2004}
+\source{oh2015}
+\source{turpin2014}
+\source{julier1997}
+\source{hurley2002}
+\source{battistelli2014}
+\source{bahr2009}
+\source{choudhary2017}
+\source{tian2021}
+\source{lajoie2024}
+\source{watkins1992}
+\source{tan1993}
+\source{bernstein2002}
+\source{lowe2017}
+\source{yu2022}
+\source{sunehag2017}
+\source{rashid2018}
+\source{foerster2018}
+\source{wolpert2001}
+\source{shapley1953}
+\source{stone2010}
+\source{hu2020}
+\source{strouse2021}
+\source[Model of the Skydio X2 drones in the picture at the start, licence Apache 2.0]{menagerie}
+\end{sources}

@@ -1,0 +1,290 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture A6: one controller, three loads"
+    "Three equal arms, the arm of lecture A2, part 2: 1.2 kg, centre of mass 0.30 m from the joint."
+    "The program puts the loads into the hands and pushes the arms. This world was written by source/A6/A6_make_webots_world.py."
+  ]
+  title "A6 - One controller, three loads"
+  basicTimeStep 2
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.62
+  orientation 0 0 1 1.5708
+  position 0.94 -3.42 0.6
+}
+Background {
+  skyColor [
+    0.86 0.9 0.93
+  ]
+  luminosity 0.7
+}
+DirectionalLight {
+  ambientIntensity 0.35
+  direction 0.4 0.7 -1
+  intensity 1.6
+}
+DEF FLOOR Solid {
+  translation 0.9 0 -0.01
+  children [
+    Shape { appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.9 metalness 0 } geometry Box { size 2.6 0.7 0.02 } }
+  ]
+  name "floor"
+}
+DEF ARMS Robot {
+  translation 0 0 0.62
+  children [
+    Pose {
+      translation -0.020 0.075 -0.275
+      children [
+        Shape { appearance DEF DARK PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.5 metalness 0 } geometry Box { size 0.08 0.05 0.69 } }
+      ]
+    }
+    Pose {
+      translation 0.0 0.035 0
+      rotation 1 0 0 1.5708
+      children [
+        Shape { appearance USE DARK geometry Cylinder { height 0.05 radius 0.045 } }
+      ]
+    }
+    DEF JOINT1 HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 -1 0
+        anchor 0.0 0 0
+        dampingConstant 0.1
+      }
+      device [
+        RotationalMotor {
+          name "motor 1"
+          maxTorque 30
+          maxVelocity 100
+        }
+        PositionSensor {
+          name "angle 1"
+        }
+      ]
+      endPoint DEF LINK1 Solid {
+        translation 0.0 0 0
+        children [
+          Pose {
+            translation 0.2 0 0
+            children [
+              Shape { appearance DEF ORANGE PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.5 metalness 0 } geometry Box { size 0.4 0.022 0.036 } }
+            ]
+          }
+          Pose {
+            rotation 1 0 0 1.5708
+            children [
+              Shape { appearance USE ORANGE geometry Cylinder { height 0.026 radius 0.032 } }
+            ]
+          }
+          Pose {
+            translation 0.42 0 0
+            children [
+              Shape { appearance USE DARK geometry Box { size 0.05 0.05 0.012 } }
+            ]
+          }
+          DEF PLACE1 Pose {
+            translation 0.42 0 0.006
+            children [
+              Shape { appearance DEF AMBER PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.5 metalness 0 } geometry DEF BOX1 Box { size 0.001 0.001 0.001 } }
+            ]
+          }
+        ]
+        name "link 1"
+        physics DEF MASS1 Physics {
+          density -1
+          mass 1.2
+          centerOfMass [
+            0.3 0 0
+          ]
+          inertiaMatrix [
+            0.002 0.02 0.02
+            0 0 0
+          ]
+        }
+      }
+    }
+    DEF LINE1 Pose {
+      translation 0.0 0.045 0
+      children [
+        Pose {
+          translation 0.29 0 0
+          children [
+            Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 1 metalness 0 } geometry Box { size 0.5 0.002 0.01 } }
+          ]
+        }
+      ]
+    }
+    Pose {
+      translation 0.700 0.075 -0.275
+      children [
+        Shape { appearance USE DARK geometry Box { size 0.08 0.05 0.69 } }
+      ]
+    }
+    Pose {
+      translation 0.72 0.035 0
+      rotation 1 0 0 1.5708
+      children [
+        Shape { appearance USE DARK geometry Cylinder { height 0.05 radius 0.045 } }
+      ]
+    }
+    DEF JOINT2 HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 -1 0
+        anchor 0.72 0 0
+        dampingConstant 0.1
+      }
+      device [
+        RotationalMotor {
+          name "motor 2"
+          maxTorque 30
+          maxVelocity 100
+        }
+        PositionSensor {
+          name "angle 2"
+        }
+      ]
+      endPoint DEF LINK2 Solid {
+        translation 0.72 0 0
+        children [
+          Pose {
+            translation 0.2 0 0
+            children [
+              Shape { appearance USE ORANGE geometry Box { size 0.4 0.022 0.036 } }
+            ]
+          }
+          Pose {
+            rotation 1 0 0 1.5708
+            children [
+              Shape { appearance USE ORANGE geometry Cylinder { height 0.026 radius 0.032 } }
+            ]
+          }
+          Pose {
+            translation 0.42 0 0
+            children [
+              Shape { appearance USE DARK geometry Box { size 0.05 0.05 0.012 } }
+            ]
+          }
+          DEF PLACE2 Pose {
+            translation 0.42 0 0.006
+            children [
+              Shape { appearance USE AMBER geometry DEF BOX2 Box { size 0.001 0.001 0.001 } }
+            ]
+          }
+        ]
+        name "link 2"
+        physics DEF MASS2 Physics {
+          density -1
+          mass 1.2
+          centerOfMass [
+            0.3 0 0
+          ]
+          inertiaMatrix [
+            0.002 0.02 0.02
+            0 0 0
+          ]
+        }
+      }
+    }
+    DEF LINE2 Pose {
+      translation 0.72 0.045 0
+      children [
+        Pose {
+          translation 0.29 0 0
+          children [
+            Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 1 metalness 0 } geometry Box { size 0.5 0.002 0.01 } }
+          ]
+        }
+      ]
+    }
+    Pose {
+      translation 1.420 0.075 -0.275
+      children [
+        Shape { appearance USE DARK geometry Box { size 0.08 0.05 0.69 } }
+      ]
+    }
+    Pose {
+      translation 1.44 0.035 0
+      rotation 1 0 0 1.5708
+      children [
+        Shape { appearance USE DARK geometry Cylinder { height 0.05 radius 0.045 } }
+      ]
+    }
+    DEF JOINT3 HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 -1 0
+        anchor 1.44 0 0
+        dampingConstant 0.1
+      }
+      device [
+        RotationalMotor {
+          name "motor 3"
+          maxTorque 30
+          maxVelocity 100
+        }
+        PositionSensor {
+          name "angle 3"
+        }
+      ]
+      endPoint DEF LINK3 Solid {
+        translation 1.44 0 0
+        children [
+          Pose {
+            translation 0.2 0 0
+            children [
+              Shape { appearance USE ORANGE geometry Box { size 0.4 0.022 0.036 } }
+            ]
+          }
+          Pose {
+            rotation 1 0 0 1.5708
+            children [
+              Shape { appearance USE ORANGE geometry Cylinder { height 0.026 radius 0.032 } }
+            ]
+          }
+          Pose {
+            translation 0.42 0 0
+            children [
+              Shape { appearance USE DARK geometry Box { size 0.05 0.05 0.012 } }
+            ]
+          }
+          DEF PLACE3 Pose {
+            translation 0.42 0 0.006
+            children [
+              Shape { appearance USE AMBER geometry DEF BOX3 Box { size 0.001 0.001 0.001 } }
+            ]
+          }
+        ]
+        name "link 3"
+        physics DEF MASS3 Physics {
+          density -1
+          mass 1.2
+          centerOfMass [
+            0.3 0 0
+          ]
+          inertiaMatrix [
+            0.002 0.02 0.02
+            0 0 0
+          ]
+        }
+      }
+    }
+    DEF LINE3 Pose {
+      translation 1.44 0.045 0
+      children [
+        Pose {
+          translation 0.29 0 0
+          children [
+            Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 1 metalness 0 } geometry Box { size 0.5 0.002 0.01 } }
+          ]
+        }
+      ]
+    }
+  ]
+  name "three arms"
+  controller "hold"
+  supervisor TRUE
+  window "course_panel"
+}

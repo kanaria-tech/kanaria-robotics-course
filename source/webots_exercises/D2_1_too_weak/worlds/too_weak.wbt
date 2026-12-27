@@ -1,0 +1,179 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture D2 part 1: an arm that is too weak"
+    "Same arm as in A2 (1.2 kg, 0.30 m), but the motor can do only 2 Nm. Holding it level needs 3.5 Nm."
+  ]
+  title "D2 part 1 - Too weak"
+  basicTimeStep 2
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  coordinateSystem "ENU"
+}
+Viewpoint {
+  fieldOfView 0.75
+  orientation -0.0436 0.0436 0.9981 1.5727
+  position -0.42 -2.5 0.74
+}
+Background {
+  skyColor [
+    0.86 0.9 0.93
+  ]
+  luminosity 0.7
+}
+DirectionalLight {
+  ambientIntensity 0.35
+  direction 0.4 0.7 -1
+  intensity 1.6
+}
+DEF FLOOR Solid {
+  translation 0.15 0 -0.01
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.36 0.42 0.47
+        roughness 0.9
+        metalness 0
+      }
+      geometry Box {
+        size 1.2 0.7 0.02
+      }
+    }
+  ]
+  name "floor"
+}
+DEF TARGET Solid {
+  translation 0 0.05 0.97
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.18 0.62 0.36
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.26 0.002 0.012
+      }
+    }
+  ]
+  name "goal line"
+}
+DEF ARM Robot {
+  translation 0 0 0.5
+  children [
+    DEF POST Pose {
+      translation -0.02 0.075 -0.2
+      children [
+        Shape {
+          appearance DEF DARK PBRAppearance {
+            baseColor 0.13 0.19 0.24
+            roughness 0.5
+            metalness 0
+          }
+          geometry Box {
+            size 0.09 0.05 0.6
+          }
+        }
+      ]
+    }
+    DEF MOTOR Pose {
+      translation 0 0.035 0
+      rotation 1 0 0 1.5708
+      children [
+        Shape {
+          appearance USE DARK
+          geometry Cylinder {
+            height 0.05
+            radius 0.045
+          }
+        }
+      ]
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 -1 0
+        position -1.5708
+        dampingConstant 0.1
+      }
+      device [
+        RotationalMotor {
+          name "motor"
+          maxTorque 2
+          maxVelocity 50
+        }
+        PositionSensor {
+          name "angle"
+        }
+      ]
+      endPoint DEF LINK Solid {
+        rotation 0 1 0 1.5708
+        children [
+          Pose {
+            translation 0.2 0 0
+            children [
+              Shape {
+                appearance DEF ORANGE PBRAppearance {
+                  baseColor 0.89 0.34 0.18
+                  roughness 0.5
+                  metalness 0
+                }
+                geometry Box {
+                  size 0.4 0.022 0.036
+                }
+              }
+            ]
+          }
+          Pose {
+            rotation 1 0 0 1.5708
+            children [
+              Shape {
+                appearance USE ORANGE
+                geometry Cylinder {
+                  height 0.026
+                  radius 0.032
+                }
+              }
+            ]
+          }
+          Pose {
+            translation 0.42 0 0
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.95 0.66 0.23
+                  roughness 0.5
+                  metalness 0
+                }
+                geometry Box {
+                  size 0.09 0.07 0.09
+                }
+              }
+            ]
+          }
+        ]
+        name "link"
+        physics DEF LINK_MASS Physics {
+          density -1
+          mass 1.2
+          centerOfMass [
+            0.3 0 0
+          ]
+          inertiaMatrix [
+            0.002 0.02 0.02
+            0 0 0
+          ]
+        }
+      }
+    }
+    Display {
+      name "plot"
+      width 640
+      height 300
+    }
+  ]
+  name "weak arm"
+  controller "swing_up"
+  supervisor TRUE
+  window "course_panel"
+}

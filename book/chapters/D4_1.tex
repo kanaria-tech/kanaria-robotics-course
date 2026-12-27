@@ -1,0 +1,1127 @@
+% Chapter for lecture D4, part 1
+\hyphenation{PREEMPT}%
+\lecture{D4}{part 1}{Which computer runs which loop?}{Small computers, small models, answers in time}{D4_1}
+How many computers are in the room in which you read this? You count your laptop, then your telephone. Then come the headphones, the watch, the card reader at the door, the air conditioner. A robot is like this room. The picture on this page looks through the shell of a humanoid robot, and every orange chip sits at a joint.
+
+This chapter follows one question: why does a robot not use one big computer for everything? It would be easier to program. The answer leads us to three topics. A robot has many computers because its jobs differ in speed, in place and in what may go wrong. A neural network that was trained on a computer as large as a cupboard has to become small before it can live in one of them. And a robot needs its answers \emph{in time}. A program that finds the perfect command a tenth of a second too late has let the robot fall.
+
+\answersbox{
+\ans{D4.1}{Which computers live in a robot, and which loop runs where?}
+\ans{D4.2}{How does a large network fit into a small box?}
+\ans{D4.4}{What does it mean to be in time?}}
+
+Our example is a waiter robot. It stands on two wheels, carries a cup, and falls if it is not balanced all the time. A network with 336 numbers inside keeps it upright, and in the exercise at the end of the chapter you can make this network coarser and its computer slower until the robot falls. You need school mathematics and no knowledge from earlier chapters. If you have read them, you will meet old friends: the loop rates of \see{A2.6}, the motor drives of \see{A4.2}, the three layers of \see{C6.1}.
+
+% ------------------------------------------------------------------
+\topic{D4.1}{Many brains in one body}
+
+“Which computer is in the robot?” Ask this about a humanoid like the one in the picture, and the answer is a list. In every joint sits a small computer that controls one motor, thousands of times per second. In the chest sits a larger one. It keeps the balance, plans the path and talks to the outside. Next to it is a chip that does one thing well, neural networks. The cameras, the laser scanner, the battery and the radio bring their own. An example: 29 joints, one main computer, one for networks, four inside the sensors, two in battery and radio. Together that is 37.
+
+\subsection{Why not one big computer?}
+
+Imagine two waiter robots that drive to a table (\figref{restart}). After 1.5 seconds a program fills the memory, and the large computer restarts. Linux needs about half a minute for that. In the left robot the same computer also keeps the balance. The wheels keep their last speed, and the robot falls 0.9 seconds later. In the right robot the balance and the wheels have a small computer of their own. No new goal arrives, so this robot stops, stands and waits. The first reason for several computers is therefore that one failure must not take everything down. A walking robot is harder than our waiter, because it cannot stand still in the middle of a step. Its small computers need a plan for this case, for example to let the joints sink down slowly.
+
+\fig[.62]{opening_restart.png}{The large computer restarts. Left, it also kept the balance: the robot falls. Right, a small computer keeps the balance: the robot stands and waits. Calculated with the model of the exercise robot.}{restart}
+
+The second reason is wires. Take a motor that needs three wires for its power and four for the sensor of its angle. With 29 joints that makes 203 wires, and all of them have to pass through shoulders and hips that move. If each joint has a small computer, all joints can share four wires, two for power and two for data (\figref{wires}). How many devices can talk over the same two wires is explained in \see{A3.4}.
+
+\fig[.56]{opening_wires.png}{An example with 29 motors. Left: seven wires from every motor to the chest. Right: a small computer in each joint, and a shared cable with four wires.}{wires}
+
+The third reason is time. The current in a motor is corrected about 20,000 times per second (\see{A4.2}). Between two corrections there are 0.05\,ms. A computer that also shows web pages and writes files cannot promise to be there each time. The fourth is energy: a small chip can do an easy job with less than 1 watt, and a large one needs several watts even while it waits.
+
+Your own body is built in a similar way. When you touch a hot plate, the signal turns back in the spinal cord, and the hand moves before the brain has decided anything (\see{C6.3}).
+
+\subsection{Two seconds in the life of a robot}
+
+A guest asks our waiter robot a question. A language model on a small computer needs about two seconds for a short answer. In the same two seconds the camera delivers 60 pictures, the balance is corrected 200 times, and each motor controller makes 40,000 decisions (\figref{two}). These are typical rates, and the balance is the one of our exercise.
+
+\fig[.58]{opening_two_seconds.png}{What happens while the robot says one sentence. Typical rates, not those of one product.}{two}
+
+Now ask which of the four jobs may pause for one second. Language may; the guest hardly notices. Without pictures the robot has to drive slowly or stop. Balance and motors must not pause at all. So the jobs differ in two ways, in how often they run and in what happens when one of them is late. Jobs with such different clocks do not share one computer well.
+
+\begin{tryit}[Try it with a friend]
+One person is the language model and thinks about the question “What is the best city in Türkiye, and why?” The other one taps the table as fast as possible. Count the taps until the answer comes. Usually you get 10 to 20. In the robot the ratio between the motor and the language is 40,000 to 1.
+\end{tryit}
+
+\subsection{Four kinds of computer}
+
+Almost every computer in a robot belongs to one of four families (\figref{boards}, \tabref{kinds}).
+
+\fig[.84]{topic1_boards.png}{The four families as drawings: microcontroller, small Linux computer, graphics chip, network chip. They show no particular product.}{boards}
+
+\begin{tabbox}{Four kinds of computer in a robot. Typical ranges; memory and power of the graphics chips are those of the Jetson boards in December 2026 [\citeref{nvidia_orin}, pages Jetson Orin and Jetson Thor].}{kinds}{P{25mm}P{25mm}P{29mm}P{22mm}L}
+\hd{Kind} & \hd{At home} & \hd{Memory} & \hd{Power} & \hd{In the robot}\\\midrule
+Microcontroller & washing machine & kilobytes to a few megabytes & often below 1\,W & motors, simple sensors\\
+Small Linux computer & router, television & some gigabytes & 3 to 15\,W & map, path, messages, recordings\\
+Graphics chip (GPU) & game console & 4 to 128\,GB & 7 to 130\,W & large networks, many cameras\\
+Network chip (NPU) & your telephone & its own, or shared & a few watts or less & one network, all day long\\
+\end{tabbox}
+
+A \term{microcontroller} is processor, memory and inputs on one chip. Your program is alone on it, or it shares the chip with a few tasks of a tiny operating system. It is ready some milliseconds after you switch it on. A \emph{small Linux computer}\idx{Linux computer} has the size of a credit card and runs all the software that you know from a laptop. It is ready after about half a minute, and it does many things at the same time. This is its weak point for a robot: an ordinary Linux does not promise when your program will be next.
+
+A \emph{graphics chip}, or \term{GPU} (graphics processing unit), was made for computer games. It has many simple calculating units that work together, and you can program them freely. A \emph{network chip}, or \term{NPU} (neural processing unit), can do one thing: long sums of products. It often knows only whole numbers with 8 bits, needs a translated version of your network, and uses very little energy. If it does not know a step of your network, that step runs on the slow processor beside it.
+
+The borders are not sharp. There are microcontrollers with a network chip inside, and a telephone contains all four kinds. A robot vacuum cleaner usually has two: a microcontroller for motors and brushes, and a Linux computer for the map.
+
+\subsection{Network, weight, training, inference}
+
+The chapters of part D explain how machines learn. For this chapter four words are enough. A \term{network} (in full: a neural network) is a long calculation with numbers: numbers go in, numbers come out. A \term{weight} says how strongly one number counts for the next one. \textbf{Training}\index{training} finds good weights from many examples; it takes hours or weeks on large computers. \textbf{Inference}\index{inference} uses the finished weights for one answer. Inference happens on the robot, again and again.
+
+\figref{net} shows the network of our waiter robot. Four numbers go in: how far the robot leans, how fast it leans, its place (minus on one side of the goal, plus on the other), and the speed that the wheels were told last. One number comes out, the command for the wheels: faster or slower, forwards or backwards. Every line is one weight, $4\times16+16\times16+16\times1=336$ in all. Each circle, a \emph{neuron}, multiplies every number that arrives by the weight of its line, and adds up the products and one offset of its own (33 in all, not drawn). In the two middle layers a simple bent curve then turns every negative result into zero; the output has no such curve. So a network consists almost only of multiplications and additions. Ours needs 336 multiplications for one answer and gives 100 answers per second. A microcontroller does this without effort. A small network that finds objects in pictures needs 523 million multiplications for one picture, and for that we need other hardware.
+
+\fig[.62]{topic1_four_words.png}{The complete network that balances the robot of the exercise. Thick lines are large weights; orange is positive, violet is negative.}{net}
+
+\subsection{Many simple calculators}
+
+A layer of a network multiplies one block of numbers by another, a matrix product. For blocks of $8\times8$ numbers this is $8\cdot8\cdot8=512$ products. \figref{grid} compares two ways to do it. On the left, a normal processor does 8 products per step and needs 64 steps. On the right, 64 small units form a grid. Each unit passes its numbers on to its neighbours, like people who pass buckets of water from hand to hand. The numbers need some steps to reach the far corner, so the grid is finished after 22 steps.
+
+\fig[.66]{topic1_grid.png}{The same matrix product after 14 steps. Left: the processor has done 112 of 512 products. Right: a wave runs through the grid, and 392 products are done. An exact count for a simple model.}{grid}
+
+If a new block follows directly behind the old one, the corners are never empty for long, and the grid comes close to 64 products per step. Such a grid is called a \term{systolic array} [\citeref{kung1982}]. Many network chips are built around one; Google described such a chip for its computing centres in 2017 [\citeref{jouppi2017}]. A graphics chip has groups of freely programmable units instead. That is more flexible and needs more energy. \deeper{D4.G1} calculates how full a grid is.
+
+\subsection{Fetching a number costs more than using it}
+
+The battery is small, and all the power that a computer uses becomes heat that has to leave the robot. So energy limits what a robot can calculate. \figref{energy} compares five actions of a chip. We take the cheapest one, multiplying two small numbers and adding the result, as 1. Doing the same with 32-bit numbers costs 20. Fetching one small number from a memory on the same chip costs about 5. Fetching it from the main memory, which is a separate chip, costs about 700. This is an eighth of an access that brings 64 bits at once, so it holds if the neighbours are used, too. A single byte costs up to eight times more.
+
+\fig[.74]{topic1_energy.pdf}{Energy of single actions; one multiplication with addition of 8-bit numbers counts as 1. Every step to the right is a factor of ten. Calculated from values for chips of 2014 [\citeref{horowitz2014}].}{energy}
+
+Boiling an egg takes ten minutes, and driving to the supermarket for a single egg takes an hour. So we buy ten eggs and keep them in the kitchen. Chips do the same. They fetch many numbers at once and keep them near the calculators. And a small network saves energy twice: there are fewer numbers to fetch, and each number is shorter.
+
+\begin{example}[Worked example: the power of fetching]
+A detector has 5 million weights with 32 bits, and all of them are read from the main memory once for each picture. One such number costs 650\,pJ (picojoules, millionths of a millionth of a joule). For 30 pictures per second:
+\[
+5\cdot10^{6}\cdot650\cdot10^{-12}\ \text{J}\cdot30\ \tfrac{1}{\text{s}}\approx0.1\ \text{W}.
+\]
+No problem. The same calculation for a model with 7 billion weights gives 137\,W. No robot battery can pay that for long, so such a model has to answer more slowly, or its numbers have to become shorter.
+\end{example}
+
+\subsection{What a TOPS number counts}
+
+Makers advertise with \term{TOPS}: a trillion operations per second. One operation is an addition or a multiplication, so “multiply and add” usually counts as two. Before you compare two such numbers, ask three questions.
+
+\begin{itemize}
+\item \textbf{Which numbers were counted?} Shorter numbers are easier. With 4 bits a chip often does twice as many operations as with 8 bits.
+\item \textbf{With zeros or without?} “Sparse” means: at least half of the weights are zero, the chip skips these products, and they are counted anyway. On the chips of NVIDIA the zeros must also lie in a fixed pattern. “Dense” means that every product is calculated.
+\item \textbf{For how long?} The number is the highest possible speed, with all units busy in every step. A real network reaches a part of it.
+\end{itemize}
+
+Two examples from December 2026. The maker of the Hailo-10H gives 40 TOPS with 4-bit numbers and 20 TOPS with 8-bit numbers for the same chip [\citeref{hailo10h}]. NVIDIA gives 67 TOPS for the Orin Nano when half of the weights are zero, and 33 when they are not [\citeref{nvidia_orin}]. All four numbers are correct. But “67 against 40” compares two different things. Counted in the same way, with 8 bits and without zeros, the pair is 33 against 20. Even then nothing is said about the memory, or about your network. It is like the top speed of a car: 300\,km/h says little about the time that you need to get to work.
+
+How large is the part that a real network reaches? The STM32N6 is a microcontroller with a network chip inside. Its data sheet gives 600 billion operations per second [\citeref{stm32n6_ds}]. A small detector needs about 1 billion operations for one picture, so at full speed one picture would take 1.7\,ms. The maker measured a detector of this size on its own board: 21.3\,ms, about twelve times longer [\citeref{st_yoloxn}]. That is still 47 pictures per second, and our waiter robot needs 10 to 30. (The two networks are similar and not identical, so take the factor twelve as a rough number.) The peak value is useful in one direction. If a network is too slow at the peak, it will be too slow in reality.
+
+\begin{tabbox}{Computers for robots, December 2026. All values are statements of the makers, read on 26 December 2026 [\citeref{nvidia_thor}, pages Jetson Thor and Jetson Orin; \citeref{rpi2026hat}; \citeref{hailo10h}; \citeref{stm32n6_ds}]. Names and numbers will change; the three questions stay.}{market}{P{35mm}P{48mm}P{29mm}L}
+\hd{Computer} & \hd{TOPS at most, and how counted} & \hd{Memory} & \hd{Power}\\\midrule
+Jetson Thor T5000 & 2,070 (4-bit decimals, half zeros) & 128\,GB, 273\,GB/s & 40 to 130\,W\\
+Jetson AGX Orin & 275 (8 bits, half zeros) & 64\,GB, 205\,GB/s & 15 to 60\,W\\
+Jetson Orin Nano & 67 (8 bits, half zeros), 33 (no zeros) & 8\,GB, 102\,GB/s & 7 to 25\,W\\
+AI HAT+ 2, card for the Raspberry Pi 5 & 40 (4 bits), 20 (8 bits) & 8\,GB & 2.5\,W, chip only\\
+STM32N6, microcontroller & 0.6 (not stated how) & 4.2\,MB & 0.2\,W, our estimate\\
+\end{tabbox}
+
+Read \tabref{market} in this order: first the memory (does my network fit?), then the power (can my battery feed it?), then the speed, with its number format. Never divide a speed with 4-bit decimals by one with 8-bit whole numbers. From the first line to the last the memory falls by a factor of 30,000. The speeds of these two lines are counted in different ways, so we do not divide them. For a small job the last line is enough.
+
+\subsection{How fast can a robot talk?}
+
+A language model writes one \term{token} after the other. A token is a piece of a word. For every token the model reads all its weights once from the memory. So there is a simple limit: how often per second can the memory deliver the whole model?
+
+\begin{equation}\label{e:D4_1:tokens}
+\text{tokens per second}\;\le\;\frac{\cp{\text{memory speed}}}{\ct{\text{size of the model}}}
+\end{equation}
+
+A model with 7 billion weights and half a byte (4 bits) for each has a size of 3.5\,GB. The memory of the Orin Nano delivers 102\,GB per second. The limit is $102/3.5=29$ tokens per second. The Thor has far more TOPS, but its memory is only 2.7 times faster. So with the same model it writes at most 78 tokens per second, 2.7 times as many. A model with 3 billion weights reaches 68 on the small Orin Nano. More TOPS do not help here. A smaller model or a faster memory does.
+
+In practice a program reaches a part of the limit. With 20 tokens per second, a short answer of 40 tokens takes two seconds; this is the sentence from the beginning of the chapter. A person speaks about 150 words per minute, or 3 to 4 tokens per second. So the writing is fast enough. But if the robot begins to speak only when the whole answer is ready, the guest waits. It should speak while it writes.
+
+A detector is different. The small detector YOLOX-nano uses each weight of its filters about 583 times for one picture. If the chip can keep the intermediate results in its own memory, the calculators set the limit there. So first find the narrow place, then make it wider. \see{C6.G7} does this for the delay of a whole robot; \deeper{D4.G1} has a drawing, the roofline, that shows at one glance whether the memory or the calculators limit a network.
+
+\subsection{Does the network fit into the chip?}
+
+Do this sum before you buy anything. YOLOX-nano is an open detector that finds 80 kinds of objects in a picture [\citeref{ge2021}; \citeref{yolox_github}]. It has 904,467 weights and offsets. A \term{bit} is a 0 or a 1, and eight bits are one \term{byte}. With one byte for each number they need 0.90\,MB.
+
+This is only a part. While the network runs, each layer hands its results to later layers, and they have to be stored until the last layer that needs them is finished. We went through the file step by step. At the worst moment 2,076,672 of these \term{intermediate results} are alive at the same time, for a picture of $416\times416$ pixels. With one byte each that is 2.08\,MB, more than twice as much as the weights. Together that is 2.98\,MB. This is an estimate for the network alone: we counted the steps of the file as they are, with one byte for each number. Your own program, the picture itself and the working space of the engine come on top, and a few thousand numbers, the offsets for example, need 32 bits. On the other hand, an engine that joins pairs of steps can save intermediate results; with every activation joined to the step before it we count 2.29\,MB. The memory report of the engine decides.
+
+A classic microcontroller, the RP2040, has 0.264\,MB of working memory [\citeref{rp2040_docs}]. The detector is about eleven times too large, and with joined steps still almost nine times. The STM32N6 with 4.2\,MB probably has room for it: about 1.2\,MB would be left for everything else. Before you buy, let the tool of the maker translate the network and read its memory report. An Orin Nano has 8\,GB and does not notice it.
+
+If a network does not fit, there are three ways out. A picture with half the width and half the height needs only about a quarter of the intermediate results, but small objects disappear, and the weights stay the same. The network has to be exported again for the new size, and not every size works: the sides of YOLOX-nano must be multiples of 32. A smaller network has fewer weights and has to be trained again. Shorter numbers make everything smaller. The second and the third way are the subject of \see{D4.2}.
+
+\subsection{Which loop runs where}
+
+A \term{loop} is a job that is repeated: measure, calculate, act. For every loop we ask two questions. How often does it run? And what happens if it is late once? \tabref{loops} puts the loops of a robot in order.
+
+\begin{tabbox}{The loops of a robot, from slow to fast. The rates are typical values. Our waiter robot balances with 100 rounds per second, a walking robot needs several hundred.}{loops}{P{37mm}P{27mm}P{36mm}L}
+\hd{Loop} & \hd{How often} & \hd{If it is late once} & \hd{Computer}\\\midrule
+Understand a sentence & about 1 per second & the guest waits a moment & graphics chip or cloud\\
+See people, tables, free floor & 10 to 60 per second & one old picture & graphics or network chip\\
+Plan the path & 1 to 20 per second & it follows the old path & Linux computer\\\midrule
+Balance & 100 to 1,000 per second & it leans, then it may fall & microcontroller, or Linux with priorities\\
+Motor current & about 20,000 per second & the force jumps & microcontroller in the joint\\
+\end{tabbox}
+
+Two rules help to fill in such a table. First: a loop runs on the simplest computer that can do it. The simplest one is often the most punctual one. Second: slow loops send goals, fast loops keep them. The planner says “to that table”. The balance says “this speed”. The motor controller says “this current”. If the planner is silent, the balance keeps the last goal and stands still. You know this picture from the three layers of \see{C6.1}.
+
+The line in the middle of the table divides the chapter as well. Above it we look for a computer that can do much, or we make the job smaller. Below it we look for one that is punctual.
+
+There are exceptions. A small drone runs everything except the camera on one microcontroller, because every gram counts. In \see{A2.6} the loops of a flight controller ran with 50 to 1,000 rounds per second on one such chip.
+
+\begin{tryit}[Sort it yourself: a robot in the greenhouse]
+A robot drives through a greenhouse and looks for ripe tomatoes. Choose a computer for each job, and say why in one sentence.
+(1)~Stop the wheels when the bumper is pressed. (2)~Find ripe tomatoes in 5 pictures per second. (3)~Keep the wheels at exactly 0.4\,m/s. (4)~Draw a map of the greenhouse. (5)~Answer the question “How many tomatoes will be ripe on Friday?” (6)~Measure the soil once per hour, for two years, with one battery.
+\end{tryit}
+
+Here is our suggestion; other answers can be right if the reason is good. The bumper belongs to a microcontroller, because it must work when the large computer has crashed. (A stop button that protects people needs more, a certified safety function, see \see{C6.1}.) The tomatoes are the best case for a network chip: one fixed network, all day long. The wheel speed needs several hundred corrections per second and is never allowed to be late, so it goes to a microcontroller. The map needs much memory, and a second more or less does no harm: Linux computer. The question about Friday can go to the cloud or to a computer in the office, because the answer may take some seconds. For the soil there is a third question: how much energy does the computer need while it waits? A Linux board with 3 watts would need $3\,\text{W}\cdot17{,}520\,\text{h}\approx53$\,kWh in two years, as much as about 90 car batteries hold. A microcontroller that sleeps between two measurements can do it with one small battery.
+
+% ------------------------------------------------------------------
+\topic{D4.2}{Making a network fit}
+
+The photographs on your telephone are JPEG files, often ten times smaller than the original, and you hardly see a difference. A network can be compressed for a similar reason: it carries more precision than its job needs. This section shows four ways to make a network smaller or faster: shorter numbers, fewer weights, a small network that learns from a large one, and a good engine that reads the file. For each of them we measured what it brings and what it costs. In several cases the result was different from what we had expected.
+
+\subsection{A model is a very long list of numbers}
+
+The finished network is a file full of weights, a \emph{model}. Its size is the number of weights times the bytes for each weight. In training, each weight is a decimal number with 32 or 16 bits. The finished network often needs fewer (\tabref{sizes}).
+
+\begin{tabbox}{Size of a model: number of weights times bits, divided by 8.}{sizes}{P{28mm}LLL}
+\hd{Bits for each weight} & \hd{Small detector, 0.9 million weights} & \hd{Detector, 9 million} & \hd{Language model, 7 billion}\\\midrule
+32 & 3.6\,MB & 36\,MB & 28\,GB\\
+16 & 1.8\,MB & 18\,MB & 14\,GB\\
+8 & 0.9\,MB & 9\,MB & 7\,GB\\
+4 & 0.45\,MB & 4.5\,MB & 3.5\,GB\\
+1 & 0.11\,MB & 1.1\,MB & 0.9\,GB\\
+\end{tabbox}
+
+Look at the right column and remember that an Orin Nano has 8\,GB for everything. With 16 bits the language model does not fit at all. With 8 bits it leaves 1\,GB for the rest of the robot, with 4 bits 4.5\,GB. \deeper{D4.G5} explains how language models work with 4 bits. Networks with a single bit for each weight exist, too; they are a subject of the next chapter.
+
+Two kinds of numbers appear in data sheets. Decimal numbers (floating point) with 32 or 16 bits are called FP32 and FP16. Whole numbers with 8 or 4 bits are called INT8 and INT4. Graphics chips calculate well with FP16, network chips with INT8. A frequent confusion: “8 bits” does not mean that the network can count only up to 255. The long sums are collected with 32 bits. Only the weights and the values between the layers are coarse.
+
+\subsection{A ruler with few marks}
+
+\textbf{Quantisation}\index{quantisation} means that a weight may take only values that are marks on a ruler. With 8 bits the ruler has 255 marks, with 4 bits 15, with 2 bits three. For each weight we store the number of its mark, a small whole number. Once for the whole layer we store the distance between two marks, the \term{scale}. You know the idea from the sensors: a converter from voltage to number also takes the nearest step (\see{A3.3}).
+
+\figtwo{topic2_ruler_8.png}{topic2_ruler_3.png}{The 9,216 weights of one layer of the detector YOLOX-tiny, sorted by value. Left with 8 bits, right with 3 bits: the hill has become a few needles. The heights are adapted in each picture.}{ruler}
+
+\figref{ruler} shows real weights of a detector. Most of them are near zero, a few are large. With 8 bits the hill still looks smooth. With 3 bits only seven values are left, and almost all weights sit on three of them.
+
+Why 255 marks and not 256? We use the marks from $-127$ to $+127$. So the ruler is the same on both sides, and zero is exactly a mark. This is important, because zero occurs often.
+
+How large is the error? With one bit less the ruler has about half as many marks. The distance between them about doubles, and so does the typical error (\figref{error}, left). With 8 bits a weight of this layer is wrong by about 1\%, with 4 bits by 20\%, with 3 bits by 48\%.
+
+\fig[.90]{topic2_error_and_speed.pdf}{Left: typical error of a weight in the layer of the last figure. Right: long sums of products on one processor core, with 32-bit and with 8-bit numbers. Own calculation and own measurements.}{error}
+
+How can a network live with weights that are wrong by 20\%? Some errors go up and some go down, and in a long sum they largely cancel. Think of ten people who guess the length of a table. Each guess is wrong by 20 centimetres, and the average is much better. We took 1,000 weights of the layer with 4 bits and multiplied them by random inputs. If all errors had pointed in the same direction, the sum would have been wrong by 39.7. It was wrong by 1.86, about 1/20 of that. The cancelling needs errors that have nothing to do with each other. It fails when they all point in the same direction, for example when a careless program always rounds down.
+
+\subsection{Five weights by hand}
+
+A layer has the five weights 0.62, $-1.27$, 0.05, 0.31 and $-0.88$. The largest, without its sign, is 1.27. It gets the last mark. With 8 bits the last mark has the number $2^{8-1}-1=127$.
+
+\begin{equation}\label{e:D4_1:quant}
+\cp{s}=\frac{\text{largest }|w|}{2^{\,\text{bits}-1}-1}=\frac{1.27}{127}=0.01,\qquad
+\ct{q}=\operatorname{round}\!\left(\frac{w}{\cp{s}}\right),\qquad w\approx\cp{s}\cdot\ct{q}
+\end{equation}
+
+Here $w$ is a weight, $\cp{s}$ the scale, and $\ct{q}$ the number of its mark. The five weights become 62, $-127$, 5, 31 and $-88$. Going back, $0.01\cdot62=0.62$. These five numbers have only two decimals, so nothing is lost. A weight of 0.623 would come back as 0.62.
+
+Now do it with 3 bits. The marks are $-3$, $-2$, $-1$, 0, 1, 2, 3, and the scale is $1.27/3=0.423$. Take a pencil and fill in the last two columns before you look at \tabref{three}.
+
+\begin{tabbox}{The five weights with 3 bits. The scale is 0.423.}{three}{LLLL}
+\hd{Weight} & \hd{Divided by 0.423} & \hd{Nearest mark} & \hd{Back}\\\midrule
+0.62 & 1.46 & 1 & 0.42\\
+$-1.27$ & $-3.00$ & $-3$ & $-1.27$\\
+0.05 & 0.12 & 0 & 0.00\\
+0.31 & 0.73 & 1 & 0.42\\
+$-0.88$ & $-2.08$ & $-2$ & $-0.85$\\
+\end{tabbox}
+
+Two things happened. The small weight 0.05 has become zero, so this connection no longer exists. And 0.62 and 0.31 have become the same number, so the network can no longer tell them apart. The largest weight is exact, because the ruler was made for it. Rounding hurts the small numbers most.
+
+What if one weight were 12.7 instead of 1.27? With 8 bits the scale would become 0.1, ten times larger. Then 0.62 comes back as 0.6, and 0.05 comes back as 0 or 0.1. One large weight spoils the ruler for all the others. A few pages later a detector goes blind for this reason.
+
+\subsection{Multiply whole numbers, scale once at the end}
+
+A neuron multiplies weights by inputs and adds up. If every number is “scale times whole number”, the scales can wait until the end:
+\begin{equation}
+\sum_i w_i\,x_i\;\approx\;\cp{s_w\,s_x}\sum_i \ct{q_{w,i}}\,\cs{q_{x,i}} .
+\end{equation}
+The $w_i$ are the weights and the $x_i$ the inputs, $\cp{s_w}$ and $\cp{s_x}$ are their scales, $\ct{q_{w,i}}$ and $\cs{q_{x,i}}$ the numbers of their marks. The long sum now needs only whole numbers.
+
+\begin{example}
+Our five weights meet the inputs 1.0, 0.5, $-0.2$, 0.8 and 0.1. The inputs have a ruler of their own with the scale $1/127=0.00787$, and their marks are 127, 64, $-25$, 102 and 13. The sum of the whole numbers is
+\[
+62\cdot127-127\cdot64-5\cdot25+31\cdot102-88\cdot13=1{,}639 .
+\]
+Times both scales: $1{,}639\cdot0.01\cdot0.00787=0.129$. The exact result is 0.135. The error comes from rounding the inputs. A real layer adds up several hundred products and then needs two multiplications with decimals, instead of several hundred.
+\end{example}
+
+\deeper{D4.G2} shows the same for a complete layer in which no decimal number is left.
+
+Are whole numbers faster? A processor does several products in one step, and a step has a fixed number of bits. With short numbers, more of them fit into one step. We let one processor core calculate long sums and counted the products per second (\figref{error}, right). With 8-bit whole numbers our server was 3.7 times faster than with 32-bit decimals, and our laptop 4 times. This is the sum alone. A whole network behaves differently, as you will see soon.
+
+\subsection{How long is the ruler for the values?}
+
+The weights are known in advance. The values that flow through the network depend on the picture. So we send typical pictures through it and note which values arrive. This is called \term{calibration}.
+
+The length of the ruler is a compromise. If it is too long, the marks are far apart, and all values are rounded coarsely. If it is too short, large values are cut off: they all become the last mark. In the first layer of YOLOX-tiny half of the values are below 1.2, and the largest is 60.7. A ruler up to 60.7 is very coarse for most of them. \figref{calib} shows what happens when we move the end of the ruler. With 4 bits the best end is at 41\% of the largest value. It cuts off about one value in 1{,}500, and the error falls from 19\% to 3\%. (Error here means the mean square of the errors divided by the mean square of the values.) With 8 bits there are 256 marks, and the end of the ruler matters much less. That is why the easiest rule, “take the largest value”, is usually good enough for 8 bits and bad for 4.
+
+\fig[.68]{topic2_calibration.png}{Left: the values after the first layer for five pictures; the vertical line is the last mark of the ruler. The height is logarithmic, so the orange part looks larger than it is. Right: the error for every position of this line.}{calib}
+
+Which pictures should you take? A few hundred from the real place of work. If you calibrate with bright pictures from an office and the robot works in a dark hall, the ruler is wrong. The pictures need no labels, because we look only at the size of the values. For the greenhouse robot you would take morning, noon and evening, wet leaves, sun from the front, and an empty row. \deeper{D4.G3} compares the rules by which programs choose the end.
+
+\subsection{The detector that went blind}
+
+While we prepared this chapter, we gave the small detector YOLOX-nano 8 bits in the easiest way, with one ruler for each layer. The program reported no error, and the file looked perfect. But the network found no chair, no table and no plant. (On the laptop it still drew 20 boxes in 30 pictures, and all of them said “banana”.) In our test pictures its \emph{average precision}\idx{average precision} fell from 68 to 0. This is a mark from 0 to 100. A box counts as correct if the name is right and if it overlaps the true box by more than 45\%; all three kinds of object are counted together. \see{C3.5} explains the idea and \see{C3.G9} the calculation.
+
+\fig[.68]{topic2_two_filters.png}{True weights of one layer of YOLOX-nano. Above: the largest filter needs the whole ruler. Middle: on this ruler all nine weights of the weakest filter are nearest to zero. Below: with a ruler of its own the weakest filter keeps its shape.}{blind}
+
+A \term{filter} is a small group of weights that looks for one pattern in the picture. The layer in \figref{blind} has 16 filters with nine weights each. The largest filter has weights up to 11.4, the weakest only up to 0.03. A common ruler for all of them has a mark every 0.09. All nine weights of the weakest filter are nearest to the mark zero, so the filter is gone. In this layer that happened to 4 of 16 filters. In an ordinary network every filter mixes all channels of the picture, and the sizes differ less. YOLOX-nano has many tiny filters that look at one channel only, because this saves multiplications. If such a filter is zero, everything behind it in this channel is lost.
+
+Is this the reason, or only a suspicious picture? We tested it on the laptop and rounded only the weights of this one layer, with one ruler, while all other layers stayed exact. The mark fell from 68 to 12. When we rounded all 30 layers of this kind, it fell to 8; the other 83 layers together took it only to 51. So the tiny filters are the main cause, and this layer alone does most of the harm.
+
+The repair is one ruler for each filter. It costs almost nothing, 16 scales instead of one, and most programs do it as a standard setting today. We had switched it off to see what happens. With one ruler for each filter the detector sees again, but not as well as before: 43 instead of 68. The weights are no longer the problem: with rounded weights and exact values between the layers the mark is 69. What is still lost comes from the rounded values between the layers. On our laptop the same procedure gave 68, 0 and 55. The last number differs between the two computers, and we did not find out why. So measure on the computer of your robot.
+
+\begin{careful}[No error message]
+A network that was damaged by rounding still answers. It gives numbers of the right size at the right time, and they are wrong. The only way to notice this is a test with your own pictures, after every change.
+\end{careful}
+
+\subsection{Three detectors with 8 bits}
+
+We tested two larger networks of the same family in the same way (\tabref{detectors}). They have ordinary filters, and they lose almost nothing. The files become up to 3.9 times smaller.
+
+\begin{tabbox}{Three detectors with 32-bit decimals and with 8-bit whole numbers, one ruler for each filter. Own measurement on a server: 30 computer-made pictures of a room, 112 objects.}{detectors}{P{28mm}LLL}
+\hd{32 $\to$ 8 bits} & \hd{Size of the file} & \hd{Average precision} & \hd{Time for one picture}\\\midrule
+YOLOX-nano & 3.7 $\to$ 1.2\,MB & 68 $\to$ 43 & 21 $\to$ 20\,ms\\
+YOLOX-tiny & 20.2 $\to$ 5.3\,MB & 76 $\to$ 74 & 56 $\to$ 23\,ms\\
+YOLOX-s & 35.9 $\to$ 9.3\,MB & 86 $\to$ 85 & 189 $\to$ 72\,ms\\
+\end{tabbox}
+
+Compare YOLOX-tiny with 8 bits and YOLOX-nano with 32 bits. The first has a file of 5.3\,MB and reaches 74, the second has 3.7\,MB and reaches 68. A larger network with short numbers can be the better small network.
+
+Be careful with small differences. One object more or less changes the share of found objects by 0.9 points. The average precision follows no such simple rule, so we tested it on the laptop. We drew 30 pictures by lot from our 30 pictures, some twice and some not at all, compared 32 and 8 bits on the same draw, and repeated this 2,000 times. In 95\% of the draws YOLOX-nano lost 7 to 16 points. For YOLOX-tiny the change lay between $-4$ and $+1$, for YOLOX-s between $-6$ and $+1$. So the loss of the small one is real, and a difference of one or two points may be chance. And our room is a computer drawing with simple furniture. These numbers say nothing about the networks in general; their authors publish results on thousands of real photographs. For your robot only your pictures count.
+
+\subsection{Are 8 bits faster?}
+
+The long sums were four times faster with 8 bits. How much faster will the whole detector be? Guess before you look at \figref{both}.
+
+\fig[.94]{topic2_two_computers.pdf}{Three networks with 32 and with 8 bits on two computers, milliseconds for one picture, one processor core, ONNX Runtime 1.29, the network alone. YOLOX-s takes pictures of $640\times640$ pixels, the others $416\times416$. Left: server, Intel Xeon with 2.3\,GHz. Right: laptop, Apple M5 Pro, median of 10 rounds over 30 pictures. The two scales are different.}{both}
+
+On the server 8 bits are up to 2.6 times faster. On the laptop they are up to 1.8 times \emph{slower}. We did not believe it, repeated the test with a second program, and got the same picture. The networks were the same, and the files with 8 bits were made in the same way on both computers. So the reason is in the processor and the engine together. Our explanation, which we did not test, is this. A network is more than its long sums. Values are converted to 8 bits and back, bent curves are looked up in tables, blocks are rearranged. And an engine has fast programs for some processors and number formats and slow ones for others. It seems that on the server the 8-bit parts are very good, and on the laptop the 32-bit parts.
+
+So “8 bits are faster” is a statement about one computer, one engine and one network. Neither of our two is a robot computer. And on a network chip that knows only 8 bits there is no choice at all.
+
+\subsection{Measure first, then choose the bits}
+
+You will read the advice “take 8 bits first”. After \figref{both} we recommend a different order.
+
+\begin{enumerate}
+\item \textbf{Baseline.}\index{baseline} Measure the unchanged network on the computer of the robot: quality, time, memory, power. Without it you cannot say what a change has cost.
+\item \textbf{Goal.} Write down what you need, before the tests. For the waiter robot for example: at least 10 pictures per second, at least 70 points in our own test pictures, at most 10\,W.
+\item \textbf{Formats.} Look up which numbers this chip calculates fast: 16-bit decimals, 8-bit whole numbers, 4 bits?
+\item \textbf{Compare.} Try each of them with your own pictures, and measure everything from step 1 again.
+\item \textbf{Choose.} Take the version that reaches the goal. If the original reaches it, keep the original.
+\end{enumerate}
+
+On many chips 8 bits win. On our laptop they lost.
+
+\subsection{Practise with coarse numbers}
+
+With very few bits, rounding after the training damages many networks. It is better to round the weights already during the training. Then the network finds weights that survive the rounding. A musician who will play on an old piano should practise on an old piano. The method is called \emph{quantisation-aware training}\idx{quantisation-aware training} [\citeref{jacob2018}].
+
+\fig[.62]{topic2_practice.pdf}{Handwritten digits read correctly, in per cent. Orange: rounded after the training. Green: trained with rounding. The columns begin at 70. Own experiment, mean of five repetitions, 600 test pictures.}{practice}
+
+In our test a small network reads handwritten digits [\citeref{sklearn_digits}]. With 32 bits it gets 98\% right. Down to 5 bits both ways are equal within chance (\figref{practice}). With 3 bits the practice brings 85\% back to 93\%. (The network that practised got 20 more rounds of training.) It costs a new training, and you need the training data. For 8 bits calibration is usually enough. How a network can learn although rounding is a staircase without a slope is explained in \deeper{D4.G4}.
+
+\subsection{Pruning: cut the thin branches}
+
+Many weights are almost zero. \textbf{Pruning}\index{pruning} makes the smallest ones exactly zero. \figref{prune} shows what this does to a network that reads digits. We cut in its two large layers, which hold 95\% of all weights. Remove half of the weights, and it reads as before. Remove 90\%, and only 70\% of the digits are correct. Now train for a short time with the weights that are left, and 97\% are correct. The remaining weights learn to do the work of the removed ones.
+
+\fig[.66]{topic2_pruning.png}{Left: a part of the weights of the first layer after 90\% were set to zero. Right: correct digits over the share of removed weights, only cut (orange) and trained again (green). Own experiment, mean of five repetitions.}{prune}
+
+Han and others showed in 2015 that networks for photographs could lose most of their weights in this way without losing quality [\citeref{han2015}]. A network has more weights than it needs. How many more, only a test can tell.
+
+The file with 90\% zeros can be stored in much less space. Is the network also ten times faster? We multiplied a table of $1{,}024\times1{,}024$ weights by a list of numbers on the laptop. The full table needed 14 microseconds. The table with 90\% zeros needed 14 microseconds, too. The processor multiplies by zero like by any other number. A program that stores only the other 10\% has to read an address for each number, and it needed 58 microseconds, four times longer. When we removed whole rows, so that the table became smaller, the time fell to 2.4 microseconds, a sixth. On the server the special format was three times faster than the full table, so again the computer decides. The safe statement is this: zeros save space if the file uses a special format. Missing rows make the table really smaller, so there is less to store and less to calculate; how much time this saves, a measurement must show. Some chips skip zeros if they follow a fixed pattern, for example two of four; \deeper{D4.G6} shows it.
+
+\subsection{A small network learns from a large one}
+
+In \term{distillation} a large network, the \emph{teacher}, trains a small one, the \emph{pupil} (“student” in most papers) [\citeref{hinton2015}]. Look at the digit in \figref{teacher}. A person wrote an 8. Half close your eyes, and it could be a 5. The teacher does not answer “eight”. It says: 25\% five, 23\% eight, 18\% six. This answer tells the pupil which digits look alike, and one single word would hide this.
+
+\begin{figure}[htbp]\centering
+\raisebox{4mm}{\includegraphics[width=.16\linewidth]{topic2_digit.png}}\hspace{12mm}\includegraphics[width=.50\linewidth]{topic2_teacher.pdf}
+\caption{A test digit with $8\times8$ pixels, and the answer of the teacher in per cent. The answer was softened a little, so that small differences become visible.}\label{f:D4_1:teacher}\end{figure}
+
+There is a second advantage. A finished teacher can answer for thousands of new pictures without a person who writes the correct number under each. Pictures are cheap, and labels are expensive. How much do more pictures bring? Our pupil has 910 numbers (888 weights and 22 offsets), 93 times fewer than one teacher network. With 100 pictures and their labels it reads 85\% of the digits. With 1,197 pictures and the answers of the teacher it reads 96\% (\tabref{pupil}).
+
+Read this result with care. The teacher itself had learned from all 1,197 labels, so our test did not save any label. Most of the jump comes from the larger number of pictures. With the labels made by hand for the same 1,197 pictures the pupil reaches almost the same, 95.8\% against 96.3\%. In ten pairs the pupil of the teacher was better seven times, equal once and worse twice. That is a hint that the soft answers help a little, and no proof, because the ten tests share many pictures.
+
+\begin{tabbox}{Our test with a teacher and a pupil. Mean of ten repetitions, 600 test pictures.}{pupil}{P{37mm}P{23mm}LP{20mm}}
+\hd{Who} & \hd{Weights and offsets} & \hd{Learned from} & \hd{Correct}\\\midrule
+Teacher, three networks & $3\times85{,}002$ & 1,197 labels made by hand & 98.4\%\\
+Pupil, little data & 910 & 100 labels made by hand & 85.1\%\\
+Pupil, with teacher & 910 & 1,197 answers of the teacher & 96.3\%\\
+Pupil, for comparison & 910 & 1,197 labels made by hand & 95.8\%\\
+\end{tabbox}
+
+The pupil also learns the mistakes of the teacher. So people should still check a part of the pictures. And read the terms of use: some large commercial models forbid to train a competing model with their answers. In robotics distillation is everywhere. A large model in the computing centre labels the pictures of all robots, and a small one runs on the robot. A teacher that sees the exact state of a simulator trains a pupil that sees only the camera. Learning from a teacher comes back in \see{D2.3}. The network of our waiter robot is a pupil, too. Its teacher was a formula, the optimal controller of \see{A2.9}.
+
+\subsection{From the training computer to the robot}
+
+A trained network is a description: which steps, in which order, with which weights. \term{ONNX} is an open file format for it [\citeref{onnx_about}]. On the robot an \emph{engine} reads the file and turns it into a program that is fast on this chip. ONNX Runtime is an engine for many computers [\citeref{onnxruntime}]; \term{TensorRT} is the engine of NVIDIA for its own graphics chips [\citeref{tensorrt_docs}]. If you study computer science: ONNX is like source code, and the engine is like the compiler for one processor. TensorRT builds for one type of chip. So keep the ONNX file, and build again when the hardware changes.
+
+An engine rebuilds the network before it starts. The file of YOLOX-tiny contains 279 steps. ONNX Runtime found the same pair of steps 74 times and melted each pair into one. It also joined other neighbours and rearranged the memory. On the server 209 steps were left, and one picture took 50\,ms instead of 74. On the laptop the time fell from 31 to 18\,ms. No weight was changed, and the largest difference in the output was 0.00004. This gain costs no quality, so take it before you round any number. \deeper{D4.G7} goes through the steps of an engine one by one.
+
+\subsection{Did the network survive the journey?}
+
+Every conversion can break a network without an error message. Treat it like new software and test it, always with the same pictures (\tabref{tests}).
+
+\begin{tabbox}{Five tests after every change of a network.}{tests}{P{35mm}P{48mm}L}
+\hd{Test} & \hd{How} & \hd{What it finds}\\\midrule
+1. Same answer? & One picture, before and after the export & Wrong export, swapped colours\\
+2. Still good? & Your own pictures with labels, before and after & Filters that were rounded to zero\\
+3. Difficult pictures? & Dark, blurred, half covered, empty & Weak points that the average hides\\
+4. Fast on the robot? & On the real chip, warm, with all other programs & Data sheets that promised too much\\
+5. Where does it run? & The report of the engine, step by step & Steps that run on the slow processor\\
+\end{tabbox}
+
+Test 1 is the cheapest one, and it comes first. After an export the raw numbers should be almost the same. If they are not, stop there, and do not round a network that is already broken. A file with 8 bits gives other raw numbers and can still be good; for it test 2 decides. A frequent mistake: the preparation of the picture was a part of the training program and is now missing or different. The network expects pixel values from 0 to 255 and gets 0 to 1. There is no error message, only bad results. For test 3, an empty picture is important. Does the network invent something? For test 4, wait a quarter of an hour until the chip is warm. Keep the test pictures together with the network. Whoever changes the one has to run the other.
+
+\subsection{Four ways, side by side}
+
+\tabref{ways} puts the four ways in an order, from cheap to expensive.
+
+\begin{tabbox}{Four ways to make a network smaller or faster, from cheap to expensive.}{ways}{P{25mm}P{42mm}LP{27mm}}
+\hd{Way} & \hd{What changes} & \hd{What it can cost} & \hd{New training?}\\\midrule
+A good engine & Steps are joined, memory is planned & Nothing, if test 1 is passed & no\\
+Fewer bits & Every number becomes shorter & Quality, most of all in networks with tiny filters & only with very few bits\\
+Fewer weights & Small weights or whole filters disappear & Quality. Single zeros seldom save time & yes, a short one\\
+A small pupil & A new, smaller network & Some quality, and it learns the mistakes, too & yes, a complete one\\
+\end{tabbox}
+
+Start at the top. Measure after every step. Stop when the network is fast enough. The ways can be combined: a pupil with 8 bits in a good engine is common. Now we know how long one answer takes on average. For a control loop this is not enough.
+
+% ------------------------------------------------------------------
+\topic{D4.4}{Too late is wrong}
+
+An answer can be correct and useless, because it came a moment too late. Clap a steady rhythm. Then clap the same number of times per minute with one late clap. Everybody notices the late one, although the average is perfect. A control loop is like the rhythm. The worst beat counts.
+
+\subsection{“In time” means: before the deadline}
+
+The train leaves at 8:00. Ayşe arrives between 7:55 and 7:57, every day. Can comes around 7:30, but on two of ten days something happens on the way, and he arrives after 8:00 (\figref{train}). On average Can is 18 minutes earlier than Ayşe. But he misses two trains. Whom would you send if the train were the last one of the week?
+
+\fig[.62]{topic4_train.png}{Two invented travellers on ten days. The one who is earlier on average misses two trains.}{train}
+
+The latest moment that was agreed for an answer is called its \term{deadline}. \textbf{Real time}\index{real time}\idx{real-time system} means that the moment of an answer counts as much as the answer: each answer has a deadline. It does not mean fast. A loop that runs once per hour is a real-time loop if the hour counts. Some deadlines must be kept every time, also on the worst day. Of others a few may be missed; we come to this difference soon. A robot catches many trains: the balance of our waiter robot needs a new command every 10\,ms, so it has to catch 100 trains per second.
+
+\subsection{The faster computer falls}
+
+You buy a computer for the waiter robot. Computer A needs 15\,ms for every answer, so it gives 67 answers per second, one after the other. Computer B gives up to 100 answers per second. It needs 3\,ms on average: 2\,ms for almost every answer, and now and then it is busy with something else. Both run the same network and give the same answers. The robot is pushed from time to time. Which one do you take?
+
+\fig[.62]{topic4_late.png}{Two robots with the same network and the same pushes. Left, always a little slow: it stands. Right, usually fast and sometimes busy for 0.12 seconds: the fifth pause came together with a push. A calculation with the model of the exercise robot; here we chose the times of the pauses.}{late}
+
+The robot with computer B falls (\figref{late}). Computer A is more than four times slower and never reaches the 100 answers per second that we had planned. But it leaves no gap: a new command comes every 15\,ms, and for this robot that is enough. Computer B is busy for 0.12 seconds about once per second, and during this time the wheels keep the last command. The robot survived the first four pauses. The fifth one began together with a push. For 0.12 seconds the wheels followed an old command that did not answer the push, and after that the robot leaned too far and tipped too fast. When we calculated the same run without this one pause, the robot stood. That is why such faults are hard to find. In a short test everything works.
+
+You may object that we placed the pauses. We did, in this calculation. In the exercise they come at random moments, and at the end of the chapter you will see how often the robot falls then.
+
+Where do such pauses come from in real life? A file is written, a large picture is copied, Python cleans up its memory, the system installs an update. So ask the maker of a computer for the worst case and how often it happens. The average does not answer this question. The variation of the time is called \term{jitter}.
+
+\subsection{Hard, firm, soft}
+
+The deadline says when an answer has to be there. What a late answer costs is a second question. There are three classes [\citeref{davis1995}], and each has examples in daily life (\tabref{classes}).
+
+\begin{tabbox}{Three classes of deadlines. The definitions follow Davis, the examples are ours.}{classes}{P{11mm}P{29mm}P{28mm}P{35mm}L}
+\hd{Class} & \hd{A late answer is ...} & \hd{In daily life} & \hd{In a robot} & \hd{What to do}\\\midrule
+Hard & a failure & the brakes of a car & motor current; stop at the bumper & promise it for the worst case\\
+Firm & worth nothing, but one does no harm & a picture in a video call & one round of the balance; a picture of a moving ball & go on without it, and count it\\
+Soft & still useful, but less & a pizza & map; answer to a guest & keep it short on average\\
+\end{tabbox}
+
+A brake that works two seconds after you press the pedal is a broken brake: \emph{hard}\idx{hard deadline}. In a video call a picture that comes too late is thrown away, and the call goes on: \emph{firm}\idx{firm deadline}. A pizza is cold after an hour, and you eat it anyway: \emph{soft}\idx{soft deadline}. Fast or slow plays no part here. The appointment with the train is firm, once per day. (Our exercise does not throw a late command away. It uses the command when it comes, and until then it keeps the old one. For one lost round this is better than no command at all.)
+
+The same job can change its class. To see a person in front of the robot is soft while the robot stands, firm while it creeps, and hard while it drives fast. The deadline follows from the speed and the stopping distance (\see{C6.3}).
+
+For the design this means: treat only the hard deadlines as hard. A promise for the worst case is expensive, in time, in tests, and in hardware. The battery display is soft. The switch that turns the battery off when it gets too hot is hard, and it sits on a chip of its own inside the battery (\see{A5.3}).
+
+\subsection{How punctual is an ordinary computer?}
+
+We asked a Linux server: “Wake my program every millisecond.” The program noted how late it was woken, 60,000 times in one minute (\figref{timer}, above). Usually it was only 0.07\,ms late. But in 1,285 cases it was late by more than a whole millisecond, so that the next appointment had already passed. The worst case was 10\,ms. The late rounds came all the time, in every part of the minute. Two of 100 rounds were too late, and at 1,000 rounds per second that is about 20 in every second.
+
+\fig[.68]{topic4_timer.png}{How late was the program woken? Above: an ordinary program. Below: the same program with a high priority. Both axes are logarithmic. Otherwise you would see one column on the left and nothing on the right, and the rare cases are the interesting ones.}{timer}
+
+Now the limits of this measurement. The computer was a shared server in a computing centre, a virtual machine with an ordinary Linux kernel, and about ten programs wanted to run at the same time. We made one run of 60 seconds. Another day would give other numbers. Such a computer is not in a robot; we use it because it shows the problem clearly. \see{C1.G9} has the same kind of test on a laptop with macOS, which is no real-time system, either. For a computer that is used in robots, see the Raspberry Pi below.
+
+\subsection{High priority helps, but makes no promise}
+
+A \term{priority} tells the system who may run first. We started the same program again on the same server, with a high priority (\figref{timer}, below). Now 7 of 60,000 rounds were too late, instead of 1,285. That is much better, and it is still not zero.
+
+The seven late rounds came in two groups, 15.6 and 43.0 seconds after the start. So a test of two seconds would have missed them in 9 of 10 cases. And a group is worse for a controller than the same number of single late rounds. “We have not seen it” is no proof. How many rounds do you need to say that fewer than one in a million is late? About three million without a late one, 50 minutes at 1,000 rounds per second, and more if the late rounds come in groups. This is the rule of three (\see{E3.2}), and \deeper{D4.G10} applies it to a control loop.
+
+Why is it not zero? Some parts of the ordinary kernel, the central part of Linux, cannot be interrupted. And our server is a virtual machine. The computer on which it runs can take the processor away at any moment, and no program inside can prevent that. This is one reason why a balance loop does not belong in a data centre. For a promise we need a system that was built for it.
+
+\subsection{Where do the milliseconds go?}
+
+A control loop is usually late because it waits (\tabref{waits}).
+
+\begin{tabbox}{What makes a loop wait. Typical orders of magnitude, not measurements of one system. Heat: a Raspberry Pi becomes slower from about $80\,^\circ$C [\citeref{rpi_thermal}].}{waits}{P{32mm}P{22mm}P{32mm}L}
+\hd{In the loop} & \hd{Usually} & \hd{Sometimes} & \hd{Better}\\\midrule
+Write a log file & 0.01\,ms & 100\,ms & hand the text to another task\\
+Get new memory & 0.001\,ms & several ms & reserve it before the start\\
+Wait for a lock & 0 & until the other is ready & hold locks for a short time\\
+Other programs & 0 & several ms & high priority, a core of its own\\
+The chip is hot & full speed & slower for minutes & cooling, long tests\\
+Message by radio & 5\,ms & 100\,ms, or never & do not wait for it\\
+\end{tabbox}
+
+Every line of the table is fast on average and slow now and then. A line of text in a log file takes microseconds. Sometimes the memory card tidies up, and the same line takes a tenth of a second. Put the text into a queue, and let another task write it. If the queue is full, throw text away, and never wait. Asking the system for new memory is similar. In Python and Java the system also decides when it cleans up. The rule for all lines: \textbf{never wait in a fast loop}.
+
+How do you find out which of them it was? Note the time at the start and at the end of every round, in memory that was reserved before. After the test, look at the ten worst rounds.
+
+\subsection{Three jobs, one processor}
+
+A small computer has three jobs. The loop for the speed of the wheels needs 1\,ms of work every 5\,ms. The balance needs 2\,ms every 10\,ms. The camera needs 14\,ms every 40\,ms. The time from one planned start of a job to the next is its \term{period}. Together the jobs need only 75\% of the time. Is everybody in time?
+
+\fig[.70]{topic4_three_jobs.png}{Three jobs in 80\,ms on one processor. Above: one after the other. Each orange cross is a missed deadline. Below: the job that runs more often may interrupt the others. An exact calculation.}{jobs}
+
+If the jobs run one after the other, no (\figref{jobs}, above). While the camera works for 14\,ms, the wheels should run three times, and they wait. In 80\,ms, 8 deadlines are missed. The processor sleeps for a quarter of the time, but the free time comes at the wrong moments.
+
+Now let the job that runs more often interrupt the others (below). The camera is cut into pieces and continues later. It is ready after 25\,ms instead of 17. But no deadline is missed, with the same processor and the same work. You do the same in the kitchen. You cut vegetables, a long job, and when the milk boils over, you interrupt. The vegetables wait without harm.
+
+This is called \term{preemptive scheduling}. A \term{real-time operating system} does it: among the tasks that are ready, it always runs the one with the highest priority. Three such systems for microcontrollers are FreeRTOS [\citeref{freertos}], Zephyr [\citeref{zephyr_sched}] and NuttX. They are small, some ten kilobytes, and they change between tasks within microseconds. The order “more often means more urgent” has a name, \emph{rate-monotonic}\idx{rate-monotonic priorities}. Liu and Layland proved in 1973 that among all fixed orders no other one can do better, if the deadline of each job is its next start [\citeref{liu1973}].
+
+\subsection{Will everybody be in time?}
+
+You can check this before you build it. Each job needs a share of the processor, its work divided by its period. For three jobs with such priorities, a sum of up to about 78\% is always safe:
+\begin{equation}
+\frac{1}{5}+\frac{2}{10}+\frac{14}{40}=0.20+0.20+0.35=0.75\;\le\;3\left(2^{1/3}-1\right)=0.7797\ldots
+\end{equation}
+In each fraction the upper number is the longest time that the work can need, and the lower number is the period, both in milliseconds. The limit depends on the number of jobs: 100\% for one job, 82.8\% for two, 77.9\% for three, 69.3\% for very many, all rounded down. The rule holds if the jobs do not wait for each other, if an urgent job may interrupt at any time, and if each job has to be ready before its own next start. Above the limit the jobs may still be in time, and then you have to look closer. Above 100\% nothing helps. \deeper{D4.G8} shows where the numbers come from.
+
+Looking closer means asking for the worst moment. For the camera it is the moment when all three jobs become ready together (\figref{worst}). Until it is ready, more urgent jobs go first eight times: 5 times the wheels, with 1\,ms each, and 3 times the balance, with 2\,ms each. So it is ready after $14+5+6=25$\,ms. The next picture comes after 40\,ms, and the camera is in time.
+
+\fig[.72]{topic4_camera_worst.png}{The worst case for the camera. All three jobs become ready at the same moment. Two urgent jobs run before the camera begins. Six more interrupt it four times: at 5 and 15\,ms the wheels alone, at 10 and 20\,ms the wheels and the balance.}{worst}
+
+\begin{example}[How do we know in advance how many jobs go first?]
+We try. In 14\,ms the wheels come 3 times and the balance 2 times: $14+3\cdot1+2\cdot2=21$. In 21\,ms they come 5 and 3 times: $14+5+6=25$. In 25\,ms they come again 5 and 3 times. The number no longer changes, so 25\,ms is the longest answer time. \see{A3.G14} uses a similar calculation for messages on a cable.
+
+A better camera network needs 18\,ms instead of 14. The shares add up to 85\%, above 78, so the quick test says nothing. The exact one gives 18, 26, 30, 30: the camera is ready after 30\,ms, in time. With 24\,ms of work it would need exactly 40, and with 25\,ms it would be late.
+\end{example}
+
+This is a proof. It holds for every day, if the work times are right. And this is the difficult part. You need the longest time that each job can take, and on a large processor this is hard to find (\deeper{D4.G10}).
+
+\subsection{Linux can be punctual, too}
+
+Many robots need both: the software of Linux and a punctual loop. Ordinary Linux gives all programs a fair share, and some of its own work cannot be interrupted. With the option \term{PREEMPT\_RT} the most urgent task may interrupt almost everywhere (\figref{preempt}). It was an extra for about twenty years. Since version 6.12 (November 2024) it is part of the official Linux kernel [\citeref{linux612}; \citeref{rudra2024}]. The kernel has to be built with it, or you install a package that has it. And your program still needs a priority.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=11.5mm,y=1mm,font=\sffamily\footnotesize]
+\foreach \y/\t in {17/{Ordinary kernel},0/{Kernel with PREEMPT\_RT}}{\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-.1,\y+9.5) {\t}; \draw[grey!60] (0,\y)--(9.6,\y);}
+\fill[grey!45] (1,17) rectangle (6,23); \node at (4.5,20) {kernel work};
+\fill[act] (6,17) rectangle (7.6,23); \node[text=white] at (6.8,20) {urgent};
+\fill[grey!45] (1,0) rectangle (3.15,6); \node[font=\sffamily\scriptsize] at (1.98,3) {kernel work};
+\fill[act] (3.15,0) rectangle (4.75,6); \node[text=white] at (3.95,3) {urgent};
+\fill[grey!45] (4.75,0) rectangle (7.6,6); \node at (6.17,3) {kernel work};
+\draw[act,dashed,line width=.8pt] (3,-3)--(3,27); \node[text=act,anchor=north] at (3,-3) {the urgent task is ready};
+\end{tikzpicture}
+\caption{An urgent task becomes ready while the kernel works for another device. In the ordinary kernel it waits until this work is finished. With PREEMPT\_RT it starts almost at once. The lengths are invented.}\label{f:D4_1:preempt}\end{figure}
+
+A study of 2026 measured a Raspberry Pi 5 under heavy load [\citeref{giacomossi2026pre}]. The loop of a flight controller had to run every 4\,ms (\figref{pi}). An ordinary program was about 9\,ms late at worst, with both kernels. So the new kernel alone did not help the ordinary program. With a real-time priority the worst delay was 1.8\,ms on the ordinary kernel and 0.2\,ms with PREEMPT\_RT. Kernel and priority together bring the worst delay from 8.6 to 0.2\,ms, 38 times less. In the third pair of columns the program tells Linux its period and its work, and Linux plans with the deadline.
+
+\fig[.62]{topic4_pi5.pdf}{Worst delay in milliseconds on a Raspberry Pi 5 under heavy load, 10,000 rounds for each column. Drawn from the values of Giacomossi and others, Table 4.}{pi}
+
+The study has limits, too. 10,000 rounds are 40 seconds, and reading sensors and driving motors was not included. Many robot arms and walking robots are driven from a PC with such a kernel, with 250 to 1,000 rounds per second. The motor currents, with 20,000 per second, stay on the microcontroller. \deeper{D4.G10} has the whole table of the study and the rules by which Linux shares the processor.
+
+\subsection{The key that restarted a spacecraft}
+
+In July 1997 the probe Pathfinder has landed on Mars, and its computer restarts again and again. A short report by Mike Jones made the story known [\citeref{jones1997}]. A few days later Glenn Reeves, who had led the software team of the probe, corrected some details [\citeref{reeves1997}], and we follow him. A very urgent task hands out the data of the information bus on board, the bus task. Several tasks have a middle priority; our drawing shows one of them, the radio. A task that collects weather data has a low priority. The bus task and the weather task share some data, and a \term{lock} protects them. Think of a key: only one task at a time may use the shared data, so that no task reads them half written.
+
+\fig[.66]{topic4_key.png}{Above: the weather task has the key, the bus task waits for it, and the radio keeps the weather task from finishing. Below: with inheritance the weather task finishes first. The logic is the true one, the times are invented.}{key}
+
+In \figref{key} the weather task takes the key. The bus task needs it and waits. Then the radio task starts, and because its priority is higher, it interrupts the weather task. Now the urgent task waits for the radio, although the radio does not need the key. This is called \term{priority inversion}. In every round another task checked whether the bus task had finished. When it had not, the computer was restarted on purpose. In the figure this check is called watchdog. The restart brought the probe back to a known state. The data that it had already collected were not lost, but the rest of the work of that day had to wait until the next day.
+
+The repair was one setting. Whoever holds the key borrows the priority of the one who waits for it. So the radio can no longer interrupt the weather task. It finishes quickly, returns the key, and the bus task is in time. This is \term{priority inheritance} [\citeref{sha1990}]. The setting existed in the operating system, but it was switched off, and it was one value for all locks of this kind. So the team first tested on Earth whether the change had side effects. Then they sent it to Mars, and the restarts stopped. \deeper{D4.G9} calculates how long a lock may be held.
+
+One more detail deserves attention. The team had seen this restart before the landing, but they could not make it happen again. After Mars they repeated the same work in the laboratory, and in less than 18 hours they had it. On Mars there were more data and more work than they had expected and tested. A rare restart that cannot be repeated is a message. Write it down, and look for its cause.
+
+\subsection{Say when, not how long}
+
+A loop should run every 2\,ms, and each round has 0.5\,ms of work. The first program of many people calls \code{sleep(0.002)} after the work. This means: finish everything, then wait for two milliseconds. A round takes 2.5\,ms, and the loop runs 400 times per second instead of 500 (\figref{sleep}). The rate also changes with the work. It is better to note the next appointment and to sleep until then. A late round then does not move the following ones.
+
+\fig[.66]{topic4_sleep.png}{Above: a pause after the work, each round starts later than planned. Below: appointments, every round starts on the grid.}{sleep}
+
+On our laptop (Python, macOS) we counted 288 to 293 rounds per second with the pause, and 500 with appointments. The pause was even worse than the 400 of the calculation, because the system wakes the program a little late each time, and all these delays add up. This matters for the controller as well. If it calculates with 2\,ms and the real step is 2.5\,ms, every sum over time is 20\% too small, and every rate of change is 25\% too large.
+
+\Needspace{66mm}
+\begin{lstlisting}
+import os, time
+# real-time priority: Linux only, needs a special right
+os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(80))
+
+PERIOD, lost = 0.002, 0                 # seconds, rounds
+last = next_time = time.monotonic()
+while running:
+    next_time += PERIOD                 # the appointment
+    time.sleep(max(0, next_time - time.monotonic()))
+    now = time.monotonic()              # awake: how late?
+    missed = round((now - next_time) / PERIOD)
+    next_time += missed * PERIOD        # skip what is over
+    lost += missed                      # and count it
+    if missed > MAX_LOST:               # before the next command
+        safe_state()
+        break
+    control_step(now - last)            # the time that has passed
+    last = now
+\end{lstlisting}
+
+\code{time.monotonic} is a clock that never jumps. The time of day can jump when the computer sets its clock (\see{A3.6}). The program looks at it after the sleep, because the system can also wake it too late. Rounds that are over are skipped and counted, and the loop does not hurry. (The number is rounded: a round that starts more than half a period late counts as lost.) If too many are lost in one gap, the robot goes into its safe state \emph{before} the next command. The other order would give a robot that is already falling one more ordinary command. The next section asks how many are too many. Many small gaps are bad, too, so watch \code{lost} over the last seconds as well. The controller gets the time that has really passed since the last round, normally 2\,ms and after a pause more. A loop that does not know that it is late cannot react.
+
+The line with \code{sched_setscheduler} works on Linux only, and the user needs the right to use it. It is powerful. A loop with this priority that never sleeps can block a whole processor core. So test it with a second connection to the robot open, and with the robot on a stand: the wheels free in the air, nobody's hands near them, and one person at the switch that cuts the power. For 100 rounds per second Python is often enough. For 1,000 use C or C++, and measure in both cases; \deeper{D4.G11} has the same loop in C. In ROS~2 the package ros2\_control runs such a loop for you (\see{C1.4}).
+
+\subsection{Late anyway?}
+
+No system is always in time, so the plan is made before. After \textbf{one} late round, keep the last command and go on with the next appointment. Do not hurry through the missed ones. After \textbf{several in a row}, go into a safe state before the next command. How many are too many? The physics gives the size of the limit. Our waiter robot tips in a few tenths of a second, and in the simulation pauses of 80\,ms made it fall in 8 of 20 runs. So its limit must be clearly lower. We give no number on purpose. With pauses of 50\,ms the robot stood, but in one run for each setting, and this does not show that 50\,ms are safe. The limit has to come from many tests with pauses at the worst moments: first in the simulation, then with a robot that something catches. The two ideas behind this limit are in \see{A6.3} (the age of the data) and \see{A6.5} (the point of no return). If there is \textbf{silence}, the program that hangs cannot notice it. A second computer has to, for example the one at the wheels. If no new command arrives for a fixed time, it goes into a safe state (\see{C6.7}). For a robot on two wheels “motors off” is no safe state, because it would fall. The small computer must keep the balance alone, or side supports fold out.
+
+\textbf{Afterwards}, store the number of late rounds. If it grows from week to week, something has changed: a new program, a full disk, dust in the fan.
+
+\begin{keyidea}
+Give each loop the simplest computer that can keep its appointments, make the network as small as your own measurements allow, and judge every loop by its worst case.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{a small brain}{D4_1_small_brain}
+A robot on two wheels carries a cup. The network of \figref{net}, with 336 weights, keeps it upright, 100 times per second. The robot drives between two flags and is pushed eight times. Two questions: how few bits are enough, and how late may the answers come? You change the numbers of \tabref{six} in the control panel, which opens in your browser with the world (\figref{panel}), or in the program \code{controllers/small_brain/small_brain.py}. The function \code{quantise} in this file is equation~\eqref{e:D4_1:quant}. While a calculation lasts, the wheels keep the last command.
+
+\textbf{Guess first,} because the first run starts by itself. It has the values of \tabref{six}: ordinary weights with 32 bits, and 2\,ms for each decision. Does the robot still stand after 42 seconds and eight pushes? “Fallen” means that it leans more than $57^\circ$. How far does it lean at most: about 5, 15 or $45^\circ$? Write it down. Then open \code{worlds/small_brain.wbt} in Webots, and press play if the simulation is paused.
+
+\begin{tabbox}{The numbers of the exercise.}{six}{P{33mm}LP{18mm}}
+\hd{Name} & \hd{Meaning} & \hd{At the start}\\\midrule
+\code{WEIGHT_BITS} & bits for each weight & 32\\
+\code{VALUE_BITS} & bits for each value that goes into a layer & 32\\
+\code{RANGE} & length of the ruler for the values; 2 means twice as long & 1\\
+\code{LOOP_MS} & a new decision every ... milliseconds & 10\\
+\code{CALCULATION_MS} & time that one decision needs & 2\\
+\code{PAUSE_MS} & sometimes the computer is busy, for so many milliseconds & 0\\
+\code{PAUSE_EVERY} & time between two pauses in seconds, on average & 1\\
+\code{SEED} & chooses other moments of the pauses and other errors of the sensors & 1\\
+\end{tabbox}
+
+The largest lean of the first run is your baseline: read it in the panel. Then write down a guess for each line of \tabref{exp}, “stands calmly”, “stands, but nervous” or “falls”, and cover the two columns on the right while you do it. The pushes always come at the same moments. With the same settings the pauses do, too, so two people with the same settings see almost the same result. At the border between standing and falling another computer can decide differently. The simulation moves in steps of 2\,ms, so use even numbers for the three times in milliseconds. \code{PAUSE_EVERY} counts in seconds, and 1.5 is fine there.
+
+\fig[.52]{exercise_panel_first.png}{The control panel with experiment 1. Choose what you expect, then press a button.}{panel}
+
+\begin{tabbox}{Experiments and results: 42 seconds, eight pushes. Own runs in Webots R2027a on a laptop. Pauses “every second” come about once per second.}{exp}{P{7mm}LP{24mm}P{44mm}}
+ & \hd{Change} & \hd{Largest lean} & \hd{Result}\\\midrule
+ & as delivered & $16^\circ$ & stands\\
+A & weights with 8, 6 or 5 bits & $16^\circ$ & stands as before\\
+B & weights with 4 bits & $30^\circ$ & stands, but nervous\\
+C & weights with 3 bits & & falls after 9\,s\\
+ & all with 8 bits, ruler 16 times too long & $19^\circ$ & stands\\
+ & all with 8 bits, ruler 4 times too short & & falls after 9\,s\\\midrule
+D & calculation always 16\,ms & $21^\circ$ & stands\\
+ & calculation always 20\,ms & $31^\circ$ & stands, with little reserve\\
+E & calculation always 26\,ms & & falls after 4\,s\\
+ & pauses of 80\,ms, every second & $21^\circ$ & stands\\
+F & pauses of 120\,ms, every second & & falls after 4\,s\\
+ & pauses of 150\,ms, every 2 seconds & $33^\circ$ & stands. Is it safe?\\
+\end{tabbox}
+
+From 8 down to 5 bits the robot stands as before, although with 5 bits the weights are already wrong by 6\% (typical error). Then it goes quickly: 12\% with 4 bits, 30\% with 3 bits, and there 157 of the 336 weights become zero. With 4 bits all 336 weights need 168 bytes, about as much as one short text message. With 8 bits the ruler for the values may be much too long, but it must not be too short, because the large values are needed after a push. With 4 bits both directions are dangerous. With a ruler four times as long as needed the robot falls after 10 seconds. With a ruler twice as long it falls, too, but in our run only after 41 seconds, almost at the end. With 20 other values of \code{SEED} it fell every time, after 4 to 29 seconds. A shorter test would have shown a robot that stands. With a ruler of the right length it never fell in 20 runs.
+
+Compare D and F (\figref{runF} and \figref{ex}). The computer in D needs 16\,ms on average, and its robot stands. The computer in F needs 4\,ms on average, and its robot falls. The worst case shows the difference: 16\,ms against 122\,ms. In D and E two things change at once. The answer is older, and there are fewer of them, 62 per second in D and 38 in E, because the next decision starts only when the last one is ready.
+
+\fig[.40]{exercise_panel_run.png}{Run F in the control panel. The first push comes at 3\,s. A pause right after it interrupts the recovery, and the robot falls.}{runF}
+
+\fig[.92]{exercise.png}{Run F in Webots. A push (the arrow), half a second later, and the end. The computer was fast on average and busy at the wrong moment.}{ex}
+
+\subsection*{Was it luck?}
+With pauses of 150\,ms the robot stood for 42 seconds. Would you sell it? With the same settings the pauses always come at the same moments; another \code{SEED} moves them (experiment 6 of the panel). We repeated four settings with 20 other random orders each (\figref{luck}). Pauses of 80\,ms had looked safe; in 8 of 20 runs the robot fell. Pauses of 150\,ms every two seconds: 12 of 20. Most falls come shortly after a push. The pause does not have to begin during the push: it can also interrupt the recovery. Without pauses the robot stood in all 20 runs.
+
+\fig[.66]{exercise_luck.png}{Eighty runs with other random orders of the pauses. Each point is a fall, its place shows the time. The vertical lines are the eight pushes.}{luck}
+
+One good run shows that it can work. It does not show that it always will. With 20 runs, “8 of 20” means that the true rate lies somewhere between about 22\% and 61\%. It is certainly not zero. And there is a better test than waiting for bad luck: start a pause on purpose with each push and shortly after it. Do this in the simulation; a real robot needs something that catches it.
+
+\begin{takehome}
+\home{D4.1}{A robot has many computers. Each loop runs on the simplest one that can do the job, and one failure does not take everything down.}
+\home{D4.1}{Fetching numbers costs more than calculating with them. Small networks save space, time and energy.}
+\home{D4.2}{Start with the unchanged network. Then compare number formats on the computer of your robot, with your own pictures.}
+\home{D4.4}{In time means before the deadline, also on a bad day. It does not mean fast. Ask for the worst case; the average hides it.}
+\home{D4.4}{Never wait inside a fast loop. Say when the next round starts, and count the late ones.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Why does the motor not get its 20,000 commands per second directly from the large Linux computer? Give two reasons.}{It needs a promise every 0.05\,ms, and Linux with many programs cannot give it. And the small chip still works when the large computer restarts. A third reason: fewer wires, 4 instead of 7 for each motor.}
+\question{A language model has 3 billion weights with 4 bits. The memory delivers 102\,GB per second. How many tokens per second are possible at most?}{3 billion times half a byte is 1.5\,GB, and $102/1.5=68$ tokens per second. A real program reaches a part of this.}
+\question{The largest weight is 2.54. Write 0.50, $-0.32$ and 0.005 with 8 bits.}{The scale is $2.54/127=0.02$. So 0.50 becomes 25, $-0.32$ becomes $-16$, and 0.005 becomes 0.25, rounded to 0.}
+\question{After the change to 8 bits a detector no longer finds any of your objects, and there is no error message. What is a likely reason, and what helps?}{One ruler for all filters of a layer: the weak filters were rounded to zero. One ruler for each filter helps, and a test with your own pictures after every change.}
+\question{You set 90\% of the weights to zero. Is the network now ten times faster?}{Not by itself. A processor multiplies by zero like by any other number. A special format for the other 10\% was four times slower on our laptop and three times faster on our server. If whole rows disappear, the table is really smaller, and an ordinary program gains, too: on our laptop the time fell to a sixth.}
+\question{The balance needs a new command every 10\,ms. Computer A needs 2\,ms on average and 90\,ms at worst, computer B always 9\,ms, everything included. Which one is always in time?}{Computer B: its worst case, 9\,ms, is below 10\,ms. The worst case of A lasts nine rounds. In the exercise pauses of 80\,ms made the robot fall in 8 of 20 runs.}
+\question{Hard, firm or soft: the switch that turns off a battery that is too hot; one picture of a moving ball; the map of the building?}{Hard, firm, soft.}
+\question{Three jobs need 1\,ms every 4\,ms, 3\,ms every 10\,ms and 10\,ms every 50\,ms. Are they always in time if the more frequent one has the higher priority?}{$0.25+0.30+0.20=0.75$, below 0.779. Yes. The exact longest times are 1, 4 and 26\,ms.}
+\question{How can a task of middle priority hold up the most important one, although they share nothing? What helps?}{A task of low priority holds a lock that the most important one needs. The middle one interrupts the low one, so the lock stays closed. Priority inheritance helps: the holder of the lock borrows the priority of the one who waits.}
+\question{A loop should run every 4\,ms. It does 1\,ms of work and then calls sleep(4\,ms). How often per second does it run, and how often should it?}{A round takes 5\,ms or a little more, so at most 200 per second. It should be 250. With appointments instead of a pause it is.}
+\end{checkyourself}
+
+\godeeper
+
+\deeptopic{D4.G1}{Energy, TOPS and the roofline}
+You get the numbers behind the energy figure, a way to count what one TOPS number contains, and a drawing that tells you whether the memory or the calculators limit a network.
+
+\subsection{Energy per operation}
+Horowitz published energies for 45\,nm chips in 2014 [\citeref{horowitz2014}]. Jouppi and others compared them with 7\,nm in the paper about a later chip of Google [\citeref{jouppi2021}]. \tabref{picojoule} shows a selection.
+
+\begin{tabbox}{Energy in picojoules. Dynamic energy of the operation only, without control logic and leakage.}{picojoule}{LP{30mm}P{30mm}}
+\hd{Operation} & \hd{45\,nm} & \hd{7\,nm}\\\midrule
+8-bit whole numbers, add / multiply & 0.03 / 0.2 & 0.007 / 0.07\\
+32-bit decimals, add / multiply & 0.9 / 3.7 & 0.38 / 1.31\\
+local memory of 8\,KB, 64 bits & 10 & 7.5\\
+local memory of 1\,MB, 64 bits & 100 & 14\\
+external memory (DDR), 64 bits & 1,300 & 1,300\\
+\end{tabbox}
+
+One 8-bit multiply-and-add costs $0.03+0.2=0.23$\,pJ at 45\,nm and 0.077\,pJ at 7\,nm, a third. Fetching 64 bits from the external memory costs 1,300\,pJ in both cases. The share of 8 bits is $1{,}300/8=162.5$\,pJ, if all the others are used, too. So the ratio has grown from 707 to about 2,100. High-bandwidth memory beside the chip (HBM2) needs 250 to 450\,pJ for 64 bits. Three consequences shape every modern chip for networks: large local memories, a flow of data that uses each fetched value many times, and short numbers. The survey of Sze and others compares the flows [\citeref{sze2017}].
+
+\subsection{What one TOPS number contains}
+The STM32N6 has 288 units that multiply and add in each clock step, at 1\,GHz: $288\cdot2\cdot10^{9}=576$ billion operations per second. The data sheet rounds to 600 [\citeref{stm32n6_ds}]. So one multiply-and-add counts as two operations here. Some makers count it as one, and this is another factor of 2.
+
+How full can a grid be? Take $n\times n$ units in which the results stay in place, and $K$ products of $n\times n$ blocks in a row. The first numbers need $2n-2$ steps to reach the far corner, and then the rest flows through. The use of the grid is
+\begin{equation}
+\eta=\frac{K\,n^{3}}{n^{2}\,(K\,n+2n-2)} .
+\end{equation}
+With $n=8$ a single product takes 22 steps and keeps the grid busy for 36\% of the time. For $K=10$ it is 85\%, for $K=100$ it is 98\%. Real networks lose more. Layers whose size is no multiple of $n$ leave units empty, and filters that look at one channel only (depthwise convolutions) fill a single column of the grid. This is why a network with few multiplications can be slow on a network chip.
+
+The measured example of the main part: 1.05 billion operations in 21.3\,ms are about 50 billion per second, a twelfth of the peak. The two networks are similar and not identical, so this is a rough comparison and no measured use of the chip.
+
+\subsection{The roofline}
+The \term{operational intensity} $\cs{I}$ says how many operations a program does for each byte that it moves from or to the external memory. With the peak speed $\ct{P_{\text{peak}}}$ and the memory speed $\cp{B}$ the reachable speed is [\citeref{williams2009}]
+\begin{equation}
+\text{speed}\;\le\;\min\left(\ct{P_{\text{peak}}},\ \cp{B}\cdot\cs{I}\right).
+\end{equation}
+In a drawing with logarithmic axes this looks like a roof (\figref{roof}). For the Orin Nano, with 33 trillion operations and 102\,GB per second, the two parts meet at 320 operations per byte.
+
+\fig[.66]{G1_roofline.png}{The roofline of the Orin Nano for 8-bit numbers without zeros. Peak and memory speed are statements of the maker; the points are calculated.}{roof}
+
+A language model that writes one token at a time uses each weight once per token, for one multiplication and one addition. With 8 bits per weight that is $I=2$, with 4 bits $I=4$. So at most $4\cdot102=408$ billion operations per second are possible, about 1\% of the 8-bit peak. (With 4-bit weights the chip calculates with 16-bit decimals, whose peak is lower. That does not matter here, because the memory sets the limit.) If $m$ conversations are calculated together, each fetched weight is used $m$ times and $I$ grows by the factor $m$. YOLOX-nano does 1.05 billion operations. If only the weights are fetched (0.90\,MB), $I=1{,}155$. With the picture that comes in and the results that go out, one byte for each number, it is 606. This is the point in the figure, under the flat part of the roof. It holds as long as all intermediate results stay in the local memory. If every convolution reads its input from outside and writes its output back, $I$ falls to about 50, and the memory sets the limit. The roof is an upper bound. The measured point lies below it.
+
+\deeptopic{D4.G2}{The mathematics of the ruler}
+You get the formulas of quantisation: the general ruler, the size of its error, and a layer that calculates with whole numbers only.
+
+\subsection{Scale and zero point}
+The general form has a scale $\cp{s}$ and a \term{zero point} $z$ [\citeref{jacob2018}; \citeref{nagel2021}]:
+\begin{equation}
+\ct{q}=\operatorname{clip}\!\left(\operatorname{round}\!\left(\frac{w}{\cp{s}}\right)+z,\ q_{\min},\ q_{\max}\right),\qquad \hat w=\cp{s}\,(\ct{q}-z).
+\end{equation}
+For weights one takes $z=0$ and the marks $-127$ to 127, the \emph{symmetric} ruler of the main part. Values between the layers are often not centred, for example after ReLU, a curve that turns all negative values into zero. A symmetric ruler would waste half of its marks. The \emph{affine} ruler moves the marks 0 to 255 over the real range. The zero point has to be a whole number (0 is possible, too), so that the real value 0 is exactly a mark; it occurs often, for example at the padded border of a picture. The survey of Gholami and others compares many variants [\citeref{gholami2021}].
+
+Where may the scale change? In a sum $\sum_i w_ix_i$ the scale can be pulled out only if it is the same for all terms. So there may be one scale for each output channel (each filter), but not for each input channel.
+
+\subsection{Six decibels for each bit}
+If the rounding error $e$ is spread evenly between $-s/2$ and $s/2$, its mean square is [\citeref{bennett1948}]
+\begin{equation}
+\sigma_e^2=\frac{1}{s}\int_{-s/2}^{s/2}e^2\,de=\frac{s^2}{12}.
+\end{equation}
+With the root mean square $\sigma_w$ of the weights the signal-to-noise ratio is $10\log_{10}(12\,\sigma_w^2/s^2)$ decibels. The exact step is $s=w_{\max}/(2^{b-1}-1)$ for $b$ bits. For the layer of YOLOX-tiny in the main part, with $w_{\max}=2.232$ and $\sigma_w=0.450$, this formula and the measurement agree down to 3 bits (\figref{snr}). With the shorter $s\approx w_{\max}/2^{b-1}$ one gets a rule for the head, $6.02\,b+4.77-20\log_{10}(w_{\max}/\sigma_w)$: each bit brings 6\,dB, which means half the error. The rule is good from about 6 bits. At 4 bits it is 1.2\,dB too high, at 3 bits 2.5\,dB. With 2 bits the assumption fails, because most weights fall on one mark.
+
+\fig[.52]{G2_noise.pdf}{Signal-to-noise ratio of the rounded weights: measured, and calculated with the exact step.}{snr}
+
+In a sum of $N$ products, errors with mean 0 that are independent of each other grow with $\sqrt N$. Our test in the main part had 1,000 weights with 4 bits and random inputs between 0 and 1. The typical error of a weight is 0.0917, and the mean square of the inputs is $1/3$. So we expect $0.0917\cdot\sqrt{1/3}\cdot\sqrt{1{,}000}=1.67$. We found 1.86. The rest has a reason, too: the mean of the errors in this layer is $-0.0016$ and not exactly 0. Over 1,000 inputs with mean 0.5 this adds up to 0.80, and $\sqrt{1.67^2+0.80^2}=1.85$. Such a constant part grows with $N$, not with $\sqrt N$, so in long sums it wins. The bias correction of \see{D4.G3} removes it.
+
+\subsection{A layer with whole numbers only}
+A layer calculates $y=\sum_i w_ix_i+b$. Write every quantity as scale times (mark minus zero point), with $z=0$ for the weights, and solve for the mark of the output [\citeref{jacob2018}]:
+\begin{equation}
+q_y=\operatorname{clip}\Bigl(z_y+\operatorname{round}\!\Bigl(M\Bigl(\sum_i \ct{q_{w,i}}\,\cs{q_{x,i}}-z_x\sum_i\ct{q_{w,i}}+q_b\Bigr)\Bigr)\Bigr),\quad M=\frac{s_w\,s_x}{s_y}\approx M_0\,2^{-31-k}.
+\end{equation}
+Here $q_b$ is the offset $b$ as a 32-bit whole number with the scale $s_ws_x$. The second sum contains only weights and is calculated in advance. $M$ is stored as a 32-bit whole number $M_0$ and a shift to the right by $31+k$ places. So no decimal arithmetic is left, and a chip without decimal units can run the layer. The clip keeps the result between the first and the last mark. ReLU becomes a clip. Other curves become a table with 256 entries.
+
+With inputs from 0 to 255 and weights from $-127$ to 127, one product is at most $255\cdot127=32{,}385$. A 32-bit sum has room for 66,311 of them, enough for every usual layer, although the offset and the second sum need a part of the room. A 16-bit sum has room for only one. Older processors add pairs of products in 16 bits and can overflow, and the documentation of ONNX Runtime recommends weights with 7 bits there [\citeref{ort_quant}].
+
+\deeptopic{D4.G3}{Where the ruler ends}
+You can choose the range of a ruler by a rule instead of by feeling, and you know what helps when the filters of a layer differ in size.
+
+\subsection{Cutting against rounding}
+Let the ruler end at $c$; the lower end stays at the smallest value. Because the zero point is a whole number, the real first and last marks can differ a little from these two ends. The total error is
+\begin{equation}
+E(c)=\underbrace{\sum_{x\ \text{outside the marks}}(x-\hat x)^2}_{\text{cut off}}+\underbrace{\sum_{x\ \text{between the marks}}(x-\hat x)^2}_{\text{rounded}} .
+\end{equation}
+Here $\hat x$ is the value that comes back; for a value outside it is the first or the last mark. The first part falls with $c$, the second grows roughly with $c^2$. With few bits the best $c$ moves inwards. For the values of our layer (5.19 million values from $-0.28$ to 60.7) and 4 bits the best end is at 41\% and lowers the relative error from 19.3\% to 3.4\%. The marks then go from 0 to 25.0. One value in about 1,500 lies above them. A third of the values lie a little below 0; they all become 0, which costs only a small part of the error. With 8 bits it is at 79\%, and the gain is small, from 0.068\% to 0.051\%. The value 0 is always exactly a mark. Weights can be cut as well. For the layer of the main part with 3 bits, a ruler of 42\% of the full length halves the typical error, from 48\% to 24\%.
+
+\begin{tabbox}{How programs choose the end of the ruler [\citeref{nagel2021}; \citeref{ort_quant}].}{range}{P{34mm}P{52mm}L}
+\hd{Method} & \hd{Rule} & \hd{Good for}\\\midrule
+Min-max & the largest value & 8 bits, no outliers\\
+Percentile & cut off 0.1\% or 0.01\% of the values & outliers\\
+Mean square error & the minimum of $E(c)$ & few bits\\
+Entropy & the histograms before and after stay similar & values with long tails\\
+\end{tabbox}
+
+The range can be fixed after the calibration (\emph{static}) or measured for each input while the network runs (\emph{dynamic}). Dynamic costs time in every call and helps when the values vary a lot. The documentation of ONNX Runtime recommends it in general for transformers and recurrent networks, and static for convolutional ones [\citeref{ort_quant}].
+
+\subsection{One layer, one filter, or equalised filters}
+One scale for each filter is the standard for weights today. If the hardware allows only one scale for each layer, the filters can be made equal. For ReLU we have $f(ax)=a\,f(x)$ for every $a>0$. So a channel can be divided by $S_i$ in one layer and multiplied by $S_i$ in the next one, and the output stays the same. The offsets of the first layer are divided as well:
+\begin{equation}
+W_1'=S^{-1}W_1,\qquad b_1'=S^{-1}b_1,\qquad W_2'=W_2S,\qquad S_i=\frac{1}{r_{2,i}}\sqrt{r_{1,i}\,r_{2,i}} .
+\end{equation}
+Here $r_{1,i}$ and $r_{2,i}$ are the ranges of channel $i$ in the two layers. Afterwards both are $\sqrt{r_{1,i}r_{2,i}}$. A channel with a range of zero keeps $S_i=1$. For SiLU, the curve of YOLOX, the first equation does not hold exactly.
+
+How much this can matter is shown by MobileNetV2, a network with many tiny filters, on ImageNet [\citeref{nagel2021}]. With decimals it gets 71.72\% of the pictures right. With 8 bits and one ruler for each layer it gets 0.12\%. Equalising brings it back to 69.91\%, and moving large offsets into the next layer to 70.92\%. One ruler for each filter gives 70.65\%. The paper of Krishnamoorthi found the same pattern in 2018 [\citeref{krishnamoorthi2018}]. Our blind detector is a small copy of this story. In its most extreme layer the largest filter is 719 times larger than the weakest one.
+
+\textbf{Bias correction} is the last cheap step. The rounding errors of one filter need not have the mean 0. The systematic part moves the output of the whole channel. Measure this shift with the calibration pictures, and subtract it from the offset.
+
+\deeptopic{D4.G4}{Learning through a staircase}
+You can explain how a network is trained although rounding has no useful slope, and you know when the effort is worth it.
+
+Training changes each weight a little in the direction that lowers the loss $L$, and for this it needs the derivative $\partial L/\partial w$. Rounding is a staircase. Its derivative is 0 almost everywhere, so with the true derivative no weight would ever change. The \term{straight-through estimator} keeps the rounding in the forward direction and pretends in the backward direction that it is a straight line [\citeref{bengio2013}]:
+\begin{equation}
+\frac{\partial L}{\partial w}\;\approx\;\frac{\partial L}{\partial\hat w}\cdot\begin{cases}1 & \text{if } |w|\le s\,q_{\max}\\ 0 & \text{otherwise.}\end{cases}
+\end{equation}
+
+\fig[.66]{G4_staircase.png}{Forwards the network calculates with the staircase. Backwards the correction passes as if there were a ramp.}{stair}
+
+The program keeps two versions of each weight. The exact one collects the small corrections. The rounded one calculates. When the exact weight has moved far enough, the rounded one jumps to the next mark. The estimate is biased, and in practice it works well down to 3 or 4 bits. The scale can be learned in the same way. Batch normalisation, a rescaling between the layers, must be folded into the weights before the rounding is simulated, because the robot runs the folded layer [\citeref{jacob2018}]. In PyTorch, with a fixed scale, the main step is two lines: \code{u = w.clamp(-limit, limit)} and \code{w_hat = u + (quantise(w) - u).detach()}. The first line gives the derivative 0 outside the ruler.
+
+\begin{tabbox}{Digits read correctly by a network with 64 + 64 neurons. Weights and values quantised, mean and standard deviation of five repetitions, 600 test pictures. With 32 bits: $97.9\pm0.6$\%.}{qat}{P{20mm}LL}
+\hd{Bits} & \hd{Rounded after the training} & \hd{Trained with rounding}\\\midrule
+8 & $97.8\pm0.7$\% & $98.0\pm0.7$\%\\
+6 & $97.8\pm0.9$\% & $98.1\pm0.6$\%\\
+5 & $97.8\pm0.9$\% & $97.7\pm0.7$\%\\
+4 & $95.9\pm1.5$\% & $97.5\pm0.7$\%\\
+3 & $84.9\pm1.6$\% & $93.4\pm0.9$\%\\
+2 & $10.3\pm0.8$\% & $9.5\pm1.2$\%\\
+\end{tabbox}
+
+The right column of \tabref{qat} started from the finished network and got 20 more rounds of training. Down to 5 bits the table shows no difference beyond chance. At 3 bits the gain is 8 to 9 points. With 2 bits both fail in our recipe: 10\% is guessing.
+
+A sensible order of attempts, after the flow charts of Nagel and others [\citeref{nagel2021}]: a good engine without rounding; 16-bit decimals; calibration with one scale for each filter; a better range; equalisation; training with rounding at the end. If most layers get 4 bits, leave the first and the last one at 8. They are small and sensitive. For a network that you bought from somebody else you may have neither the training data nor the training program, and then the last step is closed.
+
+\deeptopic{D4.G5}{Language models with 4 bits}
+You get the reasons why language models work with 4 bits, two methods that round better, and the memory that a conversation needs.
+
+\subsection{Small groups}
+In a language model on a robot, the memory is the narrow place. So only the \emph{weights} get 4 bits. Inside the graphics chip they are unpacked again, and the calculation runs with 16-bit decimals. One large weight spoils the ruler for all others (\see{D4.2}), so each small group of 32 to 128 weights gets a scale of its own. We tried this with the layer of YOLOX-tiny from the main part. With 4 bits and one scale the typical error is 20.4\%. With groups of 96 it is 12.4\%, of 64 11.6\%, of 32 10.3\%, and of 16 8.9\%. A scale has 16 bits, so groups of 32 cost $4+16/32=4.5$ bits for each weight. They halve the error; a fifth bit for every weight would do the same and cost twice as much. In practice a “4-bit model” is therefore 3 to 13\% larger than the plain calculation, and equation~\eqref{e:D4_1:tokens} becomes slower by about the same share.
+
+\subsection{Two methods that round better}
+\textbf{GPTQ} rounds the columns of a weight matrix one after the other. After each column it changes the columns that are still exact, so that the output of the layer changes as little as possible. The size of the change follows from second derivatives of the squared output error, estimated with some hundred pieces of text. The authors show it for 3 and 4 bits and models of up to 175 billion weights [\citeref{frantar2023}].
+
+\textbf{AWQ} starts from an observation. A small share of the channels, about 1\%, matters most, and one finds them by the size of the values that flow through, not by the size of the weights. The weights of each input channel are multiplied by a factor before the rounding, and the values that arrive are divided by it: $y\approx Q(WS)\,S^{-1}x$. A short search finds the factors $S$ from the size of the values, and important channels get large ones [\citeref{lin2024awq}]. It needs no second derivatives, and the authors ran it on a Jetson Orin as well.
+
+After the rounding, a good score on ordinary text is not enough. Test the finished model with the tasks of the robot: does it call the right tool, in the right language, and does it refuse what it should refuse?
+
+\subsection{The conversation needs memory, too}
+For every token of the conversation the model keeps two vectors in each layer, called key and value. Without this store, the \term{KV cache}, it would have to read the whole text again for each new token. For an example with 32 layers, width 4,096 and 16-bit decimals:
+\begin{equation}
+2\cdot32\cdot4{,}096\cdot2\ \text{bytes}=524{,}288\ \text{bytes for each token.}
+\end{equation}
+
+\begin{tabbox}{A model with 7 billion weights and 4 bits on an Orin Nano with 8\,GB and 102\,GB/s. Own calculation. The store is read for every new token as well, so the speed falls.}{kv}{LLL}
+\hd{Tokens in the conversation} & \hd{Memory with weights} & \hd{Tokens per second at most}\\\midrule
+0 & 3.5\,GB & 29\\
+1,024 & 4.0\,GB & 25\\
+4,096 & 5.6\,GB & 18\\
+8,192 & 7.8\,GB & 13\\
+\end{tabbox}
+
+Newer models share keys and values between several heads and need a part of this. A long list of rules and tools at the start of every conversation costs memory and reading time each time; its store can be saved and loaded again. And note the two speeds. \emph{Reading} the question is limited by the calculators, because all its tokens are processed together. \emph{Writing} the answer is limited by the memory. A data sheet with a single number for “tokens per second” hides this difference.
+
+\deeptopic{D4.G6}{Fewer weights}
+You can compare three kinds of pruning, judge when a sparse format pays, and write down the loss function of distillation.
+
+\subsection{Which weights to remove}
+Size is the usual criterion: small $|w|$ first [\citeref{han2015}]. Free choice can never keep less of the squared weights than a fixed pattern, because it may choose the same weights (\figref{patterns}). In our random example it keeps 95\%, the pattern “two of four” 92\% and whole rows 75\%. For other weights the last two can change places. With “two of four”, in every group of four neighbours two weights stay, so all calculators of a chip have the same amount of work and stay busy [\citeref{zhou2021nm}]. This is the case in which “sparse” TOPS are counted. The matrix with missing rows becomes an ordinary smaller matrix with half of the products, so it needs no special format and no special chip.
+
+\fig[.72]{G6_two_of_four.png}{Half of the weights removed in three ways. A random example matrix; in a real network the result for whole rows becomes better after a new training.}{patterns}
+
+Cut in small steps, and train between them. For whole filters, remove those with the smallest weights, and then also the matching inputs of the next layer.
+
+\subsection{When does a sparse format pay?}
+The format \emph{CSR} (compressed sparse row) stores the values that are left, and for each of them the number of its column with 32 bits. With 10\% of the 32-bit weights left, the file has 20\% of the size.
+
+\begin{tabbox}{A matrix of 1,024 × 1,024 weights times a vector, one core, microseconds. Own measurements: Intel Xeon with 2.3\,GHz; Apple M5 Pro, median, while other programs were running.}{sparse}{LP{32mm}P{32mm}}
+ & \hd{Server} & \hd{Laptop}\\\midrule
+Full matrix & 140 & 14\\
+90\% zeros, same program & 139 & 14\\
+90\% zeros, only the others stored (CSR) & 44 & 58\\
+90\% of the rows removed & not measured & 2.4\\
+\end{tabbox}
+
+The laptop has a very fast unit for full matrices, and the loop over a sparse matrix, which jumps in the memory, cannot use it. On the server the full product was ten times slower, so the special format could win. The better the hardware is at full matrices, the more zeros are needed before a sparse format pays. Measure the break-even with your own library.
+
+\subsection{Distillation as a formula}
+The pupil $S$ is trained on two targets: the true label $y$, and the soft answer of the teacher $T$ [\citeref{hinton2015}]. With the outputs $z_i$ before the last step and a \term{temperature} $\tau$, the answers are
+\begin{equation}
+p_{\tau,i}=\frac{e^{z_i/\tau}}{\sum_j e^{z_j/\tau}},\qquad
+L=(1-\alpha)\,H\bigl(y,\,p^{S}_{1}\bigr)+\alpha\,\tau^2\,\mathrm{KL}\bigl(p^{T}_{\tau}\,\big\|\,p^{S}_{\tau}\bigr).
+\end{equation}
+$H$ is the cross-entropy with the true label, KL the Kullback–Leibler divergence between the two soft answers, and $\alpha$ the weight of the teacher. A large $\tau$ shows small differences between unlikely answers; \figref{teacher} was drawn with $\tau=3$. The gradient of the second term falls roughly with $1/\tau^2$. The factor $\tau^2$ balances this, so the size of the gradient stays roughly the same when $\tau$ changes; for small $\tau$ this is not exact. Without labels, $\alpha=1$.
+
+In our test the pupil got only the answers of the teacher ($\alpha=1$, $\tau=3$). It reached $96.3\pm0.9$\%, and $95.8\pm1.1$\% with the true labels, both for the same 1,197 pictures and ten repetitions. Each repetition gives a pair with the same pictures and the same start. The mean difference in the pairs is 0.48 points with a standard error of 0.17. The test sets of the ten repetitions overlap, so the true uncertainty is larger. This is a hint that soft answers help a little, and no proof.
+
+\deeptopic{D4.G7}{From file to chip}
+You know what happens between an ONNX file and a fast program, why one unknown step can be expensive, and how to test automatically.
+
+\subsection{What an engine does}
+\begin{enumerate}
+\item \textbf{Simplify.} Calculate constants in advance, and remove steps without a use.
+\item \textbf{Fuse.} Convolution, normalisation and activation become one step. In YOLOX-tiny the engine found 74 pairs of sigmoid and multiplication.
+\item \textbf{Arrange.} Order the numbers in the memory as the processor likes them. This can add steps.
+\item \textbf{Choose.} Take the fastest program for each step. TensorRT can time several variants on the chip while it builds [\citeref{tensorrt_docs}].
+\item \textbf{Plan the memory.} Use the space of results that are no longer needed again.
+\item \textbf{Place whole numbers.} Merge “back to decimals, calculate, round” into one 8-bit step.
+\end{enumerate}
+On our server the 279 steps became 209. On the laptop they became 256, because the engine added 60 steps that rearrange numbers, and the gain was still larger, from 31 to 18\,ms. The number of steps is no measure of the speed.
+
+Networks with 8 bits are usually written with pairs of steps, “round” and “back to decimals”. The engine moves these pairs and merges them with the calculation between them. If a pair stands in the wrong place, the merging fails, and the network becomes slower than before.
+
+\subsection{One unknown step}
+A network chip knows a fixed list of steps. The rest falls back to the processor. Each change of the place copies the intermediate results, converts the format and waits. \figref{fallback} calculates an example: 10\,ms of work on the chip, one unknown step in the middle that needs 4\,ms on the processor, and 1.6\,MB of intermediate results that travel out and back at 1\,GB per second.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=6.1mm,y=1mm,font=\sffamily\footnotesize]
+\node[anchor=west] at (-.1,24.5) {All steps known: 10\,ms};
+\fill[think] (0,15) rectangle (10,21); \node[text=white] at (5,18) {network chip};
+\node[anchor=west] at (-.1,9.5) {One step in the middle unknown: 18.2\,ms};
+\fill[think] (0,0) rectangle (5,6); \node[text=white] at (2.5,3) {chip, 5};
+\fill[power!55] (5,0) rectangle (7.1,6); \node at (6.05,3) {2.1};
+\fill[grey] (7.1,0) rectangle (11.1,6); \node[text=white] at (9.1,3) {processor, 4};
+\fill[power!55] (11.1,0) rectangle (13.2,6); \node at (12.15,3) {2.1};
+\fill[think] (13.2,0) rectangle (18.2,6); \node[text=white] at (15.7,3) {chip, 5};
+\end{tikzpicture}
+\caption{A calculated example with assumed values, in milliseconds. Amber: copy (1.6\,ms) and wait (0.5\,ms).}\label{f:D4_1:fallback}\end{figure}
+
+Typical cases are a bent curve that the chip does not know, resizing, sorting the boxes at the end, and shapes that depend on the input. It is better to change the network before the training, or to cut the last steps off and write them yourself. Read the report of the engine: one part on the chip is ideal, and every further one means two copies.
+
+Cutting off the end has another advantage. The last layers of many detectors mix coordinates (0 to 416) and probabilities (0 to 1) in one block of numbers. One ruler for both rounds the probabilities away. This is a frequent reason for a “blind” detector. In our own experiment it was not. We rounded all layers, and then all except the last ones: with one ruler for each layer the mark was 0 both times, with one ruler for each filter 42.7 and 42.6.
+
+\subsection{An acceptance test in code}
+Store with the network: 100 to 500 pictures with labels, the outputs of the original, and the limits. Three versions of the network take part: the one in the training program, the exported file with decimals, and the file with 8 bits. The following sketch uses ONNX Runtime; \code{quality}, \code{pictures}, \code{raw_from_training} and \code{times_ms} belong to your project.
+
+\Needspace{62mm}
+\begin{lstlisting}
+import numpy as np, onnxruntime as rt
+
+base = rt.InferenceSession("detector.onnx")
+small = rt.InferenceSession("detector_8bit.onnx")
+name = base.get_inputs()[0].name
+
+# 1  after the export, before any rounding: same raw numbers?
+raw = base.run(None, {name: pictures[0]})[0]
+assert np.abs(raw - raw_from_training).max() < 1e-4
+
+# 2  after rounding: still good enough? (quality from 0 to 100)
+assert quality(small) >= quality(base) - 2
+assert quality(small) >= 70              # the goal
+
+# 3  on the robot, warm: in time for 10 pictures per second?
+assert np.quantile(times_ms, 0.999) <= 100
+\end{lstlisting}
+
+Do not use test 1 for the file with 8 bits. Its raw numbers differ by much more, and it can still be good. Test 2 compares it with the baseline and with the goal. With few pictures the quality itself is uncertain. If 70\% of 112 objects are found, the 95\% range of this share goes from about 61 to 78\%. To see a loss of 2 points in it you need thousands of objects, or a paired comparison that counts the objects that only one of the two versions finds. The average precision is not a share of objects, so use another way for it: draw the test pictures again by lot many times, compare both versions on the same draw, and look how far the difference spreads. We did this in \see{D4.2}. For test 3, leave out the first runs, make at least 1,000, better 10,000, and report the median, the 99.9th percentile and the largest value. Store the version of the engine and the calibration pictures together with the results.
+
+\deeptopic{D4.G8}{Proofs for priorities}
+You get three tests that prove deadlines: a quick one, an exact one, and one for another rule.
+
+\subsection{Where the 78\% comes from}
+The model: $n$ independent jobs that can be interrupted, job $i$ with the period $T_i$, the longest work $C_i$, and a deadline equal to the period. Jobs with shorter periods get higher priorities. The worst case is the \term{critical instant}, when all jobs become ready together. Liu and Layland showed that all deadlines are kept if [\citeref{liu1973}]
+\begin{equation}
+\sum_{i=1}^{n}\frac{C_i}{T_i}\;\le\;n\left(2^{1/n}-1\right)\;\longrightarrow\;\ln2=0.693\quad\text{for }n\to\infty .
+\end{equation}
+
+\fig[.52]{G8_bound.pdf}{Use of the processor that is always safe with fixed priorities, over the number of jobs. The values are rounded down.}{bound}
+
+For two jobs the proof fits into a few lines. Let $T_1<T_2<2T_1$, and let both become ready together. Fill the processor completely: $C_1=T_2-T_1$ and $C_2=2T_1-T_2$. With any more work job 2 would miss its deadline. With $x=T_2/T_1$ the use is
+\[
+U=\frac{C_1}{T_1}+\frac{C_2}{T_2}=x-1+\frac{2-x}{x}=x+\frac{2}{x}-2 .
+\]
+It is smallest at $x=\sqrt2$, with $U=2(\sqrt2-1)=0.8284$. So up to 82.8\% two jobs cannot fail. Never round such a limit up. For three jobs it is 0.77976. The jobs 2,600 every 10,000, 3,275 every 12,600 and 4,126 every 15,875 (in microseconds) use 77.98\%, and the third one is ready after 15,876, one microsecond too late. The bound is sufficient and not necessary. If all periods are multiples of each other, 100\% is possible, and for random jobs the average limit is about 88\% [\citeref{lehoczky1989}].
+
+The model leaves things out. Changing between tasks costs time; add it to $C_i$. Interrupts of devices are jobs with the highest priority. Locks are the subject of \see{D4.G9}. For several cores none of this carries over directly; a common way out is to give each task a fixed core and to test each core alone.
+
+\subsection{The exact test}
+Let $R_i$ be the longest time from the moment when job $i$ is ready to run until it is finished. Then [\citeref{joseph1986}; \citeref{audsley1993}]
+\begin{equation}\label{e:D4_1:rta}
+R_i=C_i+B_i+\sum_{j\in hp(i)}\left\lceil\frac{R_i}{T_j}\right\rceil C_j .
+\end{equation}
+The set $hp(i)$ contains the jobs with a higher priority, and $B_i$ is the longest time that a job with a lower priority can block job $i$. The brackets round up: a period that has started counts in full. $R_i$ stands on both sides, so start with $R_i=C_i+B_i$ and repeat until it no longer changes, or until it is above the deadline. The job is safe if $R_i$ is not larger than its deadline, and this also holds for deadlines shorter than the period. \see{D4.4} did the calculation for the camera: 14, 21, 25, 25. For messages on a CAN bus there is a related test (\see{A3.G14}). A message that has started cannot be interrupted. So one calculates the longest waiting time until it starts, and adds the message itself [\citeref{davis2007}].
+
+\subsection{The earliest deadline first}
+Priorities can also change from start to start. \textbf{Earliest deadline first}\index{earliest deadline first} (EDF) gives the processor to the job whose deadline is nearest. On one processor this is optimal: if any order keeps all deadlines, EDF does, too. The test is one line [\citeref{liu1973}]:
+\begin{equation}
+\sum_{i=1}^{n}\frac{C_i}{T_i}\;\le\;1 .
+\end{equation}
+\figref{edf} shows two jobs that use 97\% of the processor. With fixed priorities job B needs 8\,ms at first and misses its deadline of 7\,ms. EDF misses none.
+
+\fig[.68]{G8_two_rules.png}{Two jobs, 2\,ms every 5\,ms and 4\,ms every 7\,ms. Above: fixed priorities, one deadline is missed. Below: earliest deadline first. An exact calculation over 35\,ms.}{edf}
+
+Fixed priorities are still more common. They are easy to build in small systems, and in an overload they behave in a predictable way. The jobs at the top stay safe, as long as they pass the test alone, and those below can be late. With EDF any job can be late. The book of Buttazzo treats both in detail [\citeref{buttazzo2024}].
+
+\deeptopic{D4.G9}{Locks and priorities}
+You can put locks into the test of \see{D4.G8} and say how long a lock may be held.
+
+\subsection{Blocking time}
+Take the three jobs of the main part, and let the camera hold a lock for 3 of its 14\,ms. The wheels use the same lock. Without inheritance the jobs of middle priority run while the wheels wait. Here that is the balance: the wheels wait $3+2=5$\,ms, are ready after 6\,ms, and miss their deadline. Each further job in the middle makes it worse, and if one of them can run for any time, there is no limit at all. With inheritance the wheels wait only for the locked part, $B=3$\,ms. The balance does not use the lock, and it is blocked as well, because the camera runs with a borrowed priority during these 3\,ms.
+
+\begin{tabbox}{Longest answer times from equation~\eqref{e:D4_1:rta} with a lock that is held for 3\,ms.}{lock}{LP{24mm}P{24mm}P{24mm}}
+ & \hd{Wheels} & \hd{Balance} & \hd{Camera}\\\midrule
+Deadline & 5\,ms & 10\,ms & 40\,ms\\
+Blocked with inheritance, $B$ & 3\,ms & 3\,ms & 0\\
+Longest answer time without a lock & 1\,ms & 3\,ms & 25\,ms\\
+With the lock, without inheritance & 6\,ms, late & 3\,ms & 25\,ms\\
+With the lock and inheritance & 4\,ms & 7\,ms & 25\,ms\\
+\end{tabbox}
+
+With inheritance all jobs stay in time. The test also answers the opposite question. If the locked part took 5\,ms, the wheels would need 6\,ms and miss their deadline. So the lock may be held for 4\,ms at most. To stay far below this limit, calculate outside and lock only while you copy a few numbers. Or use a buffer for the newest value that needs no waiting.
+
+\subsection{Inheritance or ceiling}
+Sha, Rajkumar and Lehoczky described two protocols in 1990 [\citeref{sha1990}]. \tabref{protocols} compares inheritance with the form of the ceiling protocol that is most often built, the immediate ceiling. Here every lock has a \emph{ceiling}\idx{priority ceiling}, the highest priority of all its users, and whoever takes the lock gets this priority at once.
+
+\begin{tabbox}{What happens to a task that holds a lock.}{protocols}{P{30mm}P{23mm}LL}
+ & \hd{No protocol} & \hd{Inheritance} & \hd{Immediate ceiling}\\\midrule
+Priority of the holder & its own & that of the most important task that waits & that of the most important user, at once\\
+Others are blocked for & the locked part and all work of the middle jobs & one locked part for each lock or lower task & one locked part in all\\
+Deadlock & possible & possible & impossible on one processor\\
+Must be known before & nothing & nothing & all users of each lock\\
+Option in POSIX & \code{PRIO_NONE} & \code{PRIO_INHERIT} & \code{PRIO_PROTECT}\\
+\end{tabbox}
+
+A \emph{deadlock} is a circle: two tasks each hold a lock that the other one needs (\see{E1.4}). In FreeRTOS a mutex lends its priority, and a binary semaphore does not [\citeref{freertos}]. On Pathfinder the lock was hidden inside a function of the operating system, and one option for all locks of this kind was changed [\citeref{reeves1997}]. Several cores need other protocols, and the simple limits of this section no longer hold there.
+
+\deeptopic{D4.G10}{Real-time Linux in detail}
+You get the rules by which Linux shares the processor, what PREEMPT\_RT changes, the measured values of a study, and a sober view of what a measurement can prove.
+
+\subsection{Four ways to get the processor}
+A program tells Linux by a \emph{policy} how it wants to be scheduled (\tabref{policies}).
+
+\begin{tabbox}{Scheduling policies of Linux [\citeref{linux_sched}; \citeref{linux_deadline}].}{policies}{P{31mm}P{42mm}P{30mm}L}
+\hd{Policy} & \hd{Who runs?} & \hd{Use it for} & \hd{Danger}\\\midrule
+\code{SCHED_OTHER} & every task gets a fair share & everything without a deadline & no promise at all\\
+\code{SCHED_FIFO} & the highest priority (1 to 99), until it sleeps & control loops & an endless loop blocks the core\\
+\code{SCHED_RR} & as FIFO, equal ones take turns & several equal loops & as FIFO\\
+\code{SCHED_DEADLINE} & the nearest deadline, with a budget of time & loops with a known work time & budget too small: stopped until the next period\\
+\end{tabbox}
+
+\code{SCHED_DEADLINE} is EDF with a budget. A task declares its work, its deadline and its period. Linux accepts it only if the sum of the shares fits, and stops a task that uses more than its budget. So one faulty task cannot take the time of the others.
+
+As a standard setting, real-time tasks may use 95\% of each second. This protects against an endless loop, and it can hurt: a control loop that fills its core can be stopped for up to 50\,ms. Leave the core some free time, and know this setting before you change it. More settings for a punctual loop are in \see{C1.G9}: a core of its own, locked memory, a fixed clock of the processor.
+
+\subsection{What PREEMPT\_RT changes, and what it leaves}
+Most locks inside the kernel (spinlocks) become locks that can sleep and be interrupted, with priority inheritance. Most interrupts of devices run as tasks, normally with priority 50, so your loop with 80 comes first [\citeref{linux_rt_theory}]. The fair scheduler is not changed, so an ordinary program still gets no promise. In \tabref{pitable} all ordinary programs, also with nice $-19$, are at worst later than one whole period. What remains are short parts with interrupts switched off, the hardware itself (firmware, a shared memory bus), and your own code. This costs throughput: such a kernel changes between tasks more often and does somewhat less work in total.
+
+\begin{tabbox}{Largest delay in microseconds under load, Raspberry Pi 5. One loop with 250 rounds per second, 10,000 rounds for each value; the period is 4,000\,µs. Five of the eight settings in Table 4 of Giacomossi et al. [\citeref{giacomossi2026pre}].}{pitable}{LP{33mm}P{33mm}}
+ & \hd{Ordinary kernel} & \hd{PREEMPT\_RT}\\\midrule
+Ordinary program & 8,626 & 9,015\\
+Ordinary, nice $-19$ & 9,424 & 4,351\\
+FIFO, priority 50 & 700 & 160\\
+FIFO, priority 99 & 1,848 & 224\\
+DEADLINE, budget 800\,µs & 443 & 197\\
+\end{tabbox}
+
+The processor clock was fixed at 2.4\,GHz, the loop had a core of its own, and the limit of 95\% was switched off. Look at the ordinary kernel: priority 50 gave a better value than priority 99. With one run of 40 seconds for each line, a single rare event decides about the largest value. Do not read too much into single maxima. Without load the ordinary program already had delays of 2.7 and 2.6\,ms; a quiet test says little about a busy robot.
+
+\subsection{What a measurement can prove}
+If the chance of a late round is $p$ and the rounds are independent, $n$ rounds without a late one have the probability $(1-p)^n$. Set this to 5\%, and you get $p\approx3/n$, the rule of three.
+
+\begin{tabbox}{A loop with 1,000 rounds per second, no late round seen, 95\% confidence.}{prove}{P{24mm}P{30mm}L}
+\hd{Test} & \hd{Rounds} & \hd{True rate is below}\\\midrule
+1 minute & 60,000 & 1 in 20,000: up to 180 per hour\\
+50 minutes & 3 million & 1 in a million: 3.6 per hour\\
+35 days & 3 billion & 1 in a billion: one in 12 days\\
+\end{tabbox}
+
+This holds only for the same load, the same temperature and the same version, and only if the rounds are independent. Late rounds often come in groups: in our timer test seven came in two groups. Then there is less evidence than the number of rounds suggests, and the true uncertainty is larger. A measured maximum is a lower limit of the worst case. An upper limit needs an analysis of the program and the processor, the \term{worst-case execution time} (WCET). It is possible for simple microcontrollers and very hard for large processors with several levels of memory [\citeref{wilhelm2008}]. So practice does four things. Hard functions run on simple hardware. A second computer watches with a time limit. Tests run for a long time, with extra load and at the highest temperature. And a counter in the product goes on counting. The robot must survive each late round.
+
+\deeptopic{D4.G11}{A loop with appointments in C}
+You get the skeleton that most controllers under Linux have, and the few lines that decide what happens after a long pause.
+
+\Needspace{70mm}
+\begin{lstlisting}[language=C]
+struct sched_param p = { .sched_priority = 80 };
+sched_setscheduler(0, SCHED_FIFO, &p);
+mlockall(MCL_CURRENT | MCL_FUTURE);
+
+struct timespec next;
+clock_gettime(CLOCK_MONOTONIC, &next);
+
+while (running) {
+    add_ns(&next, PERIOD_NS);                // the appointment
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+                           &next, NULL) == EINTR) {}
+    int64_t late = now_ns() - to_ns(&next);
+    if (late > PERIOD_NS / 2) late_starts++;
+    read_sensors();
+    control_step(PERIOD_NS * 1e-9);
+    write_motors();
+}
+\end{lstlisting}
+
+With \code{TIMER_ABSTIME} the kernel sleeps until a moment, and not for a length of time. A signal can end the sleep too early (\code{EINTR}); then the loop goes back to sleep until the same moment. \code{mlockall} keeps all memory of the program in the main memory; a page that has to be fetched from the disk would take milliseconds. \code{add_ns}, \code{now_ns} and \code{to_ns} are small functions of your own. Use numbers with 64 bits for all nanoseconds, also for \code{PERIOD_NS}: on a small computer a \code{long} has 32 bits and is full after 2.1 seconds. Reserve memory and open files before the loop. Inside it: no \code{printf}, no \code{malloc}, no lock without inheritance. In a real program check the result of every call. Without the right to use priorities, \code{sched_setscheduler} fails, and the loop goes on with an ordinary priority.
+
+\subsection{After a long pause: catch up or skip?}
+This loop catches up. With a period of 2\,ms and after a pause of 50\,ms it runs 25 rounds without a break. A clock needs that. A controller does not: it would calculate 25 times with nearly the same sensor values, and its sums over time and rates of change would be wrong. It is better to skip the missed appointments, to stay on the grid, and to measure how much time has passed.
+
+\Needspace{50mm}
+\begin{lstlisting}[language=C]
+int64_t last_ns = to_ns(&next), lost = 0;    // before the loop
+// in the loop, after waking up
+int64_t now = now_ns(), late = now - to_ns(&next);
+int64_t k = (late + PERIOD_NS / 2) / PERIOD_NS;
+if (k > 0) {                                 // missed rounds
+    add_ns(&next, k * PERIOD_NS);            // back to the grid
+    lost += k;
+    if (k > MAX_LOST) { safe_state(); break; }
+}
+read_sensors();
+control_step((now - last_ns) * 1e-9);        // measured, not planned
+write_motors();
+last_ns = now;
+\end{lstlisting}
+
+The time has to be measured. The difference between two appointments is not the time between two rounds: if the last round was at 0 and the program wakes at 5.5\,ms instead of 2, it is 3.5\,ms late. So $k=2$, the appointment moves to 6\,ms, and the following round comes at 8\,ms. But since the last round 5.5\,ms have passed. Because $k$ is rounded and not cut off, the following round never comes directly behind a late one. \code{break} leaves the loop, so that no normal command follows the safe state. For the log keep three counts apart: rounds that were skipped, rounds that started late, and rounds that were finished after their deadline.
+
+How large may \code{MAX_LOST} be? The physics gives the size. A body that turns about the axle of the wheels tips with the time constant $\sqrt{l/g}$, where $l=(I+mh^2)/(mh)$. The robot of the exercise has the mass $m=3$\,kg, its centre of mass at the height $h=0.24$\,m, and the moment of inertia $I=0.043$\,kg\,m$^2$. So $l=0.30$\,m, and the time constant is 0.17\,s. Starting from rest, a lean grows 1.5 times in the first 0.17\,s, 2.4 times in the second, and later about 2.7 times in each. The wheels that keep turning are not in this estimate. Pauses of 80\,ms, half of this time, ended with a fall in 8 of 20 runs in the simulation; for this loop that is $k=7$ or 8. So with rounds of 10\,ms \code{MAX_LOST} must be clearly below 7, and only tests with pauses at the worst moments can set it. Limit the outputs after a gap as well, because the first command after a pause can be large. In ros2\_control the function \code{update} receives the measured period; use it instead of a constant (\see{C1.4}).
+
+\begin{sources}
+\source{nvidia_orin}
+\source{nvidia_thor}
+\source{rpi2026hat}
+\source{hailo10h}
+\source{stm32n6_ds}
+\source{st_yoloxn}
+\source{rp2040_docs}
+\source{horowitz2014}
+\source{jouppi2021}
+\source{jouppi2017}
+\source{kung1982}
+\source{williams2009}
+\source{sze2017}
+\source{jacob2018}
+\source{nagel2021}
+\source{gholami2021}
+\source{krishnamoorthi2018}
+\source{bengio2013}
+\source{frantar2023}
+\source{lin2024awq}
+\source{han2015}
+\source{zhou2021nm}
+\source{hinton2015}
+\source{bennett1948}
+\source{onnx_about}
+\source{onnxruntime}
+\source{ort_quant}
+\source{tensorrt_docs}
+\source[Apache 2.0 licence]{yolox_github}
+\source{ge2021}
+\source{sklearn_digits}
+\source[CC BY 4.0 licence]{alpaydin1998}
+\source{davis1995}
+\source{liu1973}
+\source{lehoczky1989}
+\source{joseph1986}
+\source{audsley1993}
+\source{davis2007}
+\source{sha1990}
+\source{wilhelm2008}
+\source{jones1997}
+\source{reeves1997}
+\source[arXiv names a paper of the ETFA conference with another title as its published form]{giacomossi2026pre}
+\source{linux612}
+\source{rudra2024}
+\source{linux_rt_theory}
+\source{linux_sched}
+\source{linux_deadline}
+\source{zephyr_sched}
+\source{freertos}
+\source{rpi_thermal}
+\source[The standard textbook. Chapters 1 to 4 for D4.4]{buttazzo2024}
+\item Own measurements, December 2026. Server: one core of a shared Intel Xeon with 2.3\,GHz, a virtual machine. Laptop: Apple M5 Pro, one thread, medians, while other programs were running. Neither of them is a robot computer. The exercise was measured in Webots R2027a (Cyberbotics).
+\item The title picture shows the model of the Unitree G1 from MuJoCo Menagerie (BSD 3-Clause licence) as an outline; the chips were added for this course.
+\end{sources}

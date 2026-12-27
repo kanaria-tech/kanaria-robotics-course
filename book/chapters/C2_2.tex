@@ -1,0 +1,925 @@
+% Chapter for lecture C2, part 2.
+\lecture{C2}{part 2}{Can you trust a simulation?}{From the simulation to the robot, invented pictures, digital twins}{C2_2}
+The picture above shows the same cup on the same table, again and again. Everything else is random: the colours, the patterns, the light, the camera, the other objects. None of these pictures is a photo. A program made them, and in this chapter they train a small network that finds the cup.
+
+In \seel{C2_1} we opened a simulator and looked at how it works. A simulator always gives an answer, with many digits after the point. This chapter asks whether the answer is true. A program works perfectly in the simulator. On the real robot it fails. Why, and what can you do about it before the real robot moves?
+
+The statistician George Box gave a famous answer in 1979: “All models are wrong but some are useful” [\citeref{box1979}, page 202]. A model leaves things out, so it is never complete. The question is what it is useful for. The same simulation can be good enough for one decision and useless for the next one. Does the program start, and does the cart drive in the right direction? A rough model is enough to find a plus sign that should be a minus. Does the cart stop in front of the shelf at full speed? Only if the delay, the friction and the mass are right. Which wheel bearing breaks first? No simulator can say it, because wear is not in the model. So the useful question is not whether the simulator is good. Ask whether it is \emph{good enough for this decision}.
+
+You need the words of \seel{C2_1} (time step, friction, contact), the rule that force is mass times acceleration, and percent. Words about learning and networks are explained when they come. The formulas, the limits and the literature are in the part “Go deeper” at the end. Its items are numbered from C2.G11, because C2.G1 to C2.G10 belong to part 1.
+
+\answersbox{
+\ans{C2.3}{Why does it work here and not there?}
+\ans{C2.5}{Can a camera learn from invented pictures?}
+\ans{C2.6}{What if the simulation runs next to the real robot?}}
+
+% ------------------------------------------------------------------
+\topic{C2.3}{Why does it work here and not there?}
+
+One example accompanies us through this section. A cart drives 1.5\,m along a rail and has to stop at a green line. Fifteen centimetres behind the line stands a shelf. The cart weighs 2\,kg, and it carries parcels of 0 to 6\,kg. Its program calculates one force, 100 times in every second:
+\begin{equation}\label{e:C2_2:drive}
+\text{force}=\ca{\text{pull}}\cdot\text{way to the goal}-\ct{\text{brake}}\cdot\text{speed}.
+\end{equation}
+Far away from the goal it pulls hard. When it is fast, it brakes. Near the goal and slow, it does almost nothing. The two numbers have the names $k_p$ (pull) and $k_d$ (brake) in the program of the exercise, and \see{A2.5} calls such a program a PD controller. Both parts count with a sign. The way to the goal is 1.5\,m minus the place of the cart, so behind the line it is negative and the pull points back. The speed is negative when the cart rolls back. With a pull of 100\,N/m and a brake of 20\,Ns/m, 1\,m before the goal and at 2\,m/s, the force is $100\cdot1-20\cdot2=60$\,N. The largest command is 30\,N, so the program orders 30\,N. With too much pull the cart hits the shelf. With too much brake it is slow.
+
+\subsection{Two worlds, and neither of them is real}
+
+We cannot put a real cart into a book. So we use two simulated worlds. The \term{practice world} is a program of about 15 lines that we wrote; there the cart is trained. The \term{test world} is the simulator Webots; there the finished cart must work. The test world has properties that the cart does not know.
+
+In this chapter, then, Webots plays the role of reality. Please keep this in mind: a result from Webots is not a measurement on a real robot. The arrangement still teaches something, for two reasons. The program does not know the test world, as it would not know a real one. And we can look up the truth afterwards, which is impossible with a real cart. The arrangement also has a limit. Our test world differs from the practice world in four numbers. A real cart also has cables, dust, a warm motor and an uneven rail. A method that fails in the test world will probably fail in reality too. A method that works in the test world still has to be tried on the real cart, step by step. Where real robots appear in this chapter, the source is named.
+
+\subsection{Training: 300 tries, keep the fastest}
+
+Which pull and which brake are best? The computer tries 300 pairs of numbers in the practice world, measures the time to the goal and keeps the fastest pair (\figref{search}). A drive lasts 5\,s. “Arrived” means closer than 5\,cm to the line, and staying there until the end. The time counts until this moment (the program notes the last step outside, so a time can be 0.01\,s too short); the cart may still roll a little inside the 5\,cm. A cart that comes in only during the last 0.1\,s has not shown that it stays. It counts as \emph{too late}, like one that never comes. A search of this kind is a simple form of \term{training}: a program improves its own numbers by trying. The programs of module D have thousands or millions of numbers and search in a cleverer way (\see{D2.1}), but the idea is the same.
+
+\fig[.66]{topic3_search.png}{300 pairs of pull and brake in the practice world. Green pairs arrive, orange ones hit the shelf, grey ones are too late. The fastest pairs lie at the edge of the orange area. Both axes are stretched.}{search}
+
+119 pairs hit the shelf, 78 were too late, and 103 arrived. The winner has a pull of 118\,N/m and a brake of 21\,Ns/m, and it needs 0.54\,s. In the simulator the 300 tries take less than a second. A real cart would need 300 drives and many new shelves.
+
+What did the practice world look like? The cart was empty, the friction was 1\,N, the motor gave exactly the force that was ordered, and it gave it at once. All these values were guesses.
+
+Now the winner goes to the test world and drives six times, with parcels of 0, 1, 2, 3, 4 and 6\,kg. How many will arrive? Write down a number before you read on.
+
+\subsection{None of the six parcels arrives}
+
+\fig[.72]{topic3_two_worlds.png}{The winner of the training. Left: in the practice world it arrives after 0.54\,s. Right: in the test world it hits the shelf six times.}{twoworlds}
+
+The cart hits the shelf six times, even without a parcel (\figref{twoworlds}). We also tried the 20 fastest pairs of the training. The best of them delivered 3 of 6 parcels, and 14 of them delivered none. The difference between what happens in simulation and what happens in reality is called the \term{reality gap}\idx{sim-to-real gap} (also: sim-to-real gap). Here we see the same effect between two simulations. How large the gap is and how it can be measured was the subject of \deeper{C2.G9}.
+
+Now we may look up the truth. We took the practice world, changed one property at a time to the value of the test world, and let the winner drive again (\tabref{four}).
+
+\begin{tabbox}{Four differences between the two worlds. In the last column only this one property is changed. Our own calculation.}{four}{LP{27mm}P{24mm}L}
+\hd{Property} & \hd{Practice world} & \hd{Test world} & \hd{The winner with only this change}\\\midrule
+Friction & 1\,N & 2\,N & arrives after 0.55\,s\\
+Strength of the motor & 100\% & 85\%: 25.5\,N of 30\,N & passes the line by 8.5\,cm, returns, arrives after 0.93\,s\\
+Delay from decision to force & none & 50\,ms & \ca{crash}\\
+Parcel & none & 0 to 6\,kg & \ca{crash}, already with 1\,kg\\
+\end{tabbox}
+
+Two of the four differences are enough for a crash, each one alone. Most people think of the parcel. The \term{delay} is easy to forget: the time that passes from the decision of the program until the force acts. A camera needs time for a picture, the program calculates, a message travels, a motor builds up its force. A total of 50\,ms, one twentieth of a second, is a normal value for a robot. The test world calculates with exactly this value, and it is enough to send the empty cart into the shelf.
+
+How do we know that the crash comes from these four numbers and not from some other difference between our short program and Webots? We gave our program the four properties of the test world. It then shows the same times as Webots, to a hundredth of a second.
+
+\subsection{A search also finds the mistakes of the model}
+
+Look at the winner again. “Arrived” means closer than 5\,cm to the line. In the practice world the winner turns 4.98\,cm behind the line. It uses the whole tolerance. This is no accident. A search keeps what is fast, whatever the reason. The practice world has no delay, and so the winner has almost no reserve for one. With only 10\,ms of delay it passes the tolerance, comes back and needs 0.78\,s. With 50\,ms it crashes. If the simulator has a mistake that gives free energy, a long search can find it, and then it keeps it.
+
+\citeref{lehman2020} collected such stories from more than fifty researchers. In one of them, simulated creatures were to learn to move. Some of them learned to vibrate, so that in each step they sank a little into the floor. The simulator pushed them out again, and this error drove them forward. The program did not want to cheat. It compares numbers and keeps the best one.
+
+So the best result in a simulation is also the most suspicious one. Look at the winner in slow motion and ask why it is so good. Give it a safety distance. And test it in a world that was not used for the search. \deeper{C2.G16} shows with numbers why a winner looks too good on average.
+
+\subsection{Where any robot can differ from its simulation}
+
+Our cart had four differences. For any robot, go through five places:
+\begin{itemize}
+\item \textbf{Body:} mass, sizes, loose screws, cables. The battery is heavier than in the drawing, or a wheel is 1\,mm larger.
+\item \textbf{Motors:} friction, play in the gears, less force when they are hot or the battery is empty.
+\item \textbf{Contact:} carpet, a wet floor, a soft object, the leg of a chair that moves.
+\item \textbf{Sensors:} noise, sunlight, a camera that is not exactly where the file says.
+\item \textbf{Computer:} delay, lost messages, a program that waits for another one.
+\end{itemize}
+These are mostly wrong numbers, and a measurement can correct a wrong number. More dangerous is a thing that is missing completely: a child, an open door, the sun in the camera. No measurement on the robot tells you that it is missing. Go to the place where the robot will work, and make a list.
+
+You cannot make everything right. Find out which differences matter for your task, and take care of those first. The next section shows how.
+
+\subsection{Which error hurts most?}
+
+We trained the cart once more, this time with all the right values for the empty cart (pull 232, brake 54). It arrives in the test world after 0.62\,s and passes the line by 3.7\,cm, which is inside the tolerance. Then we changed one property of the world, only one, and measured how far the cart drives beyond the line. For this test the shelf was taken away. Which change is the worst: 50\% more mass, 50\,ms more delay, half of the friction, or a motor that is 15\% weaker?
+
+\fig[.62]{topic3_sensitivity.pdf}{How far the cart drives beyond the line when one property differs from the training. Everything above 15\,cm hits the shelf.}{sensitivity}
+
+\figref{sensitivity} shows the answer. With 50\,ms more delay the cart drives 47\,cm too far. With 50\% more mass it is 17\,cm, also a crash. Friction and motor cost 8\,cm, and the shelf survives. The weaker motor drives \emph{further}, because it also brakes with less force.
+
+Such a test is called a \term{sensitivity analysis}\idx{sensitivity}: how much does the result change when one number changes? It is cheap. Change one number of your simulation by a realistic amount, run the task, write down the result. Ten numbers need ten runs. Afterwards you know where to work first: measure the delay, think about the parcels, and leave the friction for later. The ranking belongs to one task, one speed and one controller. A slow cart would hardly notice 50\,ms. \deeper{C2.G15} changes all numbers at the same time.
+
+\subsection{Why a delay is so bad}
+
+The program chooses a force for the place where the cart \emph{was}. When the force arrives, the cart is somewhere else (\figref{oldplace}). The distance is easy to calculate:
+\begin{equation}
+\text{distance}=\text{speed}\cdot\ca{\text{delay}}=3\,\tfrac{\text{m}}{\text{s}}\cdot\ca{0.05\,\text{s}}=0.15\,\text{m}.
+\end{equation}
+At 3\,m/s the information is 15\,cm old, as much as the distance between line and shelf. So the cart brakes for a place that it left long ago. The brake comes too late, and then it stays on too long. You know the effect from a shower with a long pipe. You turn the tap, nothing happens, you turn more, and then the water is too hot.
+
+\fig[.64]{topic3_old_place.png}{The winner without a parcel in the test world. The pale cart shows the place for which the present force was chosen. The largest distance is 23\,cm, at a speed of 4.6\,m/s.}{oldplace}
+
+Three things help. Make the delay shorter. Drive more slowly. Or calculate with it: “in 50\,ms the cart will be there”, and choose the force for that place. The last idea needs a good model of the robot.
+
+\subsection{Four ways across the gap}
+
+The rest of this section describes four ways. Real projects use several of them together.
+\begin{enumerate}
+\item \textbf{Measure.} Push the real robot, record it, and put the measured values into the simulation.
+\item \textbf{Vary.} Practise in many worlds that are all a little different.
+\item \textbf{Feel.} Let the robot find out during its work what is different now.
+\item \textbf{Go up in small steps}, from the simulation to full speed, with a test at each step.
+\end{enumerate}
+Compare a driver in a rented car. He reads the size in the papers (measure). He has driven many cars before (vary). He tries the brake in the car park (feel). And he does not start on the motorway (small steps). The first three ways make the program better. The fourth protects the robot and the people when the program is still not good enough.
+
+\subsection{Way 1: measure with one push}
+
+Order a force of 12\,N for half a second and record the speed of the empty cart. \figref{push} shows the curve. It has three parts. First, nothing: the cart starts 50\,ms late, and this is the delay. Then, while it is pushed, it gains 4.1\,m/s in each second. Then the push ends, and it loses 1.0\,m/s in each second, because of friction. In the exercise, Webots gives the same three numbers.
+
+\fig[.66]{topic3_push.png}{One push of 12\,N for half a second. The delay, the speeding up and the slowing down can be read from one curve.}{push}
+
+\begin{example}[Worked example: friction and motor from one curve]
+We put the empty cart on a scale: 2\,kg. The change of the speed in one second is the acceleration, and force is mass times acceleration.
+
+While the cart slows down, only friction acts:
+\[\ca{\text{friction}}=2\,\text{kg}\cdot1.0\,\tfrac{\text{m}}{\text{s}^2}=2.0\,\text{N}.\]
+While it speeds up, the push must win against the friction:
+\[\cs{\text{real push}}=2\,\text{kg}\cdot4.1\,\tfrac{\text{m}}{\text{s}^2}+2.0\,\text{N}=10.2\,\text{N}.\]
+We ordered 12\,N, and 10.2\,N arrived. The motor has $10.2/12=85$\% of the strength that we expected. With these numbers the practice world can be corrected.
+\end{example}
+
+A push is a movement without feedback: nothing corrects the way, and nothing stops the cart. After one second our cart is 1.35\,m from the start and still drives 1.6\,m/s. The shelf stands at 1.65\,m. In the exercise the program ends the recording at this moment and orders the motor to hold the cart where it is. Without this active stop the cart would hit the shelf 0.2\,s later, and without a shelf it would roll on to 2.64\,m.
+
+\begin{careful}[A push on a real robot]
+Use a small force and a rail that is longer than the calculated way, with a firm stop at both ends. Nobody is within reach, and a separate protective stop works without your program. An emergency stop is an additional measure and replaces no other protection.
+\end{careful}
+
+The measured points will jump up and down because of noise. Then use many points or repeat the push ten times, in both directions.
+
+One number did not come from the curve: the mass. We needed the scale. A cart of 4\,kg with twice the friction and a motor twice as strong would have made exactly the same curve. \deeper{C2.G13} is about what a movement cannot show, and \deeper{C2.G12} about how to choose a better movement.
+
+\subsection{The computer turns the knobs}
+
+With more unknown numbers, reading them from a curve is too slow. The computer does it (\figref{fit}). It moves the simulated cart with the same forces as the measured one and compares the two curves. Then it changes friction, delay and strength a little, again and again, until the curves lie on top of each other. Finding the numbers of a model from a recorded movement is called \term{system identification}.
+
+\fig[.70]{topic3_fit.png}{The end of a fit. Points: the “measured” speed, here calculated with added noise. Line: the model. Below: the forces that were ordered.}{fit}
+
+The program found a friction of 1.99\,N, a delay of 50\,ms and a strength of 85\%. A \term{remaining error} of 0.03\,m/s is left, which is the noise. (Square all differences between points and line, take the average, then the square root. This is a kind of average distance in which large differences count more. Its usual name is root mean square error.) The movement goes forwards and backwards on purpose. A cart that only creeps shows almost nothing about its delay. In Python the core of it is short:
+
+\begin{lstlisting}
+from scipy.optimize import least_squares
+
+# p: friction, delay, strength of the motor
+def difference(p):
+    return simulate(forces, *p) - measured_speed
+
+best = least_squares(difference, [0.3, 0.005, 1.15]).x
+\end{lstlisting}
+
+You write \code{simulate} yourself: it gives the speed of the model after every time step. The three numbers in brackets are the first guess. The fit changes each number by a tiny amount and looks at the result. So the delay must have an effect between two time steps, too: mix the two neighbouring commands. A model that rounds the delay to whole steps, like the one of the exercise, does not react, and the fit leaves the delay at a wrong value. The whole procedure, with the uncertainty of each value, is in \deeper{C2.G11}.
+
+\subsection{Test the model on another movement}
+
+A model fits well to the movement from which its numbers were taken. This says little. In \figref{othermovement} the friction of the “real” cart grows with its speed, but our model has a constant friction. The fit chooses a compromise, and on the first movement the remaining error is 0.04\,m/s, hardly more than the noise. On another movement it is 0.12\,m/s, three times as much.
+
+\fig[.70]{topic3_other_movement.png}{The same model on two movements. Left: the movement of the fit. Right: a movement that was not used.}{othermovement}
+
+So keep one recording aside. Do not use it for the fit, only for the test. This step is called \term{validation}: checking whether a model is good enough for its purpose. (Books about networks use “validation data” for something else: pictures that you look at again and again during the work.) The same rule holds for every learning program, and it comes back when we train the camera. What the remaining errors tell you is in \deeper{C2.G14}.
+
+\subsection{What is hard to write down can be learned}
+
+The motors of the robot dog ANYmal contain springs, gears and electronics. A formula for them would be very complicated. \citeref{hwangbo2019} took another way. They recorded the joints of the real robot for less than 4 minutes. Twelve equal motors, 400 values per second: more than a million examples. With these data they trained a \term{neural network}: a long calculation with many adjustable numbers, which are changed until the output fits the examples. (\see{D0.4} explains networks from the beginning.) This network took the place of the motors in the simulation. Masses and lengths stayed formulas, because they are well known from the construction.
+
+In this simulation the dog learned to walk within hours, on one ordinary computer. Then the same program ran on the real robot. It reached 1.5\,m/s. The fastest earlier program on this robot had reached 1.2\,m/s. The recipe is useful elsewhere too: keep the formulas for the known parts, and learn from data only what is hard to describe. (For a recording on real joints and for the first walk of a learned program the rules of way 4 hold.)
+
+\subsection{Measured well, and still five crashes}
+
+We put the measured friction and delay into the practice world and trained the cart again. The empty cart now arrives in the test world, after 0.62\,s. With any parcel it still hits the shelf. We measured the empty cart, and every parcel makes it a different cart.
+
+Measuring helps for things that stay the same. Load, battery, temperature, floor, light and people change from day to day. For them we need another way.
+
+\subsection{Way 2: practise in many worlds}
+
+Now we train in 20 practice worlds at once. In each of them the cart has another mass, drawn at random between 2 and 8\,kg. A pair of numbers wins only if it is good on average in all 20 worlds. In the program of the exercise these are the settings:
+
+\begin{lstlisting}
+MASS = (2.0, 8.0)          # another value in every practice world
+FRICTION = (2.0, 2.0)      # measured
+DELAY = (0.05, 0.05)       # measured
+\end{lstlisting}
+
+The winner delivers all six parcels in the test world (\figref{many}). It has become more careful: 1.38\,s on average. For the empty cart it is 1.44\,s, where the cart of the last section needed 0.62\,s. Such training in many worlds with random properties is called \term{domain randomisation}\idx{randomisation}. If the cart is good in 20 different worlds, it may also be good in the next one. This is a hope and no proof. The method became known with pictures [\citeref{tobin2017}] and with a robot arm that pushes an object [\citeref{peng2018}].
+
+\fig[.72]{topic3_many_worlds.png}{Left: twelve of the 20 practice worlds with different loads. Right: in the test world all six parcels arrive.}{many}
+
+\subsection{Was it luck?}
+
+A training uses random numbers, here for the masses and for the pairs that are tried. The \term{start number} (also called seed) decides all of them. The same start number gives the same result again, another one can give another pair of numbers. So we repeated two trainings with 200 different start numbers (\figref{luck}). When only the mass was varied and nothing was measured, mostly 4 or 5 parcels arrived, and all six in 5\% of the trainings. When friction and delay were measured as well, it was always 5 or 6, and all six in 51\%.
+
+\fig[.62]{topic3_luck.pdf}{Parcels that arrive, in 200 trainings with different start numbers. Our own calculation; ten start numbers were repeated in Webots and agree with it.}{luck}
+
+The “6 of 6” above was a normal result, but also a lucky one. Never judge a training by one run. Repeat it and show the spread. This also holds for papers that you read: ask how many start numbers the authors used. How many tries prove something is the subject of \deeper{C2.G19}.
+
+\subsection{Measure it or vary it?}
+
+Two questions help. Does it stay the same from day to day? Can you measure it? If both answers are yes, measure it. Otherwise vary it (\tabref{which}).
+
+\begin{tabbox}{Measure or vary?}{which}{LP{34mm}L}
+\hd{Property} & \hd{What to do} & \hd{Why}\\\midrule
+Lengths, mass of the empty robot & \cs{measure} & stays the same, easy to measure\\
+Delay & \cs{measure}, \ct{vary} a little & has a middle value, but it jumps\\
+Friction in the gears & \cs{measure} and \ct{vary} & changes with temperature and age\\
+Load, floor, wind, light & \ct{vary} & different every day\\
+People who push the robot & \ct{vary} & cannot be measured before\\
+\end{tabbox}
+
+Do not vary what you know. More variety makes the robot slower, because one pair of numbers has to fit to more worlds. The usual way is to measure first and then to vary around the measured value. \deeper{C2.G17} shows how the range follows from the data.
+
+\subsection{How much variety is right?}
+
+We made the range of the practice worlds wider and wider and tested each result in 300 test worlds (\figref{variety}). Zero means one single world: 2\,kg, 1\,N, no delay, a motor of 100\%. One means 2 to 10\,kg, 0.1 to 4\,N, 0 to 100\,ms and a motor of 75 to 100\%, a little wider than the test worlds. At two, the worlds may lie twice as far away from the single world. (There is no negative friction, so every value below 0\,N becomes 0\,N, and the motor never falls below 20\%.) With too little variety the cart is fast, and most drives end at the shelf. At 0.8, 99.5\% arrive, at 1 and 2 all of them. With still more variety the cart must also be ready for worlds that never come. It becomes slow, 2.5\,s at two and 4.5\,s at four. By 3 the failures are back: 95\% arrive, and at four only 39\%, because no pair of numbers works in all these worlds. Imagine a driver who must be ready for ice at any moment, also in summer.
+
+\fig[.80]{topic3_variety.pdf}{More and more variety in the practice worlds. Left: the share of parcels that arrive. Right: the time to the goal. Each point is the average of six trainings.}{variety}
+
+\subsection{Way 3: feel the parcel}
+
+You lift an unknown bag carefully first. After a moment you know its weight, and you choose the right force. The cart can do the same. It pushes with 12\,N, compares its speed after 90 and after 150\,ms, and chooses its numbers after 160\,ms. A slow start means a heavy parcel.
+
+\begin{example}[Worked example: weigh a parcel with a push]
+The real push is 10.2\,N, the friction 2.0\,N. The measured acceleration is 2.05\,m/s$^2$. Then
+\[\cs{m}=\frac{\text{real push}-\text{friction}}{\ca{\text{acceleration}}}=\frac{10.2\,\text{N}-2.0\,\text{N}}{2.05\,\text{m/s}^2}=4\,\text{kg}.\]
+The cart alone weighs 2\,kg, so the parcel weighs 2\,kg as well. Try it with 1.025\,m/s$^2$: you should find 8\,kg, a parcel of 6\,kg.
+\end{example}
+
+Then the cart takes the pull and the brake that belong to this mass, from a table that was trained before. This is called \term{adaptation}. \figref{feel} compares both ways. (Both were trained for this comparison with 4,000 pairs and the right strength of the motor, so the common pair is not the one of \figref{many}.) With one common pair for all parcels the cart needs 1.35\,s on average. If it feels first, it needs 1.03\,s. The empty cart gains most, 0.73 instead of 1.36\,s, because it does not have to be careful for a parcel that it does not carry. With 4\,kg the common pair happens to fit, and there the 0.16\,s of feeling are lost.
+
+\fig[.72]{topic3_feel.png}{Left: one pair of numbers for all parcels. Right: the cart feels its load first and then chooses its numbers. Our own calculation without noise.}{feel}
+
+Notice what the calculation needs: the friction and the strength of the motor, which we measured with way 1. If they are wrong, the mass is wrong as well. \deeper{C2.G18} shows this, and how a robot dog estimates what is different while it walks.
+
+\subsection{Way 4: go up in small steps}
+
+Do not jump from the simulation to full speed. Climb a ladder with five steps:
+\begin{enumerate}
+\item \textbf{The practice simulation.} Many tries, and nothing breaks. Make it harder than necessary before you leave it: push the simulated robot, switch a sensor off for a moment, change the floor.
+\item \textbf{A second simulator.} It has other physics and other mistakes. A program that uses a mistake of the first simulator fails here. This is what Webots does for our cart.
+\item \textbf{The real robot without contact.} First prepare it, without power: the robot is down on a support, its power is disconnected, and you have checked that it cannot start. Now put the wheels in the air, take the propellers off, or clear the space around the arm. Then everybody steps back and the power comes on. Does it turn in the right direction? Do the sensor values make sense?
+\item \textbf{Slow, weak, empty.} For example one tenth of the speed, a limit for the force, no parcel. The risk assessment of your laboratory decides how slow is slow enough.
+\item \textbf{Faster, then heavier,} behind a fence. Change one thing at a time: first more speed without a parcel, then a small parcel at low speed, and so on until full speed and full load.
+\end{enumerate}
+From the third step on, nobody is within reach while the power is on, and a separate protective stop works without your program. A low speed or a small force alone protects nobody.
+
+If only one thing changes at a time, you know what caused a surprise. Go up only when the step below has worked several times. When something surprises you, go one step down and find out why. Then take the surprise back into the simulation: measure what was different. After that, the simulation is better than before. People like to skip the third step. It finds the swapped cable and the sensor that is mounted upside down, and no simulation shows these. Before anybody repairs them, the robot goes down on its support again, and its power is disconnected and checked.
+
+\begin{careful}[Before a real robot moves for the first time]
+Read this list aloud. \textbf{Nobody within reach:} no hands, hair or feet. Whoever has to touch the robot first puts it down on a support, disconnects its power and checks this. An emergency stop is not enough for that. \textbf{Protective stop:} a separate one that works without your program. The responsible person has tested it, and you have seen the record. An emergency stop is within reach as an additional measure and replaces no other protection. \textbf{Limits:} the speed is low, and speed and force are limited one level below your program, so that a wrong line of code cannot exceed them. \textbf{Right receiver:} the command goes to the robot that you mean. \textbf{Expectation:} you have said aloud what will happen in the first second. \textbf{Recording:} commands and sensors are saved. If one line is missing, the robot waits. The list does not replace the risk assessment and the safety rules of your laboratory. \see{E3.1} has more about safety.
+\end{careful}
+
+\subsection{Three real robots that crossed the gap}
+
+Does it work outside of our two simulated worlds? \tabref{three} shows three real robots, with numbers from the papers.
+
+\begin{tabbox}{Three programs that were trained in simulation and then used on a real robot.}{three}{P{33mm}LL}
+\hd{Robot} & \hd{Result on the real robot} & \hd{Which way?}\\\midrule
+ANYmal, robot dog [\citeref{hwangbo2019}] & 1.5\,m/s, faster than all earlier programs on this robot & 1: a learned model of the motors. 2: small random changes\\
+Robot hand with a cube puzzle [\citeref{openai2019}] & ten tries of one fixed sequence of 43 steps (26 turns of a face, 17 flips of the cube): 6 reached at least half of it, 2 reached the end & 2: random worlds, whose ranges grow during the training\\
+Swift, racing drone [\citeref{kaufmann2023}] & 15 of 25 races won against three human champions & 1: corrected with about 50\,s of real flight, then trained again\\
+\end{tabbox}
+
+The numbers also show how often it failed. The hand learned the movements of the fingers; the order of the turns came from an ordinary program for the cube. The drone lost some races through collisions. It did not take less risk when it was in front.
+
+\begin{tryit}
+Balance a light stick on your hand, in a free space. Then close your eyes for a moment every second, and feel what a delay does. After that, ask a friend to prepare two closed boxes that look the same, one empty and one with a bottle of water. Lift both. How does your arm move in the first moment, and when do you know the weight?
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{C2.5}{Can a camera learn from invented pictures?}
+
+In C2.3 the movement had a gap between simulation and reality. A camera has one as well: pictures that a program draws look different from photos. This section trains a network with drawn pictures and tests it with others.
+
+\subsection{How a camera program learns}
+
+A picture is a table of coloured dots. A rule that leads from a million dots to “the cup is here” is very hard to write by hand. So the program learns from examples. A picture goes into a neural network, and the network gives an answer, for example “12\,cm to the left of the middle”. A program compares the answer with the right one and changes the numbers of the network a little, so that the error becomes smaller. Then come the next pictures. Our network has 28,642 adjustable numbers, and it was changed 3,000 times, each time with 64 pictures.
+
+The right answer that belongs to a picture is called a \term{label}. To find out what the network has learned, we need a \term{test set}: pictures that were never used in the training. A network can learn its training pictures by heart, as a student can learn the answers of an old exam. Only new pictures show whether it knows what a cup looks like.
+
+\subsection{Who gives the right answers?}
+
+Suppose that a warehouse robot needs 10,000 photos with 5 objects each, and somebody has to draw a box around every object. \citeref{papadopoulos2017} measured how long this takes. With their method, a click on the four outermost points of the object, it is 7 seconds per box. The usual method needs 34.5 seconds, including the check. Even with 7 seconds,
+\begin{equation}
+10{,}000\cdot5\cdot7\,\text{s}=350{,}000\,\text{s}\approx\ca{97\,\text{hours}},
+\end{equation}
+more than two weeks of work. A program that draws the picture knows the answers already, because it has put the objects there. On our computer one picture with its areas and distances takes 0.03\,s, so 10,000 pictures take about 5 minutes. (Building the scene and writing the files are not included.) Pictures and measurements that are made by a program are called \term{synthetic data}.
+
+\fig[1]{topic5_four_answers.jpg}{One scene and its answers: the picture, the distance of every dot (red is near, blue is far), the area of every object, and boxes with names.}{fouranswers}
+
+The program can write down any answer you need (\figref{fouranswers}): boxes, areas, distances, or the exact place and direction of each object in space. A person cannot draw some of these at all. The work has moved to another place: somebody must first build the scene, with 3D models, lights and a camera. Then a short loop is enough:
+
+\begin{lstlisting}
+for i in range(10_000):
+    scene = random_scene(seed=i)          # colours, light, camera, objects
+    picture = draw(scene)
+    save(picture, label=scene.cup_place)  # the program knows the answer
+\end{lstlisting}
+
+Invented pictures are a good choice when exact drawings of the objects exist, for example for screws in a box, or when the event is rare or dangerous, for example a person who has fallen. They are a poor choice when the look itself is the question: is this tomato ripe? Photos of tomatoes are cheap, and a drawn tomato is as ripe as its programmer says. And a small robot that follows a black line needs no network at all.
+
+\subsection{Random numbers decide how the world looks}
+
+\fig[.86]{topic5_random_worlds.jpg}{Twenty-four pictures from our program. The cup is in every one of them.}{randomworlds}
+
+The program changes everything that is \emph{not} important: the colours and patterns of table and wall, the light, the position of the camera, the other objects, noise and blur. Only the shape of the cup and its reddish colour stay similar (\figref{randomworlds}). The colours are strange on purpose. If the table were always brown, the network could learn “the dark spot on the brown area” in place of the cup. Now a certain table or a certain light is no reliable hint. Only the cup is in every picture. (This is the idea. Which part of a picture our network really uses, we did not test.)
+
+This is domain randomisation again, now for pictures. \citeref{tobin2017} showed that it works: they trained a network only with random drawn pictures, and it found real objects in photos with an average error of about 1.5\,cm. Do not vary what the task depends on. If the robot has to tell orange cups from blue ones, leave the colour alone.
+
+\subsection{Our experiment: where is the cup?}
+
+From a small picture of 64 by 64 dots a network has to say where on the table the cup stands. We trained two networks of the same size, for the same time. The first one saw 6,000 clean pictures, always with the same table, wall and light. The second one saw 6,000 varied pictures. Then both were tested with 800 “photos” of a wooden table that they had never seen (\figref{sets}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.32\linewidth]{fig/C2_2/topic5_clean.jpg}\hfill
+\includegraphics[width=.32\linewidth]{fig/C2_2/topic5_varied.jpg}\hfill
+\includegraphics[width=.32\linewidth]{fig/C2_2/topic5_stand_ins.jpg}
+\caption{Three examples of each kind: clean pictures, varied pictures, and the stand-in photos of the test.}\label{f:C2_2:sets}\end{figure}
+
+These “photos” are not real photos. They are \term{stand-in photos}: also made by a program, but with other rules, a wooden table, warm light from the side, a camera that is mounted a little differently, wrong colours, dark corners and noise. We need them because the exact place of the cup must be known. A real camera has more surprises than this. So our numbers show how the method behaves, and they do not say how good it would be with your camera.
+
+What do you expect? On new pictures of its own kind the first network has a typical error of 0.2\,cm, the second one 2.7\,cm. (The \term{typical error} is the middle value: half of the errors are larger, half are smaller.) A program that always answers “in the middle of the table” is wrong by 27\,cm.
+
+\fig[.72]{topic5_found.jpg}{Four more photos of the same kind, chosen to show two good answers and two failures. Circle: the cup. Cross: the answer of the network. In the two pictures on the right the cup is partly hidden, and the second network fails, too.}{found}
+
+On the photos the first network is wrong by 32\,cm. This is worse than always answering “in the middle”. The second one is wrong by 5\,cm (\figref{found}). We repeated both trainings five times with other start numbers: 30 to 32\,cm for the first, 3.7 to 5.9\,cm for the second. It is the pattern of the cart again. The first network was nearly perfect at home, and it works only for the table of its training.
+
+\subsection{A few photos help a lot}
+
+The middle value of 5\,cm hides the bad answers: 48\% of them are closer than 5\,cm, and 5\% are wrong by more than 43\,cm. For a gripper that opens 8\,cm and a cup of 7\,cm this is not enough, because only half a centimetre is left on each side. So we added some photos with labels to the training (\figref{photos}). Twenty photos alone are not enough: 29\,cm. The 6,000 invented pictures together with 20 photos give 2.3\,cm. With 100 photos alone the result depends on luck. Five trainings gave 1.2, 2.4, 3.4, 4.1 and 27\,cm. If we had trained only once, we could have told you any of these numbers. With 400 photos alone it is best, 0.7\,cm. With real photos, somebody has to label them all.
+
+\fig[.68]{topic5_photos.png}{Typical error in the room of the photos. Each dot is one training, the lines connect the middle values. The scale on the left is stretched.}{photos}
+
+\citeref{tremblay2018} found a similar result with real photos of cars: invented pictures and then real ones were better than the real ones alone.
+
+\subsection{Then the robot moves to another room}
+
+We tested the same networks in a second room, without new training: a darker table, another wall, cooler light from the other side (\figref{rooms}). The network with 400 photos alone had 0.7\,cm at home. In the new room it has 13\,cm. The network with invented pictures and 400 photos goes from 1.3 to 5\,cm. All photos came from one room, and the network that saw nothing else works well only there.
+
+\fig[.72]{topic5_rooms.png}{The same networks in the room of the photos and in another room.}{rooms}
+
+A very good test result can belong to one room only. Test where the robot will work, and take the photos for the training in several places. Which kinds of variety do the work, and how many pictures are needed, is in \deeper{C2.G20}.
+
+\subsection{What invented pictures leave out, and a fair test}
+
+An invented picture contains only what somebody has put into the program. Often missing are: glass and metal, through which light passes or is reflected; fast movement, which smears a real picture; fingerprints on the lens and a stain on the cup; and rare things, such as a cup that lies on its side.
+
+There are remedies. For glass and metal, use a slower program that follows the light, or real photos. For smear and noise, take pictures with your own camera first and copy its faults. For dirt and wear, look at old photos and make a list. For rare things, collect the cases in which the real robot fails, and add them to the next training.
+
+All of this helps only against surprises that you know. So the test needs real photos. Four rules make it fair:
+\begin{enumerate}
+\item \textbf{Real photos,} taken with the real camera at the place where the robot will work.
+\item \textbf{Set aside.} They are put away before the training starts and never used for it. If you look at the test result, change something and test again with the same photos, they slowly become training photos.
+\item \textbf{Several places,} other tables, other light, other days. Twenty photos in a row from the same position are almost one photo.
+\item \textbf{Several runs.} Train at least five times. Show the middle value and the spread.
+\end{enumerate}
+For the training you can mix invented and real pictures. For the test only real ones count. If people can be seen in your photos, ask them first, and do not publish faces.
+
+% ------------------------------------------------------------------
+\topic{C2.6}{What if the simulation runs next to the real robot?}
+
+Until now the simulation came first and the robot later. In this section both run at the same time and exchange numbers. What can you do with a copy that always knows the state of the real robot?
+
+\subsection{Model, shadow or twin?}
+
+Many products are called “digital twin”. One question sorts them: which values travel by themselves, without a person? \citeref{kritzinger2018} proposed three words for this.
+\begin{itemize}
+\item \textbf{Digital model}\idx{digital model}: a person types in new values, and a person carries results to the robot. Our practice world was one when we typed in the measured friction.
+\item \textbf{Digital shadow}\idx{digital shadow}: the measured values arrive by themselves. The copy follows the robot, and a person looks at it and decides.
+\item \textbf{Digital twin}\idx{digital twin}: the copy also changes something at the robot by itself. For example, it notices a heavy parcel and lowers the speed of the cart.
+\end{itemize}
+A twin changes the real robot without asking. So it needs limits: which values may it change, and by how much? And a twin is an ordinary program. Its alarms and limits protect the machine and the work. They are no protective device for people.
+
+\begin{example}[Which of the three is it?]
+\textbf{A building plan in 3D.} An architect changes it when somebody has moved a wall. Both directions go by hand: a model.
+
+\textbf{A map on your phone} that shows where the bus is now. The position arrives by itself, and you decide which bus to take: a shadow.
+
+\textbf{The heating of a school.} A computer model of the building receives the temperatures and moves the valves: a twin.
+
+\textbf{Apollo 13, April 1970.} After the explosion on the way to the Moon, astronauts on the ground worked in the training simulators in Houston and at the Kennedy Space Center. They tried out new procedures before these were read up to the crew [\citeref{compton1989}, Appendix 8]. People carried the information in both directions, so with today's words this was a model. It shows the oldest use of a copy: try it there before you do it on the real thing.
+\end{example}
+
+\subsection{What a twin is used for}
+
+There are four main uses. \textbf{Watch:} one screen shows the load, the temperature and the wear of all robots. \textbf{Try first:} a new movement is driven on the copy. If it touches nothing there, the real arm does it, slowly at first and with nobody within reach, because the copy does not know everything that stands in the real room. \textbf{Find faults:} compare what the robot does with what it should do. After an accident, play the recorded movement again on the copy and look for the cause. \textbf{Plan:} what happens with a third robot, or with other parcels?
+
+The standard ISO 23247 describes how a twin for a factory is put together [\citeref{iso23247-1-2021}]. In December 2026 it has six parts. Four are from 2021. Part 5 (the “digital thread”) and part 6 (the combination of several twins) are from 2026. \deeper{C2.G23} lists them. In advertising for such systems you will read numbers like “30\% less downtime”. Ask how they were measured, and compared with what.
+
+\subsection{A copy that notices wear}
+
+The copy calculates how large the friction in a gear \emph{should} be. The robot measures how large it \emph{is}. The difference is called the \term{residual}:
+\begin{equation}
+\ca{r}=\cs{\text{measured}}-\ct{\text{expected}}.
+\end{equation}
+For a healthy robot it is about zero, with a little noise. \figref{wear} shows the estimated friction of a gear; the residual is the height above the normal 2\,N\,m. The wear begins after week 14, but for some ten weeks it is hidden in the noise. In week 28 the average of three values is clearly too high. In week 34 the computer continues the curve and says: in about week 38 the friction reaches the limit. (In the calculation it happens between week 39 and 40.) A person orders the gear now and changes it on a free day, with the robot down on a support and its power disconnected and checked (\see{A5.7}). Repairing a part when the data show that it will soon fail is called \term{predictive maintenance}. Because a person decides, this copy is a shadow. It would be a twin if it also lowered the speed of the robot by itself.
+
+\fig[.66]{topic6_wear.png}{The friction in a gear, estimated once per week. The turning effect of a force, a torque, is measured in newton metres (N\,m). This is a calculated example, not a recording of a real gear.}{wear}
+
+The copy does not know the reason. Wear, a cold hall and a new kind of grease can look the same. It also does not ring at the first high point, because of the noise. An alarm that rings too often is soon ignored. And a program that watches a gear is no protection for people near the robot. How to choose the limit is in \deeper{C2.G21}.
+
+\subsection{Three test benches before the real robot}
+
+A simulation can also be used to test a program before it meets the real machine. More and more parts of the test become real, and each stage has a name with “in the loop”: the tested part runs in a circle with a simulated robot. Sensor values go in, commands come out, the simulated robot moves, new sensor values follow (\tabref{loops}).
+
+\begin{tabbox}{Three stages of testing. In all of them the robot itself is calculated.}{loops}{P{34mm}LL}
+\hd{Stage} & \hd{What is real?} & \hd{What does it find?}\\\midrule
+Model in the loop\idx{model in the loop} & nothing yet: the idea is a formula or a sketch & a wrong idea, for example too little braking\\
+Software in the loop\idx{software in the loop} & the final program, on a normal computer & mistakes in the code, for example a wrong unit\\
+Hardware in the loop\idx{hardware in the loop} & the program and the computer of the robot & too slow, too little memory, a wrong connection\\
+\end{tabbox}
+
+The exercises of this course are the second stage. The third stage has a long history with cars, because an engine is expensive [\citeref{isermann1999}]. \figref{bench} shows it for a drone. The flight computer is real, and so is the program in it. The drone, the air and the wind are calculated. The simulator sends sensor values, “you tilt 5\textdegree{} to the right”, and the program answers with commands for the motors, as in a real flight. If the drone falls, only a calculation falls. The free flight program PX4, for example, has such a mode [\citeref{px4_hitl}]. According to its guide (version 1.18, seen in December 2026) it is maintained by volunteers and may not work with the newest version.
+
+\fig[.68]{topic6_test_bench.png}{Hardware in the loop. The computer on the left is real (here our drawing). The drone on the right is calculated.}{bench}
+
+\begin{careful}
+Before you connect a flight computer to a simulator: disconnect the battery and check that nothing can start. Then take the propellers off and disconnect the motors. If the special mode is not switched on, or one setting is wrong, the same commands go to the real motors. Read the whole guide first, and work together with somebody who knows the drone. For this reason this book prints no commands for it.
+\end{careful}
+
+This bench finds a program that is too slow, a wrong unit in a message, or a program that stops after two hours. It cannot find a loose screw, a hot motor, a swapped cable to a real motor, or a vibration that is not in the model. After it comes the ladder of C2.3, from the lowest step.
+
+\subsection{One message can reach two robots}
+
+A simulated robot often listens to the same messages as the real one. This is practical, because the same program works for both. It is also dangerous. If both are switched on, find each other in the network, and use the same domain number, the same names and settings that fit, one command can move both of them (\figref{tworobots}). Imagine that you test a new movement in the simulator on your laptop. The laptop is in the same wireless network as the arm in the laboratory, and a colleague is standing next to the arm.
+
+\fig[.66]{topic6_two_robots.png}{One message, two receivers. The simulated arm was meant. The real arm hears the message, too.}{tworobots}
+
+So separate them. While somebody works with the simulation, the real robot is down on a support, its power is disconnected, and this is checked. A pressed stop button is not enough: anybody can release it. The next measures come in addition. Use another network for the simulation, or none. In ROS 2, the common language of robot programs (\see{C1.1}), programs in the same network with the same domain number can find each other. Without a setting everybody has the number 0 [\citeref{ros2_docs_domain}], and the search goes through the local network [\citeref{ros2_docs_range}]. Give the simulation another number, or let it search only on your own computer (\see{C1.2}). Use other names for the messages, “sim\_arm/command” and “arm/command”. And before you send the first command, look which robots are listening. Numbers and names help against mistakes. They are no lock.
+
+\subsection{The robot does not wait for the computer}
+
+A simulation alone may be slow. Next to a real robot each step must be ready before the real time has passed. This is called \term{real time}. Fast enough on average does not help (\figref{realtime}).
+
+\fig[.62]{topic6_real_time.png}{Calculations and their deadlines (grey lines). Teal: the part before the deadline. Orange: the part after it, so the value comes too late. In the second row one long calculation also delays the next one.}{realtime}
+
+The average \emph{load} is the average computing time divided by the time step. Our simulated robot dog needs 0.005\,ms for a step of 2\,ms:
+\begin{equation}
+\text{average load}=\frac{\ca{0.005\,\text{ms}}}{2\,\text{ms}}=0.25\%.
+\end{equation}
+This is an average on a fast laptop, and an average guarantees nothing. A proof needs the longest computing time (C2.G22). Then we timed four million steps while other programs used the same computer. The middle value was hardly larger, 0.006 to 0.007\,ms. But eleven steps took longer than 2\,ms, and the slowest one took 17\,ms: probably the operating system had stopped our program for a moment to let another one calculate. This is why the inner loops of a robot run on systems that can guarantee a time (\see{C1.4}). How many late values the cart survives is in \deeper{C2.G22}.
+
+\subsection{Do you need a twin?}
+
+Go through five questions. Which decision depends on it? If none, you do not need a twin. Is a simulation enough? For one design or one test it is, and no connection to the robot is necessary. Who changes the robot? If a person decides, a shadow is enough. What does a fault cost? A twin pays when a standstill is expensive or the machine is far away, for example a wind turbine in the sea. And who looks after the copy? After each repair the copy must be corrected, too, otherwise it shows a robot that no longer exists. Begin with one machine, one question and one measured value.
+
+\begin{keyidea}
+A program that was trained in simulation is made for that simulation. Measure what stays the same, vary what changes, let the robot feel the rest, and go to the real robot in small steps.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{trained here, used there}{C2_2_two_worlds}
+Your cart practises in a short program and then delivers six parcels in Webots. Open \code{worlds/two_worlds.wbt}. Predict first and write it down: how many of the six parcels will arrive? Then press play. The training is over in a moment, and the six drives begin by themselves. A control panel opens in your browser (\figref{panel}). Now change the practice worlds until all parcels arrive, and predict before each run.
+
+The panel has the experiments of \tabref{exp} and two more. Its settings are the constants at the top of \mbox{\code{controllers/deliver/deliver.py}}. If you prefer the program, change them there, save the file and reload the world. The first three are ranges: \code{(2.0, 2.0)} means always 2.0, and \code{(2.0, 8.0)} means another value between 2 and 8 in each of the 20 practice worlds.
+
+\begin{lstlisting}
+MASS = (2.0, 2.0)          # kg, cart and parcel
+FRICTION = (1.0, 1.0)      # N
+DELAY = (0.0, 0.0)         # s
+MEASURE = False            # True: one push, no training
+SEED = 3                   # start number of the training
+\end{lstlisting}
+
+The file \code{tools.py} contains the properties of the test world. Do not read them before you have measured them.
+
+\fig[.38]{exercise.png}{The exercise with the settings of experiment 5. The board shows the position of the cart for each parcel.}{exercise}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=70mm]{exercise_panel.png}\hspace{8mm}\includegraphics[height=61mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment~3 is open, before the run. Right: during the first of the six drives. The position goes upwards, the time to the right. The lines are the start, the goal with 5\,cm on both sides, and the shelf.}\label{f:C2_2:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. Cover the last column, predict, then run. Each row starts from the settings as delivered. “In practice” is the average over the practice worlds, where a crash counts as 9\,s and a cart that is too late as 6\,s. Times in the test world are averages of the parcels that arrived.}{exp}{P{52mm}P{36mm}L}
+\hd{Settings in deliver.py} & \hd{Write down first} & \hd{What we measured}\\\midrule
+1\enspace nothing changed & How many of six arrive? & in practice 0.54\,s, then 0 of 6\\
+2\enspace\codet{MEASURE = True} & How large are friction and delay? & 50\,ms; $+4.10$ and $-1.00$\,m/s$^2$; friction 2.0\,N, real push 10.2\,N\\
+3\enspace\codet{FRICTION = (2.0, 2.0)}, \codet{DELAY = (0.05, 0.05)} & Is it enough to know the empty cart? & in practice 0.59\,s, then 1 of 6, 0.62\,s\\
+4\enspace\codet{MASS = (2.0, 8.0)} & And without measuring? & in practice 1.09\,s, then 5 of 6, 1.22\,s\\
+5\enspace the settings of 3 and 4 together & How much slower is the empty cart? & in practice 1.24\,s, then 6 of 6, 1.38\,s\\
+6\enspace\codet{MASS = (1.0, 40.0)}, \codet{FRICTION = (0.0, 10.0)}, \codet{DELAY = (0.0, 0.3)} & Can there be too much variety? & in practice 4.65\,s, then 6 of 6, 3.48\,s\\
+\end{tabbox}
+
+Look at the first and the fifth row. The best time in practice belongs to the worst cart in the test world. In the fourth experiment nothing was measured, and the variety of the loads also helped against the unknown delay. In the sixth the cart has practised with up to 40\,kg and up to 0.3\,s of delay, so it creeps. In nine of its 20 practice worlds it was too late, which explains the 4.65\,s. To be careful costs time: the empty cart needs 0.62\,s in the third experiment and 1.44\,s in the fifth.
+
+The curve shows something that the numbers hide. In the third experiment the empty cart arrives, but it does not stand still. It trembles about 4\,cm to and fro, with the full force of the motor, because the brake is too strong for a delay of 50\,ms. “Arrived” only means closer than 5\,cm, so the training did not avoid it. A learner does what we measure, and not what we mean.
+
+The random numbers of the exercise are fixed, so everybody gets the same results. Another start number \code{SEED} gives another training. Experiment 7 repeats experiment 4 with four other numbers. In a separate measurement we took ten numbers, 11 to 20: experiment 4 delivered between 3 and 6 parcels in Webots, and experiment 5 delivered 5 or 6. Experiment 8 is another good solution: practise in one world only, with the heaviest cart, \code{MASS = (8.0, 8.0)}, and the measured friction and delay. This gives 6 of 6 in 1.40\,s, and 6 of 6 for the ten other start numbers, too. With two numbers the worst case is easy to guess. With a robot of 30 joints it is not.
+
+\begin{takehome}
+\home{C2.3}{The best result in a simulation can be the worst one outside, because the search also uses the mistakes of the model.}
+\home{C2.3}{Measure what stays the same, vary what changes, feel the rest, and go to the real robot in small steps.}
+\home{C2.5}{Strange, varied pictures teach a camera more than clean ones. The test needs real photos.}
+\home{C2.6}{A twin exchanges numbers with the real robot. Before you send a command, know which robot is listening.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A cart drives 2\,m/s. Its commands arrive 100\,ms late. How far does it move before a new command has an effect?}{$2\cdot0.1=0.2$\,m, 20\,cm.}
+\question{An empty cart of 3\,kg slows down by 0.5\,m/s in each second when it is not pushed. How large is the friction?}{$3\cdot0.5=1.5$\,N.}
+\question{The same cart is pushed with an ordered force of 10\,N and gains 2.5\,m/s in each second. Which part of the ordered force arrives?}{$3\cdot2.5+1.5=9$\,N, so 90\%.}
+\question{A training gives 0.54\,s, the best of 300 tries. Name two reasons to be careful.}{The search also uses mistakes of the model. The winner may lie at the edge of what is allowed. And one run says little.}
+\question{Which property would you measure and which would you vary: the length of an arm, the light in the room, the delay of a camera?}{Measure the arm. Vary the light. Measure the delay and vary it a little, because it jumps.}
+\question{A model fits perfectly to the recording of the fit. What do you do next?}{Test it with another recording that was not used for the fit.}
+\question{Why does it help to show a camera a table with purple stripes?}{The tables are all different, so no colour or pattern is a reliable hint. Only the cup is in every picture.}
+\question{A network finds the cup in 99\% of its training pictures. What do you still have to test?}{Pictures that were not in the training: real photos, from other places and other days.}
+\question{A program receives the temperature of a machine and shows it. Model, shadow or twin?}{A shadow. The values arrive by themselves, but a person decides.}
+\question{One step of a simulation covers 2\,ms. Its calculation takes 1.2\,ms on average and 5\,ms at worst. Can it run next to a real robot?}{Not safely. The average is fast enough, but the worst step is late, and it delays the next ones, too.}
+\question{You test a new program with a simulated arm. The real arm is switched on in the same network. What can happen, and what do you do?}{Both arms can move. Put the real one down on a support, disconnect its power and check this; a pressed stop button is not enough. In addition, separate the networks, the domain numbers and the names.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+All numbers in this part without a source were calculated with the model of the cart. The “measurements” are calculated as well, with added noise. So the true values are known, and each method can be checked. If nothing else is said, a recording has 2.2\,s with 100 values per second, and the speed has white noise with a standard deviation of 0.03\,m/s.
+
+\deeptopic{C2.G11}{System identification step by step}
+After this section you can fit a model to a recorded movement and say how certain each value is. \citeref{ljung1999} is the standard book. \citeref{atkeson1986} and \citeref{swevers1997} treat robot arms.
+
+\subsection{The model and its unknowns}
+We write $m$ for the mass, $v$ for the speed and $F$ for the ordered force:
+\begin{equation}\label{e:C2_2:model}
+m\,\dot v(t)=\ca{s}\,F(t-\ca{\tau})-\ca{F_f}\,\operatorname{sign}v(t).
+\end{equation}
+Three values are unknown (orange): the strength $s$ of the motor, the delay $\tau$ and the friction $F_f$. The mass comes from a scale. The friction acts against the speed. A real cart sticks at standstill until the pushing force is larger than $F_f$. Our program does not model this: between $-0.02$ and $+0.02$\,m/s the friction changes in proportion to the speed, so a gently pushed cart creeps very slowly. The work has six steps:
+\begin{enumerate}
+\item Write down the model and what it leaves out.
+\item List the values that are known, and from where.
+\item Record command and speed with one common clock. A shift between two clocks appears later as a wrong delay. This happens often: the “delay” of 12\,ms then belongs to the recorder and not to the robot.
+\item Fit the unknown values.
+\item Calculate their uncertainty.
+\item Test on another recording (C2.G14).
+\end{enumerate}
+
+\subsection{Fit the accelerations or the whole curve?}
+\emph{Way A} differentiates the measured speed. Equation~\eqref{e:C2_2:model} is then linear in $s$ and $F_f$. The columns of a matrix $A$ are $F(t-\tau)$ and minus the direction of the speed that was measured one step earlier (between $-0.02$ and $+0.02$\,m/s in proportion to it), the vector $b$ contains $m\dot v$, and
+\begin{equation}
+\hat p=\left(A^{T}A\right)^{-1}A^{T}b .
+\end{equation}
+The delay is not linear. So one linear system is solved for each delay from 0 to 110\,ms, in steps of 1\,ms, and the best one wins. This way is fast and needs no start values. But differentiation makes the noise larger, and near $v=0$ the sign of the noisy speed is often wrong. The noise is then also in the matrix, and the estimate is biased.
+
+\emph{Way B} simulates the whole movement $\hat y(p)$ and looks for the smallest sum of squared differences:
+\begin{equation}
+\hat p=\arg\min_{p}\sum_{k=1}^{n}\bigl(\cs{y_k}-\ct{\hat y_k(p)}\bigr)^2 .
+\end{equation}
+It starts with a guess and improves it in rounds. With the residuals $r=y-\hat y$ and the matrix $J$ of the derivatives of the simulated curve, one round of the Levenberg-Marquardt method\idx{Levenberg-Marquardt method} is
+\begin{equation}
+\Delta p=\left(J^{T}J+\lambda D\right)^{-1}J^{T}\ca{r},
+\end{equation}
+where $D$ is the diagonal of $J^TJ$. A large $\lambda$ gives small and safe steps, $\lambda=0$ gives the method of Gauss and Newton. The derivatives come from small changes of each value (finite differences). Our program uses a relative of this method with limits for the values, \code{least_squares} of SciPy, and starts at 1\,N, 20\,ms and 1.0. Way B can stop in a wrong minimum, for example when the start value of the delay is wrong by more than half a period of a periodic movement. Use several start values.
+
+We measured the same movement 400 times with new noise and fitted it in both ways (\tabref{twoways}). Way B is 16 times more certain about the friction, and way A has a systematic error of 0.12\,N that more data would not remove. In the literature the two are called the \emph{equation error} and the \emph{output error} method.
+
+\begin{tabbox}{Mean and standard deviation of 400 fits.}{twoways}{LP{30mm}P{30mm}P{30mm}}
+\hd{Way} & \hd{Friction (2\,N)} & \hd{Delay (50\,ms)} & \hd{Strength (0.85)}\\\midrule
+A: accelerations & $2.12\pm0.11$\,N & $50\pm1.6$\,ms & $0.856\pm0.009$\\
+B: whole curve & $1.999\pm0.007$\,N & $50\pm0.4$\,ms & $0.850\pm0.002$\\
+\end{tabbox}
+
+\subsection{How certain is each value?}
+The matrix $J$ at the end of the fit also gives the uncertainty. With $n$ values and three unknowns,
+\begin{equation}\label{e:C2_2:cov}
+C=\hat\sigma^2\left(J^{T}J\right)^{-1},\qquad \hat\sigma^2=\frac{\ca{r}^{T}\ca{r}}{n-3},\qquad \hat p_i\pm 1.97\sqrt{C_{ii}} .
+\end{equation}
+The factor 1.97 belongs to 95\% with 217 degrees of freedom. The formula holds if the model has the right form, the noise is white and the model is nearly linear inside the uncertainty. We checked it with repeats of the push. In 400 of them, the intervals of the single values contained the truth in 95 to 97\% of the cases. For the region of friction and strength we made 2,000 recordings, calculated the region from each one alone, and counted: 94.5\% contain the true values. \figref{clouds} shows something else, the spread of the fits. The ellipse is drawn around the true values, and 91\% of the fits lie inside.
+
+\fig[.62]{G11_clouds.png}{Four hundred fits of the same push. The ellipse was calculated with equation~\eqref{e:C2_2:cov} and drawn around the true values.}{clouds}
+
+The cloud is long and diagonal. A larger friction together with a stronger motor fits almost as well. The correlation is 0.91, and it belongs in every report next to the two values. Two warnings. If neighbouring residuals are similar, the formula is too optimistic; use a bootstrap with blocks, or repeat the experiment. And the formula knows the noise, but it does not know whether the model is wrong. The best use of $C$ is a range of worlds for the training (C2.G17), in which friction and strength vary together, as the data allow it.
+
+\deeptopic{C2.G12}{A movement that shows the parameters}
+This section shows how to choose the movement for an identification. The precision depends much more on the movement than on the number of values.
+
+\subsection{Information}
+The \term{information matrix}\idx{Fisher information} collects how strongly the output reacts to each parameter for a command $u$:
+\begin{equation}
+\mathcal{I}(\ca{u})=\frac{1}{\sigma^2}\,J(\ca{u})^{T}J(\ca{u}),\qquad \ca{u^{*}}=\arg\max_{\ca{u}}\,\det\,\mathcal{I}(\ca{u}) .
+\end{equation}
+Its inverse is the smallest covariance that an unbiased estimate can have (Cramér-Rao bound). Jumps of the force show the delay. Changes of direction show the friction. Strong forces show the strength of the motor. A slow, gentle movement shows little: the cart nearly stands still most of the time.
+
+\fig[.68]{G12_movements.png}{Three movements of 2.2\,s: a gentle sine, one push of 12\,N, and a designed sequence of steps up to 16\,N.}{movements}
+
+\subsection{A designed movement}
+A search tried 20,000 random sequences of steps with at most 16\,N, under the condition that all places of the cart lie within 1.5\,m until it has rolled out. Where the cart starts was free. It kept the sequence with the largest determinant of $\mathcal I$, which is called \emph{D-optimal}. \tabref{designs} compares three movements (\figref{movements}). In the same 2.2\,s the designed one measures the friction about 40 times more precisely than the gentle one. The single push is nearly as good for the friction, but it needs 2.7\,m of rail. The designed sequence is the best of those that were tried; a better one can exist. It drives up to 1.27\,m to one side of its start and never to the other side. So the cart must start near the other end of the rail. If it starts in the middle of a rail of 1.5\,m, it leaves the rail after about one second.
+
+\begin{tabbox}{One standard deviation of each value, from the information matrix. In 400 repeats each, the 95\% intervals contained the truth in 93 to 98\% of the cases.}{designs}{LP{24mm}P{24mm}P{24mm}}
+\hd{2.2\,s of movement} & \hd{Gentle} & \hd{One push} & \hd{Designed}\\\midrule
+Friction (2\,N) & 0.25\,N & 0.010\,N & 0.006\,N\\
+Delay (50\,ms) & 11\,ms & 1.1\,ms & 0.4\,ms\\
+Strength (0.85) & 0.09 & 0.002 & 0.0017\\
+Condition number & 138 & 36 & 11\\
+Rail that is needed, rounded up & 0.08\,m & 2.7\,m & 1.3\,m\\
+\end{tabbox}
+
+The \emph{condition number} compares the most and the least visible combination of the parameters: the largest singular value of $J$ divided by the smallest. It depends on the units of the columns, here 1\,N, 10\,ms and 0.1. It says nothing about the absolute precision, because a weak movement can have a small condition number, too. \citeref{gautier1992} use it to choose movements of robot arms. For six joints, \citeref{swevers1997} use sums of sines. They are periodic, so several periods can be averaged, and speed and acceleration follow from the formula and not from noisy data.
+
+The best movement depends on the values that you want to find. So work in rounds: a rough fit, a design, a new recording. And the most informative movement is often the most violent one. Put the limits for force, speed and place into the search. The limits of a program protect nobody: on a real robot nobody is within reach, the rail has a firm stop at both ends, and a separate protective stop works without the program.
+
+\deeptopic{C2.G13}{What a movement cannot show}
+This section helps you to recognise parameters that no movement of a certain kind can determine, and shows what to do then.
+
+\subsection{Three values, two ratios}
+Divide equation~\eqref{e:C2_2:model} by the mass:
+\begin{equation}
+\dot v(t)=\frac{\ca{s}}{\ca{m}}\,F(t-\tau)-\frac{\ca{F_f}}{\ca{m}}\,\operatorname{sign}v(t) .
+\end{equation}
+Only two ratios appear. If you multiply $s$, $F_f$ and $m$ by the same number, the speed curve stays the same. We fitted the recording with wrong masses (\tabref{masses}). The remaining error was 0.030\,m/s every time. A perfect fit does not prove that the values are right.
+
+\begin{tabbox}{The same recording, fitted with four assumed masses.}{masses}{LP{28mm}P{28mm}P{28mm}}
+\hd{Assumed mass} & \hd{Fitted friction} & \hd{Fitted strength} & \hd{Remaining error}\\\midrule
+1\,kg & 1.00\,N & 0.43 & 0.030\,m/s\\
+2\,kg (true) & 2.00\,N & 0.85 & 0.030\,m/s\\
+3\,kg & 3.01\,N & 1.28 & 0.030\,m/s\\
+5\,kg & 5.01\,N & 2.13 & 0.030\,m/s\\
+\end{tabbox}
+
+A parameter is called \term{identifiable} if different values lead to different outputs. There are two practical tests. The first uses the singular values of $J$, here with a column for each of the four values, scaled to similar size. We found 8.2, 7.3, 0.70 and $4\cdot10^{-12}$. The last one is zero except for rounding, and its direction is friction : strength : mass $=1:0.425:1$, the ratio of the true values. The second test is the \emph{profile} of \citeref{raue2009}: fix one parameter at several values, fit all the others, and draw the smallest error over the fixed one. A flat line means that the data cannot decide (\figref{massprofile}, grey). This test also works for nonlinear models, and it shows the case that is common in practice: identifiable in theory, but the curve is so flat that the data are not sufficient.
+
+For a robot arm each link has ten inertia values: the mass, three for the centre of mass and six for the inertia. Only certain combinations of them influence the torques, the base parameters [\citeref{gautier1990}]. A fit gives these combinations. The single masses in a file can be wrong although the movement is right.
+
+\subsection{Add something that you know}
+A second recording with a known load of $\Delta m=2$\,kg breaks the tie. With the same force and the same friction, $m\,a_1=(m+\Delta m)\,a_2$, and therefore
+\begin{equation}
+\ca{m}=\Delta m\,\frac{a_2}{a_1-a_2}=2\,\text{kg}\cdot\frac{2.05}{4.10-2.05}=2\,\text{kg} .
+\end{equation}
+Now a wrong mass shows in the error. The smallest one is at 2.0\,kg, with an uncertainty of 0.017\,kg (\figref{massprofile}). One condition is hidden in this short formula: the friction must not depend on the load. For real wheels it does. The way out is to let each of the two recordings contain a push and a rolling out. The difference of the two accelerations is then $a_{\text{push}}-a_{\text{roll}}=sF/m$, without any friction, and the two recordings are still enough.
+
+\fig[.50]{G13_mass.pdf}{The smallest possible error for each assumed mass. With one recording every mass fits. With a second recording and a known load the error has a clear minimum.}{massprofile}
+
+If a parameter cannot be seen, there are three possibilities. Add a known part. Measure it with another instrument, for example a scale. Or combine the values into one that can be seen, and do not claim more.
+
+\deeptopic{C2.G14}{Residuals and the test on another movement}
+This section gives two tests for a fitted model: one with the data of the fit, one with new data.
+
+\subsection{Residuals should look like noise}
+The residual $r_k$ is measured minus simulated. If the model has the right form, the residuals are noise without a pattern. The simplest number for a pattern compares each residual with its neighbour:
+\begin{equation}
+\rho_1=\frac{\sum_k (r_k-\bar r)(r_{k+1}-\bar r)}{\sum_k (r_k-\bar r)^2}\,,\qquad \left|\rho_1\right|<\frac{1.96}{\sqrt{n}}=0.13 .
+\end{equation}
+Here $\bar r$ is the average of the residuals. For white noise and $n=220$ values $\rho_1$ stays below the limit in about 95\% of the cases. If you compare with the second, third and later neighbours as well, one of 20 values is outside by chance. \figref{residuals} shows two fits with a model of constant friction. On the left the data have a constant friction, and $\rho_1=-0.01$. On the right the data were made with another law: 1.2\,N, plus 1.1\,N for each m/s, plus an extra 1.0\,N near standstill that disappears quickly with the speed (the Stribeck effect\idx{Stribeck effect}). There $\rho_1=0.35$, and the averaged curve has waves. (Both values are averages of 200 recordings.)
+
+\fig[.68]{G14_residuals.png}{Residuals of two fits in m/s. Black: average of neighbouring values.}{residuals}
+
+The remaining error alone hardly warns you: 0.039 instead of 0.030\,m/s. Look also at the residuals over the speed, over the command and over the old commands. If they are correlated with an old command, the model misses a part of the dynamics. The noise of a real sensor is often not white. Record the standing robot first, to know its pattern.
+
+\subsection{Another movement, chosen for the task}
+\tabref{validation} compares the errors. On a movement that was not used for the fit, the wrong form shows clearly. The fit had also moved the delay to 43\,ms: it uses every free number to hide the error of the form.
+
+\begin{tabbox}{Remaining error in m/s. The noise alone gives 0.030.}{validation}{LP{26mm}P{30mm}P{26mm}}
+\hd{Form of the friction in the model} & \hd{Movement of the fit} & \hd{Another movement} & \hd{Neighbours $\rho_1$}\\\midrule
+right & 0.030 & 0.030 & $-0.01$\\
+wrong & 0.039 & \ca{0.117} & 0.35\\
+\end{tabbox}
+
+The test movement should be similar to the task: the same speeds, the same loads, and contacts if the task has them. Test in the same way as you will use the model. Predicting the next value from the last measured one is easy and hides many errors. A simulation runs freely for many steps. With contacts, small differences at the start grow quickly; then compare distributions (where do 50 thrown boxes end?) and not single curves, as \citeref{acosta2022} did for physics engines.
+
+A complete report contains the model and what it leaves out, the values with intervals and correlations, the errors of the fit and of the test, the range of speeds and loads, the recordings and the date. A model is valid for a purpose and a range. Write both next to its numbers.
+
+\deeptopic{C2.G15}{Sensitivity, and why a delay is worst}
+The main text changed one number at a time. This section changes all of them together, and then explains the special role of the delay.
+
+\subsection{Dividing the blame}
+Let $y$ be the furthest point of the cart beyond the line and $p_i$ the uncertain properties, drawn independently from their ranges: mass 2 to 3\,kg, friction 1 to 3\,N, delay 30 to 70\,ms, strength 0.75 to 0.95. The \term{Sobol' indices}\idx{Sobol' indices} [\citeref{sobol2001}] divide the variance of $y$:
+\begin{equation}
+S_i=\frac{\operatorname{Var}\bigl(\mathbb{E}[y\mid \ca{p_i}]\bigr)}{\operatorname{Var}(y)},\qquad S_{Ti}=1-\frac{\operatorname{Var}\bigl(\mathbb{E}[y\mid \text{all but }\ca{p_i}]\bigr)}{\operatorname{Var}(y)} .
+\end{equation}
+$S_i$ is the share of the variance that disappears, on average, when $p_i$ is known exactly. $S_{Ti}$ also contains the effects of $p_i$ together with the others. We estimated them with the method of \citeref{saltelli2010}. The delay explains 76\% of the variance (\figref{sobol}), so it should be measured first. The four values $S_i$ add up to 0.98: in these ranges the properties hardly interact.
+
+\fig[.48]{G15_sobol.pdf}{Share of the variance of the furthest point. Controller with pull 232 and brake 54.}{sobol}
+
+A ranking always depends on the ranges. If each property becomes one tenth larger, starting from the middle of its range, the furthest point moves by $+3.6$\,cm for the delay, $+3.1$\,cm for the mass, $-2.6$\,cm for the strength and $-1.1$\,cm for the friction. Per percent, mass and delay are nearly equally important. The delay has the larger share because its range is wider. Interactions become visible with larger errors: 20\,ms more delay alone gives 20.6\,cm, 50\% more mass alone gives 17.4\,cm, and both together give 31.6\,cm. With $k$ properties and $N$ samples the method needs $(k+2)N$ runs. For a slow simulator, first remove the unimportant properties with a coarse method.
+
+\subsection{A late brake pushes}
+Let the cart swing around the goal. In time, the braking force always acts against the speed. If it comes 50\,ms late, it has the same direction as the speed during 37\% of the time and pushes (\figref{latebrake}). This share belongs to the frequency of the figure, 23.3\,rad/s.
+
+\fig[.66]{G15_late_brake.png}{Speed (line) and braking force (dashed) of a swinging cart. Above: in time. Below: 50\,ms late.}{latebrake}
+
+In the language of control, a delay turns the signal back by an angle. We need it at the crossover frequency $\omega_c$, where the gain of the open loop is 1. There the loop has a reserve of angle, the phase margin $\varphi_m$:
+\begin{equation}
+\varphi_{\text{lost}}=\omega_c\,\ca{\tau},\qquad \ca{\tau_{\max}}=\frac{\varphi_m}{\omega_c} .
+\end{equation}
+Without friction the open loop of the cart is $s\,(k_p+k_d\,j\omega)/(m\,(j\omega)^2)$. For the tuned pair 232/54 and the empty cart, $\omega_c=23.3$\,rad/s and the margin without delay is $79.6^\circ$. The delay of 50\,ms costs $66.9^\circ$. The formula gives a largest delay of 59.5\,ms for a controller without time steps. Our controller holds each command for 10\,ms, which acts like about 5\,ms of delay, so this estimate allows about 54\,ms, and an extra 50\,ms cannot work. The careful pair 104/38 from the training in many worlds has 16.5\,rad/s, and the estimate is about 80\,ms. With a parcel of 6\,kg it is about 218\,ms, because the heavy cart reacts more slowly. The training found a lower crossover frequency by itself. \deeper{A6.G3} explains both words from the beginning.
+
+A calculation in steps of 10\,ms is exact for this linear model, so it decides. Here the largest root must be smaller than 1. For the tuned pair it is 0.991 with 50\,ms (stable) and 1.013 with 60\,ms (unstable). For the careful pair it is 0.988 with 70\,ms (stable) and 1.001 with 80\,ms (slightly unstable: the swinging grows slowly).
+
+\deeptopic{C2.G16}{Many worlds: average, worst case, bias}
+This section writes domain randomisation as an optimisation problem and shows two consequences: the winner looks too good, and the word “best” needs a decision.
+
+\subsection{Why the winner looks too good}
+We write $\theta$ for the numbers of the controller, $\xi$ for the properties of a world, and $J(\theta,\xi)$ for the cost, here the time (a crash counts as 9\,s, a cart that is too late as 6\,s). Domain randomisation looks for
+\begin{equation}
+\theta^{*}=\arg\min_{\theta}\;\mathbb{E}_{\ca{\xi}\sim p(\ca{\xi})}\bigl[J(\theta,\ca{\xi})\bigr] .
+\end{equation}
+In practice the average runs over $n$ worlds $\xi_1,\dots,\xi_n$ that were drawn by chance. The minimum uses the peculiarities of these worlds. Therefore
+\begin{equation}
+\mathbb{E}\Bigl[\min_{\theta}\tfrac1n\textstyle\sum_i J(\theta,\ca{\xi_i})\Bigr]\;\le\;\min_{\theta}\;\mathbb{E}_{\ca{\xi}}\bigl[J(\theta,\ca{\xi})\bigr] .
+\end{equation}
+The reason is short: for every fixed $\theta$ the average over the worlds is right in expectation, and the minimum of several quantities is never larger than one of them. \citeref{muratore2022} call the difference the simulation optimisation bias. On average it is optimistic, and it becomes smaller with more worlds. (In one single training the result elsewhere can also be better, by luck.) \figref{winner} shows it for the cart. With one practice world the winner promises 0.94\,s and needs 3.55\,s in other worlds of the same kind. With 100 worlds it is 1.34 and 1.37\,s. In machine learning the same effect is called overfitting.
+
+Do not mix up two differences. The grey line shows the best of all pairs, 1.35\,s. The winner of one world promises 0.41\,s less than this line: this is the bias of the formula. And in other worlds it needs 2.2\,s more than this line: this is the cost of a badly chosen pair, and the formula says nothing about it. Such winners crash in 30\% of the other worlds, and each crash counts as 9\,s. Their carts that arrive need only 1.26\,s. (The best pair was chosen and tested in the same 4,000 worlds, so its 1.35\,s are a little too good, too.)
+
+\fig[.56]{G16_winner.pdf}{Average time of the winner in its own practice worlds and in 4,000 other worlds from the same ranges. Average of 300 trainings for each point. Grey: the best of the 1,000 pairs.}{winner}
+
+So report the result in worlds that were not used for the choice. In learning with thousands of parallel worlds this part of the gap is small. The other part remains: maybe none of the worlds is like reality.
+
+\subsection{What does “best” mean?}
+The average allows rare disasters, if they are rare enough. \tabref{criteria} compares four ways to choose the best pair in 500 practice worlds. Each training was repeated 200 times with new practice worlds.
+
+\begin{tabbox}{Four criteria. Averages of 200 trainings, each tested in 4,000 other worlds. A crash counts as 9\,s. Pull and brake: the middle values.}{criteria}{LP{17mm}P{17mm}P{17mm}P{26mm}P{17mm}}
+\hd{Pair with the best …} & \hd{Pull} & \hd{Brake} & \hd{Average} & \hd{Slowest that arrived} & \hd{Crashes}\\\midrule
+average & 113 & 45 & 1.35\,s & 1.93\,s & 0.09\%\\
+worst world & 194 & 77 & 1.45\,s & 1.79\,s & none\\
+average of the worst 5\% & 177 & 68 & 1.41\,s & 1.81\,s & none\\
+median & 147 & 46 & 2.76\,s & 1.94\,s & \ca{19.9\%}\\
+\end{tabbox}
+
+The average gave some crashes in 36 of the 200 trainings, at most 0.57\%. The worst case is good for safety, but one impossible world in the range spoils the result. The average of the worst part is called \term{CVaR}\idx{CVaR} (conditional value at risk). For the level $\alpha=0.95$ it is the average of the worst 5\%, and \citeref{rockafellar2000} give a formula that can be minimised together with $\theta$:
+\begin{equation}
+\operatorname{CVaR}_{\alpha}(J)=\min_{c}\Bigl(c+\tfrac{1}{1-\alpha}\,\mathbb{E}\bigl[\max(0,\,J-c)\bigr]\Bigr) .
+\end{equation}
+The best $c$ is the 95\% value of the cost. The median is dangerous here. It does not notice 20\% crashes, because they are not in the middle. How much a crash costs is a decision by people. With 9\,s the average already avoids nearly all of them.
+
+\deeptopic{C2.G17}{Ranges from measurements}
+This section calculates the range for the randomisation from data, so that it does not have to be guessed.
+
+\subsection{From one push to a range of worlds}
+Let $\xi$ be friction, delay and strength, and $y$ the recorded push. Bayes' rule says which worlds remain likely after the recording:
+\begin{equation}
+\underbrace{p(\ca{\xi}\mid \cs{y})}_{\text{range after}}\;\propto\;\underbrace{p(\cs{y}\mid\ca{\xi})}_{\text{fit to the data}}\;\underbrace{p(\ca{\xi})}_{\text{range before}} .
+\end{equation}
+We drew 5 million worlds from wide ranges (friction 0 to 5\,N, delay 0 to 120\,ms, strength 60 to 110\%), simulated a short push in each of them (1\,s, 100 values, noise of 0.10\,m/s), and gave each world a weight: how well does it explain the recording? The effective sample size is about 2,300 worlds: the result is about as uncertain as with 2,300 worlds of equal weight. (Really, some 7,800 worlds carry 99\% of the weight.) \figref{ranges} shows the result. After one push the friction is $2.3\pm0.2$\,N, the delay $55\pm4$\,ms and the strength $89\pm2$\%. The true values lie about 1.5 standard deviations away from the middle, which is normal for a single noisy recording.
+
+\fig[.70]{G17_ranges.png}{Grey: the range before the push. Teal: the worlds that explain the recording. Orange: the true values.}{ranges}
+
+The correlation between friction and strength is 0.98. If both were varied independently inside their new ranges, most worlds would contradict the data. So draw from the cloud. The method assumes that the model has the right form. If not, the cloud becomes narrow around wrong values; keep a minimum width. If there is no formula for the probability, a network can learn the way back from recordings to parameters [\citeref{ramos2019}].
+
+\subsection{Does it help?}
+We trained the cart 20 times with each of three kinds of practice worlds, 40 worlds per training. The mass was varied from 2 to 8\,kg in all of them (\tabref{rangetest}).
+
+\begin{tabbox}{Three choices for friction, delay and strength in the practice worlds. The time is the average of the drives that arrived.}{rangetest}{LP{22mm}P{32mm}P{22mm}}
+\hd{Practice worlds} & \hd{Arrive} & \hd{In the worst training} & \hd{Time}\\\midrule
+one guessed value & 79\% & 45\% & 1.23\,s\\
+wide ranges & 100\% & 100\% & 1.54\,s\\
+ranges from one push & 99.5\% & 90\% & 1.31\,s\\
+\end{tabbox}
+
+\citeref{chebotar2019} turn this into a loop: practise, run the program on the real robot, compare, move the ranges, practise again. (Every new program is a first test again, with the rules of way 4.) They showed it with a peg that swings into a hole and with a drawer. The robot hand of \citeref{openai2019} used the other direction. The ranges start small and grow as soon as the program is good at their edge. No real data are needed for this, but a very large amount of simulation is, about 13,000 years of simulated experience. If you can measure, take the ranges from data. If you cannot, or if the robot changes later, let them grow.
+
+\deeptopic{C2.G18}{Estimate while driving}
+This section shows how a robot improves an estimate with every new value, without storing the old ones.
+
+\subsection{Recursive least squares}
+After the delay, the speed of the pushed cart is $v=a\,\varphi$. Here $\varphi$ is the sum of $(sF-F_f)\,\mathrm dt$, and $a=1/m$ is what we look for. With the noise $\sigma$ and the uncertainty $P$ of the estimate, each new value of the speed gives
+\begin{equation}
+K=\frac{P\varphi}{\sigma^2+\varphi P\varphi},\qquad
+\ca{\hat a}\leftarrow\ca{\hat a}+K\,(\cs{v}-\varphi\,\ca{\hat a}),\qquad
+P\leftarrow(1-K\varphi)\,P .
+\end{equation}
+New estimate = old estimate + gain times surprise. A Kalman filter with a constant state is the same calculation.
+
+\fig[.66]{G18_mass.png}{Estimated mass of three carts during a push of 12\,N. The area contains the middle 95\% of 400 tries.}{massestimate}
+
+After 150\,ms a cart of 2\,kg is known to $\pm0.07$\,kg, one of 5\,kg to $\pm0.45$\,kg and one of 8\,kg to $\pm1.15$\,kg. After 300\,ms it is 0.02, 0.12 and 0.30\,kg (one standard deviation, \figref{massestimate}). The mean of the estimates is a little too small at first (4.86 for 5\,kg after 150\,ms), because the friction at the start is approximated. The error grows roughly with $m^2$, because $\mathrm dm=-m^2\,\mathrm da$. When the load changes, the old values belong to another mass. Then start again: set $\varphi$ to zero and $P$ to its first, large value. As long as $\varphi$ is zero, nothing is learned. The equation $v=a\,\varphi$ holds from the start of a push at standstill until the cart stops, so let the cart stop first and weigh with a new push.
+
+If the cart still moves when you start again, use the change of its speed since then, $v-v_0=a\,\varphi$. An example shows the mistake. A cart of 5\,kg drives 1\,m/s at the restart. After 0.1\,s of pushing with 8.2\,N, $\varphi=0.82$\,Ns and $v=1.164$\,m/s. The change of the speed gives $0.82/0.164=5$\,kg. The whole speed gives $0.82/1.164=0.70$\,kg.
+
+\subsection{What the estimate assumes}
+The estimate uses assumed values $\hat s$ and $\hat F_f$ for the motor and the friction. If they are wrong,
+\begin{equation}
+\frac{\ca{\hat m}}{m}=\frac{\hat s\,F-\hat F_f}{s\,F-F_f} .
+\end{equation}
+With the truth of 85\% and 2\,N, the assumption “100\% and 1\,N” gives a mass that is 34\% too large, and “70\% and 3\,N” one that is 34\% too small. More data do not help.
+
+\subsection{A learned variant}
+A robot dog does not need the mass itself. It needs the right movement. In the method RMA of \citeref{kumar2021} one network walks, 100 times per second. In a first phase of the training it receives the true properties of the simulated world in a short code. In a second phase another network learns to guess this code from the last 0.5\,s of joint states and commands, 10 times per second, because the real robot does not know its true friction. Both were trained only in simulation. On the real robot, without a camera, 70\% of the tries down the stairs of a hiking trail succeeded, and 80\% over a pile of cement and one of pebbles. The code is not a measured mass. Different causes can give the same code when they need the same reaction, and this avoids the problem of C2.G13. \citeref{lee2020} use a similar idea with two networks. The teacher knows the terrain of the simulation. The student learns to do the same with what the robot feels in its own body, the joints and the movement of the body, and it has no knowledge of the terrain.
+
+\deeptopic{C2.G19}{How many tries prove something?}
+This section shows how to read a success rate like a measurement, with an interval.
+
+\subsection{What “6 of 6” proves}
+\figref{intervals} shows which true success rates agree with a result, as the 95\% interval of \citeref{clopper1934}. Six of six agrees with a true rate of 54\%. Five of six and six of six cannot be told apart. Such an interval needs tries that are drawn at random from the later use. The six parcels of our exercise were chosen by us, so for them the interval is only a rough guide.
+
+\fig[.62]{G19_intervals.png}{95\% intervals for the true success rate.}{intervals}
+
+If no failure was seen in $n$ tries, the failure rate $p$ can still be about $3/n$ [\citeref{hanley1983}]:
+\begin{equation}
+(1-\ca{p})^{n}=0.05\quad\Rightarrow\quad \ca{p}\approx\frac{3}{n} .
+\end{equation}
+For the statement “below 5\%” you need 59 tries without any failure. (This limit is one-sided, the bars of the figure are two-sided, so they differ a little.) The tries must also be independent. Six drives with the same parcel under the same lamp are not six independent tries. In simulation tries are cheap, and the interval becomes narrow, but only for the simulated worlds. It says nothing about the gap. How many random scenes you need before a rare mistake shows itself is in \deeper{D6.G6}. For comparison: 15 wins in 25 races have an interval of 39 to 79\%, and 6 successes in 10 tries one of 26 to 88\%.
+
+\subsection{Is program B really better than A?}
+Two success rates also differ by chance. Fisher's exact test takes the total number of successes as given, for example 33 in 40 tries. It assumes that the programs are equal, so that chance alone deals these successes to the two programs. The result $p$ is the probability of all divisions that are at most as likely as the one that we saw. For 5 against 6 of 6 it is 100\%, because one of the two programs must have the only failure. For 15 against 18 of 20 it is 41\%, for 80 against 92 of 100 it is 2\%. ($p$ is not the probability that the programs are equal. And it does not say how often two equal programs differ by so much when the total is free: for 5 against 6 of 6 and a true rate of 50\% this would be 77\%.) Better than more tries: test both programs on the same cases, with the same parcel and the same start, and count only the cases in which exactly one succeeds (McNemar's test). And measure a number, such as the time or the distance to the goal. It contains more information than yes or no.
+
+A comparison of two \emph{methods} needs several trainings of each. A thousand tests of one single training say much about this training and little about the method. Decide on the measure and the number of tries first, and report all runs, also the bad ones. Suppose that you try 20 variants that are all equal to the old program, with independent tests that each give a false alarm in exactly 5\% of the cases. Then the chance is $1-0.95^{20}=64\%$ that at least one variant looks different, better or worse. That at least one looks better has a chance of $1-0.975^{20}=40\%$.
+
+\deeptopic{C2.G20}{Which variety does the work?}
+This section tests each kind of variety in our cup experiment separately, and then the number of pictures.
+
+\subsection{Switch one kind off}
+Switch one kind of variety off, train again, and compare. Such a test is called an \term{ablation}. \figref{ablation} shows the middle of five trainings each.
+
+\fig[.56]{G20_variety.pdf}{Typical error on the stand-in photos when one kind of variety is switched off in the 6,000 invented pictures.}{ablation}
+
+Without other objects in the training the error on the photos, where other objects stand on the table, is 26\,cm. Without patterns on table and wall it is 18\,cm, without varied light 8\,cm. Without variation of the camera or of noise and blur the result becomes a little \emph{better}, 3.3 and 3.4 instead of 5.2\,cm. (The ranges of the five trainings are 3.7 to 5.9\,cm for all kinds, 3.2 to 4.1\,cm with a fixed camera and 2.9 to 3.6\,cm without noise.) The network has to name the place on the table from one small picture. If the camera moves from picture to picture, this place becomes uncertain, and in our photos the camera hardly moves. (“Noise and blur” also contains the changes of colour and contrast. The experiment shows how the results differ, and it does not show which part of a picture a network uses.) So variety helps only where practice and use really differ. Elsewhere it makes the task harder. If your camera is mounted firmly, measure its position and vary only the remaining uncertainty.
+
+\citeref{tobin2017} made the same study with real photos. Without other objects in the training, the error on photos with other objects grew from 1.8 to 7.2\,cm. Noise had almost no effect. A moving camera helped a little there, 1.8 instead of 2.4\,cm. The ranking will be different for your robot. The method stays the same.
+
+\subsection{How many pictures, and in which order?}
+All trainings with invented pictures had 3,000 steps with 64 pictures each. Only the number of different pictures changed. With 100 varied pictures the typical error on the photos is 30\,cm, no better than always answering “in the middle”. With 500 it is 24\,cm, with 2,000 it is 11\,cm (5.6 to 17.1 in five trainings), and with 6,000 it is 5\,cm. The case of 500 pictures is instructive. On new \emph{varied} pictures this network is wrong by only 5.7\,cm. It has learned something, but not enough to cross to another kind of picture. With few pictures the network sees the same ones again and again and learns them by heart.
+
+There are two ways to add real photos: first invented pictures, then both together (our way), or first invented ones and then only real ones, which is called \term{fine-tuning} [\citeref{tremblay2018}]. If the robot will also work in other rooms, keep some invented pictures in the mix. In the experiment of the main text the photos alone were trained for 1,500 steps. The mix had 3,000 steps with invented pictures and then 1,000 steps with 48 invented pictures and 16 photos each. To be fair, we repeated the trainings with 4,000 steps for every network. The middle of five trainings is then 29\,cm for 20 photos, 2.3\,cm for 100 photos, 0.65\,cm for 400 photos and 4.6\,cm for the invented pictures alone. In the other room it is 27, 16, 14 and 9\,cm. The order stays the same. Today networks that generate pictures are also used to change training pictures. Their labels are not exact any more, because the generator can move the cup. Check a sample by eye.
+
+\deeptopic{C2.G21}{When to give an alarm}
+This section chooses the limit of an alarm from the number of false alarms that you accept.
+
+Take the residual of a gear, one value per week, and divide it by its normal spread $\sigma$, here 0.07\,N\,m. Call the result $z$. The signal of this section is simpler than the curve of the main text: it has only noise, and wear that grows by the same formula from some week on. A simple alarm rings when $z$ is above a limit. With 2 as the limit it finds the wear after 7.5 weeks on average. But a healthy gear also has 52 chances per year to be above it, and in 70\% of the years it rings at least once without a reason. With 3 as the limit this falls to 7\% of the years, and the alarm comes after 10.1 weeks.
+
+The \term{CUSUM} of \citeref{page1954} adds up the small differences above a value $\kappa$:
+\begin{equation}
+\ca{g_k}=\max\left(0,\;\ca{g_{k-1}}+z_k-\kappa\right),\qquad \text{alarm if }\ca{g_k}>h .
+\end{equation}
+The sum starts at $g_0=0$. Values of $z$ below $\kappa$ make it smaller, but never smaller than zero. Choose $\kappa$ as half of the shift that you want to find, in units of $\sigma$, and $h$ from the accepted number of false alarms (\tabref{alarms}, \figref{alarm}).
+
+\begin{tabbox}{Four alarms, 20,000 simulated years each. Third column: weeks until the alarm for the growing wear. Last column: for a small constant shift of one $\sigma$.}{alarms}{LP{32mm}P{26mm}P{28mm}}
+\hd{Alarm} & \hd{False alarm in a year} & \hd{Growing wear} & \hd{Shift of one $\sigma$}\\\midrule
+one value above $2\sigma$ & 70\% & 7.5 & 6.3\\
+one value above $3\sigma$ & 7\% & 10.1 & \ca{43.8}\\
+CUSUM, $\kappa=0.5$, $h=4$ & 13\% & 9.0 & 8.4\\
+CUSUM, $\kappa=0.5$, $h=4.8$ & 6\% & 9.5 & 10.0\\
+\end{tabbox}
+
+With the same number of false alarms, the CUSUM finds a small constant shift four times earlier than the $3\sigma$ limit. For wear that grows faster and faster the advantage is small.
+
+\fig[.68]{G21_alarm.png}{One example, with wear that begins after week 15. The same residuals, tested value by value with the limit $3\sigma$ and as a sum with $\kappa=0.5$ and $h=4$.}{alarm}
+
+A CUSUM finds small lasting shifts, whatever their reason. The curve of the main text also swings slowly by 0.05\,N\,m, as from warm and cold weeks, and this is no wear. If the expected value does not contain this swing, a healthy gear gives a false alarm in 72\% of the years with the CUSUM ($h=4$) and in 19\% with the $3\sigma$ limit. So the expected value must follow the temperature before the limit is chosen.
+
+There are two costs, a missed fault and a false alarm. After several false alarms people stop looking. This alarm helps to plan repairs. It is calculated by a program from a sensor, so it is no protective device. \citeref{isermann2006} treats the diagnosis of faults in machines.
+
+\deeptopic{C2.G22}{Late values}
+This section shows which kind of lateness the cart survives. \tabref{late} gives the results of 4,000 drives each with the tuned pair 232/54, the empty cart and the normal delay of 50\,ms.
+
+\begin{tabbox}{Commands that come too late, in addition to the normal delay of 50\,ms.}{late}{LP{28mm}P{30mm}P{24mm}}
+\hd{Commands} & \hd{Beyond the line, middle value} & \hd{Beyond the line, 99\% value} & \hd{Hits the shelf}\\\midrule
+all in time & 3.7\,cm & 3.7\,cm & 0\%\\
+1\% are 100\,ms late & 3.7\,cm & 5.8\,cm & 0\%\\
+10\% are 100\,ms late & 3.7\,cm & 10.0\,cm & 0.3\%\\
+30\% are 100\,ms late & 5.8\,cm & 22.4\,cm & 6\%\\
+the same, no force meanwhile & 12.2\,cm & 37.6\,cm & \ca{39\%}\\
+every command 30\,ms later & 29.3\,cm & 29.3\,cm & \ca{100\%}\\
+\end{tabbox}
+
+This cart survives a few late values if the motor keeps the last command: with 1\% none of the 4,000 drives hit the shelf, with 10\% it was 0.3\%. A constant extra delay of only 30\,ms is worse than 10\% of the values 100\,ms late, because it acts in every moment (C2.G15). (A late command that arrives after a newer one is thrown away.) So measure both: the normal delay, and how often and how much it jumps, the \term{jitter}. For a short gap, holding the last command is better than no force. After a longer silence, for example 0.2\,s, the robot must stop in a planned way. The part of the program that watches the silence is called a \term{watchdog}, and the 0.2\,s are its time limit. It is a rule in an ordinary program and does not protect people. That needs a separate protective stop.
+
+If a missed deadline is a failure, engineers speak of \emph{hard} real time; if it only lowers the quality, of \emph{soft} real time. The control of the motor current is hard. A camera that watches a table is mostly soft. For $n$ periodic tasks \citeref{liu1973} proved that all deadlines are met if the total load is not larger than $n\,(2^{1/n}-1)$, which goes to 69\% for many tasks. This load is not the average of C2.6. For each task it is the \emph{longest} computing time divided by the period, and the time for switching between the tasks is included. A step of 2\,ms that needs 0.005\,ms on average and 17\,ms at worst has an average load of 0.25\%, but here it counts with 850\%. \deeper{D4.G8} calculates an example. The proof needs conditions: one processor, tasks that do not wait for each other, a deadline at the start of the next period, a higher priority for a shorter period, and the right to interrupt a task of lower priority. A higher load does not prove that a deadline is missed. It means that a closer calculation is necessary. \see{C1.4} has more about the step to the motor.
+
+\deeptopic{C2.G23}{Standards and tools}
+This section sorts the documents that you will meet, as of December 2026. We have not read the parts of ISO 23247, because they cost money. For parts 3 to 6 we saw only the titles and short summaries that a web search showed. The questions in \tabref{standards} are our own words for these titles.
+
+\begin{tabbox}{Standards for twins and simulation models, December 2026.}{standards}{P{44mm}L}
+\hd{Document} & \hd{Which question does it answer?}\\\midrule
+\citeref{iso23247-1-2021} & Which words do we use, and what must a twin in a factory be able to do? \\
+\citeref{iso23247-2-2021} & Of which building blocks does it consist? \\
+\citeref{iso23247-3-2021} & Which information describes the things in a factory? \\
+\citeref{iso23247-4-2021} & How do the parts of a twin exchange information? \\
+\citeref{iso23247-5-2026} & How are the data of a whole product life connected (digital thread)? \\
+\citeref{iso23247-6-2026} & How are several twins combined? \\
+FMI 3.0.2 (2024) [\citeref{fmi302}] & How does one program use a simulation model that was made with another one?\\
+\end{tabbox}
+
+ISO 23247 calls itself a framework. By its title it is no file format, so do not expect that two products that follow it understand each other. Ask for the interface. FMI, the Functional Mock-up Interface, is an interface that programs can use directly. A model is packed into one file with a description and with compiled code, source code or both, and many simulators can export and import such files. This is useful for test benches: the supplier of a motor can deliver a model without showing its source code. Standards are revised, so check the current version before you cite one.
+
+\begin{sources}
+\source{box1979}
+\source{lehman2020}
+\source{hwangbo2019}
+\source{openai2019}
+\source{kaufmann2023}
+\source{tobin2017}
+\source{peng2018}
+\source{papadopoulos2017}
+\source{tremblay2018}
+\source{kritzinger2018}
+\source{iso23247-1-2021}
+\source{iso23247-2-2021}
+\source{iso23247-3-2021}
+\source{iso23247-4-2021}
+\source{iso23247-5-2026}
+\source{iso23247-6-2026}
+\source{fmi302}
+\source[Appendix 8]{compton1989}
+\source{px4_hitl}
+\source{isermann1999}
+\source{ros2_docs_domain}
+\source{ros2_docs_range}
+\source{ljung1999}
+\source{atkeson1986}
+\source{swevers1997}
+\source{gautier1990}
+\source{gautier1992}
+\source{raue2009}
+\source{acosta2022}
+\source{sobol2001}
+\source{saltelli2010}
+\source[Also to read next: an overview of learning with random worlds]{muratore2022}
+\source{rockafellar2000}
+\source{chebotar2019}
+\source{ramos2019}
+\source{kumar2021}
+\source{lee2020}
+\source{clopper1934}
+\source{hanley1983}
+\source{page1954}
+\source{isermann2006}
+\source{liu1973}
+\source[Universal Robots UR5e, Skydio X2, Unitree Go2]{menagerie}
+\source{webots_github}
+\item All pictures and measurements without another source were made for this course with MuJoCo 4.2, Webots R2027a or Python. No real photo is used.
+\end{sources}

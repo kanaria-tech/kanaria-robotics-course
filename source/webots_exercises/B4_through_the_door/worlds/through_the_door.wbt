@@ -1,0 +1,216 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture B4: a robot with wheels, an upper body and an arm goes through a door."
+  ]
+  title "B4 - Through the door"
+  basicTimeStep 4
+  coordinateSystem "ENU"
+  # Webots lets slow bodies fall asleep and sets their speed to zero. Then a robot that has stood still hardly tips. Never sleep:
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  contactProperties [
+    DEF GRIP ContactProperties { material1 "tyre" material2 "floor" coulombFriction [ 0.8 ] bounce 0 softCFM 0.00001 }
+  ]
+}
+Viewpoint {
+  fieldOfView 0.80
+  orientation -0.191805 0.163307 0.967751 1.763222
+  position 0.75 -3.9 2.35
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DirectionalLight { ambientIntensity 0.5 direction 0.35 0.6 -1 intensity 1.5 castShadows FALSE }
+DEF FLOOR Solid {
+  translation 0.4 0 -0.05
+  children [ Shape { appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.9 metalness 0 } geometry Box { size 4.8 3.2 0.1 } } ]
+  name "floor"
+  contactMaterial "floor"
+  boundingObject Box { size 4.8 3.2 0.1 }
+}
+DEF WALL Solid {
+  children [
+    Pose { translation 0 1.03 1.05 children [ Shape { appearance PBRAppearance { baseColor 0.93 0.95 0.96 roughness 0.6 metalness 0 } geometry Box { size 0.1 1.1 2.1 } } ] }
+    Pose { translation 0 -1.03 0.15 children [ Shape { appearance PBRAppearance { baseColor 0.93 0.95 0.96 roughness 0.6 metalness 0 } geometry Box { size 0.1 1.1 0.3 } } ] }
+    Pose { translation 0 0.475 1.05 children [ Shape { appearance PBRAppearance { baseColor 0.62 0.67 0.72 roughness 0.6 metalness 0 } geometry Box { size 0.12 0.03 2.1 } } ] }
+    Pose { translation 0 -0.475 0.16 children [ Shape { appearance PBRAppearance { baseColor 0.62 0.67 0.72 roughness 0.6 metalness 0 } geometry Box { size 0.12 0.03 0.32 } } ] }
+    HingeJoint {
+      jointParameters DEF HINGE HingeJointParameters { axis 0 0 1 anchor 0 0.45 0 }
+      endPoint DEF DOOR Solid {
+        translation 0 0.45 1.0
+        children [
+          Pose { translation 0 -0.45 0 children [ Shape { appearance PBRAppearance { baseColor 0.55 0.70 0.78 roughness 0.6 metalness 0 transparency 0.35 } geometry Box { size 0.04 0.9 1.96 } } ] }
+          Pose { translation -0.06 -0.80 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.014 height 0.5 subdivision 32 } } ] }
+          Pose { translation -0.035 -0.80 0.24 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Box { size 0.05 0.02 0.02 } } ] }
+          Pose { translation -0.035 -0.80 -0.24 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Box { size 0.05 0.02 0.02 } } ] }
+          Pose { translation -0.06 -0.80 0 children [ DEF HANDLE Connector { name "handle" type "passive" model "grip" axisTolerance 3.14 numberOfRotations 0 distanceTolerance 0.05 snap FALSE } ] }
+        ]
+        name "door"
+        boundingObject Pose { translation 0 -0.45 0 children [ Box { size 0.04 0.90 1.96 } ] }
+        physics Physics { density -1 mass 30 centerOfMass [ 0 -0.45 0 ] inertiaMatrix [ 11.6 9.6 2.03 0 0 0 ] }
+      }
+    }
+  ]
+  name "wall"
+  boundingObject Group {
+    children [
+      Pose { translation 0 1.045 1.05 children [ Box { size 0.10 1.13 2.1 } ] }
+      Pose { translation 0 -1.045 1.05 children [ Box { size 0.10 1.13 2.1 } ] }
+    ]
+  }
+}
+DEF ROBOT Robot {
+  translation -0.66 -0.06 0.2
+  children [
+    Pose { translation 0 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Box { size 0.5 0.42 0.16 } } ] }
+    Pose { translation 0.251 0 0.02 children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.6 metalness 0 } geometry Box { size 0.02 0.3 0.05 } } ] }
+    Pose { translation 0 0 0.09 children [ Shape { appearance PBRAppearance { baseColor 0.62 0.67 0.72 roughness 0.6 metalness 0 } geometry Box { size 0.44 0.06 0.03 } } ] }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.2 0.23 -0.12 }
+      device [ RotationalMotor { name "front left" maxVelocity 30 maxTorque 20 } ]
+      endPoint Solid {
+        translation 0.2 0.23 -0.12
+        rotation 1 0 0 1.5708
+        children [
+          Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.08 height 0.04 subdivision 48 } }
+          Pose { translation 0 0 -0.021 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.004 subdivision 32 } } ] }
+        ]
+        name "front left"
+        contactMaterial "tyre"
+        boundingObject Cylinder { radius 0.08 height 0.04 subdivision 48 }
+        physics Physics { density -1 mass 0.5 }
+      }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.2 -0.23 -0.12 }
+      device [ RotationalMotor { name "front right" maxVelocity 30 maxTorque 20 } ]
+      endPoint Solid {
+        translation 0.2 -0.23 -0.12
+        rotation 1 0 0 1.5708
+        children [
+          Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.08 height 0.04 subdivision 48 } }
+          Pose { translation 0 0 0.021 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.004 subdivision 32 } } ] }
+        ]
+        name "front right"
+        contactMaterial "tyre"
+        boundingObject Cylinder { radius 0.08 height 0.04 subdivision 48 }
+        physics Physics { density -1 mass 0.5 }
+      }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.2 0.23 -0.12 }
+      device [ RotationalMotor { name "back left" maxVelocity 30 maxTorque 20 } ]
+      endPoint Solid {
+        translation -0.2 0.23 -0.12
+        rotation 1 0 0 1.5708
+        children [
+          Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.08 height 0.04 subdivision 48 } }
+          Pose { translation 0 0 -0.021 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.004 subdivision 32 } } ] }
+        ]
+        name "back left"
+        contactMaterial "tyre"
+        boundingObject Cylinder { radius 0.08 height 0.04 subdivision 48 }
+        physics Physics { density -1 mass 0.5 }
+      }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.2 -0.23 -0.12 }
+      device [ RotationalMotor { name "back right" maxVelocity 30 maxTorque 20 } ]
+      endPoint Solid {
+        translation -0.2 -0.23 -0.12
+        rotation 1 0 0 1.5708
+        children [
+          Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.08 height 0.04 subdivision 48 } }
+          Pose { translation 0 0 0.021 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.66 0.23 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.004 subdivision 32 } } ] }
+        ]
+        name "back right"
+        contactMaterial "tyre"
+        boundingObject Cylinder { radius 0.08 height 0.04 subdivision 48 }
+        physics Physics { density -1 mass 0.5 }
+      }
+    }
+    SliderJoint {
+      jointParameters JointParameters { axis 1 0 0 }
+      device [ LinearMotor { name "body" maxVelocity 1 maxForce 2000 } PositionSensor { name "body position" } ]
+      endPoint DEF BODY Solid {
+        translation 0 0 0.45
+        children [
+          Pose { translation 0 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.86 0.89 0.92 roughness 0.6 metalness 0 } geometry Box { size 0.18 0.26 0.62 } } ] }
+          Pose { translation 0.091 0 0.2 children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.6 metalness 0 } geometry Box { size 0.02 0.16 0.1 } } ] }
+          Pose { translation 0 0 0.33 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.06 height 0.05 subdivision 32 } } ] }
+          Pose { translation 0 0 0.35 children [
+            HingeJoint {
+              jointParameters HingeJointParameters { axis 0 0 1 position -1.3 }
+              device [ RotationalMotor { name "shoulder" maxVelocity 20 maxTorque 200 } PositionSensor { name "shoulder angle" } ]
+              endPoint Solid {
+                rotation 0 0 1 -1.3
+                children [
+                  Pose { translation 0 0 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.05 height 0.08 subdivision 32 } } ] }
+                  Pose { translation 0.225 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.6 metalness 0 } geometry Box { size 0.45 0.06 0.05 } } ] }
+                  HingeJoint {
+                    jointParameters HingeJointParameters { axis 0 0 1 anchor 0.45 0 0 position 1.8 }
+                    device [ RotationalMotor { name "elbow" maxVelocity 20 maxTorque 200 } PositionSensor { name "elbow angle" } ]
+                    endPoint Solid {
+                      translation 0.45 0 0
+                      rotation 0 0 1 1.8
+                      children [
+                        Pose { translation 0 0 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.042 height 0.08 subdivision 32 } } ] }
+                        Pose { translation 0.225 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.6 metalness 0 } geometry Box { size 0.45 0.045 0.04 } } ] }
+                        BallJoint {
+                          jointParameters BallJointParameters { anchor 0.45 0 0 dampingConstant 0.02 }
+                          endPoint Solid {
+                            translation 0.45 0 0
+                            children [
+                              SliderJoint {
+                                jointParameters JointParameters { axis 0 0 1 dampingConstant 1 }
+                                device [ LinearMotor { name "hook" maxForce 50 } ]
+                                endPoint Solid {
+                                  children [
+                                    Pose { translation 0 0 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.05 subdivision 32 } } ] }
+                                    DEF HAND Connector { name "hand" type "active" model "grip" autoLock FALSE distanceTolerance 0.05 axisTolerance 3.14 numberOfRotations 0 snap FALSE }
+                                  ]
+                                  name "hook"
+                                  physics Physics { density -1 mass 0.2 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.0003 0.0003 0.0003 0 0 0 ] }
+                                }
+                              }
+                            ]
+                            name "wrist"
+                            physics Physics { density -1 mass 0.2 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.0003 0.0003 0.0003 0 0 0 ] }
+                          }
+                        }
+                      ]
+                      name "forearm"
+                      physics Physics { density -1 mass 0.6 centerOfMass [ 0.2 0 0 ] inertiaMatrix [ 0.001 0.011 0.011 0 0 0 ] }
+                    }
+                  }
+                ]
+                name "upper arm"
+                physics Physics { density -1 mass 1.0 centerOfMass [ 0.2 0 0 ] inertiaMatrix [ 0.001 0.018 0.018 0 0 0 ] }
+              }
+            }
+          ] }
+        ]
+        name "upper body"
+        physics Physics { density -1 mass 18 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.68 0.62 0.15 0 0 0 ] }
+      }
+    }
+  ]
+  name "door robot"
+  boundingObject Box { size 0.50 0.42 0.16 }
+  physics Physics { density -1 mass 18 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.30 0.41 0.64 0 0 0 ] }
+  controller "door"
+  supervisor TRUE
+  window "course_panel"
+}
+# a ruler on the floor beside the robot, from the back wheels to the front wheels. Black and white: the weight points here.
+# Orange: the floor pushes here. When orange reaches the end of the green ruler, the robot begins to tip
+DEF RULER Pose { translation -0.66 -0.39 0.003 children [
+  Pose { translation 0 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 0.6 metalness 0 } geometry Box { size 0.4 0.045 0.004 } } ] }
+  Pose { translation -0.20 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 0.6 metalness 0 } geometry Box { size 0.012 0.11 0.005 } } ] }
+  Pose { translation 0.20 0 0 children [ Shape { appearance PBRAppearance { baseColor 0.18 0.62 0.36 roughness 0.6 metalness 0 } geometry Box { size 0.012 0.11 0.005 } } ] }
+] }
+DEF CENTRE Pose { translation -0.66 -0.39 0.007 children [
+  Pose { translation 0 0 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.05 0.05 0.05 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.042 height 0.004 subdivision 32 } } ] }
+  Pose { translation 0 0 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 1 1 1 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.024 height 0.006 subdivision 32 } } ] }
+] }
+DEF PRESSURE Pose { translation -0.66 -0.39 0.012 children [ Pose { translation 0 0 0 rotation 0 0 1 0 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.6 metalness 0 } geometry Cylinder { radius 0.03 height 0.006 subdivision 32 } } ] } ] }

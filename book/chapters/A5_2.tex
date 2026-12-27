@@ -1,0 +1,1051 @@
+% Chapter for lecture A5, part 2.
+\lecture{A5}{part 2}{Ready for the real~world?}{Energy, people, weather, and one file}{A5_2}
+Nine o'clock in the morning. The screen of the robot shows a battery of 100\%, and in the laboratory this was enough for four hours. At half past ten it is minus five degrees outside. The same battery gives less, and the program does not know it. At a quarter past eleven a curious child puts a hand into the hinge of the lid. The lid stops. Was that luck, or did somebody plan it? At noon it rains, and water runs along a cable into the housing until the camera fails. At two o'clock the team mounts a new gripper, and in the simulator the arm suddenly shakes.
+
+On this day no algorithm was wrong. Every one of the five problems could have been found on the day before, with a pencil, a paper towel and a few short tests. The first part of this pair, \seel{A5_1}, was about forces: does the robot stand, does it bend, does it break? This chapter asks what else must be right so that a robot survives its first day outside: enough energy, no gap that catches a finger, a way out for heat and for water, and a file that tells the computer what the robot really looks like.
+
+You need no course in electricity to follow. Multiplication, division and one square root are enough. One robot goes with us through the chapter: a small courier that brings parcels. It weighs 40\,kg, has a battery of 36\,Wh, and its computer is always on. At the end you decide in a simulation when it must turn round to come home. The derivations are in the part “Go deeper”.
+
+\answersbox{
+\ans{A5.3}{How long will it run?}
+\ans{A5.4}{Would you let it out into the rain, among people?}
+\ans{A5.6}{How do you describe a robot in a file?}}
+
+% ------------------------------------------------------------------
+\topic{A5.3}{How long will it run?}
+
+A robot without a cable lives on a budget. The battery is the money, and every motor, sensor and computer spends it. The calculation is that of a shopping list, but the units have to be clear first, and they become clear when we look into the battery.
+
+\subsection{What happens inside a battery?}
+
+A lithium battery has two sides with a thin sheet between them (\figref{ion}). The left side is graphite, the material of a pencil. The right side is a metal oxide. Between them, small charged atoms can move, the \term{lithium ions}. When the robot drives, the ions move from the left side to the right side. When the battery charges, they go back.
+
+\fig[.66]{topic3_ion.png}{A lithium cell while the robot drives. The ions (violet) go through the sheet in the middle, the electrons (yellow) have to take the way through the motor.}{ion}
+
+The \term{electrons}, which belong to these atoms, cannot take this way. They have to go around, through the wire, and there we place the motor. So the ions move inside and the electrons outside, and both arrive at the same side. The three people who made this cell possible received the Nobel Prize in Chemistry in 2019 [\citeref{nobel_chem2019}].
+
+The sheet in the middle is called the \term{separator}. It lets ions pass and keeps the two sides apart. If it is damaged, the two sides can touch, and the stored energy comes out as heat, without the motor. We come back to this danger at the end of the topic.
+
+\textbf{Why does a battery get old?} Each charge leaves traces. A thin layer grows on the graphite and holds some of the lithium for ever [\citeref{vetter2005}]. After some hundred to some thousand charges only 80\% of the first capacity is left, and the battery counts as old. It still works, but it holds less and is weaker under load. Four things make it old faster: heat, for example in the sun behind glass or next to a motor; weeks at 100\% on the charger; weeks in a cupboard while a small load empties it; and large currents, above all when it is charged in the cold. So store a battery cool and about half full.
+
+\subsection{Volts, ampere-hours, watt-hours}
+
+Think of a water tank on a hill (\figref{tank}). The \term{voltage} $U$, in \textbf{volts}\idx{volt} (V), is the height of the hill. The \term{charge} $Q$, in \textbf{ampere-hours}\idx{ampere-hour} (Ah), is the water in the tank. The \term{current} $I$, in amperes (A), says how much water flows each second. Only height and water together tell you how much work the tank can do. This is the \term{energy} $E$, in \textbf{watt-hours}\idx{watt-hour} (Wh):
+\begin{equation}
+\ca{E}=\cs{U}\cdot\ct{Q} .
+\end{equation}
+The battery of the small robot TurtleBot3 has 11.1\,V and 1.8\,Ah [\citeref{tb3_manual}]. This makes $11.1\cdot1.8=20$\,Wh.
+
+\fig[.66]{topic3_tank.png}{A battery as a water tank. Voltage is the height, charge is the water, power is flow times height.}{tank}
+
+Advertisements often give only the ampere-hours. They say little without the voltage: 20\,Ah at 3.6\,V are 72\,Wh, and 20\,Ah at 12\,V are 240\,Wh, more than three times as much. So compare batteries by their watt-hours.
+
+\subsection{Watts or watt-hours?}
+
+The two words sound alike and mean different things. \textbf{Power}\idx{power} $P$, in \textbf{watts}\idx{watt} (W), says how fast energy flows out now, like litres per minute. A watt-hour says how much there is, like litres. Energy divided by power gives the time:
+\begin{equation}\label{e:A5_2:time}
+\cs{t}=\frac{\ca{E}}{\ct{P}},\qquad \frac{36\,\text{Wh}}{66\,\text{W}}=0.55\,\text{h}=33\,\text{min} .
+\end{equation}
+Our courier needs 66\,W while it drives. With 36\,Wh it runs for 33 minutes. The formula also works backwards. The robot dog Spot has a battery of 564\,Wh, and its data sheet gives about 90 minutes of run time [\citeref{spot_datasheet}]. So it needs on average $564/1.5=376$\,W. TurtleBot3 runs for two and a half hours with its 20\,Wh, so it needs 8\,W. Spot takes 47 times as much power as the small robot, and this is before it carries anything.
+
+\begin{tryit}
+Look at the label of the battery of your laptop or of a power bank and find the watt-hours. If only volts and ampere-hours are printed, multiply them. Then estimate how long the battery lasts in daily use. How many watts does your device need on average?
+\end{tryit}
+
+\subsection{How heavy is the energy?}
+
+A robot carries its battery all day, so the next question is how many watt-hours fit into one kilogram. Two types of lithium cells are common in robots. \term{NMC} is named after nickel, manganese and cobalt. \term{LFP} contains iron and phosphate. NMC cells hold 150 to 220\,Wh per kilogram, LFP cells 90 to 120 [\citeref{bu205}].
+
+But a battery is more than its cells. It has a housing, wires, a switch and electronics. The battery of Spot holds 108\,Wh per kilogram, although good cells hold much more. So calculate with the finished battery, the \term{pack}. A supply of 500\,Wh weighs about 2.7\,kg as NMC cells, but 4.6\,kg as a pack like that of Spot.
+
+\begin{tabbox}{The two common types of lithium cells. Energy per kilogram after \citeref{bu205}, full charges after a large test of commercial cells [\citeref{preger2020}], counted by the charge that passed, where some of the long lives were estimated from the trend, self-heating of two small cells after \citeref{golubkov2014}.}{types}{P{50mm}LL}
+ & \hd{NMC} & \hd{LFP}\\\midrule
+Voltage of one cell & 3.6\,V & 3.2\,V\\
+Energy per kilogram & 150 to 220\,Wh & 90 to 120\,Wh\\
+Full charges until 80\% is left & 200 to 2,500 & 2,500 to 9,000\\
+Heats itself above (one test) & $168\,^\circ$C & $195\,^\circ$C\\
+Fits well & drone, humanoid & warehouse, hospital\\
+\end{tabbox}
+
+More energy per kilogram is only one wish. \tabref{types} shows the others. In the test of \citeref{preger2020} the LFP cells lived several times as long as the NMC cells, and in another test they heated themselves only at a higher temperature. A drone must be light and takes NMC. A robot in a warehouse can carry some kilograms more and gets a battery that lasts longer. For our courier both are possible. The ranges in the table are wide because temperature, current and the depth of discharge change the life of a battery a lot.
+
+\subsection{How fast do you empty it?}
+
+A small battery suffers from a current that a large one does not notice. The \term{C-rate} compares the current with the size of the battery. For a cell of 4.5\,Ah, 1C is a current of 4.5\,A and empties it in one hour. 2C is 9\,A and empties it in half an hour, 10C in six minutes. If you only know the power, watts divided by watt-hours is a good estimate. The courier needs 66\,W from 36\,Wh, and this is about 2C. Uphill at 2\,m/s it needs 237\,W, nearly 7C.
+
+The data sheet names the largest C-rate that a cell can stand. A cell for power tools may give 10C, here 45\,A, and the current must stop when the cell reaches $80\,^\circ$C (data sheet, December 2026 [\citeref{molicel_p45b}]). A cell for a laptop may give much less. More than that makes the battery hot, and the voltage breaks down.
+
+\subsection{A large current pushes the voltage down}
+
+Every battery has a small resistance inside. The current has to pass it, and this costs voltage:
+\begin{equation}\label{e:A5_2:sag}
+\cs{U}=U_0-\ca{I}\,R .
+\end{equation}
+$U_0$ is the voltage without load, $I$ the current and $R$ the \term{inner resistance}. A pack of 36\,V with $R=0.075\,\Omega$ loses $60\cdot0.075=4.5$\,V when 60\,A flow. (The unit of resistance is the ohm, $\Omega$.)
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_sag.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_dip.pdf}
+\caption{Left: the same battery with a small and with a large current. Right: two motors start at the same moment. With the low battery the voltage falls below the 9\,V that the computer needs. Both charts are calculated with example values.}\label{f:A5_2:sag}\end{figure}
+
+Most devices need a lowest voltage, in \figref{sag} (left) 30\,V. With a current of 5\,A this limit is reached when 97\% of the charge is used. With 60\,A it is already reached at 83\%. So a battery can be too weak although it is not empty. For motors this matters, because their current changes all the time. \deeper{A5.G11} has a better model of a cell and shows how to measure $R$ on a robot.
+
+\textbf{Why does the computer restart?} A motor that stands still takes far more current than one that turns (\see{A4.1}). So the moment of starting is the hardest one for the battery. \figref{sag} (right) shows a small robot whose two motors start together. In the morning the voltage dips to 10\,V. The computer needs 9\,V, and all is well. In the afternoon the battery is lower. The same dip goes below 9\,V for 41 milliseconds, and the computer restarts. This is called a \term{brown-out}. The report says: “The program crashes, but only in the afternoon.” The fault is not in the program.
+
+The first help is free of charge: let the software start the motors more gently, and not all at the same moment. If this is not enough, use thicker cables, a converter of its own for the computer, or a larger battery. \deeper{A5.G15} calculates how far a capacitor helps.
+
+\subsection{Cells in a row and side by side}
+
+One NMC cell has 3.6\,V, too little for a motor. If you connect cells \textbf{in a row}, their voltages add up. This is called \term{series} and written with an S. If you connect them \textbf{side by side}, the ampere-hours add up. This is called \term{parallel} and written with a P. A pack with the name 10S2P has ten cells in a row and two such rows side by side (\figref{pack}).
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\footnotesize]
+\tikzset{cell/.style={rounded corners=.7mm,minimum width=6mm,minimum height=8.5mm,inner sep=0pt,fill=#1}}
+\foreach \r/\c/\y in {0/sense/0,1/think/-14}{
+ \draw[grey,line width=.9pt] (-5,\y)--(96,\y);
+ \foreach \i in {0,...,9}{\node[cell=\c] at (\i*10,\y) {};\fill[grey] (\i*10-1.4,\y+4.2) rectangle ++(2.8,1.4);}}
+\draw[grey,line width=.9pt] (-5,0)--(-5,-14) (96,0)--(96,-14) (-5,-7)--(-11,-7) (96,-7)--(102,-7);
+\node[left] at (-11,-7) {$-$};\node[right] at (102,-7) {$+$};
+\node[anchor=west,text=act,font=\sffamily\bfseries] at (108,-4) {36\,V};
+\node[anchor=west,text=act,font=\sffamily\bfseries] at (108,-10) {9\,Ah};
+\end{tikzpicture}
+\caption{A pack 10S2P: ten cells in a row, and two such rows side by side. Each cell has 3.6\,V and 4.5\,Ah.}\label{f:A5_2:pack}\end{figure}
+
+\begin{example}
+With cells of 3.6\,V and 4.5\,Ah the pack has $10\cdot3.6=36$\,V and $2\cdot4.5=9$\,Ah. The energy is $36\cdot9=324$\,Wh, the same as $20\cdot16.2$\,Wh for the 20 cells. In a real pack neighbouring cells are connected side by side first, and then the pairs in a row. The sum is the same.
+\end{example}
+
+Buy such a pack finished, with its protection board and with the charger that belongs to it. Welding cells yourself is dangerous. The rest of this topic shows why.
+
+\subsection{A “36 V battery” has 42 V when it is full}
+
+The number on the label is an average. A full NMC cell has 4.2\,V, an empty one 2.5\,V. So the pack with ten cells in a row swings between 42 and 25\,V, and everything that is connected to it must survive the whole range. A converter “for at most 40\,V” works on the workbench with a half-full battery. It fails on the first morning with a full one. Leave some room above this, because a motor that brakes works as a generator and pushes the voltage up even further.
+
+\begin{tabbox}{Common packs of NMC cells. The full voltage is what your electronics must stand.}{volts}{P{28mm}P{20mm}P{20mm}L}
+\hd{Cells in a row} & \hd{Label} & \hd{Full} & \hd{Typical use}\\\midrule
+3S & 10.8\,V & 12.6\,V & small robot\\
+6S & 21.6\,V & 25.2\,V & drone, small arm\\
+10S & 36\,V & 42\,V & example of this chapter\\
+13S & 46.8\,V & 54.6\,V & the “48 V” class\\
+\end{tabbox}
+
+\subsection{Why do larger robots use 48 volts?}
+
+Power is voltage times current, $P=U\,I$. With four times the voltage the same power needs only a quarter of the current. The heat in a cable grows with the square of the current, $P_{\text{heat}}=I^2R$. So only one sixteenth of it remains.
+
+\begin{example}
+A robot needs 480\,W through a cable of 0.02\,$\Omega$. With 12\,V the current is 40\,A, and the cable makes $40^2\cdot0.02=32$\,W of heat. With 24\,V it is 20\,A and 8\,W, with 48\,V it is 10\,A and 2\,W. The cables can be thinner, lighter and cooler.
+\end{example}
+
+Why not 400\,V then, as in an electric car? Such a voltage can kill. The standard IEC 62368-1 for electronic devices calls up to 60\,V of direct current safe to touch in normal, dry use; \citeref{ul_62368} explains it. Wet places and other machines have other limits. The “48\,V” class with 13 cells in a row stays below 60\,V even when it is full, with 54.6\,V.
+
+Safe to touch does not mean safe. A tool that falls across the contacts of any battery melts and burns, because the current can reach hundreds of amperes. Take off rings and watch, and take the battery out before you work on the robot.
+
+\subsection{The weakest cell decides}
+
+No two cells are exactly equal. After some months one is behind the others. Charging must stop when the \emph{first} cell is full, and driving must stop when the \emph{first} cell is empty. So a pack in series is only as good as its weakest cell. In \figref{bal} (left) one cell is 18\% behind, and only 82\% of the pack can be used, although three of the four cells are fine. The help is called \term{balancing}. The full cells lose a little charge through a small resistor until the slow one has caught up (right). Many packs do this near the end of charging, others also while they rest [\citeref{ti_bq76952}]. It helps when the cells are only unequally full. A cell that has aged more than the others stays the weakest one.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic3_balance.png}\hfill\includegraphics[width=.485\linewidth]{topic3_board.png}
+\caption{Left: four cells while they charge, without and with balancing. Right: the protection board measures every cell and opens a switch when one value is wrong.}\label{f:A5_2:bal}\end{figure}
+
+This is one of the tasks of a small board that every lithium battery needs, the \term{battery management system} or BMS. It measures the voltage of each cell, the current and the temperature. If one value is wrong, it opens a switch, and the battery is off. This is good for the battery and hard for the robot: it goes dark at once, perhaps on a staircase. So the program should ask the BMS all the time and find a safe place \emph{before} the switch opens. A warning some minutes earlier is worth more than a perfect switch. How a BMS knows the state of charge is in \deeper{A5.G12}.
+
+\subsection{Where does the power go?}
+
+Write a list, as for shopping. Every part that needs power gets a line, and then you add up. Our courier needs 26\,W to roll along a flat road with 1\,m/s. But 40\,W are always on (\tabref{power}): they flow while the robot drives, and also while it stands at a red light. A robot that computes a lot and moves slowly often spends more on computing than on moving. Mei and others measured the power of the sensors, the computer and the motors of real robots and built the planning of their routes on it [\citeref{mei2006}].
+
+\begin{tabbox}{Power list of the courier robot. Example values of this course.}{power}{LrL}
+\hd{Part} & \hd{Power} & \hd{When}\\\midrule
+Computer & 22\,W & always\\
+Laser scanner & 8\,W & always\\
+Cameras & 4\,W & always\\
+Radio & 2\,W & always\\
+Waiting motors, lamps & 4\,W & always\\
+Driving, flat road, 1\,m/s & 26\,W & only while it drives\\
+\hd{Sum} & \hd{66\,W} & 40\,W always and 26\,W for driving\\
+\end{tabbox}
+
+Standing still, the robot lasts $36/40=0.9$ hours, or 54 minutes. Driving, it lasts 33. Now somebody wants a larger neural network, and this needs a larger computer with 60\,W more. The time falls to $36/126=0.29$ hours, 17 minutes. Half of the run time is gone. With 25\,W more it would be 24 minutes.
+
+\begin{ailink}
+Every model has a price in minutes. Ask for this price before you choose the model. A detector that is slightly better and halves the run time gives you a worse robot. Compare robots by their \textbf{work per charge}: how many parcels, how many rows of weeds. Cheaper ideas are to run the large network only when a small one sees movement, to take fewer pictures per second, or to use a smaller model. \see{D4.2} shows how a model gets smaller.
+\end{ailink}
+
+\subsection{There is a best speed}
+
+A courier is paid for distance. So the right question is how many watt-hours one kilometre costs. This is power divided by speed. The number 3.6 changes metres per second into kilometres per hour:
+\begin{equation}
+\frac{\ca{E}}{d}=\frac{P}{v},\qquad \frac{66.3\,\text{W}}{1\,\text{m/s}\cdot3.6}=18.4\,\frac{\text{Wh}}{\text{km}} .
+\end{equation}
+Look where they go: 11.1\,Wh feed the parts that are always on, and only 7.3\,Wh move the robot. (66.3\,W is the power before rounding to 66.) A slow robot pays for its computer longer.
+
+\fig[.66]{chart_speed.pdf}{Energy of the courier for one kilometre. The orange part belongs to everything that is always on, the violet part to the motors.}{best}
+
+So driving slowly does not always save energy (\figref{best}). If the robot crawls, the parts that are always on empty the battery while little happens. If it races, the motors do. The cheapest kilometre lies between, at about 1.4\,m/s, a brisk walk, with 17.0\,Wh. At 0.5\,m/s one kilometre costs 28.1\,Wh, 65\% more. The more the computer needs, the \emph{higher} is this speed. It is the cheapest speed in our simple model, and not always the safest. People have a best speed for the same reason, because the body needs energy also at rest [\citeref{ralston1958}]. \deeper{A5.G16} derives the formula.
+
+\subsection{The label tells only half of the story}
+
+The label says 36\,Wh. That is a new battery at $20\,^\circ$C which is emptied to the end. The robot lives in another world. We keep 10\% as a reserve. After some hundred charges 80\% of the capacity is left. On a cold day perhaps three quarters of this come out:
+\begin{equation}
+36\cdot0.9\cdot0.8\cdot0.75=\ca{19.4\,\text{Wh}} .
+\end{equation}
+This is little more than half, and the courier drives 18 minutes instead of 33. The three factors are planning values of this course; the data sheet of your battery and your own measurements are better. If you need 36\,Wh on the worst day, buy $36/0.54=67$\,Wh.
+
+\textbf{In the cold the battery switches off early.} In a cold battery everything moves more slowly. Less energy comes out, and the inner resistance is higher, so the voltage falls earlier (\figref{cold}). The gauge does not notice this. It only counts the watt-hours that went out. In our model the cold battery switches off while the gauge still shows more than 10\,Wh. On a hill, with a larger current, it happens even earlier, at a little more than 13\,Wh. Most of these watt-hours do not exist: the gauge counts down from 36\,Wh, but in our model the cold battery holds only 27.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_cold.pdf}
+\caption{Voltage of the courier battery while it drives, warm and cold. Model of the exercise at the end of this chapter.}\label{f:A5_2:cold}\end{figure}
+
+There is one strict rule: \textbf{never charge a lithium battery below $0\,^\circ$C}, unless its data sheet allows it. In the cold the ions arrive faster than the graphite can take them in, and metallic lithium grows on its surface [\citeref{waldmann2018}]. This damages the cell for ever and can make it dangerous. Bring it inside, let it get warm, then charge.
+
+\subsection{Charging is part of the working day}
+
+A robot that charges does not work. Spot runs for 90 minutes. On its dock at $25\,^\circ$C its battery is at 80\% after 50 minutes, but full only after two hours [\citeref{spot_datasheet}]. The last fifth takes longer than all the rest. So it can be wise to drive away at 80\% (\tabref{charge}). The share of the time at work rises from 43 to 59\%, and the battery lives longer.
+
+\begin{tabbox}{One round of work and charging with the values of Spot (data sheet, December 2026), without the way to the charger. Changing the battery in 3 minutes is assumed.}{charge}{Lrrr}
+\hd{} & \hd{Works} & \hd{Charges} & \hd{Share of work}\\\midrule
+Charge to 100\% & 90 min & 120 min & 43\%\\
+Charge to 80\% & 72 min & 50 min & 59\%\\
+Change the battery & 90 min & 3 min & 97\%\\
+\end{tabbox}
+
+Changing the battery wins clearly, but it needs a second battery, a charger beside the robot, and a person or a machine that changes them. Two batteries are enough if the empty one is full again before the next change. On the separate charger of Spot this takes 60 minutes, and the robot runs for 90. If charging takes longer than the run, you need a third battery, or the 97\% are not reached. There is also a third way. The robot charges for a few minutes whenever there is a pause, and never runs empty. \deeper{A5.G13} finds the best moment to stop charging.
+
+\subsection{Plan the way home, piece by piece}
+
+The way home can cost more than the way out. The street of our courier goes downhill at the beginning, so it goes uphill at the end, when the battery is low. A rule such as “turn round at half” is not good enough.
+
+Cut the way home into pieces. Each piece has its own power: 66\,W on the flat road and 119\,W uphill. For each piece the energy is power times time, and the time is distance divided by speed. An hour has 3,600 seconds:
+\begin{equation}\label{e:A5_2:way}
+\ca{E}=\frac{P\,d}{3600\,v}\qquad(\text{Wh},\ \text{with W, m and m/s}) .
+\end{equation}
+
+\fig[.70]{topic3_way_home.png}{The way home in two pieces, at 1\,m/s. The robot must turn round when the gauge falls to the sum of both pieces and the reserve.}{way}
+
+In \figref{way} the robot is 700\,m from home. The flat piece costs $66\cdot300/3600=5.5$\,Wh, the hill $119\cdot400/3600=13.2$\,Wh. With a reserve of 3\,Wh the robot must turn round at 21.7\,Wh. In the exercise you write this rule as a function of five lines.
+
+How large should the reserve be? Head wind, an old battery, a detour, a person who stands in the way: the plan is never exact. \deeper{A5.G16} calculates it from 100,000 simulated trips.
+
+\subsection{What can go wrong in a battery?}
+
+Lithium batteries are in every phone, and nearly always nothing happens. But when something happens, it is fast. The danger is \textbf{heat that makes more heat}. Above a certain temperature the materials in the cell react with each other and give off heat, the cell gets hotter, and the reactions run faster. Then the cell can hardly be stopped any more, and it heats its neighbours. This is called \term{thermal runaway} [\citeref{feng2018}]. The cell lets out gas that is poisonous and can burn. It can catch fire at once, later, or not at all. \deeper{A5.G14} has measured temperatures.
+
+\fig[.74]{topic3_danger.png}{Four ways into the same circle. The rules of this section are made to stop the chain before the orange box.}{danger}
+
+There are four common causes (\figref{danger}). A \term{short circuit}: metal joins plus and minus directly. Too much charge, for example from a wrong charger. Damage by a fall or a nail. And heat from outside. The smoke is poisonous, and the fire is hard to put out. You can do something against all four, and this makes a fire unlikely. A small risk remains, for example a fault from the factory. The rules in the box follow the advice of the British government, written together with fire services [\citeref{govuk_ebike}]. They were made for electric bicycles, whose batteries have the size of robot batteries.
+
+\begin{careful}[Charge it safely, at home and in the laboratory]
+\textbf{Charger:} use the one that belongs to this battery, never another one “with the same plug”. \textbf{Place:} stone or metal, nothing near that burns, never on a bed or a sofa and never in the way to the only exit. \textbf{Time:} only while you are awake and in the room. \textbf{Temperature:} let a hot or a cold battery reach room temperature first, do not cover it, do not charge it below $0\,^\circ$C. \textbf{Work on the robot:} arm down on a support, battery out, contacts covered. \textbf{Repair:} never open a pack or a charger and never solder on cells. Buy a new pack from the maker.
+\end{careful}
+
+\begin{careful}[Swollen, hot, smoking: what do you do?]
+Read from top to bottom. The first point that fits is the one that counts.
+
+\textbf{It smokes, burns or hisses, or it gets hotter quickly:} everybody out, close the door, stay out, call 112 and say “lithium battery”. Do not try to save the robot. Do not open the door again to look: gas can collect in the room, and with fresh air it can explode.
+
+\textbf{It looks or smells wrong} (swollen, leaking, much too hot): stop using it, keep people away, and unplug the charger only if this is safe. Tell the person who is responsible for the laboratory. Carry it outside only if it is not smoking, not getting hotter and safe to carry. If you are not sure, do not touch it and call 112.
+
+\textbf{It fell, or it was in a crash:} you cannot see the damage inside, and it may catch fire later. Do not use or charge it. Only if it is cool, shows no warning sign and is safe to carry, take it outside carefully and put it on stone, away from people and from everything that burns. Then have it checked by the maker, or replace it.
+
+Old and damaged batteries go to a collection point for batteries, never into the waste bin.
+\end{careful}
+
+\textbf{May the robot fly with you?} Teams travel to competitions, and the battery decides whether the robot may come along. What counts are the watt-hours (\tabref{fly}). Spare batteries travel in the cabin, never in the checked suitcase, each with covered contacts. Power banks have stricter rules, and none above 100\,Wh is allowed. Each type of battery must have passed the transport tests of the United Nations. A pack made at home has no such test, so leave it at home. The rules change often, so ask the airline before each trip.
+
+\begin{tabbox}{Lithium-ion batteries of passengers. After the guidance of the airlines' association of 31 March 2026 [\citeref{iata_lithium2026}]. The airline decides.}{fly}{P{34mm}P{44mm}L}
+\hd{Energy} & \hd{In the cabin?} & \hd{Examples}\\\midrule
+up to 100\,Wh & yes & TurtleBot3 (20\,Wh), courier (36\,Wh)\\
+above 100, up to 160\,Wh & only if the airline agrees & large camera, small arm\\
+above 160\,Wh & no, only as special cargo & our pack of 324\,Wh, Spot (564\,Wh)\\
+\end{tabbox}
+
+\subsection{Keep mains voltage out of the robot}
+
+The socket in the wall has 230\,V. This can kill, and a robot that moves, gets wet and is opened every week is the worst place for it. So the border runs at the charger (\figref{mains}). The charger stands beside the robot, closed and bought, and only low voltage enters the robot. If a part of your project needs mains voltage, a qualified electrician does this part.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\footnotesize]
+\tikzset{b/.style={rounded corners=1mm,minimum width=27mm,minimum height=12mm,align=center,text=white,fill=#1}}
+\node[b=act] (s) at (0,0) {\textbf{Socket}\\230\,V};
+\node[b=ink] (c) at (43,0) {\textbf{Charger}\\bought, closed};
+\node[b=sense] (r) at (96,0) {\textbf{Robot}\\42\,V};
+\draw[act,line width=1.6pt] (s)--(c);\draw[sense,line width=1.6pt] (c)--(r);
+\draw[grey,dashed,line width=1pt] (69,9)--(69,-14);
+\node[anchor=east,text=act] at (67,-12) {\textbf{mains voltage ends here}};
+\node[anchor=west,text=sense] at (71,-12) {\textbf{low voltage}};
+\end{tikzpicture}
+\caption{The border runs behind the charger.}\label{f:A5_2:mains}\end{figure}
+
+Three parts inside the robot protect people and cables. A \term{fuse} near the battery interrupts a current that is too large, before the cable gets too hot. A main switch takes the battery off for repair and transport. The \term{emergency stop} is for danger, and everybody around the robot must be able to reach it. It starts to stop the movement at once, but the robot still needs some way: from 1\,m/s, with brakes that take away 2\,m/s in every second, 0.25\,m, and more if it reacts late. It is an additional measure and replaces no other protection. It does not separate the robot from the battery, so it is not enough for a repair. \deeper{A5.G15} shows how to choose the fuses.
+
+% ------------------------------------------------------------------
+\topic{A5.4}{Would you let it out into the rain, among people?}
+
+A robot in a cage only has to do its work. A robot among people must also be harmless when somebody is curious or tired. And it must survive rain, dust and sun. Look at a pram or a toy car. It has no sharp edges, no gaps, no small parts, and it is easy to wash. The people who build such things have solved many of our problems already.
+
+This topic is about the \emph{design}. Laws, standards and measured limits for the contact between people and robots follow in \see{E3.1}. If you build a robot for people, you need both.
+
+\subsection{Gaps: large, or none at all}
+
+Wherever two parts move towards each other, somebody will put a finger one day. So we plan for the finger. There are two safe answers (\figref{gaps}). The gap stays so large everywhere that the finger has room, or there is no gap, because it is covered. The dangerous sizes lie between: a finger gets in, and then the gap closes. Such a place is called a \term{pinch point}.
+
+\fig[.78]{topic4_gap.png}{Three designs of the same joint in the closed position. Only the first one catches a finger.}{gaps}
+
+For one finger of an adult the standard for machines asks for at least 25\,mm [\citeref{iso13854-2017}]. A hand, an arm or a head needs more, and for children other values can be necessary. The standard has the complete list with its conditions; get it before you design a product.
+
+Look for pinch points at elbows that fold completely, at a lift that comes down to its base, at wheels under a housing, and at the gripper itself. There are three ways to remove one. Limit the joint so that it never closes completely. But near an ordinary hinge the gap is small at every angle, so cover this corner, or set the hinge higher as in the second design. Set the two links side by side so that they pass each other, with room between them, because two edges that pass closely cut like scissors. Or cover the joint with a soft sleeve.
+
+\begin{tryit}
+Look at an ordinary door. Where does it pinch? At the side of the handle everybody is careful. At the hinge few people are. That is why kindergartens cover the hinges of their doors. Now look for the hinge in every robot that you see.
+\end{tryit}
+
+\subsection{Look at the whole movement}
+
+A robot has a square top of 30\,cm that turns, and it stands beside a wall (\figref{turn}). Parked straight, the gap is 75\,mm, and that looks safe. But the corners reach further than the sides. At 45 degrees only 13\,mm are left.
+
+\begin{example}
+The sides of the top are 150\,mm from the axis. Its corners are $150\cdot\sqrt2=212$\,mm away. The wall is 225\,mm from the axis. So the gap shrinks from $225-150=75$\,mm to $225-212=13$\,mm. Between 26 and 64 degrees it is smaller than 25\,mm.
+\end{example}
+
+\fig[.70]{topic4_turn.png}{Seen from above: a square top turns beside a wall. The curve shows the gap for every angle.}{turn}
+
+So the question is always: what is the \emph{smallest} gap during the whole movement? A program can answer it. It moves the model of the robot through all positions and measures the distance each time. For one joint this is a simple loop. For an arm with six joints not all positions can be tried. Then one takes many random ones and the positions of the real program, and this is a test, but not a proof. With the wall 2\,cm further away the smallest gap is 33\,mm. A round top has the same gap in all positions. Many mobile robots are round for this reason.
+
+\subsection{Padding buys time}
+
+A robot arm hits you at 1\,m/s, as hard as a mass of 4\,kg. How large is the force? This depends on how long the stop takes. In a simple model the cover is a spring. With a hard cover the contact is over after 23 milliseconds, and the force reaches 548\,N, like the weight of 56\,kg. With soft foam it takes 63 milliseconds, and the force reaches 200\,N (\figref{pad}). Same mass, same speed, a little more than a third of the force. But the foam needs room. Here it is pressed in by 2\,cm, so a thin rubber skin does not help much. A heavy robot needs far more: 40\,kg would press the same foam in by 6\,cm. If the foam is thinner, it is flat before the robot stands still, and the hit is hard again. You know the effect from an egg that breaks on the table and survives on a folded towel.
+
+\fig[.72]{topic4_pad.png}{A mass of 4\,kg hits an arm at 1\,m/s. Padding makes the contact longer and the peak of the force smaller. Calculated without damping.}{pad}
+
+One short formula describes the hit. It shows three ways to make it gentle:
+\begin{equation}\label{e:A5_2:hit}
+\ca{F}=v\sqrt{\cs{k}\,m} .
+\end{equation}
+$F$ is the largest force, $v$ the speed, $k$ the stiffness of the contact and $m$ the \term{effective mass}. This is how heavy the arm feels when you push it at the point that touches, in the direction of the hit. It depends on the place, the direction and the position of all joints, and it is usually not the weight of the arm or of one link. A straight bar that turns about one end and hits with its tip counts with one third of its mass. Our 4\,kg are an assumed value. Our hard cover has $k=75{,}000$\,N/m, the foam 10,000\,N/m. \textbf{Slower} is the strongest way: half the speed gives half the force, 274\,N instead of 548. \textbf{Lighter} and \textbf{softer} stand under the square root, so only a quarter of the mass or a quarter of the stiffness gives half the force. So start with the speed near people. Then make the moving parts light. Then add padding. This is why arms that work beside people are light and often move slowly. \deeper{A4.G11} derives the formula, and \deeper{A5.G17} shows how the mass of the person comes in, and why all this does not help when somebody is clamped.
+
+Padding also helps the software. A controller sees the collision in the current of the motor and needs perhaps 10 to 20 milliseconds to react. With the hard cover the peak comes after 12 milliseconds, and the reaction mostly comes too late. With the foam it comes after 31 milliseconds. The mechanics buys time for the program.
+
+\subsection{The same force on a sharp edge}
+
+You can press 200\,N with a flat hand on your arm. With the edge of a metal sheet the same force would cut you. What counts for the skin is the force on each square centimetre, the \term{pressure} (\figref{edge}). A round cover spreads the force over 80\,cm², which gives 2.5\,N on each. An edge of 1\,mm that touches along 5\,cm has only half a square centimetre: 400\,N per cm², 160 times as much.
+
+\fig[.70]{topic4_edge.png}{The same force of 200\,N through a wide round cover and through a sharp edge.}{edge}
+
+So look for edges, screw heads and corners, above all at the height of heads and hands. The edge of a table is at the height of the eyes of a small child. Here is a quick test: arm down on a support, power disconnected, checked. Then wipe over the whole robot with a soft cloth. Where the cloth gets caught, a sleeve or a finger will, too.
+
+\subsection{Two digits against dust and water}
+
+On many devices you find a code such as IP~54. This \term{IP code} says what the housing keeps out. The first digit is for solid things, from large to small: hands, fingers, wires, dust. The second digit is for water: drops, splashes, a jet, a bath. You can read IP~54 like this: a little dust may come in but does no harm, and splashes do no harm. IP~65 means no dust, and a water jet does no harm. IP~67 means no dust, and a short bath does no harm. The first digit also says whether a finger or a tool can reach dangerous parts inside. The tests behind the digits are described in the standard IEC 60529 [\citeref{iec60529-2013}].
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic4_ip_jet.png}\hfill\includegraphics[width=.485\linewidth]{topic4_ip_bath.png}
+\caption{A jet and a bath are two different tests. A housing can pass one of them and fail the other. Drawn in our own words; the exact tests are in the standard.}\label{f:A5_2:ip}\end{figure}
+
+A larger digit does not always include the smaller one (\figref{ip}). A bath tests slow water, a jet tests fast water. IP~67 alone does not promise anything about a jet. An X means “no statement”: IPX4 says nothing about dust. And the code is only true with all covers closed. One plug without its cap, and the number on the label means nothing.
+
+Which code does a robot need? Start with the place: what will meet the robot there? Then choose the lowest code that is enough, because each step costs money and makes repair and cooling harder. \tabref{ip} is a first idea. Spot has IP~54: rain is no problem, a water jet is.
+
+\begin{tabbox}{Which robot needs which code? Suggestions of this course for a first discussion.}{ip}{P{42mm}LP{20mm}}
+\hd{Place} & \hd{What comes} & \hd{First idea}\\\midrule
+Laboratory, office & curious fingers & IP 20\\
+Hospital & wet cloths, all day & IP 54\\
+City, all weather & rain, dust, splashes & IP 54\\
+Vineyard, building site & mud, then the water hose & IP 65\\
+Wheel motor in a puddle & under water for a moment & IP 67\\
+\end{tabbox}
+
+\subsection{Water follows the cable}
+
+Water rarely comes through the wall of a housing. It comes along the cable. It runs down on the outside, reaches the hole and goes in (\figref{drip}). Help costs nothing. Let the cable come from below, or give it a loop that hangs lower than the hole, a \term{drip loop}. The water falls off at the lowest point. Look at the lamps and cameras on the walls of houses: a good electrician makes such a loop everywhere.
+
+\fig[.66]{topic4_drip.png}{Water follows the cable. On the right it falls off at the lowest point, before it reaches the box.}{drip}
+
+\subsection{A closed box breathes}
+
+A box with a good seal stands outside for some weeks. Then you open it, and there is water inside. How did it get in? By day the air inside gets warm. It needs more room and leaves through the smallest leak. In the evening it cools and shrinks. Now the box sucks air in, and with it the rain drop that hangs on the seal (\figref{breath}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic4_breath_day.png}\hfill\includegraphics[width=.485\linewidth]{topic4_breath_evening.png}
+\caption{A box that is nearly tight, by day and in the evening.}\label{f:A5_2:breath}\end{figure}
+
+This happens each day. A box of 10 litres that cools from 60 to $15\,^\circ$C draws in 1.35 litres of air. A box that is \emph{nearly} tight collects water. It needs a way to breathe, but only for air. \deeper{A5.G19} calculates the pressure and the dew.
+
+Five simple things keep a box dry, and none of them is enough alone (\figref{dry}). (1) A lid like a roof, with a seal that is pressed all round. (2) A thin coat of varnish on the board, but not on plugs and sensors. (3) A small hole at the lowest point, so that water finds a way out. (4) A \term{vent}, a thin sheet with very small pores as in a rain jacket: air passes, drops do not. (5) Plugs on the lower side, cables with a loop. The hole is for simple boxes. A box that must be tight has no hole, but a vent.
+
+\fig[.68]{topic4_dry_box.png}{Five things that keep a box dry.}{dry}
+
+\begin{tryit}[Test it with a paper towel]
+You can test a housing at home. Take the electronics \textbf{and the battery} out first, and keep chargers and mains cables away from the water. Put a dry paper towel into the box. Close it as later, with all cables and plugs. Let water run over it from all sides for ten minutes. Dry the outside, then open the lid. A wet spot shows the leak. Repair and repeat, before the expensive board goes in. This does not replace the test of the standard, but it finds the large mistakes.
+\end{tryit}
+
+\subsection{Dust is slower than water}
+
+Water can stop a robot in an hour. Dust often needs some weeks. It gets everywhere, and it stays. On the window of a camera or a laser scanner it makes the robot blind. In a fan and between cooling fins it keeps the heat inside. In open bearings it works like sandpaper, so use closed ones. In a plug it breaks the contact now and then, so put caps on open plugs. In a workshop the dust can be metal, and metal dust can cause a short circuit.
+
+A robot in a field or a workshop needs a cleaning plan, like a car. The software can help. It can compare the sharpness of its pictures over days, or count how many laser points come back, and ask a person to wipe the window. And make cleaning easy. If it needs twelve screws, it will not happen.
+
+\subsection{Heat needs a way out}
+
+Now the box is closed, and water and dust stay outside. But the heat stays inside. Nearly all electrical power that goes into a computer becomes heat, and the computer in our box makes 10\,W all day. We calculated two boxes (\figref{heat}). In the closed plastic box the chip reaches $96\,^\circ$C after an hour, because air and plastic hardly let heat pass. In the second box the chip touches the aluminium wall, and the wall has cooling fins. The chip stays at $37\,^\circ$C.
+
+\fig[.72]{topic4_heat.png}{The same chip of 10\,W in two boxes, after one hour. Own simulation of a cross-section of 20 by 13\,cm, outside $25\,^\circ$C. The metal box differs in three points: material, contact to the chip, and fins that make the cooling at this wall 3.5 times as strong.}{heat}
+
+The exact numbers depend on our assumptions. The large difference does not. Hot parts belong \textbf{on the metal wall}, with a soft pad or paste between them that conducts heat. Do not leave them in the middle of the air.
+
+For a first estimate one number is enough, the \term{thermal resistance} $R_{\text{th}}$. It says how many degrees hotter the chip gets for each watt:
+\begin{equation}
+\ca{\Delta T}=P\cdot\cs{R_{\text{th}}} .
+\end{equation}
+The plastic box has $7.4\,^\circ$C per watt, so 10\,W make the chip 74 degrees hotter than the air outside. The metal box has $1.2\,^\circ$C per watt, and even 30\,W give just 36 degrees. Then add the air outside. On a day with $40\,^\circ$C the chip in the plastic box would reach $114\,^\circ$C, the one in the metal box $52\,^\circ$C. You can measure the thermal resistance of your own box: run the computer at full load, wait until the temperature stands still, subtract the temperature of the air and divide by the watts. \deeper{A5.G18} calculates it from the size of the box.
+
+\subsection{A hot computer becomes slow}
+
+A processor protects itself. When it gets too hot, it works more slowly and makes less heat. This is called \term{throttling}. A Raspberry Pi begins at $80\,^\circ$C [\citeref{rpi_thermal}]. \figref{throttle} shows a simulation with example values. At $25\,^\circ$C outside nothing happens. At $40\,^\circ$C the computer reaches its limit after 12 minutes, and in the end it runs at 75\% of its speed. The neural network then gives fewer pictures per second, and the robot reacts later.
+
+\fig[.44]{chart_throttle.pdf}{Speed of the same computer on a mild and on a hot day. Own simulation with example values.}{throttle}
+
+This fault is hard to find. It appears only outside, on hot days, after a quarter of an hour. In the laboratory everything is fine. So write the temperature of the chip into the log, and let the real program run for an hour in a warm room before the first day outside.
+
+\textbf{The sun heats the box, too.} At noon in summer the sun brings about 1,000\,W to each square metre. The lid of our courier has 0.2\,m². A dark lid takes in about 90\% of the light, 180\,W, more than four times as much as all its electronics make. A white lid takes in about 25\%, 50\,W (\figref{sun}). The values for paints vary [\citeref{bergman2016}]. So the colour of the lid is part of the cooling. A second roof with air below it is even better.
+
+\fig[.66]{topic4_sun.png}{The same robot with a dark and with a white lid.}{sun}
+
+\subsection{How warm may a handle be?}
+
+The metal wall now gives the heat away. But people touch it. Metal at $51\,^\circ$C can burn the skin after one minute. For a whole working day even $43\,^\circ$C is too much. These are two example values for healthy adult skin and uncoated metal, taken from a guide of the European standards organisation [\citeref{cenelec29-2007}]; the guide has many more materials and times. Plastic feels less hot than metal of the same temperature, because its heat flows into the skin more slowly. So give the robot cool places for hands, of plastic or rubber, and warm places for heat, at the back or below, marked, or behind a grid. Decide early where people will touch the robot.
+
+\subsection{Every solution creates a new problem}
+
+The seal keeps water out and heat in. The metal wall cools and burns. The fan cools and lets dust in. This is normal in design (\tabref{compromise}). There is only a good \textbf{compromise}. Next year another team will ask why you chose it, so write down what you decided and why. You know this from machine learning, where accuracy stands against speed. A person has to choose the point.
+
+\begin{tabbox}{Five wishes and what they bring with them.}{compromise}{P{34mm}P{34mm}L}
+\hd{You want} & \hd{So you take} & \hd{New problem}\\\midrule
+No water inside & a tight box & the heat stays inside\\
+Less heat & a fan & a hole for dust and water\\
+A gentle touch & thick padding & larger, hard to clean\\
+A long run time & a larger battery & more mass, a harder hit\\
+Easy repair & many lids & more places for leaks\\
+\end{tabbox}
+
+\subsection{The evening before the first day outside}
+
+\tabref{evening} is a list to print. One person reads, the other one checks and answers. The first line is a calculation. The next three are done with the power off, and the last two with the power on and nobody near the moving parts. Pilots work like this, although they know everything by heart. One line is missing on purpose: who is responsible tomorrow, and which telephone number does this person have?
+
+\begin{tabbox}{Checks before the first day outside.}{evening}{P{24mm}P{72mm}L}
+\hd{Check} & \hd{How} & \hd{Good if}\\\midrule
+Energy & Calculate the way home with an old, cold battery & the reserve is still there\\
+Water & \textbf{Power off.} Empty housing, paper towel, ten minutes of water & the towel is dry\\
+Dust, cables & \textbf{Power off.} Wipe the windows, bend each cable by hand (\see{A5.7}) & no cable is loose, broken or too tight\\
+Gaps, edges & \textbf{Power off.} Move light parts by hand, wipe with a cloth & nothing pinches, nothing catches\\
+Heat, signals & \textbf{Power on, people away.} One hour with the real program, in a warm place & the computer keeps its speed, picture and signals stay good\\
+Emergency stop & \textbf{Power on, people away.} Press it at low speed and measure the way & it stops within the planned way and stays off\\
+\end{tabbox}
+
+Power off means, in this order: arm down on a support, because it can fall when its motors have no current; battery out; then check that nothing moves and no lamp is on. An emergency stop is not enough. Do not lift a heavy arm by hand: a program can measure its smallest gap in the model. Whether picture and signals are good can only be seen with the power on, so it belongs to the hour of the heat test. No robot stops at once. Measure how far it still rolls, with the full load, and keep this distance free.
+
+% ------------------------------------------------------------------
+\topic{A5.6}{How do you describe a robot in a file?}
+
+You want to send a friend the building plan of a toy crane, but only as a text message. What must you write? The parts and their sizes, how they are connected, which way each connection moves, and what the parts weigh. A robot file contains exactly this. A simulator, a planner and a learning program all need it. In \see{C2.4} we built a robot in the editor of a simulator. Here is the file format that most programs can read.
+
+\subsection{How can a file describe a robot as a tree?}
+
+The usual robot file knows only two kinds of things. \textbf{Links} are the stiff parts. \textbf{Joints} connect two links, a \term{parent}\idx{link}\idx{joint} and a \term{child}. You begin with one link, the \term{root}. For an arm it is the base. Each joint hangs a new link on one that is already there. The result is a \textbf{tree}, as in computer science (\figref{tree}). An arm is one long branch. A humanoid has five: two arms, two legs and the head.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.36\linewidth}\centering\includegraphics[width=\linewidth]{topic6_links.png}\end{minipage}\hfill
+\begin{minipage}[c]{.58\linewidth}\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\footnotesize]
+\tikzset{l/.style={rounded corners=.8mm,minimum width=22mm,minimum height=6mm,text=white,fill=#1,inner sep=1pt}}
+\foreach \n/\c/\i in {base/grey/0,shoulder/sense/1,upper arm/think/2,forearm/act/3,wrist 1/sense/4,wrist 2/think/5,wrist 3/act/6}{\node[l=\c] (l\i) at (0,-\i*10.5) {\bfseries\n};}
+\foreach \n/\i/\j in {shoulder pan/0/1,shoulder lift/1/2,elbow/2/3,wrist 1/3/4,wrist 2/4/5,wrist 3/5/6}{\draw[-{Stealth},grey,line width=1pt] (l\i)--(l\j) node[midway,right=1.5mm,text=grey] {\n};}
+\node[anchor=west,align=left] at (30,0) {\textbf{Boxes:} links\\\textbf{Arrows:} joints};
+\end{tikzpicture}\end{minipage}
+\caption{The arm UR5e as a tree: seven links and six joints. Model: Universal Robots, from a public collection [\citeref{menagerie}].}\label{f:A5_2:tree}\end{figure}
+
+A quick test follows from this picture. In a tree there is always one joint less than there are links, and every link except the root has exactly one parent. Each joint says where it sits \emph{on its parent}. So if the upper arm gets longer, you change one number, and everything behind it moves along.
+
+A mobile robot is a tree as well. Its body is the root; wheels, laser scanner and camera are the children. Sensors are links, too, and so the program knows where the camera sits (\see{C1.2}).
+
+\subsection{What about bars that form a loop?}
+
+In \see{A4.8} we met grippers, knees and ankles whose bars form a closed loop. Such a loop does not fit into a tree, because one link would need two parents (\figref{loop}). So the \emph{file} is a tree, but the robot need not be one. What do people do?
+
+\fig[.66]{topic6_loop.png}{Left: four bars and four joints form a loop. Right: in the robot file one joint is missing, and the two ends do not know each other.}{loop}
+
+One joint has to be left out of the file. The usual way in URDF, the format of this topic, is that one joint \emph{copies} the angle of another one, with a factor and an offset. The entry is called \code{mimic}. For a parallel gripper whose fingers move together this is right. For the four bars of the picture it is only roughly right, because there the angles follow a curve. And in every case the missing joint carries no force. For the ankle of a humanoid, where the forces matter, this is not enough. Other formats, such as SDF of the simulator Gazebo and MJCF of the simulator MuJoCo, can close the loop, and extensions of URDF have been suggested [\citeref{chignoli2024}]. \deeper{A4.G24} compares them. Decide this before you draw: does your robot have a loop, and do its forces matter?
+
+\subsection{Four kinds of joints}
+
+Nearly all robots are described with four kinds of joints (\figref{joints}). A \term{fixed} joint does not move at all. It holds cameras and brackets. A \term{revolute} joint turns between two limits, like an elbow or the lid of a box. A \term{continuous} joint turns without end, like a wheel. A \term{prismatic} joint slides between two limits, like a drawer, a lift or the finger of a gripper.
+
+\fig[.80]{topic6_joints.png}{Four kinds of joints with the names that the file uses.}{joints}
+
+A shoulder is a ball in a socket, and it is described with three revolute joints at the same point. The front wheel of a car needs two joints, a revolute one for steering and a continuous one for rolling.
+
+A joint also needs its limits: how far, how fast, how strong. A planner believes them. If the file says that the elbow turns without end, the planner finds a path that tears the cable.
+
+\subsection{The file does not remind you of the units}
+
+The file contains no units. It expects metres, kilograms, seconds and \term{radians}. Half a turn, 180 degrees, is 3.14 radians, so 90 degrees are 1.57. If you write 90, the joint may turn 14 times around, and no program complains.
+
+\begin{tabbox}{The same value, right and as it is often written.}{units}{LP{34mm}P{20mm}P{26mm}}
+\hd{Value} & \hd{Unit in the file} & \hd{Right} & \hd{Often written}\\\midrule
+Length of 425\,mm & metres & 0.425 & 425\\
+Angle of 90° & radians & 1.57 & 90\\
+Mass of 850\,g & kilograms & 0.85 & 850\\
+Way of a drawer, 30\,cm & metres & 0.30 & 30\\
+\end{tabbox}
+
+Such mistakes also happen to professionals. In 1999 the space probe Mars Climate Orbiter was lost, because one program gave the push of the engines in pound-seconds and the next one expected newton-seconds [\citeref{nasa_mco}]. The first unit is 4.45 times as large. Tola and Corke tested 322 public robot files with the usual reader of ROS, and 11 of them could not even be read [\citeref{tola2024}]. A good habit is to write the unit into the name of a variable: \code{length_mm}, \code{mass_kg}.
+
+\subsection{Every part is described three times}
+
+The \term{visual shape} is for the eye: many triangles, colours, screws. The \term{collision shape} is for touching and for planning: a few boxes and cylinders, because it is tested thousands of times per second. The mass, the centre of mass and the \term{inertia} are for the physics, and you cannot see them at all (\figref{three}).
+
+\fig[.86]{topic6_three.png}{One arm, three descriptions. Left: the visual shape. Middle: the collision shapes. Right: a box for each part with the same mass and the same inertia. Model: UR5e [\citeref{menagerie}].}{three}
+
+So a robot can look perfect and still be wrong. The picture proves nothing about the other two descriptions. A part without a collision shape goes through the table. A part with the fine surface as its collision shape makes the simulation crawl. And when two collision shapes overlap at the start, the robot trembles or jumps (\see{C2.4}).
+
+\begin{ailink}
+A program that learns in simulation finds every gap in the collision shapes and leans on something that does not exist. A program that was trained with a wrong mass has learned for another robot. So show the collision shapes and the inertia boxes on the screen while you watch the learned behaviour. \see{C2.3} is about the difference between the simulated and the real robot.
+\end{ailink}
+
+\subsection{A link and a joint as text}
+
+The most common format is \term{URDF}, the Unified Robot Description Format. It is plain text in the form of XML, and you can open it in every editor. Here is the forearm:
+
+\begin{lstlisting}[language=XML]
+<link name="forearm">
+  <visual>
+    <geometry>
+      <mesh filename="forearm.stl" scale="0.001 0.001 0.001"/>
+    </geometry>
+  </visual>
+  <collision>
+    <origin xyz="0 0 0.20"/>
+    <geometry> <cylinder radius="0.05" length="0.40"/> </geometry>
+  </collision>
+  <inertial>
+    <origin xyz="0 0 0.196"/>
+    <mass value="2.275"/>
+    <inertia ixx="0.031" iyy="0.031" izz="0.004"
+             ixy="0" ixz="0" iyz="0"/>
+  </inertial>
+</link>
+\end{lstlisting}
+
+You see the three descriptions one below the other. The visual shape is in another file, a \term{mesh}, which is a surface made of triangles. It was drawn in millimetres, so the line has a scale of 0.001. The collision shape is a cylinder. It lies along $z$ with its middle at the origin, so it is moved up by 20\,cm. The last block has the mass, its centre and the inertia. The value \code{izz} is the smallest of the three: the forearm is easiest to turn about its long axis, like a pencil between two fingers.
+
+The joint hangs the forearm on the upper arm:
+
+\Needspace{10\baselineskip}
+\begin{lstlisting}[language=XML]
+<joint name="elbow" type="revolute">
+  <parent link="upper_arm"/>
+  <child  link="forearm"/>
+  <origin xyz="0 -0.131 0.425" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/>
+  <limit lower="-3.14" upper="3.14" effort="150" velocity="3.14"/>
+</joint>
+\end{lstlisting}
+
+Read it like a sentence: “The elbow turns. Its parent is the upper arm, its child the forearm. It sits 42.5\,cm along the upper arm and 13.1\,cm to the side. It turns about $y$, half a turn in both directions, with at most 150\,Nm and 180 degrees per second.” The \term{origin} says where, the axis says about which line, the limit says how far. \deeper{A5.G20} explains the six numbers of an origin. With links and joints you can now read the file of any robot arm. A good first one is in the tutorials of ROS~2 [\citeref{ros_urdf_tutorial}].
+
+\begin{tryit}
+What do you change in these two blocks if the upper arm gets 10\,cm longer? In the joint, 0.425 becomes 0.525. But this is not all. The mesh, the collision shape, the mass, its centre and the inertia of the upper arm change, too.
+\end{tryit}
+
+A language model can write such files, quickly and nearly right. Typical mistakes are invented inertia values and exchanged axes. So let it write, and then test.
+
+\subsection{From the drawing to the file}
+
+Robots are drawn in a CAD program, short for computer-aided design. The way from the drawing to the file has six steps.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Group.} Everything that is screwed together is one link. A housing with 60 screws is one link, and not 61. No program takes this decision for you.
+\item \textbf{Axes.} Draw a line with a direction for each joint.
+\item \textbf{Material.} Give each part its material. Bought parts such as motors are often hollow drawings, so write their real weight from the data sheet.
+\item \textbf{Export.} A plug-in writes the meshes and the file.
+\item \textbf{Simplify.} A few thousand triangles per link are enough for the eye, and a few boxes and cylinders for the collision.
+\item \textbf{Test.} Seven short tests follow below. Never skip this step.
+\end{enumerate}
+
+For most drawing programs there is a plug-in. The documentation of ROS~2 has a list, for example for SolidWorks, Fusion 360, Creo, Onshape, FreeCAD and Blender (December 2026) [\citeref{ros_urdf_exporters}]. Many are made by volunteers, so look at the date of the last change before you choose one. And look first whether the work is done already: many makers offer a file for their robots, and there are public collections such as the MuJoCo Menagerie.
+
+A first simulation needs no drawing at all. Write the file by hand, with boxes and cylinders, and you understand every line. The fine shapes can come later, because the physics does not need them. Make it right first, then pretty.
+
+\subsection{Three mistakes without an error message}
+
+\textbf{Millimetres.} The mesh was drawn in millimetres, and the file expects metres. The part becomes a thousand times too large, and you see only a grey wall: you stand inside it. The line \code{scale="0.001 0.001 0.001"} is missing. \textbf{Wrong axis.} “Up” is $z$ in one program and $y$ in another, and the elbow turns sideways. \textbf{Wrong origin.} The mesh was drawn somewhere in space, and the forearm floats beside the arm (\figref{errors}).
+
+\fig[.78]{topic6_errors.png}{The same arm three times, with the same movement. Middle: one line with the axis of the elbow is wrong. Right: one line with the origin of the drawn forearm is wrong. Model: UR5e [\citeref{menagerie}].}{errors}
+
+In each case one line is wrong, and the computer does exactly what the file says. It does not know what you meant. The arm in the story at the beginning of this chapter shook because its gripper was drawn in millimetres. A program had calculated mass and inertia from the drawing, and lengths that are 1,000 times too large make an inertia that is at least 1,000,000 times too large.
+
+\subsection{How hard is it to turn? The inertia}
+
+Mass says how hard it is to push something. Inertia says how hard it is to turn it. \see{C2.4} introduced it, and here is a feeling for its size. It grows with the square of the size. For a filled cube with the mass $m$ and the edge $a$, about an axis through its middle, it is
+\begin{equation}\label{e:A5_2:cube}
+\ca{I}=\tfrac16\,m\,\cs{a}^2,\qquad \tfrac16\cdot1\,\text{kg}\cdot(0.1\,\text{m})^2=0.0017\,\text{kg\,m}^2 .
+\end{equation}
+
+\fig[.76]{topic6_inertia.png}{The same torque turns three cubes of 1\,kg. Left and middle: calculated. Right: a drawing of what an unstable simulation looks like.}{inertia}
+
+In many files you find “1 1 1”, because somebody needed a number. For our cube this is 600 times too much, and it hardly turns (\figref{inertia}). A filled cube of 1\,kg with this inertia would have edges of 2.45\,m. A value that is far too \emph{small} is dangerous in another way. The simulation can become unstable: the parts tremble, fly apart, and the screen shows NaN, “not a number”. So calculate the inertia at least for a box of the same size. Small errors matter little: 20\% more or less inertia changed the fall of the lid in \deeper{A5.G21} by only 2.4\% of its time. A factor of 600 is another matter.
+
+\subsection{Seven short tests before you trust the file}
+
+\begin{tabbox}{Seven tests for a robot file.}{tests}{P{18mm}P{62mm}L}
+\hd{Test} & \hd{How} & \hd{It finds}\\\midrule
+1\enspace Load & Open it in the simulator, read every message & wrong names, missing brackets\\
+2\enspace Look & Put a box of 1 metre beside it & millimetres, floating parts\\
+3\enspace Move & Each joint slowly to both limits & wrong axes, wrong limits\\
+4\enspace Stand & Let it fall from 5\,cm, without motors & missing collision shapes, overlaps\\
+5\enspace Weigh & Add up the masses, weigh the robot & forgotten motors, grams\\
+6\enspace Box & Show the inertia boxes & copied or wrong inertia\\
+7\enspace Drive & A short known movement, compare & what the others have missed\\
+\end{tabbox}
+
+Each test of \tabref{tests} takes some minutes. For an arm, the best test 7 is a tape measure: measure from the base to the tip in two different positions, in the file and on the real robot. Choose positions in which the real arm lies on a firm support. Read the angles, disconnect the power, check, and only then go near with the tape. In test 3 look where the part goes, and not only at the numbers of the limits: with a reversed axis a lid also turns by 90 degrees, but down into the robot. For the real robot also check the sign: does $+10$ degrees mean the same direction in both worlds? Use a very small and slow movement. Everybody stands outside the reach of the robot, and one person has a hand on the emergency stop.
+
+Do these tests find real mistakes? We tried it. A small courier robot in the simulator MuJoCo got eleven planted mistakes, one after the other, and each time a program ran all seven tests (\figref{matrix}). No single test finds more than five mistakes. Together they find all eleven. The program compares numbers with the plan of this robot. A mistake that nobody has thought of can still pass. This has happened to us. The first version of our program looked only at the limits of the lid, 0 and 90 degrees. A lid with a reversed axis, which opens down into the robot, passed all seven tests. Now test 3 also asks where the lid is at both limits, and finds it.
+
+\fig[.72]{topic6_matrix.png}{Eleven planted mistakes and the tests that found them. The first two mistakes stop the program at the start, so the other tests could not run. Own test in MuJoCo.}{matrix}
+
+Two results are worth remembering. The inertia “1 1 1” and the inertia in the wrong unit pass every test except the box. The robot loads, stands and drives as if nothing were wrong. Chapter C2 saw the same with another robot (\deeper{C2.G6}). And a robot with one wheel that has no collision shape, or that sits 3\,cm too high, still \emph{stands}. Its centre of mass lies on the line between two opposite wheels, so it hardly tilts. Only driving shows the mistake. So a file that loads and stands can still be wrong. Tests 1, 5 and 6 need no person and can run after every change of the file. \deeper{A5.G21} has a program for them.
+
+\subsection{URDF and its relatives}
+
+URDF is simple, and nearly every program reads it. But it describes only one robot: no world, and no closed loops. So the simulators have their own formats (\tabref{formats}). \textbf{SDF}\idx{SDF} describes whole worlds, \textbf{MJCF}\idx{MJCF} is strong in contacts, and \textbf{USD}\idx{USD} comes from animated films.
+
+\begin{tabbox}{Four formats for robots. An overview is in \citeref{tola2024}.}{formats}{P{18mm}P{26mm}P{34mm}L}
+\hd{Format} & \hd{Home} & \hd{Closed loops} & \hd{Strong point}\\\midrule
+URDF & ROS & no & read nearly everywhere\\
+SDF & Gazebo & yes & worlds with sensors\\
+MJCF & MuJoCo & yes, as a condition & contacts, learning\\
+USD & Isaac Sim & yes & realistic pictures\\
+\end{tabbox}
+
+Each conversion loses some details. So choose \textbf{one file as the truth} and let a program make the others. If two people change two formats by hand, there will soon be two different robots with the same name.
+
+\begin{keyidea}
+A robot survives its first day outside when somebody has planned for the bad moment: an old battery in the cold, a curious finger, rain on the cable, a hot day, and a file in which a unit is wrong.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{home in time}{A5_2_home_in_time}
+A courier robot drives down a street and must come back before its battery is empty. You decide when it turns round. The function \code{turn_back} in \code{controllers/courier/courier.py} makes this decision. This is the delivered version:
+
+\Needspace{8\baselineskip}
+\begin{lstlisting}
+def turn_back(charge, distance):
+    """charge   : Wh, what the gauge shows
+       distance : m from home"""
+    return charge < BATTERY / 2
+\end{lstlisting}
+
+Half of the energy for each way sounds fair. The first 400\,m of the street go downhill, then it is flat. Does the robot come home? Write your answer down before you open the world, because the first run starts by itself. It is a model world: 1\,m in the picture is 100\,m in reality, and 1\,s is one minute.
+
+\subsection*{The control panel}
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the values for you. It draws the gauge over the way and the voltage of one battery cell. When a cell has only 3.0\,V, the electronics switch the battery off. Under \textbf{Your own values} you can change the rule, the reserve, the speed, the parcels, the weather and the size of the battery yourself. The same names stand at the top of \code{controllers/courier/courier.py}.
+
+There are two ways to get the better rule of experiment 2. In the panel you can choose it: \codet{RULE = "plan"} calculates the way home piece by piece. Or you write it yourself, in the function \codet{turn\_back}. Save the file, choose \codet{turn\_back()} in the panel and run it.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=74mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=74mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with the gauge over the way and the voltage of one cell.}\label{f:A5_2:panel}\end{figure}
+
+\tabref{exp} has six experiments. Write down for each one before you run it, and for number 1 before you open the world: home or not, and how far? All values that are not named are the start values. From experiment 3 on, the better rule stays.
+
+\begin{tabbox}{Six experiments. Predict first, then run.}{exp}{P{66mm}L}
+\hd{Change} & \hd{Think first}\\\midrule
+1\enspace Nothing & Half for each way: is that fair? Where will it stop?\\
+2\enspace A better rule: calculate the way home, reserve 3\,Wh & How far does it get now?\\
+3\enspace\codet{SPEED = 0.5}, then \codet{1.5}, then \codet{2.0} (number 2 was at 1.0) & Which speed gets farthest and still comes home?\\
+4\enspace\codet{LOAD = 20} & The rule does not know about the parcels. Where does the robot stop?\\
+5\enspace\codet{COLD = True} & Does it come home? The gauge does not feel the cold.\\
+6\enspace\codet{COLD = True}, reserve 10, then 14\,Wh & Which reserve is enough? How much shorter is the trip then?\\
+\end{tabbox}
+
+For the better rule use \eqref{e:A5_2:way} twice. How many metres of the way home are on the hill? The smaller one of \codet{distance} and 400. How many are flat? What remains, and never less than zero. The power at each speed is in the README of the exercise; at 1\,m/s it is 66\,W on the flat road and 119\,W uphill. One possible solution stands at the end of the README. Look at it last.
+
+\tabref{results} has our results. Read it after your own runs.
+
+\begin{tabbox}{What we measured in Webots R2027a. Battery of 36\,Wh, reserve of 3\,Wh if nothing else is written. “Off” means that the battery has switched off, because its voltage is too low.}{results}{P{40mm}rP{44mm}L}
+\hd{Experiment} & \hd{Farthest} & \hd{Result} & \hd{Why}\\\midrule
+1\enspace Half and half & 1,136\,m & off, 309\,m from home & the hill comes at the end\\
+2\enspace A better rule & 818\,m & home, 3.0\,Wh left & each piece has its own price\\
+3\enspace Speed 0.5 & 526\,m & home & the computer takes the energy\\
+\phantom{3}\enspace Speed 1.5 & 913\,m & home & close to the best speed\\
+\phantom{3}\enspace Speed 2.0 & 878\,m & off, 47\,m from home & a large current\\
+4\enspace Parcels of 20\,kg & 790\,m & off, 103\,m from home & the rule does not know the load\\
+5\enspace Winter & 818\,m & off, gauge at 13.4\,Wh & a cold battery switches off early\\
+6\enspace Winter, reserve 10\,Wh & 628\,m & off, 114\,m from home & the reserve is too small\\
+\phantom{6}\enspace Winter, reserve 14\,Wh & 520\,m & home & winter costs more than a third of the way\\
+\end{tabbox}
+
+\fig[.80]{simulation.png}{Experiment 1, the delivered program. Teal: the charge on the way out. Red: on the way home.}{sim}
+
+In experiment 1 the battery switches off 309\,m before the door (\figref{sim}). The way home ends with a climb. At 1\,m/s this climb costs 13.2\,Wh, and the same piece downhill had cost only 4.4\,Wh.
+
+\fig[.72]{chart_trip.pdf}{The gauge over the way in experiments 1 and 2. To the right means away from home, down means less energy.}{trip}
+
+\figref{trip} shows experiments 1 and 2 together. On the way out both robots do the same. The first robot turns at half, meets the hill with too little energy and stops before the door. The second one turns earlier and comes home. It has 2.97\,Wh left, a little less than the reserve, because it asks its rule only every 1.2\,s and drives on between two questions. The steeper a line, the more energy each metre needs.
+
+Look at experiments 3 and 5 as well. At 2\,m/s the robot stops 47\,m before the door, and the gauge still shows 4.5\,Wh. More than half of this energy is still there, but the voltage is too low to take it out at this power. With a reserve of 5\,Wh instead of 3, the fast robot comes home. In the cold the gauge still shows 13.4\,Wh when the robot stops. Of these, 9\,Wh are not there at all, because in our model a cold battery gives 27 of its 36\,Wh, and the gauge does not know it. Another 1.3\,Wh have become heat inside the battery. The last 3\,Wh cannot be taken out at this power. A robot that knows its load and the temperature does not need such a large reserve, and this takes only a few more lines.
+
+Why does the end come so quickly? The robot needs the same power until the end. When the voltage falls, the current must rise, and this pushes the voltage down even more. The battery of the exercise is a simple model, six cells with an inner resistance. A real battery also warms itself while it works, and the robot rolls worse in the cold. And the 14\,Wh of experiment 6 are only just enough: with 1.1\,m/s in place of 1.0 the robot stops 29\,m before the door. So do not take a reserve from a simulation without a test on the road.
+
+\begin{takehome}
+\home{A5.3}{Count watt-hours, not percent. Add up what is always on, and plan the way home for an old battery on a cold day.}
+\home{A5.4}{Gaps large or covered, a loop in every cable, a way out for heat and for water. Test it on the evening before.}
+\home{A5.6}{A robot file is a tree of links and joints, and each part is described three times. Looking right is not enough: test it.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A battery has 14.8\,V and 5\,Ah. The robot needs 37\,W. How long does it run?}{$14.8\cdot5=74$\,Wh, and $74/37=2$ hours. On a bad day about half of it.}
+\question{You need 36\,V and 9\,Ah. One cell has 3.6\,V and 4.5\,Ah. How many cells do you need, and how are they connected?}{$36/3.6=10$ cells in a row and $9/4.5=2$ rows side by side: 20 cells, 10S2P.}
+\question{A cell with 2.5\,Ah may be emptied with 8C. What is the largest current?}{$8\cdot2.5=20$\,A.}
+\question{The computer restarts whenever the robot starts to drive, but only in the afternoon. Why? What do you try first?}{The current of the motors pushes the voltage down, and in the afternoon it is lower already. First let the software start the motors more gently. Then think of thicker cables, an own converter or a larger battery.}
+\question{A battery fell from the table. It looks normal. What do you do with it?}{Do not use or charge it. Only if it is cool, shows no warning sign and is safe to carry, take it outside carefully and put it on stone, away from people and everything that burns. Then have it checked or replace it, and bring the old one to a collection point. If it smokes, hisses or gets hotter quickly: everybody out, close the door, call 112.}
+\question{A robot needs 60\,W at 1\,m/s. How many watt-hours does one kilometre cost?}{$60/(1\cdot3.6)=16.7$\,Wh.}
+\question{A field robot is cleaned with a water hose. It has IP~67. Is that enough?}{It is not proven. The 7 is about a bath. For the jet it needs a 5 or 6 as second digit as well.}
+\question{A computer makes 20\,W of heat, the box has $3\,^\circ$C per watt, and outside it is $35\,^\circ$C. How hot does the chip get?}{$35+20\cdot3=95\,^\circ$C. This is too hot. A real computer slows down before it gets there.}
+\question{In the simulator the forearm weighs 2,275\,kg. What happened?}{Somebody wrote grams instead of kilograms. 2.275 would be right.}
+\question{A filled cube has 2\,kg and an edge of 30\,cm. What is its inertia?}{$\tfrac16\cdot2\cdot0.3^2=0.03$\,kg\,m\textsuperscript{2}.}
+\question{A robot file loads, looks right and stands on the floor. Which mistake can still be in it?}{A wrong inertia, a wrong mass, a wrong axis or a wrong limit.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A5.G11}{A battery cell as a circuit}
+This section gives you a model of a battery that is good enough for planning and for simulation. It has four parts (\figref{circuit}). $U_0$ is the voltage of the resting cell; it depends on the state of charge. $R_0$ acts at once and stands for wires, contacts and the liquid in the cell. $R_1$ and $C_1$ together stand for the slow part: the ions need time to spread. With the current $I$, positive when the cell is emptied,
+\begin{equation}
+\cs{U}=U_0-\ca{I\,R_0}-\ct{U_1},\qquad \dot U_1=\frac{I}{C_1}-\frac{U_1}{R_1C_1} .
+\end{equation}
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.52\linewidth}\centering\includegraphics[width=\linewidth]{G11_circuit.png}\end{minipage}\hfill
+\begin{minipage}[c]{.45\linewidth}\centering\includegraphics[width=\linewidth]{chart_G11_step.pdf}\end{minipage}
+\caption{Left: a cell as a circuit. Right: the calculated voltage of a cell when a load of 13.5\,A is switched on for 150\,s.}\label{f:A5_2:circuit}\end{figure}
+
+Hu and others compared twelve such models on real cells [\citeref{hu2012}]. For NMC cells one RC pair was the best compromise. For LFP cells one adds hysteresis, because the resting voltage depends on whether the cell was charged or emptied before. For a pack with $n_s$ cells in a row and $n_p$ side by side, multiply $U_0$ by $n_s$, the resistances by $n_s/n_p$ and the capacitor by $n_p/n_s$, so that the time constant stays the same, and add cables, plugs and the protection board. These often add as much as the cells. The model knows no temperature, no ageing and no differences between cells.
+
+\subsection{Measure the resistance with one step}
+Switch a load on and record the voltage. The first jump shows $R_0$, the slow part shows $R_1$ and the time constant $R_1C_1$. \figref{circuit} (right) is calculated with $R_0=15$\,m$\Omega$ (the value of the data sheet at half charge, used here for every charge), $R_1=10$\,m$\Omega$ and $C_1=3{,}000$\,F. The voltage falls by 202\,mV at once and then slowly by up to 135\,mV more. The time constant is 30\,s. \citeref{plett2015} shows how to find all values from pulses.
+
+On a robot two readings are enough. Choose two states that last some seconds, for example standing and driving at a constant speed, and read voltage and current at the same moment:
+\begin{equation}
+R=-\frac{\Delta U}{\Delta I}=\frac{24.6-23.1}{14-2}\,\Omega=\ca{125\,\text{m}\Omega} .
+\end{equation}
+The minus sign is there because the voltage falls when the current grows. This is the resistance of battery, plugs and cables together, with a part of the slow effect. Repeat the measurement every month at the same temperature and a similar charge. If the value has doubled, there is more resistance somewhere on the way of the current. Look at plugs, contacts and cables first, with the battery disconnected, because a bad contact gets hot. Then measure directly at the plug of the battery. Only if the value is high there, too, it is the battery. Do not short-circuit anything, and do not measure inside the pack.
+
+\subsection{The largest power}
+With a resistance only, the power at the plug is $P=I\,(U_0-I\,R_0)$. It is largest when half of the voltage is lost inside:
+\begin{equation}
+\ca{P_{\max}}=\frac{U_0^2}{4\,R_0}\qquad\text{at}\qquad I=\frac{U_0}{2\,R_0} .
+\end{equation}
+For our cell with its average voltage of 3.6\,V this gives 216\,W at 120\,A. This is a limit of the circuit and not of the cell. The other 216\,W would heat the inside. The data sheet allows 45\,A, and only until the cell reaches $80\,^\circ$C [\citeref{molicel_p45b}]. Then the cell gives 132\,W and makes 30\,W of heat, in a body of 70\,g. The heat, and not the circuit, sets the limit.
+
+\deeptopic{A5.G12}{How full is the battery?}
+The battery has no window. This section shows how the percent on the display are made. Let $z$ be the state of charge between 0 and 1. The first way is \term{Coulomb counting}: add up the current that flows out during each time step $\Delta t$, and divide by the capacity $Q$ in the same units (one ampere-hour is 3,600 ampere-seconds),
+\begin{equation}
+\cs{z_k}=z_{k-1}-\frac{I_k\,\Delta t}{Q} .
+\end{equation}
+This is smooth, but it needs a right start value, and each small error of the sensor adds up. An error of 0.1\,A over 8 hours makes 0.8\,Ah, and this is 9\% of a pack of 9\,Ah.
+
+The second way is to look at the resting voltage (\figref{soc}, left). For NMC, 1\% of charge changes the voltage of a cell by about 8\,mV in the middle of the curve. An error of 5\,mV means only 0.6\%. For LFP the curve is nearly flat, 1\,mV per percent, and the same error means 5\%. In addition, the resting voltage of LFP depends on whether the cell was charged or emptied before. So the gauge of an LFP battery has to rely on counting, and a wrong start value stays unnoticed for a long time. This is why manuals ask for a full charge now and then. At the upper end the curve rises steeply, and the counter can be set to 100\%.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_G12_ocv.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_G12_kalman.pdf}
+\caption{Left: typical curves of the resting voltage, drawn for this course. Right: a simulated cell. The counter starts with a wrong value and drifts, the filter finds the true charge.}\label{f:A5_2:soc}\end{figure}
+
+\subsection{Counting and looking together}
+The position of a mobile robot has the same problem: counting drifts, and looking corrects it (\see{B1.2}). A \textbf{Kalman filter}\idx{Kalman filter} does both (\see{C3.3}). It predicts the charge by counting, calculates the voltage that this charge should give, compares it with the measured one, and corrects:
+\begin{equation}
+\cs{z_k}\leftarrow z_k+\ca{K}\left(U_{\text{measured}}-U_{\text{model}}(z_k)\right) .
+\end{equation}
+The gain $K$ contains the slope of the curve. Where the curve is flat, $K$ is small and the filter nearly only counts. The method for batteries is described in \citeref{plett2004}.
+
+In our simulation the true charge at the start is 90\%, but the program believes in 70\%, and the current sensor shows 0.1\,A too much (\figref{soc}, right). After 150 minutes the true value is 12.3\%. The counter shows $-13.3\%$, a charge that cannot exist. The filter shows 12.2\%. But this is the best case, because the filter uses the same model as the simulated cell. A real cell is older, colder and different, and then the error is some percent.
+
+\deeptopic{A5.G13}{Charging and ageing}
+This section explains why the last part of charging is slow, and when to drive away. A charger works in two steps. First it holds the \emph{current}, and the voltage rises. At 4.2\,V per cell, the limit of NMC cells such as ours, the voltage must not rise further. From then on the charger holds the \emph{voltage}, and the current fades (\figref{charge}, left). In our simple model with 1C the change comes after 52 minutes at 86\%, and the last 13\% take another 25 minutes. A faster charge reaches 4.2\,V earlier, because $I\,R$ is larger. So more of the charge falls into the slow part, and twice the current does not mean half the time.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_G13_cccv.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_G13_stop.pdf}
+\caption{Left: charge and current while one cell of 4.5\,Ah is charged with 1C, simple model. Right: how much of its time the robot works when it always stops charging at the given charge.}\label{f:A5_2:charge}\end{figure}
+
+\textbf{Ageing.} A high voltage and a high temperature make the layer on the graphite grow [\citeref{vetter2005}]. Fast charging, above all in the cold, deposits metallic lithium [\citeref{waldmann2018}]. \citeref{preger2020} tested commercial cells and give 200 to 2,500 full charges for NMC and 2,500 to 9,000 for LFP until 80\% of the capacity is left. They count the charge that has passed through the cell and divide it by the capacity on the label (equivalent full cycles). So two half charges are one full charge. Most of the LFP values are estimated from the trend, because these cells had not yet fallen to 80\%. The price per kilowatt-hour that has passed through the battery is a fair comparison. A pack of 324\,Wh gives about $500\cdot0.324=162$\,kWh in 500 full charges and 972\,kWh in 3,000. The ageing is already in this way of counting, so do not subtract it again. An expensive battery with a long life can be the cheaper one.
+
+\subsection{The best moment to stop charging}
+The robot works, drives to the charger, charges up to the share $s$, and works again. Let $T_r$ be the run time with a full battery, $t_c(s)$ the time to charge up to $s$, and $t_w$ the time for the way. The share of the time at work is
+\begin{equation}
+\cs{W}(s)=\frac{T_r\,s}{T_r\,s+t_c(s)+t_w} .
+\end{equation}
+Set the derivative to zero, and for a smooth curve you get $s\,t_c'(s)=t_c(s)+t_w$. The best moment has come when the gain per minute of charging has fallen to the average gain of the whole round. The longer the way, the longer the robot should stay. Biologists know the same rule for a bee that leaves a flower before it is empty. It is called the \term{marginal value theorem} [\citeref{charnov1976}].
+
+The data sheet of Spot gives only two points, 80\% after 50 minutes and 100\% after 2 hours [\citeref{spot_datasheet}]. We drew a straight line to the first point and then a curve that fades. With 5 minutes for the way the best stop is at 80\%, with 57\% of the time at work, against 42\% with a full charge. With 20 minutes it is still 80\%, with 51 against 39\% (\figref{charge}, right). The bend of our curve keeps the best point there, and at a bend one has to compare the values instead of using the derivative. With a measured curve the best point would move smoothly.
+
+The formula leaves out three things. The robot must never arrive empty, so add the reserve. The way to the charger costs energy, too. And charging between 20 and 80\% is kinder to the battery than between 0 and 100\%.
+
+\deeptopic{A5.G14}{When a cell runs away}
+This section shows why a burning battery cannot be put out like paper. A cell with 16.2\,Wh holds 58\,kJ in 70\,g. With a heat capacity of about 1\,kJ per kilogram and degree, and if all of it became heat inside,
+\begin{equation}
+\ca{\Delta T}=\frac{E}{m\,c}=\frac{58\,\text{kJ}}{0.07\,\text{kg}\cdot1\,\text{kJ/(kg\,K)}}\approx830\,\text{K} .
+\end{equation}
+This is an estimate of the size and no prediction, because all losses are left out. On the other hand the chemical reactions add more heat. In \citeref{golubkov2014} three types of small cells were heated slowly in a closed vessel, until they began to heat themselves (\tabref{runaway}).
+
+\begin{tabbox}{Test with three small cells of the same size, after \citeref{golubkov2014}. The three cells had different energies (9.9, 5.7 and 3.5\,Wh), so a part of the difference comes from the energy.}{runaway}{Lrrr}
+ & \hd{Mixed, much cobalt} & \hd{NMC} & \hd{LFP}\\\midrule
+Heats itself from & $149\,^\circ$C & $168\,^\circ$C & $195\,^\circ$C\\
+Highest temperature & $853\,^\circ$C & $678\,^\circ$C & $404\,^\circ$C\\
+Gas set free & 265\,mmol & 149\,mmol & 50\,mmol\\
+\end{tabbox}
+
+What happens inside is a chain [\citeref{feng2018}]. The layer on the graphite breaks down, the separator melts, both sides touch, the oxide gives off oxygen, and the liquid burns. A part of the oxygen comes from the cell itself, so a blanket does not stop the reaction. The gas contains hydrogen and carbon monoxide: it is poisonous, and it can burn. LFP reacts later and stays cooler, but it is not harmless, because its gas is poisonous and can burn, too.
+
+Flames are not certain. The gas can catch fire at once. It can catch fire later, when it meets a spark or a hot part. Or it does not burn at all. The second case is the most dangerous one in a closed room. The gas collects, and when somebody opens a door, fresh air comes in and the mixture can explode. LFP cells let out gas without flames more often than NMC cells [\citeref{bugryniec2024}]. So no flames does not mean no danger. This is why the rule is: everybody out, close the door, stay out, call 112.
+
+\subsection{From one cell to the whole pack}
+When one cell runs away, the design of the pack decides whether the neighbours follow. Our pack of 324\,Wh holds 1.2\,MJ. Makers leave space between the cells, insulate them, and lead the gas away from the next cell and from people. Before transport each type must pass tests of the United Nations, known as \term{UN 38.3} [\citeref{iata_lithium2026}]. This is one more reason to buy packs and not to build them.
+
+Five decisions remain for the designer of the robot. \textbf{Place:} away from the motors and from the front, where the robot hits things. \textbf{Case:} hard and fixed; the battery is not the bumper. \textbf{Gas:} a way out that does not point at people. \textbf{Sensor:} the temperature of the battery in the log, with an alarm. \textbf{Fuse:} close to the battery. For a product, standards for the battery and for the type of machine apply (\see{E3.4}).
+
+\deeptopic{A5.G15}{Cables, fuses and a capacitor}
+This section calculates why the fuse belongs near the battery. A cable of our 36\,V pack is crushed, and both wires touch. Now only small resistances limit the current, 0.075\,$\Omega$ in the pack and about 0.010\,$\Omega$ in a short piece of cable and the contact:
+\begin{equation}
+\ca{I}=\frac{42\,\text{V}}{0.075\,\Omega+0.010\,\Omega}\approx490\,\text{A} .
+\end{equation}
+The power is 21\,kW. The wire heats up so fast that no heat can leave it. With the density of the current $J$, the resistivity $\varrho(T)$ of copper and its heat capacity per volume $\gamma$,
+\begin{equation}
+\frac{\mathrm dT}{\mathrm dt}=\frac{\varrho(T)\,J^2}{\gamma} .
+\end{equation}
+\tabref{wire} shows the result. A wire of 1.5\,mm² goes from 25 to $160\,^\circ$C in 0.19\,s. Makers of cables allow at most this temperature for a conductor with the common insulation PVC in a short circuit [\citeref{prysmian_fault}]. Above it the insulation gets soft and is damaged, and a fire can start. The calculation gives the temperature of the copper; what happens to the insulation depends on the cable. \textbf{All these values are calculated. Never try it. A short circuit of a lithium battery is always dangerous.}
+
+\begin{tabbox}{Copper wires at 20\,A and in the short circuit. Own calculation: all heat stays in the copper, and the current is the same for all three wires. The times are rounded down, because they are allowed times.}{wire}{Lrr}
+\hd{Copper wire} & \hd{Loss at 20\,A, 1\,m there and back} & \hd{At 494\,A it reaches $160\,^\circ$C after}\\\midrule
+1.5\,mm² & 9.3\,W & 0.19\,s\\
+2.5\,mm² & 5.6\,W & 0.53\,s\\
+6\,mm² & 2.3\,W & 3.1\,s\\
+\end{tabbox}
+
+A fuse of the right type stops the current earlier. It must sit where the cable begins, because it protects only what comes after it. A good protection board switches off faster than a fuse, but the fuse is the second defence when the board fails.
+
+\subsection{One fuse for each cable size}
+The current divides on its way, and the cables get thinner. A thin cable behind a large fuse is not protected: it can burn while the fuse still holds. So wherever a thinner cable begins, a smaller fuse begins, too (\figref{fuse}). Its nominal current lies above the largest normal current and below what the cable can carry for ever. This is only the first condition. The second one is time. A fuse melts first, then an arc burns inside for a moment, and only then the current is zero. The curve in the data sheet often shows only the melting [\citeref{littelfuse_fuseology}]. So compare the whole time until the current has stopped, the \emph{clearing time}, with the heating of the cable, at every fault current from the smallest to the largest. For very short times data sheets give the value $I^2t$, the square of the current times the time. The largest clearing $I^2t$ of the fuse must be below the value of the cable, in our model 47,000\,A²s for 1.5\,mm².
+
+The third condition: the fuse must be able to interrupt the largest short-circuit current of the pack, at the direct voltage of the full battery. Our 494\,A are only an example. If the cables touch at the plug, the same model gives $42/0.075=560$\,A, and a real pack can give more in the first moment. So ask the maker of the pack for this value. Let a person with experience check the whole choice. Many fuses for cars are made for at most 32\,V, and at 42\,V the arc may not go out. Motors take a multiple of their current when they start, so their fuse must be a slow one.
+
+\fig[.66]{G15_fuse.png}{One fuse close to the battery, and a smaller one where a thinner cable begins.}{fuse}
+
+Motors and computer get separate branches from the battery. Then the dip of the motors reaches the computer less. After a fault in one branch the rest goes on only if the small fuse has cleared the fault before the main fuse melts and before the protection board opens. The clearing $I^2t$ of the small fuse must be below the melting $I^2t$ of the main fuse. This is called \emph{coordination}. But a protection board often opens within milliseconds, and then the whole robot is dark. Plan for this case, too. The emergency stop should take away the power of the motors and leave computer and brakes working. The electrical drawing of a whole robot is a topic of \see{E4.2}.
+
+\subsection{How long can a capacitor help?}
+A \term{capacitor} stores charge for a short time. In front of the converter of the computer it can bridge a dip. Its energy is $C\,U^2/2$, so the difference of the \emph{squares} of the voltages counts. To feed the power $P$ for the time $t$ while the voltage falls from $U_1$ to $U_2$,
+\begin{equation}
+\ca{C}=\frac{2\,P\,t}{U_1^2-U_2^2} .
+\end{equation}
+
+\begin{example}
+A computer with 25\,W has to survive 0.1\,s. In a small robot the voltage may fall from 11 to 9\,V. This needs $5/(121-81)=0.125$\,F, a large part. In a robot with 36\,V and a converter that works down to 20\,V, $5/(1296-400)=0.0056$\,F are enough. So a wide input range is worth more than a large capacitor. A diode in front keeps the motors from taking the charge.
+\end{example}
+
+An empty capacitor looks like a short circuit at the moment when the battery is connected. With 10\,mF and 0.05\,$\Omega$ at 42\,V the current would start with 840\,A, a loud spark that burns the plug. So larger robots charge the capacitors first through a resistor. With 100\,$\Omega$ the current starts at 0.42\,A, and after 5\,s only 0.3\,V are missing. And a capacitor keeps its charge after the battery is gone. Battery out, wait, measure, then touch.
+
+\deeptopic{A5.G16}{Best speed and reserve}
+This section derives the best speed and then finds a reserve by simulation. The energy for each metre has a part for the base load $P_0$, which is paid for as long as the robot is on its way, a constant part for rolling, and a part for air and losses that grows with $v^2$:
+\begin{equation}
+\frac{\ca{E}}{d}=\frac{P_0}{v}+\frac{c_r\,m\,g+k\,v^2}{\eta} .
+\end{equation}
+The courier has $P_0=40$\,W, a rolling resistance $c_r=0.03$, $m=40$\,kg, $k=4$\,N\,s²/m² and an efficiency $\eta=0.6$. Set the derivative to zero, $-P_0/v^2+2kv/\eta=0$:
+\begin{equation}
+\ca{v^*}=\sqrt[3]{\frac{P_0\,\eta}{2\,k}}=\sqrt[3]{\frac{40\cdot0.6}{2\cdot4}}=1.44\,\text{m/s} .
+\end{equation}
+Rolling, mass and slope have disappeared. They cost energy, but they do not move the best speed, as long as the efficiency is constant and the force points forwards. The cube root makes the result robust. With 100\,W of base load the best speed is 1.96\,m/s, and eight times the base load, 320\,W, only doubles it. One kilometre then costs 17.0, 26.7 and 51.7\,Wh.
+
+To compare robots of different mass, divide by the weight. The \term{cost of transport} $E/(m\,g\,d)=P/(m\,g\,v)$ has no unit. For the courier it is 0.26 at 0.5\,m/s, 0.17 at 1\,m/s and 0.16 at its best speed. \see{B1.3} compares machines with legs and animals in this way.
+
+\subsection{How large should the reserve be?}
+The plan for the way home is never exact. So we let the computer drive 100,000 trips from 700\,m, each with slightly different values. This is called a \term{Monte Carlo} simulation. We assumed normal distributions with a standard deviation of 12\% for the rolling resistance, 10\% for the part that grows with the speed, 5\% for the efficiency, and 4\% of 36\,Wh for the capacity. The plan for this way is 18.7\,Wh.
+
+\fig[.44]{chart_G16_reserve.pdf}{Trips that do not come home, for a given reserve. Own simulation with assumed scatter.}{reserve}
+
+Without a reserve half of the trips end on the road, with 3\,Wh 3.3\%, with 4\,Wh 0.7\% and with 5\,Wh 0.1\% (\figref{reserve}). Which number is right? That is not a question for mathematics. What does it cost to fetch the robot? If errors are independent, their variances add up, the squares of the standard deviations. So the errors together are smaller than their sum. But a cold day changes the capacity \emph{and} the rolling. Then the errors are not independent, and the reserve is too small. The calculation also leaves out the falling voltage; at a large power this needs an extra reserve, as experiment 3 shows.
+
+A larger reserve is not the only way. Measure on the way out. If the robot needed 10\% more than planned, multiply the plan for the way home by 1.1. This finds errors that act on the way out, too, such as the rolling or the air. It does not find all of them. Downhill our courier needs 40\,W with or without parcels, and the gauge does not feel a cold battery. So the load and the temperature have to be measured in another way, or the reserve has to cover them.
+
+\deeptopic{A5.G17}{Hit and clamp}
+This section adds the person to the model of the hit. A person who is hit can move away. So not the whole mass of the robot counts in \eqref{e:A5_2:hit}, but the \term{reduced mass} of the robot $m_R$ and the body part $m_H$:
+\begin{equation}
+\ca{F}=v\sqrt{k\,\cs{\mu}},\qquad \cs{\mu}=\frac{m_R\,m_H}{m_R+m_H} .
+\end{equation}
+Take the courier with 40\,kg and a hand with forearm of 4\,kg that moves freely. Then $\mu=3.6$\,kg. If the arm lies against a wall, $\mu$ is the whole 40\,kg. With the same contact of 20,000\,N/m at 1\,m/s the force is 270\,N for the free arm and 894\,N at the wall (\figref{hit}). So the wall behind the person is as important as the robot. Haddadin and others found the same pattern when they measured robots against crash-test dummies [\citeref{haddadin2009}]. For a free head the mass of a heavy robot soon stops to matter and the speed decides. For a clamped head the mass matters, too.
+
+\fig[.44]{chart_G17_hit.pdf}{The same robot meets a body part of 4\,kg that can move away, and one that lies against a wall. Example values, no limits.}{hit}
+
+For an arm, $m_R$ is not simply the mass of a link. It depends on the position of the arm and on the direction of the hit, it is the effective mass of \see{A5.4}. The 4\,kg of the main text are an example value.
+
+These numbers explain the influence of the masses. They are no limits and no proof of safety. The technical specification ISO/TS 15066 has a similar model with values for the parts of the body [\citeref{iso15066-2016}].
+
+\subsection{The clamp: slow does not mean safe}
+After the hit the robot may keep pushing. Its speed is zero, and the formula for the hit says nothing any more. Now the force comes from the \emph{motors}. With 12\,Nm at wheels of 10\,cm radius the courier pushes with $12/0.1=120$\,N, if the wheels do not slip, and for as long as the motors are on. The person cannot get out. So the standards treat both cases separately and set lower limits for the clamp. Driving slowly helps against the hit and does not help against the clamp. Padding makes a hit softer, but in a clamp it only spreads the force.
+
+What helps is a limit for the current in the motor driver, which works also when the main program hangs, and a program that notices the contact. Then the reaction counts. Stopping alone can keep the hand caught. So decide in the design how the person gets free, and test it. A small way back can help, but only if nobody stands on the other side. Switching the motors off can help, if people can then push the robot away. But an arm can fall and a vehicle on a slope can roll when the motors have no power, and there a brake is needed. For an arm, the force is the torque of the joint divided by the lever arm, the distance from the joint at a right angle to the force. Close to the joint the force is many times larger, so with the same torque an elbow can clamp harder than a hand.
+
+\deeptopic{A5.G18}{Heat as a network of resistances}
+This section lets you calculate the temperature in a box on paper. Heat flows through a chain of resistances like a current (\figref{network}). A wall of the thickness $L$, the conductivity $k$ and the area $A$, and air that takes heat from a surface, have the resistances
+\begin{equation}
+R_{\text{wall}}=\frac{L}{k\,A},\qquad R_{\text{air}}=\frac{1}{h\,A} .
+\end{equation}
+The number $h$ grows with the speed of the air, about 5 to 12\,W/(m²\,K) for slow air, with the radiation included [\citeref{bergman2016}].
+
+\fig[.72]{G18_network.png}{The way of the heat from the chip to the air outside. Values in kelvin per watt for a plastic box of 20 by 13 by 10\,cm. One kelvin is one degree of difference.}{network}
+
+\begin{example}
+A box of $20\times12.8\times10$\,cm has 0.117\,m² of surface. Inside, with $h=8$, the air has a resistance of 1.07\,K/W. A wall of 3\,mm of plastic with $k=0.2$\,W/(m\,K) has 0.13, and outside, with $h=12$, there are 0.71. The sum is 1.91\,K/W. With 10\,W the \emph{air} in the box gets 19 degrees warmer, in the shade.
+\end{example}
+
+The wall itself hardly matters, and with aluminium its resistance would vanish. The largest resistance is the small chip in still air. A surface of 10\,cm² with $h=10$ has 100\,K/W, so a chip without a heat sink cannot give 10\,W to the air at all. This is why the chip has to be connected to the wall. The simulation of the main text gives 7.4\,K/W for the plastic box and not 1.91, because it contains the way from the chip into the air, and because heat leaves its cross-section only through four sides. For those who want to repeat it: 200 by 128\,mm, 100\,mm deep, squares of 2\,mm, walls of 4\,mm with $k=0.2$ or 200\,W/(m\,K), outside $h=10$\,W/(m²\,K), at the finned wall 35. The air inside has an effective conductivity of 0.5\,W/(m\,K), which stands for its slow movement; air at rest has 0.026.
+
+\subsection{Radiation, sun, fan and time}
+Every surface also gives heat away by \term{radiation}. Near room temperature this can be written as an extra $h$,
+\begin{equation}
+\cs{h_r}=4\,\varepsilon\,\sigma\,T^3,\qquad \sigma=5.67\cdot10^{-8}\,\text{W/(m}^2\text{K}^4) .
+\end{equation}
+A painted wall has $\varepsilon=0.9$ and gives 5.5\,W/(m²\,K) at 300\,K, as much as still air. Blank aluminium with $\varepsilon=0.1$ has only 0.6. So paint the heat sink. For this heat radiation white and black paint are equal, but in sunlight they are not. White paint reflects the sun and still radiates heat, and so it is the best choice outside.
+
+The \textbf{sun} enters the network at the outer wall. On the small lid of this box, 0.0256\,m² which take in 80\%, it brings 20\,W, twice as much as the computer. This heat passes only the last resistance, so the air in the box gets $10\cdot1.20+30\cdot0.71=33$ degrees warmer and not 19. A \textbf{fan} that lets the air get 5 degrees warmer must move $P/(\varrho\,c\,\Delta T)=10/(1.2\cdot1005\cdot5)=0.0017$\,m³, or 1.7 litres, per second for 10\,W. And \textbf{time}: the resistance times the heat capacity is a time constant, as in every system of first order. A metal box of 1.5\,kg with 1.5\,K/W needs $1.5\cdot1.5\cdot900=2{,}025$\,s, or 34 minutes, for 63\% of the way. After an hour and 40 minutes 95\% are reached. So test for an hour or more, and not for five minutes.
+
+\deeptopic{A5.G19}{Pressure and dew in a closed box}
+This section calculates what happens in a box that is perfectly tight. The air cannot get out, so its pressure follows the temperature, measured in kelvin. The box is closed at $60\,^\circ$C and cools to $15\,^\circ$C:
+\begin{equation}
+\frac{\cs{p_2}}{p_1}=\frac{T_2}{T_1}=\frac{288\,\text{K}}{333\,\text{K}}=0.86 .
+\end{equation}
+The pressure falls by 14\%, from 1,013 to 876\,hPa. The difference of 137\,hPa acts on the lid. On 200\,cm² it makes 274\,N, as if 28\,kg stood on the lid. It pulls water through the smallest gap of the seal. The worst case is a hot robot that is washed with cold water. The pressure falls within minutes, and the water stands in front of the seal at this moment. A vent keeps both sides equal, and then the seal only has to stop drops. Ten litres that cool in ten minutes need a vent for about 0.14 litres per minute.
+
+\subsection{When do drops form?}
+Air can hold only a certain amount of water, and cold air much less than warm air. The largest pressure of the water vapour, with $T$ in $^\circ$C, is [\citeref{alduchov1996}]
+\begin{equation}
+\cs{e_s}=6.11\,\text{hPa}\cdot\exp\frac{17.6\,T}{243+T} .
+\end{equation}
+
+\fig[.44]{chart_G19_dew.pdf}{Water in the air. A box that was closed at 25\,°C and 60\% humidity follows the orange line from right to left. At 16.2\,°C drops begin to form.}{dew}
+
+Somebody closes the box on a summer day with $25\,^\circ$C and 60\% humidity. The air holds 13.8\,g of water per cubic metre. The box is closed, so this value stays the same while the air cools. At $16.2\,^\circ$C it is the most that air can hold (\figref{dew}). Below that, drops form on the coldest surface. The \term{dew point} of the weather report is meant for free air, which shrinks when it cools. For the same summer day it is $16.7\,^\circ$C, half a degree higher. At $5\,^\circ$C a box of 10 litres loses 70\,mg, one or two drops. This is enough for fog on the window of a camera. The picture is soft in the morning and sharp at ten o'clock, and the team searches for the error in the neural network.
+
+A single filling is harmless. The problem is the repetition, because a box that breathes brings in new damp air every evening. Close the box in a dry room, add a small bag of silica gel, and keep the window of the camera a little warmer than the air. And choose the coldest surface: a metal plate at the bottom, below the board, collects the drops where they do no harm.
+
+\deeptopic{A5.G20}{Positions and angles in a robot file}
+This section connects the robot file with the matrices of \see{A2.7}. In an origin, \code{xyz} is the position of the child frame, measured on the parent. The three numbers of \code{rpy} are turns about the \emph{fixed} axes of the parent: first roll about $x$, then pitch about $y$, then yaw about $z$. As matrices the first turn stands on the right:
+\begin{equation}
+\cs{R}=R_z(\text{yaw})\,R_y(\text{pitch})\,R_x(\text{roll}),\qquad \ca{p_{\text{parent}}}=t+\cs{R}\,p_{\text{child}} .
+\end{equation}
+The same matrix results from turns about the \emph{moving} axes in the order $z$, $y$, $x$. Both descriptions are found in books. For a turning joint one more turn follows, by the joint angle $q$ about the axis $\mathbf a$, which is given in the frame of the joint: $p_{\text{parent}}=t+R\,\text{Rot}(\mathbf a,q)\,p_{\text{child}}$. For a sliding joint it is $p_{\text{parent}}=t+R\,(p_{\text{child}}+q\,\mathbf a)$. A common mistake is to write the axis in the frame of the parent. \citeref{featherstone2008} shows how a program walks through such a tree and calculates the movement.
+
+An origin appears at four places in a file: in the joint, in the visual shape, in the collision shape and in the inertial block. The last three are measured from the frame of the link, and this is the frame of the joint that carries it. The origin of the inertial block is the centre of mass.
+
+\begin{example}[Worked example: a camera that looks down and to the left]
+A camera sits 30\,cm in front and 50\,cm high. It is pitched down by 20° and looks to the left: \code{xyz="0.30 0 0.50"}, \code{rpy="0 0.3491 1.5708"}. Where is a point 1\,m in front of the camera? The pitch turns $(1,0,0)$ into $(0.940,\,0,\,-0.342)$. The yaw turns this into $(0,\,0.940,\,-0.342)$. With the position of the camera the point is at $(0.30,\,0.94,\,0.16)$, to the left and lower than the camera. That is right.
+
+In the opposite order the yaw comes first and gives $(0,1,0)$. The pitch about $y$ leaves this unchanged, and the point is at $(0.30,\,1.00,\,0.50)$. The camera looks to the left, but not down.
+\end{example}
+
+Three things go wrong here. The \textbf{unit}: 20 and 90, written in degrees, are read as radians, and after the full turns are removed they mean 66 and 117 degrees. The \textbf{order}: some programs use other orders of the turns. The \textbf{sign}: positive pitch looks down, because $y$ points to the left. There is no error message in any of these cases, but one test finds all three. Put three balls at measured places, not in one line, and let the program say where they are. One ball is not enough: a ball straight ahead does not move in the picture when the roll angle is wrong.
+
+Many programs use a second frame for the picture of a camera, with $z$ forwards, $x$ to the right and $y$ down. Between the body of the camera and this frame lies \code{rpy="-1.5708 0 -1.5708"}. In ROS such a link often has a name that ends with \code{_optical_frame}.
+
+\deeptopic{A5.G21}{A program that checks a robot file}
+The reader of a simulator finds typing mistakes. This section adds two small tests of our own. The first one asks: is it a tree? Every name must exist, no link may have two parents, and there must be exactly one root. Is that enough? Take the links a, b and c, with one joint from b to c and one from c to b. Only a has no parent, no link has two, and there is one joint less than links. All simple tests pass, and still it is no tree, because b and c form a loop beside the root. So the program walks up from every link and remembers where it has been:
+
+\begin{lstlisting}
+links = [l.get("name") for l in robot.findall("link")]
+parent = {}
+for j in robot.findall("joint"):
+    p, c = (j.find(t).get("link") for t in ("parent", "child"))
+    for name in (p, c):
+        if name not in links:
+            print("unknown link:", name)
+    if c in parent:
+        print("two parents:", c)
+    parent[c] = p
+if sum(n not in parent for n in links) != 1:
+    print("there must be exactly one root")
+for name in links:              # walk up to the root
+    seen = set()
+    while name in parent and name not in seen:
+        seen.add(name)
+        name = parent[name]
+    if name in seen:
+        print("loop at:", name)
+        break
+\end{lstlisting}
+
+A check that passes for a wrong input is no check. So we tried the program on right files and on files with planted mistakes: a loop beside the root, all links in a loop, two parents, two roots, an empty file, a wrong name. It found each of them. The complete program is \code{A5_part2_check_robot_file.py} in the source code of this course. It has some lines more, and it also finds two links with the same name, a joint without parent or child, and values that are missing or are not numbers. It asks for the mass, for all six values of the inertia, and for the effort and the velocity of a limit.
+
+\subsection{A program that checks the numbers}
+The second test turns every inertia into a box with the same mass (\deeper{C2.G6}). The three eigenvalues $a\le b\le c$ of the inertia matrix must be positive, and $a+b$ must be at least $c$. The longest side of the box is $\sqrt{6\,(b+c-a)/m}$:
+
+\begin{lstlisting}
+m = float(i.find("mass").get("value"))
+t = i.find("inertia")
+xx, yy, zz, xy, xz, yz = (float(t.get(k))
+    for k in "ixx iyy izz ixy ixz iyz".split())
+a, b, c = np.linalg.eigvalsh([[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]])
+if m <= 0 or a <= 0 or a + b < 0.999 * c:
+    print(name, "cannot exist")
+else:
+    side = math.sqrt(6 / m * (b + c - a))
+    print(name, "box up to", round(side, 2), "m")
+\end{lstlisting}
+
+A person sees at once whether “lid box up to 1.73 m” can be right for a lid of 60\,cm. The factor 0.999 allows rounding, because for a flat plate $a+b$ is exactly $c$. If one of the six values is missing, these lines stop with an error; the complete program says which one it is. The program also adds up the masses and asks about limits above a full turn.
+
+A wrong name, a loop and an impossible inertia are certain errors. The size of a box, the total mass and a limit above a full turn are only hints, and a person has to decide. The program does not find an axis in the wrong direction, a missing collision shape, a wheel in the wrong place or a drawing in millimetres. For these a program must move the robot, or a person must look.
+
+The strongest test is to let a part swing. The lid of our test robot, 2\,kg and 60\,cm long, is opened to 80 degrees and let go. In a simulation without friction it falls shut in 0.59\,s. With “1 1 1” it needs 1.31\,s. On a real robot, take a video and compare; friction makes it slower, too. The masses and inertias can also be calculated from measured torques and movements. \citeref{traversaro2016} shows how to keep them physically possible while doing so.
+
+\begin{sources}
+\source{nobel_chem2019}
+\source{tb3_manual}
+\source{spot_datasheet}
+\source{molicel_p45b}
+\source{bu205}
+\source{vetter2005}
+\source{preger2020}
+\source{waldmann2018}
+\source{golubkov2014}
+\source{feng2018}
+\source{bugryniec2024}
+\source{mei2006}
+\source{ralston1958}
+\source{govuk_ebike}
+\source{iata_lithium2026}
+\source{ul_62368}
+\source{iso13854-2017}
+\source{iec60529-2013}
+\source{cenelec29-2007}
+\source{bergman2016}
+\source{rpi_thermal}
+\source{tola2024}
+\source{chignoli2024}
+\source{ros_urdf_tutorial}
+\source{ros_urdf_exporters}
+\source{nasa_mco}
+\source{hu2012}
+\source{plett2015}
+\source{ti_bq76952}
+\source{prysmian_fault}
+\source{littelfuse_fuseology}
+\source{plett2004}
+\source{charnov1976}
+\source{haddadin2009}
+\source{iso15066-2016}
+\source{alduchov1996}
+\source{featherstone2008}
+\source{traversaro2016}
+\source[Models of the UR5e in the figures (Universal Robots) and of the G1 in the title picture (Unitree)]{menagerie}
+\end{sources}

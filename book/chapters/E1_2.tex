@@ -1,0 +1,1225 @@
+% Chapter for lecture E1, part 2
+\lecture{E1}{part 2}{Many robots in one hall}{Who fetches what, which way, and who speaks with the lift}{E1_2}
+A customer orders a kettle. It stands on a shelf in a hall. Ten robots drive around in this hall, thirty-nine other boxes have been ordered, too, and the aisles are only as wide as one robot. Who fetches the kettle? Which of two robots waits when both want to drive into the same aisle? And if the robots come from different makers: how do they understand each other?
+
+In \seel{E1_1} the robots often worked without a boss. Here one computer knows the hall, the orders and all robots. In a hall with a good network, a known map and one owner this is the usual way. This chapter shows what this computer has to calculate, and what it must not be trusted with.
+
+You need averages, percentages and the search A* from \see{C5.1}, which is repeated here in one sentence. Proofs, complete programs and the literature are in the part “Go deeper” at the end.
+
+\answersbox{
+\ans{E1.3}{Who fetches which box?}
+\ans{E1.4}{How do ten robots pass each other?}
+\ans{E1.6}{Who speaks with the lift?}}
+
+% ------------------------------------------------------------------
+\topic{E1.3}{Who fetches which box?}
+
+\subsection{The hall of this chapter}
+
+\figref{hall} shows the hall. It returns in the whole chapter and in the exercise. The floor is divided into cells of half a metre, 14 by 13 cells. There are 56 places for boxes, five packing tables and a parking place for each robot. Every order names a box and a table. A robot drives to its box, loads it in three steps, carries it to the table and unloads it in three steps. The step in which it arrives is the first of the three. So a robot that reaches the shelf in step 6 has loaded in step 8, and if it reaches the table in step 18, the box is unloaded in step 20.
+
+\fig[.78]{opening_hall.png}{The hall of this chapter from above, with ten robots and forty boxes. An aisle is as wide as one robot.}{hall}
+
+One step is the time for one cell, one second. All robots move at the same time, one cell per step, or they wait. This is a simplification, but many warehouses really work with cells: a robot drives from one code on the floor to the next (\see{C6.4}). At first no robot in this chapter is ever late. In \see{E1.4} this changes.
+
+One robot alone needs 1,155 steps for the forty boxes, a little more than 19 minutes. This is the average of 200 random lists of orders. In 90\% of the lists it is between 1,114 and 1,190. How long do ten robots need? Ten times faster would be 116 steps, about two minutes. Write down your guess before you read on. The answer comes in \see{E1.4}.
+
+\subsection{One box asks five questions}
+
+Until the kettle stands on the packing table, five questions need an answer (\tabref{five}).
+
+\begin{tabbox}{The way of one box.}{five}{P{30mm}LP{48mm}}
+\hd{Question} & \hd{What it is about} & \hd{Where}\\\midrule
+1\enspace Who? & ten robots, forty boxes & \see{E1.3}\\
+2\enspace Which way? & the shortest one, for this robot alone & \see{C5.1}\\
+3\enspace When? & nine other robots are on the road & \see{E1.4}\\
+4\enspace What if? & a person stands in the way & \see{E1.4}, \see{E3.1}\\
+5\enspace Who opens? & a door and a lift of another company & \see{E1.6}\\
+\end{tabbox}
+
+One program for all five would be too large, and the world changes while it runs. So each question is solved alone, quickly, and again and again. Solving one after the other costs some quality. In return, every part can be tested and repaired alone.
+
+Which question is the hardest one for a computer? Many people guess the first or the second. For a thousand robots the first one takes less than a tenth of a second, and the second one is a search that you know. The third one is much harder. To find the best plan for all robots together can take too long already with ten robots, as you will see.
+
+\subsection{Three robots, three boxes}
+
+\tabref{three} shows how many seconds each robot takes to reach each box. Every robot takes one box. Which robot takes which box, so that the total is as small as possible? Try it before you read on.
+
+\begin{tabbox}{Seconds from each robot to each box. Orange: smallest number first. Teal: the best total.}{three}{LP{27mm}P{27mm}P{27mm}}
+ & \hd{Box 1} & \hd{Box 2} & \hd{Box 3}\\\midrule
+Robot 1 & \ca{4} & \cs{5} & 9\\
+Robot 2 & \cs{5} & 12 & \ca{13}\\
+Robot 3 & 8 & \ca{9} & \cs{10}\\
+\end{tabbox}
+
+A first rule: take the smallest number of the table, then the next one that is still possible. This gives 4, then 9, and for robot 2 only box 3 is left: 13. The total is 26. There are six possibilities, and the best of them has the total $5+5+10=20$. Robot 1 and robot 3 do not get their fastest box.
+
+Look at robot 2. Without box 1 it loses 7 seconds. Robot 1 loses only 1 second without it. So the useful question is not who is fastest at box 1. It is who loses most with the second choice.
+
+This is the \term{assignment problem}: every robot gets one job, every job one robot, and the total cost is as small as possible. You met it in \seel{E1_1}, when 320 drones got their places in the picture. It also appears between taxis and customers, and when a network learns to detect objects and its predictions are paired with the true boxes. A rule that always takes what looks best at this moment is called \term{greedy}. It does not see what is left for the others.
+
+\subsection{Do not try them all}
+
+Three robots have $3\cdot2\cdot1=6$ possibilities. Ten robots have 3.6 million, and a computer that tries a billion per second needs 0.004 seconds. Twenty robots have $2.4\cdot10^{18}$ possibilities, and the same computer needs 77 years.
+
+In 1955 Harold Kuhn published a method that finds the best total without trying them all [\citeref{kuhn1955}]. He used ideas of two Hungarian mathematicians, Dénes Kőnig and Jenő Egerváry, and called it the \term{Hungarian method}. The idea fits into two sentences. If you subtract the same number from a whole row, the best choice does not change, because every robot takes exactly one box. So subtract from rows and columns until every robot can take a zero. All steps are in \deeper{E1.G11}.
+
+In Python it is one line. The function in SciPy uses a later and faster method of the same family [\citeref{crouse2016}, \citeref{scipy_lsa}], and the result is the same best total:
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+from scipy.optimize import linear_sum_assignment
+
+seconds = [[4, 5, 9], [5, 12, 13], [8, 9, 10]]
+robot, box = linear_sum_assignment(seconds)
+# robot: 0 1 2     box: 1 0 2     total: 20
+\end{lstlisting}
+\end{minipage}\par
+
+For a table of 1,000 robots and 1,000 boxes our laptop needs 0.04 seconds. The hard part comes later: a second from now the table is out of date. New orders arrive, robots become free, batteries become empty. So the calculation is repeated again and again. If every new plan were followed at once, robots could turn round again and again, too. For this reason a job is taken away from a robot only if the new plan is clearly better.
+
+\subsection{The last robot pays}
+
+Nine robots, nine boxes (\figref{match}). On the left the nearest pair is always taken first. For a long time this looks good. Then the last robot has to cross the whole hall, 26 metres. On the right you see the smallest total, where the longest way is 10 metres.
+
+\fig[.74]{topic3_match.png}{The same nine robots and nine boxes. We searched for this example because the difference is large.}{match}
+
+One picture is no proof, and we chose this one on purpose. So we placed robots and boxes at random in 2,000 halls of 50 by 30 metres (\figref{rule}). With 10 robots the rule “nearest pair first” drives 12\% more than the best plan on average, and in one hall of twenty more than 29\%. If the robots choose one after the other, it is 20\%. With three robots the simple rule finds the best plan in 63\% of the halls. The larger the team, the more a good plan saves.
+
+\fig[.60]{chart_rule.pdf}{What two simple rules cost. Average of 2,000 random halls for each team, own calculation.}{rule}
+
+Two more numbers are useful. If every robot takes any box at random, 10 robots drive 26.7 metres each. With “nearest pair first” it is 14.2, with the best plan 12.8. So the first simple idea brings most of the gain. And with 50 robots and 50 boxes the best plan needs only 6.6 metres for each robot: in a large team there is almost always a box nearby.
+
+\subsection{Let them bid: an auction}
+
+Another way to give out the jobs is an \term{auction}. In this first form all boxes are given out before the robots start. They are called one after the other. Every robot answers with one number, its \term{bid}: when would I arrive at this box, after everything that I already have to do? The lowest bid wins, and the winner starts its next calculation from there (\figref{auction}). Reid Smith described this way of dividing work between computers in 1980 [\citeref{smith1980}].
+
+\fig[.64]{topic3_auction.png}{Three robots have bid for six boxes, which were called in the order 1 to 6. At box 4 the bids were 19\,s for A, 21\,s for B and 14\,s for C. C won, because its way to box 3 ends near box 4.}{auction}
+
+Companies like auctions for a practical reason: the centre does not have to know \emph{why} a robot is expensive. It may have an old battery, the wrong gripper or a narrow door on its way. A new robot only has to be able to bid. A robot that does not answer does not bid, and the work goes on.
+
+What belongs in a bid? The nearest robot is not always the right one (\tabref{bid}). R1 stands next to the box, but it still has to unload for 25 seconds. R2 is far away and free, and it wins. R3 would be the fastest one, but its battery is almost empty, so it does not bid.
+
+\begin{tabbox}{Three bids for one box. The bid is the time until the robot is at the box.}{bid}{LP{20mm}P{16mm}P{18mm}P{26mm}}
+\hd{Robot} & \hd{Free in} & \hd{Way} & \hd{Battery} & \hd{Bid}\\\midrule
+R1, next to the box & 25\,s & 5\,s & 70\% & 30\\
+R2, at the other wall & 0\,s & 18\,s & 90\% & \cs{18, wins}\\
+R3, in the next aisle & 0\,s & 12\,s & \ca{8\%} & no bid\\
+\end{tabbox}
+
+A rule that gives one number to a choice is a \term{cost function}. It decides what counts: speed, energy, wear, fairness, silence at night. People decide this, and the robot only calculates. Make this decision on purpose, together with the people who work in the hall.
+
+\begin{ailink}[Link to machine learning: a bid is a guess about the future]
+A bid says what a job will cost from now until its end. In reinforcement learning such an estimate is called a value function (\see{D2.1}). You can write it by hand, as in this chapter, or learn it from the data of a real hall.
+\end{ailink}
+
+\subsection{The box at the back waits}
+
+Now the hall of the exercise, with eight robots and new orders all the time. If the best price always wins, a box at the back can wait for ever, because new boxes in front of it are cheaper. In 94 of 100 random lists an order from the first step was still open after 600 steps. Computer scientists call this \term{starvation}: a process with a low priority never gets its turn. If the oldest order always goes first, no box starves, but fewer boxes arrive.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_boxes.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_wait.pdf}
+\caption{Three ways to give out the jobs. Eight robots, booked cells, 600 steps, average of 100 random lists of orders. The right chart shows the longest time from the order to the table. An order that is still open at the end counts with its age.}\label{f:E1_2:starve}\end{figure}
+
+What helps has the same name as in an operating system, \term{ageing}: whoever has waited longer gets a better place. In our bid every step of waiting makes the box 0.1 steps cheaper:
+\begin{equation}\label{e:E1_2:price}
+\text{bid}=\ct{\text{steps until free}}+\cs{\text{steps to the box}}-\ca{0.1\cdot\text{age of the box}} .
+\end{equation}
+The longest wait falls from 598 to 170 steps, and the robots deliver 141 boxes instead of 145 (\figref{starve}). “Oldest first” is still fairer with 109 steps, but it delivers only 133 boxes. The number 0.1 is a choice. With 0.4 the result is close to “oldest first”: 137 boxes and 120 steps. For every measurement of this kind look at the average \emph{and} at the worst case, and ask what is not counted. If we count only the boxes that arrived, the 598 steps become 368, and the box that never came is missing.
+
+\subsection{A small total, or an early finish?}
+
+Even “best” is not clear before you say what shall be small. \figref{routes} shows two plans for three robots and nine boxes. With the smallest total one robot stays at home and another one does most of the work. With the earliest finish all three drive, 26 metres more together, but they are finished 18 seconds earlier. Both plans are the best possible ones, each for its own question. For a normal day with orders all the time you want the small total. If a lorry leaves at 18:00, you want the early finish.
+
+\fig[.74]{topic3_routes.png}{Three robots, nine boxes, two correct plans at 1\,m/s. We tried every possibility.}{routes}
+
+When a robot gets several boxes, the order of its boxes counts, too. For this larger problem no fast method is known that always finds the best tours. This is where auctions are useful. We compared one with the best of all plans in 300 random halls with three robots and nine boxes. All boxes are open at the beginning, and in each round the lowest bid of all wins one box.
+
+If the total shall be small, a robot bids how much \emph{longer} its tour becomes. The result is 1\% worse than the best on average. If the finish shall be early, it bids how long its \emph{whole} tour is then. Now the longest tour is 21\% longer than the best possible. With the wrong bid, the extra way for an early finish, it is 51\%. So the bid must fit the goal of the team. \deeper{E1.G12} shows what is proved about auctions.
+
+\subsection{Which method for which team?}
+
+\begin{tabbox}{Four ways to give out jobs. All of them can use a bid with time, battery and ageing. The table says only how the numbers are used.}{methods}{P{25mm}LP{36mm}P{37mm}}
+\hd{Method} & \hd{Idea} & \hd{Good for} & \hd{Weak point}\\\midrule
+Oldest first & a queue of orders & fair service, fixed sequence & long trips without a box\\
+Nearest box & each free robot takes a near box & a first version, a small team & the box at the back waits\\
+Auction & the lowest bid wins & different robots or companies & the best plan is not guaranteed\\
+Best plan & one computer calculates the smallest total & many jobs at the same moment & must know all ways of all robots\\
+\end{tabbox}
+
+Which method of \tabref{methods} wins in our hall? Ten robots, forty boxes, 200 random lists of orders. The robots \emph{book} their cells before they drive, so that they do not meet. How this works is the next topic. The last box is on its table after 163 steps with “oldest first”, 162 with the nearest box, 161 with an auction and 161 with the best plan. The four averages differ by less than 2\%. From list to list the results differ much more: 90\% of them lie between 151 and 174 steps. With one single run you could “prove” any of the four to be the best.
+
+There are two reasons. The order fixes the shelf and the table, so the shortest way \emph{with} the box is the same for every robot, and mainly the way \emph{to} the box can be saved. (The real way with the box can be a little longer, because a robot drives around the bookings of the others. In one list the forty shortest ways have 496 cells together, and the robots drove between 570 and 582, depending on the method.) And after the start usually only one robot becomes free at a time, and then all methods do nearly the same. In the large random halls the difference was 12 to 21\%. Long trips without a box and many free robots at once make a good plan worth its work. So measure first. In this hall the narrow aisles decide, and they are the next topic.
+
+\begin{keyidea}
+Look at the whole team, not at the nearest box, and let no box wait for ever.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{E1.4}{How do ten robots pass each other?}
+
+Each robot knows its shortest way. For one robot alone it is perfect. Together these ways can block the hall.
+
+\subsection{Three ways to be in the way}
+
+\figref{conflicts} shows what can go wrong when several ways come together. A \term{conflict} means that two plans do not fit together. There are two kinds. \textbf{In a cell:} two robots want the same cell at the same time. \textbf{On an edge:} two robots want to change places. They are never in the same cell, but they would have to drive through each other. The third picture is different. Four robots wait for each other in a ring, and without help they wait for ever. This is a \term{deadlock}.
+
+\fig[.80]{topic4_conflicts.png}{Left: a conflict in a cell. Middle: a conflict on an edge. Right: a deadlock. Each robot waits until the cell in front of it is empty.}{conflicts}
+
+For the first conflict a program asks: is the next cell free at the next step? The second one needs its own question: does a robot come from there to me in the same step? A program that compares only cells finds nothing wrong when two robots change places. This is a common mistake. For the deadlock it is not enough to look one step ahead. It needs a plan or a rule. \deeper{E1.G17} shows a test that finds the ring.
+
+\begin{tryit}[Try it: a ring of four people]
+Four people stand in a square, each with a hand on the shoulder of the next one. The rule: “Take one step forward as soon as the person in front of you has gone.” Wait ten seconds. How do drivers prevent this at a crossing? They do not enter the crossing if they cannot leave it. This is a good rule for robots, too.
+\end{tryit}
+
+\subsection{Why not plan all ten robots at once?}
+
+In a hall with 100 cells one robot can be in 100 places. For A* this is a small search. Two robots together can be in at most $100\cdot100=10{,}000$ situations. (If they may not share a cell, $100\cdot99=9{,}900$ are left.) For ten robots the number has twenty zeros:
+\begin{equation}
+\bigl(100\ \text{cells}\bigr)^{\ca{10}\ \text{robots}}=10^{20}\ \text{situations, at most}.
+\end{equation}
+The moves explode, too. Each robot has five possibilities, four directions and waiting. For ten robots this makes up to $5^{10}=9.8$ million joint moves in every step. No computer can look at all of this.
+
+The field is called \term{multi-agent path finding}, MAPF\idx{MAPF}. Practical methods plan for \emph{one robot at a time} and handle the conflicts separately. The result is a good plan, not always the best one.
+
+\subsection{Reserve cells like seats in a cinema}
+
+A cinema ticket says row, seat and \emph{time}. We do the same with cells: cell (4, 3) at step 7 belongs to robot 2. In \figref{space} time goes upwards. A way is a line that climbs, and a robot that waits goes straight up. On the floor the ways cross. In space the lines never touch, because at each time each cell has only one robot.
+
+\fig[.60]{topic4_space.png}{The floor is flat, and the height is time. On the floor the four ways cross. In space the lines never touch. The orange robot planned second and had to go around the first one: 13 steps instead of 9.}{space}
+
+Robot 1 plans first and writes its cells and steps into a list, the \term{reservation table}. Robot 2 plans around these bookings, then robot 3, and so on. This is called \term{prioritised planning}. David Silver described it in 2005 for computer games [\citeref{silver2005}]. How does the line of a parked robot look? It goes straight up for ever. A parking place in an aisle would close this aisle for all later plans. This is why our hall has its parking places beside the road.
+
+\begin{example}[Worked example: the booking table by hand]
+A crossing has the middle cell X and four cells around it: W, N, E and S. Robot 1 drives from W to E. It plans first and books W at step 0, X at step 1, and E from step 2 on, because it stays there.
+
+Robot 2 wants to drive from S to N. At step 1 the crossing is booked. So it books S for one more step: it waits. At step 2 it drives over X, and from step 3 on it stays at N.
+
+\smallskip\begin{center}\sffamily\footnotesize\renewcommand\arraystretch{1.15}
+\begin{tabular}{lcccc}
+\hd{Cell} & \hd{Step 0} & \hd{Step 1} & \hd{Step 2} & \hd{Step 3}\\\midrule
+W & \cs1 & & &\\
+X & & \cs1 & \ca2 &\\
+E & & & \cs1 & \cs1\\
+S & \ca2 & \ca2 & &\\
+N & & & & \ca2\\
+\end{tabular}\end{center}
+
+Now robot 3 stands at N at step 0 and wants to go to W. It could take X at step 3 and W at step 4. But robot 2 drives from X to N in the step from 2 to 3, exactly when robot 3 drives from N to X. They would change places. So robot 3 finds no plan. In the order 1, 3, 2 all three arrive.
+\end{example}
+
+\subsection{A* with one more number}
+
+A* always continues with the state for which “way so far + guess for the rest” is smallest (\see{C5.1}). Only three things are new here. A \emph{state} is now a cell \emph{and} a step. Waiting is a move like the others: the robot stays in its cell, and the step goes up by one. And there are two tests: is the cell booked at the next step, and does another robot come from there to me? The guess stays the same, the steps to the goal without other robots. It is never too large, because other robots can only make the way longer. So the search still finds the shortest way for this robot around the bookings that exist [\citeref{hart1968}].
+
+\begin{example}[Worked example: A* for robot 2]
+The crossing of the last example. Robot 1 has booked its cells, and robot 2 starts at S and wants to go to N. The steps so far are called $g$, the guess for the rest $h$.
+
+\smallskip\begin{center}\sffamily\footnotesize\renewcommand\arraystretch{1.15}
+\begin{tabular}{llll}
+\hd{From} & \hd{To} & \hd{Booked?} & \hd{$g+h$}\\\midrule
+S, step 0 & X, step 1 & \ca{yes, by robot 1} & dropped\\
+S, step 0 & S, step 1 (wait) & no & \ck{1 + 2 = 3}\\
+S, step 1 & X, step 2 & no & \ck{2 + 1 = 3}\\
+S, step 1 & S, step 2 (wait) & no & 2 + 2 = 4\\
+X, step 2 & N, step 3 & no & \ck{3 + 0 = 3}\\
+\end{tabular}\end{center}
+
+The smallest sum is always opened first. So robot 2 waits once and then drives. From X it could also turn to W or wait there. Both sums are larger, so we left them out.
+\end{example}
+
+Two details are easy to forget. A robot that arrives stays there, so the search must ask whether any later booking crosses the goal. Without this test another robot could drive over a parked one. And time never ends, so the search needs a limit. In a blocked hall it would run for ever. The whole program has sixteen lines, and \deeper{E1.G21} explains it.
+
+\subsection{Who may plan first?}
+
+The corridor in \figref{order} has one niche. Robot A wants to go to the right, B to the left. If A plans first, it takes the straight way, and B cannot reach the niche in time. It finds \emph{no plan}. If B plans first, A sees the bookings of B, waits in the niche, and both arrive after 11 steps. So planning one after the other can fail, although a plan exists. A method that finds a plan whenever one exists is called \term{complete}, and prioritised planning is not complete.
+
+\fig[.74]{topic4_order.png}{The same corridor and the same two robots after four steps. Above, A planned first. Below, B planned first. The rings are the goals.}{order}
+
+What helps? We gave 16 robots 500 random tasks in our hall, each time with one random order of planning. If they start and stop on the road, a plan was found for all robots in only 165 of 500 tasks. Three changes help:
+\begin{itemize}
+\item \textbf{Another order.} The robot that failed plans first in the next attempt.
+\item \textbf{Other places.} Robots start and stop \emph{beside} the road, never on it. This alone brings 433 of 500.
+\item \textbf{One more rule.} No robot drives over the place of a robot that has not planned yet. With places beside the road \emph{and} this rule, a plan was found in all 500 tasks.
+\end{itemize}
+
+This is not luck. In the worst case a robot waits at its place until all robots that planned earlier have arrived. Then the road is empty, and it can drive. A hall in which all places lie like this is called \term{well-formed} [\citeref{cap2015}], and \deeper{E1.G15} has the proof. In a city most cars also park at the side of the road. Sometimes it is cheaper to change the building than the program.
+
+\subsection{Repair only the conflicts}
+
+A second idea avoids the question who plans first. At the beginning every robot plans alone, as if there were no others. Say that the total is 8 steps, and that A and B are both in cell X at step 2. One of them has to stay away. The program does not know which choice is better, so it tries both. In one branch A gets the rule “not in X at step 2” and plans again: 9 steps. In the other branch B gets the same rule: 9 steps as well. The program always continues with the branch that has the smallest total. The first plan without a conflict is a best plan for all.
+
+The method is called \term{conflict-based search} [\citeref{sharon2015}]. Robots that never meet are planned once and not touched again, so the work depends on the conflicts and not on the number of robots alone. But every conflict can double the number of branches. On the narrow roads of our hall our short program solved 122 of 200 random tasks with 8 robots, and 37 of 200 with 10 robots, before we stopped it. So it is a method for small teams, and a measure: it tells how far a fast method is from the best. \deeper{E1.G13} has the program.
+
+\subsection{Three halls, the same forty boxes}
+
+Ten robots have to bring forty boxes to the tables. All take the nearest box. Only the traffic rules differ:
+\begin{itemize}
+\item \textbf{Two-way traffic.} Each robot takes its shortest way. If the next cell is occupied, it waits.
+\item \textbf{One-way streets.} Every road has one direction. If the next cell is occupied, the robot waits.
+\item \textbf{Booked cells.} Each robot books every step of its trip before it starts: to the shelf, to the table, and home.
+\end{itemize}
+The first two halls have one rule more. While its packing table is in use, a robot stays out of the cell in front of the table, also if this cell is empty. The way to a table is also the way back, and without this rule the robot at the table could not leave it.
+
+Which hall finishes, and after how many steps? Write down three numbers before you look at \figref{halls}. One robot alone needs 1,155 steps.
+
+\fig[.88]{topic4_halls.png}{Three halls at the end. Orange robots stand still for ever. This start was chosen because its three results are close to the averages.}{halls}
+
+The first hall stands still after 33 steps, with 4 of 40 boxes delivered. Robots with boxes want to go to the tables, robots without boxes want to go out, and each one waits for another one. The halls with signs and with bookings finish after 161 and 162 steps. Do we need the planning at all, if signs on the floor are as fast? One film cannot answer this. \tabref{starts} shows 200 random starts.
+
+\begin{tabbox}{Ten robots, forty boxes, 200 random lists of orders. Steps: average of the halls that finish, in brackets the range of 90\% of them.}{starts}{P{36mm}P{28mm}P{36mm}L}
+\hd{Traffic rule} & \hd{Halls that finish} & \hd{Steps} & \hd{What happens}\\\midrule
+Two-way traffic & \ca{0 of 200} & -- & stops after about 32 steps, with 4 boxes\\
+One-way streets & \ck{200 of 200} & 162 (149 to 175) & no hall stops\\
+One-way, with a gap & \ca{175 of 200} & 160 (148 to 174) & 25 halls stop for ever\\
+Booked cells & \ck{200 of 200} & 162 (152 to 171) & no hall stops\\
+Booked and one-way & \ck{200 of 200} & 161 (148 to 173) & no hall stops\\
+\end{tabbox}
+
+The third line needs an explanation. The first signs of our exercise had a small gap, and we did not know it. In each aisle there are two neighbouring cells that allow both directions. There two robots can still meet head to head, and in 25 of 200 halls they do. In 175 halls all looks well. So one test would probably not show the mistake. We found it because we asked \emph{why} some halls stop. Experiment 8 of the exercise has these old signs, and you can look for the gap yourself. No owner would accept a hall that stops for ever on one morning of eight.
+
+With complete signs no hall stops, and for ten robots this can be proved. Three things work together. First, the rule for the tables: the robot at a table can always leave. (Without this rule 0 of 200 halls finish, although all signs are right.) Second, each place at a shelf and each parking place belongs to one robot at a time, so nobody waits for them. Third, every road has one direction. So robots can block each other for ever only in a ring of roads, in which each one wants the cell of the next one. The shortest ring of this hall has 16 cells, and ten robots cannot fill it. With 24 robots it can happen: 10 of 1,000 halls stopped, each time with 16 robots in such a ring (\deeper{E1.G17}).
+
+Then why book cells at all? The roads can keep two directions, so the trips are shorter. And the fleet manager knows before the start that the trip works, and when the box arrives. With bookings no hall stopped, because a robot starts only when its whole trip is booked, and all places lie beside the road.
+
+Now the answer to the first question of this chapter: ten robots need 162 steps instead of 1,155. This is 7 times faster, not 10 times. The rest is waiting, driving around others, and the end, when few boxes are left and most robots have nothing to do.
+
+\subsection{More robots, more boxes?}
+
+In \figref{curve} new orders arrive all the time, and we count the boxes that are delivered in 600 steps. With one robot and with four, booked cells with two directions bring the most, because signs make the ways longer: 23 boxes for one robot, and 21 with signs. In a full hall it is the other way round. With 24 robots the bookings alone bring 248 boxes, the signs alone 260, and both together 275. After 20 robots there is hardly any gain. The signs with the gap become worse from 10 robots on, and with 24 robots 93 of 100 halls stop.
+
+\fig[.76]{chart_curve.pdf}{Boxes in 600 steps. Each point is the average of 100 random lists of orders. If a hall stops, the boxes that were delivered until then are counted.}{curve}
+
+Why does the gain end? The robots drive around each other. With booked cells one robot drives 22 cells for each box, and 24 robots drive 42 for each. With bookings \emph{and} one direction there are fewer detours: 31 cells for each box. This is a second measure for a fleet, because cells cost energy and tyres.
+
+Where is the limit? The hall has five packing tables, and one narrow road leads along them. More robots do not make this road wider. We tested a second road behind the tables, with booked cells: 16 robots bring 271 boxes instead of 226, and 24 bring 339 instead of 248. So 16 robots with a second road bring more than 24 robots without it. For this reason a hall is simulated before it is built. In \seel{E1_1} it was similar with the exploration of an office: twice as many robots are not twice as fast.
+
+\subsection{The plan is perfect, the floor is not}
+
+Until now no robot was late. Now a person steps in front of robot A, and A stops for two steps (\figref{late}). In the left plan every robot has times: A crosses at step 3, B at step 5. B is on time, but A is late and still there. In the right plan there is only an \emph{order}: B crosses after A. If A is late, B waits.
+
+\fig[.66]{topic4_late.png}{Robot A has lost two steps. Left: B drives by the clock and meets A at the crossing. Right: B has waited until A had left it.}{late}
+
+You know this from daily life. “I arrive at 12:05” is wrong when you are late. “I come after you” stays right. Programmers know it from two programs that share a file: do not wait five seconds and hope, wait for the message “I am finished”.
+
+How often does it matter? We took the booked plans of our 200 halls and held robots up at random, for five steps each time (\tabref{late}). By the clock, a chance of 0.1\% for each robot and step is enough: in 151 of 200 halls two robots meet. By the order, no robots met in any test. The delays cost only time.
+
+\begin{tabbox}{The booked plans of 200 halls, with ten robots that are held up at random. “Meet” means: two robots in one cell, or two robots that change places. The end is the step in which the last box is unloaded. By the order, a robot enters a cell in the same step in which the one before it leaves.}{late}{P{44mm}P{48mm}L}
+\hd{Chance of a stop, for each robot and step} & \hd{By the clock: halls in which robots meet} & \hd{By the order: steps until the end}\\\midrule
+0 & 0 of 200 & \ck{162}\\
+0.1\% (1.7 stops in a hall) & \ca{151 of 200} & \ck{166}\\
+0.5\% (8.7 stops) & \ca{200 of 200} & \ck{180}\\
+1\% (18.0 stops) & \ca{200 of 200} & \ck{193}\\
+\end{tabbox}
+
+The idea comes from \citeref{honig2019}, who tested it with simulated and real robots. \tabref{late} shows the quick version, and it needs good timing: one robot enters while the other one leaves, like the carriages of a train. The version that is easier to build waits for a message: “I have left the cell.” Then the hall needs 192 steps without any delay, and 220 steps with a chance of 1\%. No robots met there, either. If the message is lost, the next robot waits. This costs time, but the order stays right. \deeper{E1.G16} shows how a plan with times becomes a plan with an order.
+
+\begin{careful}[“No robots met” is no statement about safety]
+Our simulation has no people and no brakes. In reality B would see A and stop, if its sensors work. But then B is late, too, and the plan is wrong for the next robots. A person in the aisle is in no table at all. What protects people is the safety function inside each robot (\see{E3.1}).
+\end{careful}
+
+\subsection{Without a long plan: a right of way}
+
+Another idea plans only \emph{one step}. Each robot has a rank. Whoever has been on the way longest comes first. In \figref{manners} robot A has the highest rank and wants to go through the aisle. B is in the way. So A passes its rank on to B, and B must make room. C stands behind B, so B passes the rank on to C. When A has gone, B and C drive to their goals.
+
+\fig[.66]{topic4_manners.png}{Robot A may push, and B and C make room. The rings are the goals of the robots with the same colour.}{manners}
+
+This is called \term{priority inheritance}, and the method is known as PIBT\idx{PIBT}, priority inheritance with backtracking [\citeref{okumura2022}]. An ambulance in a narrow street works in a similar way: the car in front of it has to move, and it gets the right to push the next one. The rank grows with every step on the way and falls to the lowest value when the goal is reached. So a robot that is still on the way moves up, until it arrives or until it is the most important one. If every road belongs to a ring, every robot reaches its goal, and there is a proved limit for the time. In a dead end the rule can fail, because the pushed robot has no place to go. \deeper{E1.G14} has the program and our measurements.
+
+\subsection{Which way of passing for which hall?}
+
+\begin{tabbox}{Four ways to pass each other.}{passing}{P{24mm}P{30mm}LP{40mm}}
+\hd{Method} & \hd{Looks ahead} & \hd{Good for} & \hd{Weak point}\\\midrule
+Signs only & not at all & few robots, roads in rings & a gap or a full ring can stop the hall\\
+Booked cells & the whole trip & known halls with places beside the road & later robots make detours; delays\\
+Best plan & the whole trip of all & small teams, comparison & too slow with many conflicts\\
+Right of way & one step & very many robots, delays & dead ends, longer ways\\
+\end{tabbox}
+
+Real systems mix the ideas of \tabref{passing}: one-way streets, bookings for the next seconds that are renewed all the time, and a fixed order at every crossing. In a hospital corridor there are people, and people do not book cells. There one uses few robots and wide corridors, and books only the narrow places such as doors and lifts.
+
+\subsection{What is possible in December 2026}
+
+In simulation, programs plan for thousands of robots. They look only a short time ahead, and plan again and again. In 2021 a group planned for up to 1,000 robots that got new goals all the time [\citeref{li2021}]. In 2026 two researchers reported less than one second for each step with 10,000 robots in a simulated warehouse, and about 30\% more finished jobs than with the rule of one step [\citeref{arita2026}]. In a public competition, the League of Robot Runners, robots are late at random since the edition of 2026 [\citeref{robotrunners2026}].
+
+Companies have their own numbers. On 30 June 2025 Amazon wrote that it had one million robots, and that a learned model of the traffic called DeepFleet makes the travel time of the fleet 10\% shorter [\citeref{amazon2025}]. A paper describes how such models predict the traffic [\citeref{agaskar2025}]. We know of no independent measurement of the 10\%.
+
+For every such number ask three things: how full was the map, were robots late, and who measured it? The maps with which researchers compare their methods are public [\citeref{movingai}]. They need no hardware, so they are a good start for a graduation project.
+
+\begin{ailink}[Link to machine learning: plan or learn?]
+In \seel{E1_1} two robots met in a narrow corridor. Two separate learners needed about 800 rounds of practice until they had found a custom, and one common brain about 400. The program of this chapter calculates a plan for such a corridor at once, because it knows the map and the rules. If you know the rules of the world, you can plan. If you do not know them, learning can help. The two can also be combined: a learned model predicts where the hall will be full, and a planner makes sure that no two robots book the same cell.
+\end{ailink}
+
+\begin{keyidea}
+Book the cell and the time. When robots are late, keep the order at the crossings, and forget the clock.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{E1.6}{Who speaks with the lift?}
+
+A hospital has robots from three makers, one corridor and one lift. Each maker has its own software, its own map and its own app. Who decides which robot may use the lift first?
+
+\subsection{Three levels, three clocks}
+
+It helps to separate three levels (\tabref{levels}). The upper one knows orders, stock and lorries, but it knows nothing about robots. The \term{fleet manager} knows the map, all robots and their batteries. It does the work of \see{E1.3} and \see{E1.4}. The robot knows its wheels, its sensors and the next metres.
+
+\begin{tabbox}{Three levels around a fleet.}{levels}{P{30mm}P{38mm}LP{30mm}}
+\hd{Level} & \hd{Its question} & \hd{Example} & \hd{Thinks in}\\\midrule
+Warehouse software & What must be done? & “Forty boxes to the packing tables by 10:30” & minutes to hours\\
+Fleet manager & Who, which way, and when? & “Robot 7: fetch box 12 and bring it to table 3” & seconds\\
+Robot & How do I drive the next metre? & follows its way, sees people, brakes & hundredths of a second\\
+\end{tabbox}
+
+The shorter the time to react, the closer to the wheels. A fleet manager that has to stop a robot in front of a child is a mistake in the design, because its message may come too late or not at all. Separate computers also help when one of them fails, as long as they do not share the part that broke, for example the network or the power. If the fleet manager is off, the robots finish what is released and stop. If the warehouse software is off, the fleet goes on with the orders that it already has. You saw the same levels from the side of one warehouse in \see{C6.4}.
+
+\subsection{An order is not a brake}
+
+Three programs seem to do similar things, but they are not of the same kind. The fleet manager gives \emph{orders} over a network. It prevents jams and planned meetings. It may be wrong, slow or silent, and it sees only what the robots report. The normal software of the robot follows the way and drives around obstacles. The \emph{safety function} stops the robot in front of a person. It is a small, tested part with its own safety sensor, it needs no network, and it is designed so that a fault leads to a stop, too. How reliable it must be is decided for each hall and then proved. For driverless trucks a standard asks for such functions [\citeref{iso3691-4-2023}]. Lecture E3 is about them (\see{E3.1}, \see{E3.5}).
+
+\begin{careful}[The question for every hall]
+If the radio fails now, is every person in the hall still protected? If not, the design is wrong. This is a question for the drawing board. Nobody tests it with people in the hall. An emergency stop button does not answer it: it is an additional measure and replaces no other protection (\see{E3.1}).
+\end{careful}
+
+\subsection{Three makers, one kind of message}
+
+A hall buys robots from three makers. Without a common format it needs three fleet managers, and none of them knows the robots of the others. \term{VDA 5050} describes one format for the messages between one fleet manager and the robots of all makers [\citeref{vda5050}]. It comes from two German associations, one of the car makers and one of the machine builders. Car factories were early users, because they have many driverless vehicles of many makers. Everybody may read and use the document for free, and its use is voluntary.
+
+The valid version is 3.0.1 of 2 December 2026. Version 3.0.0 came in March 2026. It added areas on the map with their own rules, called zones, and robots that share their planned way [\citeref{vda2026press}]. Both help robots that find their own way. A first step was already in version 2.1 of August 2024: a corridor, in which a robot may leave its line, for example to drive around an obstacle. Both sides must support the same version, and a new first number means that old and new do not understand each other automatically. So ask a seller for the version. “VDA 5050” alone says too little. (The document calls the fleet manager “fleet control”. We keep the word of this book.)
+
+\subsection{Base and horizon}
+
+In VDA 5050 an order is a chain of points, the \term{nodes}, and the ways between them, the \term{edges} (\figref{base}). The first part is released. It is called the \term{base}, and the robot may drive it. The rest is the \term{horizon}. The robot knows it, but it must not enter it yet. At the last released node the robot stops and waits. An \emph{update} releases more nodes, usually before the robot gets there. Then it does not even brake.
+
+\fig[.66]{topic6_base.png}{Nodes 1 to 5 are the base, 6 and 7 the horizon. The update is late, so the robot waits at node 5 until it comes.}{base}
+
+You know this idea from the booked cells: the fleet manager releases only a piece of the way that is free for this robot. Why does it tell the horizon at all? The robot can choose its speed, prepare its fork, and check whether it can reach the later points. A taxi driver also likes to hear “straight ahead, then probably left”. The green traffic light is the release.
+
+The horizon may change with every update. The base may not. If a released road is blocked by a fallen pallet, the fleet manager has to cancel the whole order and send a new one. After a cancel the robot stops as soon as it can. A robot on a fixed line may stop only at the next node. So a cancel is no safe way to clear a road.
+
+\subsection{The radio is silent. How far does it drive?}
+
+The rule of the document: the robot keeps its order, drives to the last released node and waits there. It is a permission that ends by itself, as in \see{C6.4}. So the length of the base decides how far a robot drives without contact. With a short base it must brake at every node if the update is a little late. With a long base a large piece of road is closed for all others.
+
+\begin{example}[Worked example: how long must the base be?]
+A robot shall not brake, although the update may come 0.5\,s late. It brakes gently, with 0.5\,m/s$^2$. The released way ahead must be at least the braking distance plus the way during the delay:
+\begin{equation}\label{e:E1_2:reach}
+\text{released way}\;\ge\;\frac{v^2}{2\,\ca{a}}+v\,\cs{t_{\text{late}}} .
+\end{equation}
+We assume that the speed stays the same until the brake begins, and that the braking is even. At 1.0\,m/s this is $1.0+0.5=1.5$\,m. At 1.5\,m/s it is $2.25+0.75=3.0$\,m, and at 2.0\,m/s $4.0+1.0=5.0$\,m. Twice the speed needs more than three times the released road. In our hall the crossings along an aisle are five cells apart, 2.5 metres from centre to centre. A robot that keeps five metres closes two such pieces of the aisle and the crossing between them.
+\end{example}
+
+\subsection{An order as text}
+
+The format of the messages is \term{JSON}: names and values in plain text, which people and programs can read. This is the order for the kettle, without the head of the message and without the two edges:
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language={}]
+{ "orderId": "kettle-17",
+  "orderUpdateId": 0,
+  "nodes": [
+    { "nodeId": "aisle-4",  "sequenceId": 0,
+      "released": true,  "actions": [] },
+    { "nodeId": "shelf-12", "sequenceId": 2,
+      "released": true,  "actions": [
+        { "actionType": "pick", "actionId": "p1",
+          "blockingType": "HARD" } ] },
+    { "nodeId": "table-3",  "sequenceId": 4,
+      "released": false, "actions": [
+        { "actionType": "drop", "actionId": "d1",
+          "blockingType": "HARD" } ] } ] }
+\end{lstlisting}
+\end{minipage}\par
+
+It is our own example in the format of version 3.0.1. We checked the complete message, which is in \deeper{E1.G18}, with the official schema. Nodes and edges are counted together: node 0, edge 1, node 2, edge 3, node 4. The field \code{released} is true for the base and false for the horizon. So this robot may fetch the box, but it may not go to table 3 yet. Every action has its own name, so the robot can report “p1 is finished”. \code{HARD} means that the robot must stand still and that no other action may run at the same time. Which lines would the next message change, so that the robot may drive to the table? Try to answer before you read \deeper{E1.G18}.
+
+\subsection{Five topics that every robot must know}
+
+The messages travel over \term{MQTT} [\citeref{mqtt311}], the post office for many devices from \see{C1.8}. A program in the middle, the \term{broker}, takes every message and passes it on. Each kind of message has its own address, called a \emph{topic}.
+
+\begin{tabbox}{The five topics of VDA 5050 that every robot must support. Three more are optional.}{topics}{P{34mm}P{34mm}L}
+\hd{Topic} & \hd{From} & \hd{What it says}\\\midrule
+\codet{order} & fleet manager & where to go, what to do\\
+\codet{instantActions} & fleet manager & at once: pause, cancel, report\\
+\codet{state} & robot & place, battery, errors\\
+\codet{connection} & robot or broker & online or broken\\
+\codet{factsheet} & robot & size, speed, load\\
+\end{tabbox}
+
+Orders are sent once, without repetition. An order that got lost is noticed because the next state does not mention it. Then the fleet manager sends it again. In normal operation the robot sends its state when something changes, and at least every 30 seconds. (There is one exception. A robot that hibernates to save power stands still, stays connected and sends no state. Its \codet{connection} topic then says \codet{HIBERNATING}.) It also leaves a \term{last will} with the broker when it connects: “If I disappear, tell the others.” When the connection breaks without a goodbye, the broker publishes this message. It says only that the connection is broken. Whether the robot is healthy, it does not say.
+
+\subsection{What the standard says, and what it leaves to you}
+
+\begin{tabbox}{Checked in version 3.0.1 [\citeref{vda5050}]. The open point about maps is named by a maker of navigation systems [\citeref{rayner2026}].}{scope}{LL}
+\hd{The document describes} & \hd{Your job}\\\midrule
+how an order, a state and an error look & who gets which box, and who drives first\\
+base and horizon, updates, cancelling & how jams are prevented and solved\\
+a list of actions, such as pick, drop, pause & doors, lifts and other machines\\
+zones with rules, for example a speed limit & one common map for robots of all makers\\
+how a robot says goodbye, or disappears & the safety of people, and who may send orders\\
+\end{tabbox}
+
+The document says itself what is not part of it: safety requirements, the logic of the traffic with priorities and deadlocks, interfaces to other equipment, and measures for cybersecurity. It also says that it shall not be regarded or applied as a safety standard. So everything in \see{E1.3} and \see{E1.4} is still your work. Who may send an order to a robot, and how it is checked, is the subject of lecture E6.
+
+\begin{careful}[“Our robot supports VDA 5050”]
+This sentence is the beginning of a conversation. Ask: which version, which optional parts, tested with which fleet manager? Who makes the common map? Who is responsible when two robots of different makers block each other? Then test it in an empty hall, without people: take the radio away during a job, and send the same order twice.
+\end{careful}
+
+\subsection{One building, three fleets, one lift}
+
+In a hospital every fleet often keeps its own manager: one maker for deliveries, one for cleaning, one for the laboratory. But corridors, doors and lifts are shared. \term{Open-RMF} is free software for this case [\citeref{openrmf_book}]. RMF stands for robotics middleware framework, and \emph{middleware} is software between other programs. Each fleet gets an \term{adapter}, a small program that translates between the fleet and the common system. Lifts and doors get adapters, too. So each side learns only one new interface. Three fleets that speak directly with two lifts and one door need $3\cdot3=9$ connections. With a common system they need $3+3=6$ adapters. With six fleets and six machines it is 36 or 12. A building has more than doors and lifts, too. The access control must open doors for robots. And when the fire alarm rings, the robots must leave the escape ways and may not call a lift. Ask early who tells them.
+
+VDA 5050 and Open-RMF are no rivals. The first one connects \emph{one} fleet manager with its robots, the second one several fleets with a building. Hospitals in Singapore were important for its development. In May 2022 Changi General Hospital, a property company and a maker of lifts announced a common test of robots and lifts with a system that is built on Open-RMF [\citeref{cgh2022}]. We did not find a public report about the results. In April 2026 the developers published a plan for a new generation of the software. It wants to connect VDA 5050 and Nav2, too, and it promises no dates [\citeref{openrmf2026}].
+
+\subsection{One timetable for all fleets}
+
+In Open-RMF every fleet tells the common system which ways its robots \emph{intend} to take. This timetable looks like the booking table of \see{E1.4}, with one difference: a booking is a permission, and an entry in the timetable is an intention. Two intentions may collide. Four steps follow:
+\begin{enumerate}
+\item \textbf{Tell.} “My robots will drive here, at this time.” A fleet that reads the timetable can already plan around the others.
+\item \textbf{Compare.} Two robots at the lift at 10:03? The system warns both fleets.
+\item \textbf{Propose.} “We come at 10:05.” “We take the other lift.”
+\item \textbf{Decide.} A \emph{judge}, a program with a rule, chooses the proposals.
+\end{enumerate}
+New jobs go out as an auction, as in \see{E1.3}: the system asks all fleets for bids and compares them, for example by the earliest finish or by the lowest cost. Who writes the rule of the judge in a hospital? Not the programmer alone. “Medicine before laundry” is a decision of the hospital.
+
+\subsection{How much may the common system decide?}
+
+This depends on the robots that were bought (\tabref{control}). If a fleet can only be watched, the others must drive around it. Two such fleets block each other, because neither gives way. (The limit counts fleets, not robots. One such fleet may have many robots, because its own manager keeps them apart.) So write the wanted level into the contract \emph{before} the robots are ordered.
+
+\begin{tabbox}{The four levels of control in the documentation of Open-RMF [\citeref{openrmf_book}], read in December 2026.}{control}{P{26mm}LP{52mm}}
+\hd{Level} & \hd{The common system may …} & \hd{In one corridor}\\\midrule
+Full control & see the robots and choose their ways & several fleets work together\\
+Traffic light & see the robots, stop them and let them go on & works; useful at narrow places, doors and lifts\\
+Read only & only see where they are and where they want to go & at most one such fleet\\
+No interface & nothing & does not work together\\
+\end{tabbox}
+
+\subsection{Why the queue suddenly grows}
+
+Three fleets share one lift (\figref{liftpic}). A lift is like a crossing for one robot, but a ride takes much longer than one step. We assume 90 seconds, with the empty way and the doors. The robots come at random times, and the first one that comes is the first one that rides. In our example they need 36 rides per hour. This is 54 minutes of work in every hour, and it sounds as if there were enough time. How long does a robot wait on average?
+
+\fig[.56]{topic6_lift.png}{Three fleets, one lift. The number on each robot is the floor to which it wants to go.}{liftpic}
+
+It waits almost 7 minutes. With 20 rides per hour it was only 45 seconds. So the traffic is not even twice as large, and the wait is nine times as long. With two rides more, 38 per hour, it is 14 minutes (\figref{lift}). The reason is chance. Sometimes no robot waits, and a minute later there are four. If three come together, all later ones wait, too. A lift that is almost always busy catches up only slowly.
+
+\fig[.60]{chart_lift.pdf}{Average wait at a lift that needs 90\,s for each ride. The robots come at random. At 40 rides per hour there is no average any more: the longer the day, the longer the wait.}{lift}
+
+The share of the time in which a machine is busy is called its \term{utilisation}. The same effect appears at a cash desk and at a web server: with little free time the wait grows faster and faster. The numbers of this curve hold only for one lift, rides of equal length, and very many robots that come independently of each other. One helper for a small team of robots (\see{E2.4}) needs its own calculation, because a robot that already waits does not call again. As a first guess, plan a shared machine so that it is busy for 60 to 70\% of the time, not for 95\%. Then calculate the wait and ask whether your hall can accept it. The free time is what makes the queue short. One day is not the average, either. In our simulation with 36 rides per hour the average wait of a single day of eight hours was between 2.4 and 11.3 minutes, for 90\% of 400 days. \deeper{E1.G19} derives the formula.
+
+What helps? \figref{lifthelp} compares three changes. A ride of 75 instead of 90 seconds brings the wait below a third. Half the rides bring it from 405 to 37 seconds: finish all jobs of one floor first, or carry two things in one ride. (This is for rides that still come at random. If a robot first waits for a second job to share the ride, this costs 50 seconds more on average. So combine jobs that are already there.) A second lift nearly removes the queue, but it is expensive. So first ask which rides are needed at all. The bid of \see{E1.3} can help: if it contains the ride and the expected wait, jobs on the same floor become cheaper, and the robots change floors less often.
+
+\fig[.60]{chart_lift_help.pdf}{36 jobs per hour that need the lift. The first three bars are calculated, the last one is simulated.}{lifthelp}
+
+\subsection{Twelve batteries, empty together}
+
+A charger is one more shared place. Twelve robots drive for 60 minutes and then need 20 minutes at one of three chargers. If all start in the morning with full batteries, all are empty after one hour. Three charge, nine wait, and for 20 minutes no robot works (\figref{battery}). If the first charges are spread over the hour, at least six robots work all the time. In 300 random starts the worst moment had between 3 and 6 working robots, in 90\% of the starts.
+
+\fig[.60]{chart_battery.pdf}{Twelve robots and three chargers. After two hours both fleets are in rhythm: nine drive, three charge.}{battery}
+
+Over eight hours the averages are close, 8.6 and 8.9 robots. The difference is the bad 20 minutes in the morning, when all customers wait. More than 9 is not possible in the long run, for two reasons. A robot drives 60 of 80 minutes, so twelve robots give $12\cdot60/80=9$. And a charger fills three batteries per hour, so three chargers also give 9. For twelve driving robots you need both, 16 robots \emph{and} 4 chargers. So charge early and often, in every short break, and put the battery into the bid.
+
+\subsection{The same message twice}
+
+The fleet manager sends “drive two metres forward”. The robot does it and answers “done”, but the answer gets lost. The manager waits, hears nothing, and sends the same order again. The robot drives two metres more. The manager cannot see the difference between a lost order and a lost answer. If it never repeats, some orders are never done. If it repeats, some are done twice. With 2\% lost messages this happened to 19 of 1,000 orders on average in our simulation, and in 90\% of the runs to between 13 and 26.
+
+\begin{tabbox}{Orders that arrive twice.}{twice}{P{38mm}P{34mm}L}
+\hd{Order} & \hd{Arrives twice} & \hd{Better}\\\midrule
+“two metres forward” & \ca{four metres} & “be at node 12”\\
+“one more box” & \ca{two boxes} & “box 4711 to table 3”\\
+“switch the light” & \ca{dark again} & “light on”\\
+“pause” & \ck{still paused} & fine as it is\\
+\end{tabbox}
+
+What helps has two parts. First, say the goal, not the step (\tabref{twice}). “Be at table 3” can arrive twice without harm, because the second time the robot is already there. An order that has the same result, whether it is done once or several times in a row, is called \term{idempotent}. The number of the box alone does not help: “pick up box 4711” fails the second time, because the box is no longer on the shelf. “Box 4711 shall be on table 3” is fine. Second, give every order a number. The robot remembers the numbers that it has done. If a number comes again, it sends the old answer once more and does nothing. The number is also needed when other orders came in between. A late copy of “be at table 3” would send the robot back from its charger, and the number shows that this order is old. With order numbers no order was done twice in the same simulation.
+
+VDA 5050 does both. Orders and actions have names, and the list of actions says which ones are idempotent: \code{startPause} is, \code{pick} is not. Computer engineers know the word from the web, where PUT is idempotent and POST in general is not. \deeper{E1.G20} asks whether a sender can ever be sure.
+
+\begin{keyidea}
+A robot drives only where the way is released, and people are protected by the robot itself, not by the radio.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{a small warehouse}{E1_2_small_warehouse}
+You see the hall of this chapter in 3D (\figref{ware}), with eight robots and new orders all the time. You are the fleet manager. You choose the number of robots, the way to give out the jobs, and the traffic rule. At the end of a run, after 600 steps or earlier, the program prints a report. Look at three numbers in it: the boxes that were delivered, the \emph{longest} time from an order to the table, and the age of the oldest order that is still open. The longest time counts only boxes that have arrived.
+
+\textbf{Guess first,} because the first run starts by itself. In this run there are no rules for the traffic: every robot takes the shortest way, and it waits if another robot stands in the next cell. One robot alone needs about 1,155 steps for forty boxes. How many boxes do eight robots bring in 600 steps? And what happens when two robots meet face to face in a narrow aisle? Write it down. Then open \code{worlds/small_warehouse.wbt} in Webots, and press play if the simulation is paused. Whatever you see belongs to the first experiment. It is no mistake of your installation.
+
+\fig[.74]{exercise.png}{The exercise in Webots, here with twelve robots and booked cells. The board in the corner shows the robots, the open boxes and the booked ways from above. The packing tables are on the left.}{ware}
+
+When the world runs, a control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, and every finished run becomes a line in a table. Under \textbf{Your own values} you can change all numbers yourself. You can also change them at the top of the file \code{controllers/fleet/fleet.py}. Then save it and reload the world:
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+ROBOTS = 8            # 1 to 24
+JOBS = "nearest"      # "turn", "nearest", "auction" or "best"
+PATHS = "blind"       # "blind" or "booked"
+ONE_WAY = False       # True: one direction for every road, "old": experiment 8
+ORDERS = 4            # random number: another one gives other orders
+
+def bid(robot, box):  # only for "auction"
+    return steps(robot.free_at, box.shelf)
+\end{lstlisting}
+\end{minipage}\par
+
+\begin{figure}[!ht]\centering
+\begin{minipage}[t]{.40\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_first.png}\end{minipage}\hspace{6mm}\begin{minipage}[t]{.40\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{exercise_panel_run.png}\end{minipage}
+\caption{Two parts of the control panel. Left: the first experiment is open. Right: the hall from above at the end of a run with ten robots, booked cells and signs (none of the experiments). Orange robots wait, and an orange arrow shows the cell that each of them wants to enter. The dark arrows are the signs.}\label{f:E1_2:panel}\end{figure}
+
+\codet{"turn"} means the oldest order first, \codet{"nearest"} the nearest box for each free robot, \codet{"auction"} the lowest bid, and \codet{"best"} the smallest total of the free robots. (Twelve orders are always waiting on the list, so in one step at most twelve robots get a box.) With \codet{"blind"} every robot takes its shortest way and waits if a robot stands in the next cell. While its packing table is in use, a robot also stays out of the cell in front of the table. The robots move one after the other, number 1 first. With \codet{"booked"} it books its cells with A* in space and time.
+
+The planning is real. It is the program of this chapter. The rest is simplified: there are no wheels and no physics, the program moves the robots from cell to cell, and no robot is ever late. The plan knows only cells: when one robot follows another one round a corner, the two boxes overlap a little in the picture. A planner for real robots keeps more distance, and every real robot has a protection of its own. One step is one second, as in the whole chapter. Webots shows the hall five times faster.
+
+\subsection{Experiments 1 to 6: predict first}
+
+Write down a number for each line of \tabref{exp} before you run it: how many boxes arrive in 600 steps? Change one thing at a time. Cover \tabref{res} until you have your own results.
+
+\begin{tabbox}{Six experiments. Experiments 7 and 8 follow below.}{exp}{P{38mm}P{52mm}L}
+\hd{Experiment} & \hd{Settings} & \hd{Think first}\\\midrule
+1\enspace As delivered & nothing & No rules for the traffic: what happens?\\
+2\enspace Road signs & \codet{ONE\_WAY = True} & Are signs enough?\\
+3\enspace Booked cells & \codet{ONE\_WAY = False}, \codet{PATHS = "booked"} & More or fewer boxes than with signs?\\
+4\enspace Sixteen robots & \codet{ROBOTS = 16}: only signs, only booked, then both & Which rule brings the most boxes?\\
+5\enspace More and more robots & \codet{ONE\_WAY = False}, \codet{PATHS = "booked"}, \codet{ROBOTS} = 1, 4, 8, 12, 16, 24 & Draw the curve before you measure it\\
+6\enspace Who gets the box? & the same with 8 robots, \codet{JOBS} = \codet{"turn"}, \codet{"nearest"}, \codet{"best"} & Which one is the fastest, and which one the fairest?\\
+\end{tabbox}
+
+\subsection{What we measured}
+
+The exercise always starts with the same random number, \codet{ORDERS = 4}. So everybody has the same first twelve orders, and you should get exactly the numbers in the column “your hall”. (Later orders depend on the setting, because a new order never comes for a shelf that is still in use.) But this is only one list of many. So we ran the same program with 100 other random lists, too.
+
+\begin{tabbox}{Boxes in 600 steps. “Your hall” was measured in Webots R2027a. The last column is the average of other lists of orders, in brackets the range of 90\% of them. The longest wait counts the boxes that arrived.}{res}{P{44mm}P{48mm}L}
+\hd{Experiment} & \hd{Your hall} & \hd{Other lists of orders}\\\midrule
+1\enspace As delivered & 4, stops at step 30 & 4, and \ca{all halls stop}\\
+2\enspace Signs & 156 & 150 (146 to 154)\\
+3\enspace Booked & 147 & 144 (141 to 149)\\
+4\enspace 16 robots, signs & 238 & 247 (237 to 257)\\
+4\enspace 16 robots, booked & 226 & 227 (219 to 235)\\
+4\enspace 16 robots, booked and signs & 263 & 258 (247 to 266)\\
+5\enspace Booked, 1 / 4 / 8 robots & 24 / 84 / 147 & 23 / 81 / 144\\
+5\enspace Booked, 12 / 16 / 24 robots & 196 / 226 / 245 & 194 / 227 / 248\\
+6\enspace \codet{"turn"}, oldest first & 135, longest wait 103 & 133, longest wait \ck{109}\\
+6\enspace \codet{"nearest"} & 147, longest wait 341 & 144, longest wait \ca{347}\\
+6\enspace \codet{"best"} & 148, longest wait 494 & 144, longest wait \ca{353}\\
+\end{tabbox}
+
+\textbf{Experiment 1.} Who waits for whom? Three pairs of robots stand face to face: 2 and 4, 3 and 5, 6 and 7. Robot 1 waits behind robot 2, and robot 8 behind robot 3.
+
+\textbf{Experiments 2 to 4.} In this small hall eight robots with road signs bring a few boxes more than with bookings. The signs make some ways longer, but no robot has to drive around another one. With 16 robots both together bring the most. No hall stopped with complete signs in 1,000 lists, neither with 8 nor with 16 robots.
+
+\textbf{Experiment 5.} A robot brings about 23 boxes when it is alone, and about 10 when there are 24 robots. Your hall and the average are close here.
+
+\textbf{Experiment 6.} “Nearest” and “best” bring almost the same number in this hall, because usually only one robot is free at a time. “Turn” is the fairest one and pays with about 11 of 144 boxes. The longest wait differs very much from list to list: with “nearest” between 224 and 545 steps, for 90\% of the lists. In these runs the maximum changed much more than the average. And it does not tell everything. With “nearest” and “best” an order from the first step is still open at the end in 94 of 100 lists, also in your hall. This box never arrived, so you find it only in the line “Oldest order still open” of the report: 600 steps. With “turn” this never happened. There the oldest open order of your hall is 88 steps old.
+
+\subsection{Experiment 7: write a better bid}
+
+Set \codet{JOBS = "auction"}, with 8 robots and booked cells. As delivered, a robot bids only its way to the box, and your hall brings 146 boxes. The longest wait of the boxes that arrived is 325 steps, and the oldest open order is 542 steps old. You can use five things: \code{robot.free_at} is the cell where the robot will be free, and \code{robot.free_in} the estimated number of steps until then, 0 for a free robot. (It counts the shortest way and knows no waiting and no detours. In one run half of the estimates were too low, the worst one by 50 steps.) \code{box.shelf} is the place of the box, and \code{box.age} the number of steps since it was ordered. \code{steps(a, b)} counts the steps from cell to cell. Can you be fast \emph{and} fair? A bid may be negative, because only the order of the bids counts.
+
+This auction works a little differently from the one in \see{E1.3}. In every step each robot, also a busy one, names a bid for each open box. The lowest of all bids wins, this robot and this box are out, and then the next lowest bid wins, and so on. If the winner is free, it starts. If it is busy, the box stays in the list until the next step, with a new auction. So a wrong bid of a busy robot can hold up a box. Say that R1 is busy for 25 more steps and is then 5 steps away from the box, and that R2 is free and 18 steps away. If they bid only the way, R1 wins with 5, and no robot fetches the box now. Try to repair this before you read on.
+
+First, a busy robot must say when it will be free. Then R1 bids 30, and R2 starts. Second, no box may wait for ever. This is equation~\eqref{e:E1_2:price} as a program:
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def bid(robot, box):
+    return (robot.free_in - 0.1 * box.age
+            + steps(robot.free_at, box.shelf))
+\end{lstlisting}
+\end{minipage}\par
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{chart_bid_boxes.pdf}\hfill\includegraphics[width=.47\linewidth]{chart_bid_wait.pdf}
+\caption{What a better bid brings. Eight robots, booked cells, average of 100 other lists of orders. The right chart also counts the orders that are still open at the end.}\label{f:E1_2:bids}\end{figure}
+
+With \code{free_in} the robots bring about two boxes more. But the box at the back still waits: in 94 of 100 lists an order from the first step is open until the end (\figref{bids}). With ageing the longest wait falls to 170 steps, and this costs about three boxes. In your hall it is similar. With \code{free_in} the report says 148 boxes, and the oldest open order is 600 steps old: one box waits during the whole test. With ageing there are 143 boxes, and the oldest open order is 138 steps old. Which bid is better? The report cannot tell you. The people who wait for the boxes can.
+
+\begin{tryit}[Going further]
+Change the discount from 0.1 to 1.0. Now one step of age counts as much as one step of way. How close does the auction come to “oldest first”? (We got 136 boxes and 112 steps on average, against 133 and 109.) Then take two packing tables away (\code{STATIONS} in \code{tools.py}). How many robots are useful now? Or give the first program one more rule, only for this simulation: a robot that has waited for ten steps drives to a free cell beside it, waits there for five steps, and goes on. Does it save the hall? Test it with more than one list of orders (\codet{ORDERS}).
+\end{tryit}
+
+\subsection{Experiment 8: which sign is missing?}
+
+Now the hall gets the signs of last year. They have the mistake from \see{E1.4}: two robots can still meet face to face. Make three runs, each time with \codet{JOBS = "nearest"}, \codet{PATHS = "blind"} and \codet{ONE\_WAY = "old"}: first with 8 robots, then with 8 robots and another random number (\codet{ORDERS = 9}), then with 16 robots and the first number. In which runs will the hall stand still? After a run the map in the control panel shows small arrows for all one-way roads. Between which two rows of cells is an arrow missing? Look before you read on.
+
+\begin{tabbox}{Experiment 8. The first two columns with numbers were measured in Webots R2027a. In each row both have the same random number. So the first orders are the same, and later ones can differ.}{old}{P{46mm}P{42mm}P{30mm}L}
+\hd{Run} & \hd{Old signs} & \hd{Complete signs} & \hd{1,000 other lists, old signs}\\\midrule
+8 robots & 156 boxes & 156 boxes & \ca{32 of 100 halls stop}\\
+8 robots, \codet{ORDERS = 9} & 39, \ca{stops at step 176} & 143 boxes & the same\\
+16 robots & 46, \ca{stops at step 140} & 238 boxes & \ca{77 of 100 halls stop}\\
+\end{tabbox}
+
+The missing arrows are just above the middle road, in every aisle and in the lane at the tables. They are missing in all three runs, but the first run of \tabref{old} works. It brings 156 boxes, as many as with complete signs, and after this one test you would say that the signs are fine. A single good result is an example, not a proof (\deeper{E4.G10}). Even five good mornings in a row prove little: if 32 of 100 mornings go wrong, five good ones in a row still happen in 15 of 100 cases. (“Stops” means that no robot moves. In 2 of 100 halls with 8 robots, and in 6 of 100 with 16, only some robots block each other for ever, and the rest goes on working.) Many tests help, and a reason helps more. With complete signs robots can block each other only in a ring of roads, and eight robots cannot fill a ring of 16 cells. (The tables have their own rule, see \see{E1.4}.) If you like, find the rule in the function \code{one_way_ok} in \code{tools.py}.
+
+\begin{takehome}
+\home{E1.3}{Look at the whole team, not at the nearest box. And let no box wait for ever.}
+\home{E1.4}{Book the cell and the time. Whoever books later drives around the others.}
+\home{E1.4}{Plans fail when robots are late. Keep the order at the crossings, and forget the clock.}
+\home{E1.6}{A robot drives only where the way is released. People are protected by the robot itself, not by the radio.}
+\home{All}{One good run is an example. Test many starts, and show how much they differ.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Robot 1 needs 2\,s to box A and 3\,s to box B. Robot 2 needs 4\,s to A and 9\,s to B. What is the total with “smallest number first”? What is the best total?}{Smallest first: $2+9=11$. Best: $3+4=7$.}
+\question{R1 is free in 20\,s and then 4\,s away. R2 is free now and 22\,s away. The bid counts time. Who wins? The box has waited for a long time: does the discount for age change the winner?}{R1 bids 24, R2 bids 22, so R2 wins. The discount is the same for both robots, so the winner stays the same. The discount changes which box is given out first.}
+\question{Two robots stand in neighbouring cells. Each one has booked the cell of the other for the next step. No cell is booked twice. Why is the plan still wrong?}{They would drive through each other, a conflict on the edge. The program must also compare the moves.}
+\question{Three robots in a hall with 100 cells: how many situations are there at most? And how many if no two robots may share a cell?}{At most $100\cdot100\cdot100=1{,}000{,}000$. Without shared cells $100\cdot99\cdot98=970{,}200$.}
+\question{The planner says “no way for robot 5”. Is there really none?}{Perhaps there is one. Planning one after the other is not complete. Let robot 5 plan first and try again.}
+\question{The plan says “B crosses at step 5”. Robot A, which should cross before, is three steps late. Which other kind of plan would still work?}{A plan with an order: “B crosses after A.” Then B waits until A has left the crossing.}
+\question{A lift ride takes 60 seconds, and there are 45 rides per hour. For how many per cent of the time is the lift busy? And with 57 rides?}{45 rides are 45 minutes, 75\%. With 57 rides it is 95\%, and the queue becomes very long. (With the formula of E1.G19 the average waits are 90 seconds and 9.5 minutes.)}
+\question{A robot loses the radio. Two more nodes are released, four more are in the horizon. Where does it stop?}{At the second of the two released nodes, the end of its base. It must not enter the horizon. Its own safety function can stop it earlier.}
+\question{Which orders may arrive twice without harm: “drive to table 3”, “two metres forward”, “one more box”, “drive at most 0.5\,m/s”?}{“Drive to table 3” and “at most 0.5\,m/s”. The other two say how much \emph{more}.}
+\question{The fleet manager of a hall prevents every planned meeting of two robots. Why does each robot still need a safety function?}{The fleet manager sees only what the robots report. A person in the aisle is in no table, and an order can be late or lost. The safety function works without the network.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E1.G11}{The Hungarian method}
+You learn to find the best assignment by hand, to prove that it is the best, and what happens inside the one line of Python.
+
+\subsection{Make zeros}
+Take the table of the three robots. Subtract the smallest number of each \emph{row}, here 4, 5 and 8. Every robot takes exactly one box, so every assignment gets cheaper by the same amount, and the winner stays the winner. Then do the same with each \emph{column}, here 0, 1 and 2:
+\begin{equation}
+\begin{pmatrix}4&5&9\\5&12&13\\8&9&10\end{pmatrix}
+\;\to\;\begin{pmatrix}0&1&5\\0&7&8\\0&1&2\end{pmatrix}
+\;\to\;\begin{pmatrix}0&\ck{0}&3\\\ck{0}&6&6\\0&0&\ck{0}\end{pmatrix}.
+\end{equation}
+Now every robot can take a zero, and no two take the same box: robot 1 takes box 2, robot 2 box 1 and robot 3 box 3. No number is negative, so a total of zero cannot be beaten. We have subtracted $4+5+8+0+1+2=20$. This is the best total of the first table.
+
+\subsection{When the zeros are not enough}
+Change the last row to 8, 14, 15. After rows (4, 5, 8) and columns (0, 1, 5) both robot 2 and robot 3 have their only zero at box 1:
+\begin{equation}
+\begin{pmatrix}\cs0&\cs0&\cs0\\\cs0&6&3\\\cs0&5&\ca2\end{pmatrix}
+\;\to\;\begin{pmatrix}2&\ck0&0\\\ck0&4&1\\0&3&\ck0\end{pmatrix}.
+\end{equation}
+Cover all zeros with as few lines as possible. Here row 1 and column 1 are enough. Two lines for three robots: not finished. Take the smallest number without a line, here 2. Subtract it everywhere where there is no line, and add it where two lines cross. This is the same as subtracting 2 from every row without a line and adding 2 to every column with a line, so the winner stays the same again. A new zero appears for robot 3. Repeat until every robot has its own zero. The best total is $5+5+15=25$.
+
+How do you find the fewest lines? By a theorem of Kőnig their number is equal to the largest number of robots that can get a zero, each at another box. A program finds both with one search. By hand you try. An exercise: solve the table with the rows 7, 3, 6 and 2, 8, 5 and 4, 9, 1. (Answer: $3+2+1=6$, without any repair.)
+
+\subsection{A proof in one line: prices}
+Think of the subtracted amounts as \term{prices}, $u_i$ for robot $i$ and $v_j$ for box $j$. Let $c_{ij}$ be the seconds of the pair. Then
+\begin{equation}\label{e:E1_2:dual}
+\ct{u_i}+\cs{v_j}\le c_{ij}\ \text{ everywhere}\quad\Rightarrow\quad\sum_i\ct{u_i}+\sum_j\cs{v_j}\;\le\;\text{total of every assignment}.
+\end{equation}
+The proof: take any assignment. Each robot and each box appears in it exactly once. Add the rule for all its pairs. On the left you get all prices, on the right the total. So if you find an assignment whose total is \emph{equal} to the sum of the prices, nothing can be better. In our example the prices are 4, 5, 8 and 0, 1, 2. Check two pairs: robot 1 and box 3 give $4+2=6\le9$, robot 2 and box 1 give $5+0=5$. The sum of the prices is 20, and so is the total.
+
+This is an example of \term{duality} in linear programming: the prices solve a second problem that belongs to the first one. It is also useful in a program. A test can check the answer of a library in a few lines, without knowing how the answer was found. The prices are not unique. Add 1 to every robot and subtract 1 from every box, and the proof still works. So a single price does not say how many robots want a box.
+
+\subsection{How fast, and what is inside SciPy?}
+For $n$ robots the work in the worst case grows with $n^3$. For large tables twice as many robots then need about eight times as long. The function in SciPy uses a changed form of the method of Jonker and Volgenant [\citeref{crouse2016}, \citeref{scipy_lsa}]. It adds one robot after the other and finds the cheapest chain of exchanges each time. We measured 0.0002\,s for 100 robots, 0.04\,s for 1,000 and 0.5\,s for 3,000, on a laptop with random tables. From 1,000 to 3,000 robots the time grew by a factor of 12, not of 27, because these tables are not the worst case. For the sizes of real halls this calculation is not the problem. The table of distances is often the slower part. It needs one search over the whole map for each box. A search that starts at the box and goes backwards gives the distances from all cells at once, so 1,000 boxes need 1,000 searches, not a million.
+
+Four practical notes. A forbidden pair, such as a robot without the right fork, gets a very large number. Check at the end that no such pair was chosen. This happens if there is no complete assignment without them. If there are more boxes than robots, the function takes a table that is not square, and some boxes wait. If the table changes a little, the best assignment can change for many robots at once, so give the present job of each robot a small discount. And in a hall with new orders all the time, the best total \emph{now} is not the best total of the day.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G12}{How far from the best can an auction be?}
+You learn what is proved about simple rules and auctions, when no promise is possible, and how an auction can find the best plan.
+
+\subsection{How bad can “smallest first” be?}
+Two robots, two boxes. Robot 1 needs 1 and 2, robot 2 needs 2 and 100. Smallest first gives $1+100=101$, the best is $2+2=4$. Write 1,000 instead of 100, and it is 1,001. So in a free table the rule can be as bad as you like.
+
+On a floor the numbers are distances, and detours limit them. We need two things: a detour is never shorter than the shortest way, and every way is as long there as back. Let $a$ be the smallest distance, robot 1 to box 1, and $d$ the pair that is left, robot 2 to box 2. If the other assignment is better, it has the distances $b$ (robot 1 to box 2) and $c$ (robot 2 to box 1). Robot 2 could also drive to box 1, from there to the place of robot 1, and then to box 2. So $d\le c+a+b$. (Here robot 2 drives the way $a$ of robot 1 in the other direction.) And $2a\le b+c$, because $a$ is the smallest number. Together:
+\begin{equation}
+a+d\;\le\;a+(b+a+c)\;\le\;2\,(b+c).
+\end{equation}
+For two robots on a floor the rule is never worse than twice the best. For more robots this short proof does not work. In our 2,000 random halls the average was much better than such a limit: 5\% more than the best with 3 robots, 12\% with 10, and 21\% with 50.
+
+A table of numbers is not always a table of distances. One-way streets, a battery that is too weak or a wait at the lift break the rules of the proof, and then the promise is gone.
+
+\subsection{Several boxes for each robot}
+Now each robot gets several boxes. In every round each robot bids for every open box, and the lowest bid of all wins one box. \tabref{limits} shows what is proved [\citeref{lagoudakis2005}], if all distances follow the rule of detours and are the same in both directions.
+
+\begin{tabbox}{Auctions with $n$ robots: never worse than this, compared with the best plan. The authors also give floors on which the auction is bad: for the bid “longer” and the total up to 1.5 times.}{limits}{LP{40mm}P{44mm}}
+\hd{Bid} & \hd{Limit for the total} & \hd{Limit for the latest finish}\\\midrule
+How much \emph{longer} is my tour? & \ck{2 times the best} & $2n$ times\\
+How \emph{late} do I finish? & $2n$ times & $2n$ times\\
+\end{tabbox}
+
+Why is the first limit 2? The proof has three steps.
+\begin{enumerate}
+\item Look at one round. Some places are \emph{finished}, the robots and the boxes that are given out. The others are open. Let $c$ be the shortest way between a finished and an open place. A robot could make a detour there and back. So the lowest bid is at most $2c$.
+\item Think of the shortest net of ways that connects every box with some robot. In every round one box becomes finished, and one way of the net that led from the finished part to the open part is not needed any more. It is at least as long as $c$. The net has as many ways as there are boxes. So all $c$ together are at most as long as the net.
+\item Every plan connects all boxes with robots. So the best plan is at least as long as the net.
+\end{enumerate}
+Together: the auction pays at most twice the net, and so at most twice the best plan. We checked the first two steps with 400 random floors.
+
+\begin{tabbox}{The same auctions in 300 random halls with three robots and nine boxes. Times the best plan, which was found by trying every possibility.}{halls300}{LP{30mm}P{40mm}}
+\hd{What we compare} & \hd{Average} & \hd{90\% of the halls}\\\midrule
+total, bid “longer” & 1.01 & 1.00 to 1.08\\
+latest finish, bid “late” & 1.21 & 1.00 to 1.54\\
+latest finish, bid “longer” & \ca{1.51} & 1.00 to 2.18\\
+\end{tabbox}
+
+The average tells what you may expect (\tabref{halls300}). The limit tells what can never happen. You need both.
+
+\subsection{An auction that finds the best plan}
+Until now a sold box stayed sold. If robots may \emph{outbid} each other, an auction can find the best assignment [\citeref{bertsekas1988}]. Every box has a price, at first 0. A free robot takes the box with the largest \emph{gain}, which is the value of the box for this robot minus the price. It raises the price by the distance to its second choice, plus a small step $\varepsilon$. The old owner becomes free and bids again.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def auction(value, eps):
+    n = len(value)                    # at least two robots
+    price, owner = [0] * n, [None] * n
+    free = list(range(n))
+    while free:
+        r = free.pop()
+        gain = [v - p for v, p in zip(value[r], price)]
+        best = gain.index(max(gain))
+        second = sorted(gain)[-2]
+        price[best] += gain[best] - second + eps
+        if owner[best] is not None:
+            free.append(owner[best])  # outbid
+        owner[best] = r
+    return owner                      # owner of each box
+\end{lstlisting}
+\end{minipage}\par
+
+The value can be the seconds with a minus sign. Then the largest total value is the smallest total time. The step $\varepsilon$ is needed: without it two robots can bid for the same box for ever without raising its price. In return, the result can be a little smaller than the best one:
+\begin{equation}
+\text{value of the result}\;\ge\;\text{best value}-n\,\varepsilon .
+\end{equation}
+If all values are whole numbers, two different totals differ by at least 1. So $0<\varepsilon<1/n$ is enough for the best plan. With $\varepsilon=0$ a table of only zeros keeps the program busy for ever. The program also needs at least two robots, as many boxes as robots, and a finite number for every pair. We tested the program with 2,000 random tables of 2 to 7 robots and $\varepsilon=1/(n+1)$, and it always found the best total. Every robot needs only its own values and the present prices. So the calculation can be spread over the robots, and this costs many messages.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G13}{Conflict-based search}
+You learn how a program finds the best plan for all without looking at $10^{20}$ situations, and where it becomes slow.
+
+\subsection{The tree of rules}
+The method has two parts. \emph{Below}, each robot searches its way alone, with A* and a list of rules such as “not in cell X at step 2”. \emph{Above}, the program looks for the first conflict. In every plan without conflicts, either A stays away from this cell at this step, or B does. So it makes two new lists of rules, and it always opens the list with the smallest total [\citeref{sharon2015}].
+
+\begin{example}[Worked example: three robots, two crossings]
+A drives along the main road, 6 steps. B crosses it at X, 4 steps. C crosses it further on at Y, 8 steps. Together these are 18 steps. The first conflict: A and B are both in X at step 2.
+
+First branch: A must not be in X at step 2. It waits one step, and the total is 19. Now A is also one step later at Y, and C has already gone. There is no conflict left. Second branch: B waits instead, and the total is 19 again. But here A and C still meet at Y at step 4, so this list would need another rule. It is never opened, because the first branch is finished with the same total.
+\end{example}
+
+Why is the result the best one? One of the two branches always still contains the best plan. A list of rules never costs more than the best plan that obeys it. The smallest total is opened first, so the first plan without a conflict cannot be beaten. For two robots that change places there is a second kind of rule: “not over this edge at this step”.
+
+\subsection{The program, and how long it searches}
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def cbs(robots):
+    ways = [shortest(r, []) for r in robots]
+    todo = [(total(ways), [], ways)]
+    while todo:
+        _, rules, ways = heappop(todo)      # smallest total
+        hit = first_conflict(ways)
+        if hit is None:
+            return ways                     # the best plan
+        for rule in two_rules(hit):
+            more = rules + [rule]
+            new = replan(robots, ways, more)
+            if new:
+                heappush(todo, (total(new), more, new))
+\end{lstlisting}
+\end{minipage}\par
+
+\code{shortest} is A* with rules, \code{total} adds the steps, and \code{replan} searches a new way only for the robot with the new rule. We gave the program 200 random tasks for each number of robots, with starts and goals on the roads of our hall, and stopped after 3,000 lists (\tabref{cbs}). If two lists have the same total, our measuring program opens the older one first.
+
+\begin{tabbox}{Conflict-based search on the roads of our hall. The median counts only the finished tasks.}{cbs}{LP{14mm}P{14mm}P{14mm}P{14mm}P{14mm}}
+\hd{Robots on the road} & \hd{2} & \hd{4} & \hd{6} & \hd{8} & \hd{10}\\\midrule
+Finished, of 200 tasks & 200 & 199 & 175 & 122 & \ca{37}\\
+Lists opened (median) & 1 & 2 & 24 & 122.5 & 294\\
+One random order of planning: more steps & 1.5\% & 4\% & 7\% & 11\% & 13\%\\
+Tasks that both methods solved & 200 & 197 & 165 & 113 & 29\\
+\end{tabbox}
+
+In narrow aisles every repair makes new conflicts. What does the best plan save? The third line compares it with prioritised planning in one random order, only for the tasks that both solved. With 10 robots these are 29 easy tasks, and even among the tasks that the search finished, one random order failed in 18\% of the attempts. If we try 20 random orders and keep the best, only about 1\% is left. Newer versions of the method choose the conflicts more cleverly, or accept a plan that is a few per cent longer, and can handle many more robots.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G14}{Push and make room}
+You learn the rule that moves many robots step by step without a long plan, as a program, and how well it works in our hall.
+
+\subsection{One step for all robots}
+In each step the robots choose in the order of their rank. A robot looks at its neighbouring cells and its own cell, the one nearest to its goal first. If another robot stands in the best cell, that robot must choose \emph{now}. It inherits the rank. If it finds no free cell, it answers “no”, and the first robot tries its next best cell. This going back is called \term{backtracking} [\citeref{okumura2019}, \citeref{okumura2022}].
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def place(i, pusher=None):
+    cells = next_to(here[i]) + [here[i]]
+    cells.sort(key=lambda c: steps(c, goal[i]))
+    for c in cells:
+        if c in taken: continue
+        if pusher is not None and c == here[pusher]:
+            continue                 # no change of places
+        taken[c], new[i] = i, c
+        k = robot_in(c)
+        if k is None or k in new or place(k, i):
+            return True              # c is mine
+    taken[here[i]], new[i] = i, here[i]
+    return False                     # I cannot make room
+
+for i in robots_by_rank:
+    if i not in new: place(i)
+\end{lstlisting}
+\end{minipage}\par
+
+\code{here} and \code{new} give the cell of each robot now and in the next step. \code{taken} says which robot has a cell for the next step, and \code{robot_in(c)} which robot stands in it now. The rank is the number of steps since the last goal, so it falls to zero when a robot arrives.
+
+The guarantee: if every two neighbouring cells lie on a ring, the robot with the highest rank always gets its best cell. It comes closer in every step and reaches its goal. Then its rank falls below the rank of all robots that are still on the way, and one of these is first. So every robot arrives: early, without ever being first, or at the latest when it is first. The authors also prove a limit: each robot has reached its goal at least once after at most $D\cdot n$ steps. Here $n$ is the number of robots, and $D$ is the longest of all shortest ways on the map. In our hall $D=22$ steps, so for 16 robots the limit is $22\cdot16=352$ steps. The measurements below stay far under it. The limit does not say that all robots stand at their goals at the same moment. In a dead end the guarantee is lost, because the pushed robot can only go back to the pusher.
+
+\subsection{Measured in our hall}
+We put 1 to 40 robots on the 79 road cells of the hall. A robot that reaches its goal gets a new one (\figref{push}). For 16 robots the calculation of one step takes less than 0.02\,ms.
+
+\fig[.62]{chart_push.pdf}{Goals reached with the rule of one step. Average of 100 random starts.}{push}
+
+\begin{tabbox}{The same runs, trips that were finished. The first line counts all waiting, the second one only the cells that a robot drove. “Longest time”: the longest time to a goal in each run, average of the runs.}{push}{LP{11mm}P{11mm}P{11mm}P{11mm}P{11mm}P{11mm}}
+\hd{Robots} & \hd{1} & \hd{8} & \hd{16} & \hd{24} & \hd{32} & \hd{40}\\\midrule
+Time, empty road = 1 & 1.0 & 1.4 & 1.9 & 2.4 & 3.1 & 4.0\\
+Cells, shortest way = 1 & 1.0 & 1.3 & 1.7 & 2.1 & 2.5 & 2.9\\
+Longest time to a goal (steps) & 19 & 34 & 43 & 53 & 63 & 76\\
+\end{tabbox}
+
+With 32 robots the hall is full, and 40 robots reach fewer goals than 32. Do not compare these numbers with the boxes of the exercise. There a robot drives to a shelf and to a table and works for six steps. Here a goal is one random road cell. The rule needs no plan in advance. The next step is calculated from where the robots are now, so a delay does not make a long plan wrong. But \emph{inside} one step a late robot still matters. A may enter the cell of B because B leaves it in the same step. If B is held up at this moment, A must not go. So a real robot needs a check before every step: is the cell free by now? The weak point of the rule is that it sees only one step. Newer methods use it inside a longer search [\citeref{arita2026}].
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G15}{When is there a plan?}
+You learn to tell a hall without a plan from a method that did not find one, and to build a hall in which a simple method never fails.
+
+\subsection{Two reasons for “no plan found”}
+Two robots in an aisle without a side place can never change their order. If each one wants to go to the other end, \emph{no} plan exists (\figref{aisles}). In the second aisle there is a side place near A. A plan exists: A waits in it, B passes, A goes on, 19 steps together. If A plans first, it drives straight on, and B finds no way. If B plans first, both arrive.
+
+\fig[.62]{chart_aisles.pdf}{Three aisles. A dashed ring is the goal of the robot with the same colour.}{aisles}
+
+In the third aisle the side place is near B, and the goal of A is the road cell below it. If A plans first, it stops there for ever, and B cannot pass. If B plans first, it drives straight to the left and meets A in the aisle. So “one after the other” finds no plan in either order. But a plan with 19 steps exists: A goes into the side place, B steps back until A is there, then B passes, and A drops back to its goal. B would have to wait for A, and B plans without knowing this. We tried all orders with our program.
+
+So “no plan found” has two possible reasons: there is none, or the method did not find it. A good program does not mix them up.
+
+In words of \see{C5.1}, prioritised planning is not complete. Conflict-based search finds the best plan if there is one, also in the third aisle. If there is none, it can search for ever. To find the plan with the smallest total is NP-hard: no method is known that is fast in every case [\citeref{yu2013}]. To find \emph{any} plan is easier. There are fast methods for it, but their plans can be very long.
+
+\subsection{Well-formed halls}
+A hall is \term{well-formed} if between any two places (parking, shelf, table) there is a way that touches no other place [\citeref{cap2015}]. In such a hall planning one after the other always succeeds, if the starts of the later robots are kept free. The proof in three sentences: take the next robot in the order. After some step $T$ all earlier robots stand at their goals, and until then none of them has touched the start of this robot. So it can wait at home until $T$, and then a way to its goal exists that touches no other place. The search finds this slow way or a better one.
+
+The proof needs three things. Every robot has its own start and its own goal, all of them beside the road. The starts of robots that have not planned yet are kept free. And the search looks far enough ahead. Our program stops at step 120, and in our 2,000 tasks this was enough. If a search ends at such a limit, the program must say so: “no way found until step 120” is not “no way exists”.
+
+\begin{tabbox}{Tasks for which all robots got a plan in the first attempt, of 500 random tasks, with one random order.}{wellformed}{LP{14mm}P{14mm}P{14mm}P{14mm}}
+\hd{Robots} & \hd{4} & \hd{8} & \hd{12} & \hd{16}\\\midrule
+Places \emph{on} the road & 497 & 453 & 322 & \ca{165}\\
+Places \emph{beside} the road & 500 & 494 & 478 & 433\\
+Beside the road, and starts kept free & \ck{500} & \ck{500} & \ck{500} & \ck{500}\\
+On the road, and starts kept free & 448 & 194 & 13 & \ca{0}\\
+\end{tabbox}
+
+The third line of \tabref{wellformed} is the theorem. The last line shows that the rule alone does not help: the waiting robots then block the roads. A parking place beside the road costs floor, and it buys a guarantee.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G16}{Plans that survive delays}
+You learn to make a plan that late robots cannot break, from any plan with times.
+
+\subsection{From times to an order}
+For every cell write down who comes after whom, and then forget the times. If the plan says “A in X at step 4, B at step 5”, only “first A, then B” is left. A robot may enter a cell when all robots before it have left. If A is 3 steps late, B waits, and the delay moves on to B. But no robots meet.
+
+Can these waiting rules lead to a deadlock? No, if in the plan every robot enters a cell at least one step after the one before it has left. Every arrow “after” then points from an earlier step of the plan to a later one. Going along arrows the step always grows, so you never come back to the start. In the literature this set of arrows is called an \term{action dependency graph} [\citeref{honig2019}].
+
+A plan without conflicts alone is not enough. Four robots stand in four cells that form a ring, and the plan lets all four move at the same moment. No two robots meet, and no two change places. But if each one waits until the cell in front of it is empty, no robot ever moves. Here the arrows connect moves of the \emph{same} step. There are two ways out. Plan so that a robot always enters a cell at least one step after the other one has left it. Or let such a group move together, which needs good timing.
+
+\subsection{The program}
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+visits = {}
+for r, way in plan.items():
+    for m, (cell, step) in enumerate(way):
+        visits.setdefault(cell, []).append((step, r, m))
+for cell in visits:
+    visits[cell].sort()             # now only the order counts
+
+def may_enter(r, k):                # k-th cell of robot r
+    for _, other, m in visits[plan[r][k][0]]:
+        if (other, m) == (r, k):
+            return True             # all before me have left
+        if other != r and done[other] <= m + 1:
+            return False            # not yet through
+\end{lstlisting}
+\end{minipage}\par
+
+\code{plan[r]} is the list of (cell, step) of robot \code{r}, with an entry only when the cell changes. \code{done[r]} is the number of cells that robot \code{r} has already entered on its way. This is the \emph{strict} version: the cell must be empty before a robot enters it. In the version \emph{together}, a robot may enter a cell in the same step in which the other one leaves it. \tabref{strict} compares them.
+
+\begin{tabbox}{Steps until the last of forty boxes is unloaded. Average of 200 halls for each column. No robots met in any of the 2,000 runs by the order, and every hall was finished.}{strict}{LP{15mm}P{15mm}P{15mm}P{15mm}P{15mm}}
+\hd{Chance of a stop} & \hd{0} & \hd{0.1\%} & \hd{0.5\%} & \hd{1\%} & \hd{5\%}\\\midrule
+Stops in a hall, together & 0 & 1.7 & 8.7 & 18.0 & 107\\
+By the order, together & 162 & 166 & 180 & 193 & 269\\
+By the order, strict & 192 & 196 & 209 & 220 & 302\\
+\end{tabbox}
+
+The strict rule costs about 30 steps, also without delays, because our plan lets robots follow each other closely. It is easier to build, because it needs no common timing.
+
+One case is missing in this model: a robot that stops for ever. Then all robots behind it wait. The fleet manager must notice this and make a new plan. In VDA 5050 the same idea can look like this: the fleet manager releases the next node when the robot before has left it. So the base grows with the traffic, not with the clock.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G17}{Deadlock}
+You learn the four conditions for a deadlock, how each way of passing removes one of them, and a test that finds the ring.
+
+\subsection{Four conditions}
+The conditions were written down in 1971 for computer programs that wait for each other's files [\citeref{coffman1971}]. All four are needed. Remove one, and a deadlock cannot happen.
+
+\begin{tabbox}{The four conditions, translated from programs to robots.}{coffman}{P{34mm}LP{48mm}}
+\hd{Condition} & \hd{In the hall} & \hd{What removes it}\\\midrule
+1\enspace One user at a time & one robot in one cell & nothing\\
+2\enspace Hold and wait & I keep my cell and wait for the next one & book the whole way first\\
+3\enspace No taking away & I cannot be moved & push and make room\\
+4\enspace A ring & A waits for B, B for C, C for A & one common order for the whole hall\\
+\end{tabbox}
+
+The order must be common for the whole hall. If every crossing makes its own order, A can wait for B at one crossing and B for A at the next one. A booked plan gives such a common order if every robot enters a cell at least one step after the one before it has left. If robots move into each other's cells in the same step, the order can contain a ring (\deeper{E1.G16}). Then this group must move together, or the plan must be changed.
+
+One-way streets remove the short rings, such as two robots face to face, but not the long ones. The shortest ring of one-way roads in our hall has 16 cells. If 16 robots fill it \emph{and} each one wants the cell of the next one, no robot can move. With fewer than 16 robots this is impossible. (The way to a table has two directions. There the rule for the tables from \see{E1.4} prevents the ring.) With 24 robots it happened in 10 of 1,000 halls. A full ring alone is no deadlock. In another hall with 24 robots all 16 cells were full, too, but two robots turned off, one of them to its table. In the next step seven robots of the ring moved, and this hall never stopped. There is also a \term{livelock}: robots move, but none of them arrives, for example two robots that step aside to the same side again and again.
+
+\subsection{A test that finds the ring}
+Write down for every waiting robot which robot stands in the cell that it wants. Then follow the arrows. If you meet a robot for the second time, there is a ring. If you reach a robot that can drive, there is none.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def ring(waits_for):
+    for start in waits_for:
+        seen, r = [], start
+        while r in waits_for and r not in seen:
+            seen.append(r)
+            r = waits_for[r]
+        if r in seen:
+            return seen[seen.index(r):]
+    return None
+
+ring({"A": "B", "B": "C", "C": "A", "D": "A"})     # ['A', 'B', 'C']
+\end{lstlisting}
+\end{minipage}\par
+
+D waits, too, but it is not in the ring. When the ring is solved, D can go on. The program returns the \emph{first} ring that it finds. There can be more, so solve one and call the program again. In the exercise as delivered there are three rings of two robots when the hall stands still. The simple walk is enough because every robot wants exactly one cell. If somebody waits for several things at once, one needs a search for cycles in a graph.
+
+What do you do with a ring? In a simulation, send one of its robots one cell back, if the cell behind it is free, choose the one with the least important box, and plan again. In a real hall a free cell in the plan is not enough: a trained person first looks whether somebody stands there.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G18}{VDA 5050 field by field}
+You learn to read the two most important messages, the rules for updates, and the zones. Everything here was checked in version 3.0.1 of 2 December 2026 [\citeref{vda5050}]. Field names change between versions: the parameter of \code{pick} that was called \code{lhd} is now \code{loadHandlingDevice}. So always read the document of your version.
+
+\subsection{A complete order}
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language={}]
+{"headerId": 41, "version": "3.0.1",
+ "timestamp": "2026-12-27T08:30:00.000Z",
+ "manufacturer": "ExampleBots", "serialNumber": "R07",
+ "orderId": "kettle-17", "orderUpdateId": 0,
+ "nodes": [
+  {"nodeId": "aisle-4", "sequenceId": 0,
+   "released": true, "actions": []},
+  {"nodeId": "shelf-12", "sequenceId": 2,
+   "released": true, "actions": [
+    {"actionType": "pick", "actionId": "p1",
+     "blockingType": "HARD"}]},
+  {"nodeId": "table-3", "sequenceId": 4,
+   "released": false, "actions": [
+    {"actionType": "drop", "actionId": "d1",
+     "blockingType": "HARD"}]}],
+ "edges": [
+  {"edgeId": "e1", "sequenceId": 1,
+   "released": true, "actions": []},
+  {"edgeId": "e2", "sequenceId": 3,
+   "released": false, "actions": []}]}
+\end{lstlisting}
+\end{minipage}\par
+
+This is our own example, and it passes the official schema. Every field that you see must be there. \code{headerId} counts the messages of one topic. The time is always world time (UTC). Maker and serial number are also part of the address of the topic, for example \code{vda5050/v3/ExampleBots/R07/order}. The common counting \code{sequenceId} tells two visits to the same node apart. \code{blockingType} says whether the robot may drive or do other actions at the same time: \code{NONE}, \code{SOFT}, \code{SINGLE} or \code{HARD}. Optional and useful are the position of a node on the map, a speed limit on an edge, the size of a corridor in which the robot may leave the line to pass something, and values for an action.
+
+\subsection{What the robot does with a new message}
+
+\begin{tabbox}{Rules of version 3.0.1, in our words. The refusals here are warnings: a robot with an order goes on with its work.}{rules}{P{62mm}L}
+\hd{What arrives} & \hd{What the robot does}\\\midrule
+an update of its order, beginning at the end of the base & adds it and drives on\\
+the same message again & ignores it\\
+the same number with other content & refuses it: \codet{SAME\_ORDER\_UPDATE\_ID}\\
+a lower number & refuses it: \codet{OUTDATED\_ORDER\_UPDATE}\\
+an update of an order that was cancelled & refuses it: \codet{ORDER\_UPDATE\_FOLLOWING\_CANCEL}\\
+\codet{cancelOrder} for its order & stops as soon as possible, then reports \codet{FINISHED}\\
+\codet{cancelOrder} without a matching order & reports \codet{FAILED} and \codet{NO\_ORDER\_TO\_CANCEL}\\
+nothing, the radio is silent & drives to the last released node and waits\\
+\end{tabbox}
+
+An update has the same \code{orderId} and a higher \code{orderUpdateId}. It begins with the last node of the old base, so that both pieces fit together. Because of these rules a lost update can be sent again without harm. Now the question of the main part: which message releases table 3? It has \code{orderUpdateId} 1, the nodes \code{shelf-12} (2) and \code{table-3} (4), both released, and the edge \code{e2} (3), released. The node \code{shelf-12} is sent again with its action \code{p1}, unchanged, and \code{table-3} has its action \code{d1}. Other refusals are more urgent than those in the table. An order that is too long for the memory of the robot is refused with \code{INSUFFICIENT_MEMORY} at the level \code{URGENT}. A cancel reports \code{RUNNING} while the robot still moves, or while an action runs that cannot be broken off, such as lifting a box. When all this has ended, it reports \code{FINISHED}, and the robot is free for a new order. Its state still shows the numbers of the old order, but this order is over. \code{cancelOrder} is no emergency stop. It is a message for the traffic, and a robot on a fixed line may drive on to the next node. People are protected by the safety functions of the robot (\see{E3.1}).
+
+\subsection{The answer of the robot: the state}
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language={}]
+{ ...,
+ "orderId": "kettle-17", "orderUpdateId": 0,
+ "lastNodeId": "shelf-12", "lastNodeSequenceId": 2,
+ "nodeStates": [{"nodeId": "table-3", "sequenceId": 4,
+                 "released": false}],
+ "edgeStates": [{"edgeId": "e2", "sequenceId": 3,
+                 "released": false}],
+ "driving": false, "newBaseRequest": true,
+ "actionStates": [
+  {"actionId": "p1", "actionType": "pick",
+   "actionStatus": "RUNNING"},
+  {"actionId": "d1", "actionType": "drop",
+   "actionStatus": "WAITING"}],
+ "instantActionStates": [], "errors": [],
+ "operatingMode": "AUTOMATIC",
+ "powerSupply": {"stateOfCharge": 64, "charging": false},
+ "safetyState": {"activeEmergencyStop": "NONE",
+                 "fieldViolation": false}}
+\end{lstlisting}
+\end{minipage}\par
+
+The dots stand for the head of the message, which must be there. The robot has arrived at shelf 12 and lifts the box. It still has edge e2 and table 3 in its horizon. \code{newBaseRequest} means: “My base is nearly at its end. Please release more, or I will brake.” If no state comes for more than 30 seconds, the \code{connection} topic tells more: the contact is lost, or the robot hibernates. The fleet manager knows that an order has arrived when \code{orderId} and \code{orderUpdateId} in the state are the new ones. \code{safetyState} is a \emph{report}: an emergency stop is active, or something is in the protective field. It is in every state message, also when nothing has happened. The signal, the start of the braking and the standstill are three different things. So this message does not prove that the robot stands still. If a machine or a person has to rely on the standstill, a safe signal for it is needed (\see{E3.5}).
+
+\subsection{Zones: rules that lie on the map}
+Robots that find their own way need no line. They need to know what is allowed where. Since version 3 the fleet manager can send a set of zones. There are ten types, and \tabref{zones} shows six of them.
+
+\begin{tabbox}{Six of the ten types of zones, with our own examples.}{zones}{P{34mm}P{50mm}L}
+\hd{Zone} & \hd{What it means} & \hd{Example}\\\midrule
+\codet{BLOCKED} & do not enter & a wet floor\\
+\codet{RELEASE} & ask first & a crossing, a lift\\
+\codet{SPEED\_LIMIT} & not faster than … & in front of a door\\
+\codet{DIRECTED} & drive in this direction & a one-way street\\
+\codet{PRIORITY} & better here & the wide main road\\
+\codet{PENALTY} & better not here & the canteen\\
+\end{tabbox}
+
+For a release zone the robot puts a request into its state. The fleet manager answers with \code{GRANTED}, \code{QUEUED}, \code{REVOKED} or \code{REJECTED}, and the permission can have an end time, \code{leaseExpiry}. If it ends while the robot is inside, the robot stops, unless the zone says something else. This is again a permission that ends by itself (\see{C6.4}). Without an end time a lost message could keep a crossing closed for ever. A speed limit that comes over the radio is no safety function. If it protects people, the robot needs a safe way to keep it (\see{E3.5}).
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G19}{The formula of the queue}
+You learn to calculate the average wait at a lift, a charger or a crossing, and why chance makes the queue.
+
+\subsection{Derivation}
+Let $\lambda$ be the number of robots per second that come, and $S$ the seconds for one ride. Their product $\rho=\lambda S$ is the utilisation, the share of the time in which the lift is busy. The robots come at random moments, independently of each other and equally often at all times (a Poisson process). The first one that comes is the first one that rides, and every ride takes the same time. We look for $W$, the average time \emph{before} the ride. A new robot sees the average state of the lift. With the probability $\rho$ a ride is running, and because the robot comes at a random moment, half of this ride is left on average. In front of it wait $\lambda W$ other robots on average, by Little's law [\citeref{little1961}], and each one needs $S$. So the wait $W$ is on both sides:
+\begin{equation}\label{e:E1_2:pk}
+W=\underbrace{\cs{\rho}\,\frac{\ct S}{2}}_{\text{rest of the ride that runs}}+\underbrace{\lambda W\,\ct S}_{\text{rides before mine}}\qquad\Rightarrow\qquad W=\frac{\cs{\rho}\,\ct S}{2\,(1-\cs{\rho})} .
+\end{equation}
+For 36 rides per hour $\lambda=0.01$ per second and $S=90$\,s, so $\rho=0.9$ and $W=0.9\cdot90/(2\cdot0.1)=405$\,s. On average $\lambda W=4.05$ robots wait. The formula is right only for $\rho<1$.
+
+\begin{tabbox}{Rides of 90\,s. The simulation: 40 runs of 200 hours.}{queue}{LP{18mm}P{18mm}P{18mm}P{18mm}}
+\hd{Rides per hour} & \hd{20} & \hd{30} & \hd{36} & \hd{38}\\\midrule
+Busy, $\rho$ & 50\% & 75\% & 90\% & 95\%\\
+Wait $W$, formula & 45\,s & 135\,s & 405\,s & 855\,s\\
+Wait, our simulation & 45\,s & 135\,s & 397\,s & 839\,s\\
+\end{tabbox}
+
+In the literature this queue is called M/D/1. The M stands for random arrivals, the D for a fixed time of service, and the 1 for one lift. This way of writing goes back to David Kendall, who studied such queues in 1951 [\citeref{kendall1951}]. The formula gives the average after a long time. A real day starts with an empty queue, so its average is a little smaller, and it jumps much from day to day.
+
+\subsection{Chance makes the queue}
+If the time of a ride varies, with the standard deviation $\sigma$, one factor is added:
+\begin{equation}
+W=\frac{\cs{\rho}\,\ct S}{2\,(1-\cs{\rho})}\left(1+\ca{\frac{\sigma^2}{S^2}}\right).
+\end{equation}
+Example: rides of 60\,s or 120\,s, each with probability $\frac12$. Then $S=90$\,s, $\sigma=30$\,s, and the wait grows by 11\% to 450\,s. For very irregular times with $\sigma=S$ it is twice as long as with equal times. \deeper{E2.G10} looks at a different case: a fixed number of robots shares one helper, and a robot that waits cannot call again. There this formula does not hold. The other half of the chance is in the arrivals. If one robot comes exactly every 100\,s and every ride takes exactly 90\,s, no robot waits, although the lift is 90\% busy. If the rides take 60 or 120\,s by chance, robots wait again. After a long ride the next robot waits 20\,s longer than the one before it, and after a short ride 40\,s less, but never less than 0. With two long rides at the start the waits are 0, 20 and 40\,s. On average it is about 32\,s.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+import random
+
+t = free = waited = 0
+for _ in range(100_000):
+    t += random.expovariate(36 / 3600)     # the next robot comes
+    start = max(t, free)
+    waited += start - t
+    free = start + 90
+print(waited / 100_000)                    # about 400 s
+\end{lstlisting}
+\end{minipage}\par
+
+In 300 runs of this program 90\% of the results were between 373 and 435 seconds. So even 100,000 rides do not give the exact average. Replace the random time by exactly 100, and the result is 0. Before you buy a second lift, try a timetable.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G20}{Can we be sure that an order arrived?}
+You learn why no exchange of messages removes the last doubt, and what a robot can do instead.
+
+\subsection{Two generals}
+Two generals want to attack at the same hour. Their messengers can be caught. A sends “at six”. B answers “yes”. But B does not know whether the “yes” has arrived. So A must confirm the “yes”, and then A does not know whether the confirmation has arrived, and so on.
+
+The proof goes backwards. Suppose there is an exchange after which both always do the same. Look at its last message. Its sender cannot see whether it arrived, so the sender attacks in both cases. Then the other side must attack, too, also if the message did not arrive. So this message was not needed, and we can leave it out. Repeat this until no message is left. Then both would attack without any message, and this is not what we wanted. The problem was described in 1975, with two groups of gangsters instead of generals [\citeref{akkoyunlu1975}].
+
+Something is still possible. A single answer proves that \emph{one} message arrived: after “yes, at six” A knows that B has read it. What cannot be reached is that both are sure that both will act.
+
+For robots this means: “send the order exactly once and be sure” cannot be built on a line that loses messages. You can send and forget; then some orders are lost. You can repeat until an answer comes; then some orders arrive twice. With a receiver that recognises repetitions the \emph{result} is as if the order had arrived once. One doubt stays: if no answer comes at all, the sender does not know what the robot has done. It must ask for the state, or send a person.
+
+\subsection{Order numbers in six lines}
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+done = {}                              # number: answer
+
+def receive(order):
+    if order.number not in done:
+        done[order.number] = execute(order)
+    return done[order.number]          # the old answer
+\end{lstlisting}
+\end{minipage}\par
+
+\code{execute} moves the robot and returns the answer. This is a small demonstration. The list stands in the memory of one running program, and after a restart it is empty. A list on the disk has a gap, too: the robot has driven, and before it can write the number into the list, the battery fails. After the start it does not know what it has done. If it writes first and then drives, an order can be lost instead. So after a start a robot should look at the world: where am I, and do I carry a box? How long must the list be? Long enough for the latest repetition. VDA 5050 needs no long list, but one number is not enough for it, either. \code{orderId} names the order, and \code{orderUpdateId} counts its updates. The update number grows only inside \emph{one} order, and a new order starts again with 0. The same two numbers with other content are an error. So the robot keeps both, the content of the last message and the state of its actions.
+
+\begin{tabbox}{The three levels of delivery in MQTT [\citeref{mqtt311}].}{qos}{P{22mm}P{56mm}L}
+\hd{Level} & \hd{Promise} & \hd{What can still happen}\\\midrule
+0 & at most once & the order is lost\\
+1 & at least once & the order comes twice\\
+2 & exactly once, between program and broker & the robot stops before it drives\\
+\end{tabbox}
+
+Level 2 sounds like the solution (\tabref{qos}). But it speaks about the way between a program and the broker. It does not know whether the robot has \emph{driven}. VDA 5050 uses level 0 for orders and states and looks into the next state: is the order there? This is a check from end to end, and it covers more than the line.
+
+% ------------------------------------------------------------------
+\deeptopic{E1.G21}{A* with time as a program}
+You learn to read the search that books the cells of one robot, line by line.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def plan(start, goal):
+    heap = [(steps(start, goal), 0, start, [start])]
+    seen = set()
+    while heap:
+        f, t, cell, way = heappop(heap)
+        if cell == goal and stays_free(goal, t):
+            return way
+        if (cell, t) in seen or t >= LIMIT:
+            continue
+        seen.add((cell, t))
+        for n in next_to(cell) + [cell]:         # or wait
+            if (n, t + 1) in booked: continue    # is the cell taken?
+            if (n, cell, t) in moves: continue   # does a robot come to me?
+            f = t + 1 + steps(n, goal)
+            heappush(heap, (f, t + 1, n, way + [n]))
+    return None
+\end{lstlisting}
+\end{minipage}\par
+
+\code{booked} is a set of (cell, step), and \code{moves} is a set of (from, to, step) of all planned moves. \code{next_to(cell) + [cell]} are the neighbours and the cell itself, which means waiting. \code{steps(n, goal)} is the true distance without other robots. One search from the goal backwards gives it for all cells. The \code{heap} holds the open states and gives out the one with the smallest $f=g+h$ first. Here $g$ is the step \code{t}.
+
+A state is a cell \emph{and} a step. So \code{seen} lets the search open the same cell again at a later step. \code{stays_free} asks whether the goal is free from this step on, because the robot stays there. The next robots must respect it, too: in our test the cells of a parked robot are booked up to the limit.
+
+Time never ends, so there are always new states, and the search needs a \code{LIMIT}. \code{None} means “no way before the limit”, not “no way exists”. We compared these lines with the program of our measurements in 400 random halls with up to 16 robots. Both always found ways of the same length, or both found none. The exercise has the complete program with all details: it is the class \code{Booking} in the file \code{tools.py}.
+
+\begin{sources}
+\source[The method, and its name]{kuhn1955}
+\source[The method inside SciPy]{crouse2016}
+\source{scipy_lsa}
+\source{smith1980}
+\source{hart1968}
+\source{silver2005}
+\source{cap2015}
+\source{sharon2015}
+\source{okumura2019}
+\source{okumura2022}
+\source{honig2019}
+\source{li2021}
+\source{arita2026}
+\source{movingai}
+\source{robotrunners2026}
+\source[Still the best first article about warehouses with many robots]{wurman2007}
+\source{amazon2025}
+\source{agaskar2025}
+\source{vda5050}
+\source{vda2026press}
+\source{rayner2026}
+\source{iso3691-4-2023}
+\source{mqtt311}
+\source{openrmf_book}
+\source{openrmf2026}
+\source{cgh2022}
+\source{lagoudakis2005}
+\source{bertsekas1988}
+\source{yu2013}
+\source{coffman1971}
+\source{little1961}
+\source{kendall1951}
+\source{akkoyunlu1975}
+\end{sources}

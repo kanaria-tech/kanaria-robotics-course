@@ -1,0 +1,161 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture D1 part 2: where do I hold it?"
+    "Two fingers lift six flat things. The program chooses the place."
+  ]
+  title "D1 part 2 - Hold it"
+  basicTimeStep 4
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  coordinateSystem "ENU"
+  contactProperties [
+    DEF CONTACT ContactProperties { material1 "finger" material2 "thing" coulombFriction [ 0.5 ] bounce 0 softCFM 0.00005 }
+    ContactProperties { material1 "table" material2 "thing" coulombFriction [ 0.4 ] bounce 0 }
+  ]
+}
+Viewpoint {
+  fieldOfView 0.82
+  orientation -0.222828 0.209537 0.952072 1.681185
+  position 0.1 -1.28 0.98
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DirectionalLight { ambientIntensity 0.5 direction 0.35 0.6 -1 intensity 1.4 castShadows FALSE }
+Solid { translation 0 0 -0.01 children [ Shape { appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.8 metalness 0 } geometry Box { size 3.0 1.6 0.02 } } ] name "floor" boundingObject Box { size 3.0 1.6 0.02 } }
+Solid { translation 0 0 0.1 children [ Shape { appearance PBRAppearance { baseColor 0.72 0.77 0.81 roughness 0.8 metalness 0 } geometry Box { size 1.06 0.62 0.2 } } ] name "table" contactMaterial "table" boundingObject Box { size 1.06 0.62 0.2 } }
+DEF BOOK Solid {
+  translation -0.32 0.13 0.2203
+  rotation 0 0 1 0.35
+  children [ Pose { translation 0.0 0.0 0 rotation 0 0 1 0.000000 children [ Shape { appearance PBRAppearance { baseColor 0.36 0.32 0.72 roughness 0.8 metalness 0 } geometry Box { size 0.13 0.06 0.04 } } ] } ]
+  name "book"
+  contactMaterial "thing"
+  boundingObject Group { children [ Pose { translation 0.00000 0.00000 0 rotation 0 0 1 0.000000 children [ Box { size 0.13000 0.06000 0.04 } ] } ] }
+  physics Physics { density -1 mass 0.5 centerOfMass [ 0.00000 0.00000 0 ] inertiaMatrix [ 0.0002165 0.0007707 0.0008538, 0.0000000 0 0 ] }
+}
+DEF PUCK Solid {
+  translation 0 0.13 0.2203
+  rotation 0 0 1 0
+  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.036 height 0.04 subdivision 48 } } ]
+  name "puck"
+  contactMaterial "thing"
+  boundingObject Group { children [ Pose { rotation 0 0 1 0.000000 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 0.261799 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 0.523599 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 0.785398 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 1.047198 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 1.308997 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 1.570796 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 1.832596 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 2.094395 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 2.356194 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 2.617994 children [ Box { size 0.072 0.00948 0.04 } ] } Pose { rotation 0 0 1 2.879793 children [ Box { size 0.072 0.00948 0.04 } ] } ] }
+  physics Physics { density -1 mass 0.4 centerOfMass [ 0.00000 0.00000 0 ] inertiaMatrix [ 0.0001812 0.0001817 0.0002562, 0.0000000 0 0 ] }
+}
+DEF HAMMER Solid {
+  translation 0.32 0.13 0.2203
+  rotation 0 0 1 -0.35
+  children [ Pose { translation -0.024 0.0 0 rotation 0 0 1 0.000000 children [ Shape { appearance PBRAppearance { baseColor 0.75 0.55 0.32 roughness 0.8 metalness 0 } geometry Box { size 0.172 0.024 0.04 } } ] } Pose { translation 0.08 0.0 0 rotation 0 0 1 0.000000 children [ Shape { appearance PBRAppearance { baseColor 0.45 0.50 0.56 roughness 0.8 metalness 0 } geometry Box { size 0.036 0.09 0.04 } } ] } ]
+  name "hammer"
+  contactMaterial "thing"
+  boundingObject Group { children [ Pose { translation -0.02400 0.00000 0 rotation 0 0 1 0.000000 children [ Box { size 0.17200 0.02400 0.04 } ] } Pose { translation 0.08000 0.00000 0 rotation 0 0 1 0.000000 children [ Box { size 0.03600 0.09000 0.04 } ] } ] }
+  physics Physics { density -1 mass 0.7 centerOfMass [ 0.06220 0.00000 0 ] inertiaMatrix [ 0.0004936 0.0014904 0.0017974, -0.0000101 0 0 ] }
+}
+DEF ANGLE Solid {
+  translation -0.32 -0.13 0.2203
+  rotation 0 0 1 -0.3
+  children [ Pose { translation 0.015 -0.02 0 rotation 0 0 1 0.000000 children [ Shape { appearance PBRAppearance { baseColor 0.55 0.60 0.66 roughness 0.8 metalness 0 } geometry Box { size 0.1 0.03 0.04 } } ] } Pose { translation -0.02 0.015 0 rotation 0 0 1 0.000000 children [ Shape { appearance PBRAppearance { baseColor 0.55 0.60 0.66 roughness 0.8 metalness 0 } geometry Box { size 0.03 0.1 0.04 } } ] } ]
+  name "angle iron"
+  contactMaterial "thing"
+  boundingObject Group { children [ Pose { translation 0.01500 -0.02000 0 rotation 0 0 1 0.000000 children [ Box { size 0.10000 0.03000 0.04 } ] } Pose { translation -0.02000 0.01500 0 rotation 0 0 1 0.000000 children [ Box { size 0.03000 0.10000 0.04 } ] } ] }
+  physics Physics { density -1 mass 0.45 centerOfMass [ 0.00060 0.00060 0 ] inertiaMatrix [ 0.0004279 0.0004279 0.0007357, 0.0001907 0 0 ] }
+}
+DEF SLICE Solid {
+  translation 0 -0.13 0.2203
+  rotation 0 0 1 -0.5
+  children [ Shape { appearance PBRAppearance { baseColor 0.95 0.74 0.45 roughness 0.8 metalness 0 } geometry IndexedFaceSet { coord Coordinate { point [ -0.08 0.0 -0.019, 0.04 -0.039 -0.019, 0.04 0.039 -0.019, -0.08 0.0 0.019, 0.04 -0.039 0.019, 0.04 0.039 0.019, ] } coordIndex [ 2 1 0 -1 3 4 5 -1 0 1 4 3 -1 1 2 5 4 -1 2 0 3 5 -1 ] } } Pose { translation 0.037 0 0  children [ Shape { appearance PBRAppearance { baseColor 0.85 0.35 0.35 roughness 0.8 metalness 0 } geometry Box { size 0.0062 0.0776 0.04 } } ] } ]
+  name "slice of cake"
+  contactMaterial "thing"
+  boundingObject Group { children [ Pose { translation -0.00768 -0.01719 0 rotation 0 0 1 -0.314232 children [ Box { size 0.09618 0.01200 0.04 } ] } Pose { translation 0.03400 0.00000 0 rotation 0 0 1 1.570796 children [ Box { size 0.07000 0.01200 0.04 } ] } Pose { translation -0.00768 0.01719 0 rotation 0 0 1 -2.827361 children [ Box { size 0.09618 0.01200 0.04 } ] } Pose { translation -0.05966 -0.00241 0 rotation 0 0 1 -0.314232 children [ Box { size 0.01618 0.00800 0.04 } ] } Pose { translation -0.05966 0.00241 0 rotation 0 0 1 -2.827361 children [ Box { size 0.01618 0.00800 0.04 } ] } ] }
+  physics Physics { density -1 mass 0.35 centerOfMass [ 0.00000 0.00000 0 ] inertiaMatrix [ 0.0001338 0.0003206 0.0003610, 0.0000000 0 0 ] }
+}
+DEF NUT Solid {
+  translation 0.32 -0.13 0.2203
+  rotation 0 0 1 0.2
+  children [ Pose { translation 0.0 0.0 0 rotation 0 0 1 0.000000 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.8 metalness 0 } geometry Box { size 0.0381 0.066 0.04 } } ] } Pose { translation 0.0 0.0 0 rotation 0 0 1 1.047198 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.8 metalness 0 } geometry Box { size 0.0381 0.066 0.04 } } ] } Pose { translation 0.0 0.0 0 rotation 0 0 1 2.094395 children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.8 metalness 0 } geometry Box { size 0.0381 0.066 0.04 } } ] } Pose { translation 0 0 0.001  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.018 height 0.04 subdivision 48 } } ] } ]
+  name "nut"
+  contactMaterial "thing"
+  boundingObject Group { children [ Pose { translation 0.00000 0.00000 0 rotation 0 0 1 0.000000 children [ Box { size 0.03810 0.06600 0.04 } ] } Pose { translation 0.00000 0.00000 0 rotation 0 0 1 1.047198 children [ Box { size 0.03810 0.06600 0.04 } ] } Pose { translation 0.00000 0.00000 0 rotation 0 0 1 2.094395 children [ Box { size 0.03810 0.06600 0.04 } ] } ] }
+  physics Physics { density -1 mass 0.5 centerOfMass [ 0.00000 0.00000 0 ] inertiaMatrix [ 0.0002170 0.0002185 0.0003022, -0.0000000 0 0 ] }
+}
+DEF HAND Robot {
+  children [
+    Pose { translation 0 0.42 0.78  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Box { size 1.4 0.05 0.05 } } ] }
+    Pose { translation -0.67 0.42 0.39  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Box { size 0.05 0.05 0.78 } } ] }
+    Pose { translation 0.67 0.42 0.39  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Box { size 0.05 0.05 0.78 } } ] }
+    SliderJoint {
+      jointParameters JointParameters { axis 1 0 0 }
+      device [ LinearMotor { name "x" maxVelocity 3 acceleration 6 maxForce 5000 } PositionSensor { name "x position" } ]
+      endPoint Solid {
+        translation 0 0 0.78
+        children [
+          Pose { translation 0 0.12 0  children [ Shape { appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.8 metalness 0 } geometry Box { size 0.07 0.66 0.04 } } ] }
+          SliderJoint {
+            jointParameters JointParameters { axis 0 1 0 }
+            device [ LinearMotor { name "y" maxVelocity 2 maxForce 5000 } PositionSensor { name "y position" } ]
+            endPoint Solid {
+              children [
+                SliderJoint {
+                  jointParameters JointParameters { axis 0 0 1 }
+                  device [ LinearMotor { name "z" maxVelocity 0.8 acceleration 5 maxForce 5000 } PositionSensor { name "z position" } ]
+                  endPoint Solid {
+                    translation 0 0 -0.2280
+                    children [
+                      Pose { translation 0 0 0.2  children [ Shape { appearance PBRAppearance { baseColor 0.72 0.77 0.81 roughness 0.8 metalness 0 } geometry Cylinder { radius 0.014 height 0.36 subdivision 48 } } ] }
+                      HingeJoint {
+                        jointParameters HingeJointParameters { axis 0 0 1 }
+                        device [ RotationalMotor { name "turn" maxVelocity 8 maxTorque 500 } PositionSensor { name "turn position" } ]
+                        endPoint Solid {
+                          children [
+                            Pose { translation 0 0 0.01  children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.8 metalness 0 } geometry Box { size 0.15 0.04 0.03 } } ] }
+                SliderJoint {
+                  jointParameters JointParameters { axis 1 0 0 minStop -0.005 maxStop 0.056 }
+                  device [ LinearMotor { name "left" maxVelocity 2 maxForce 400 } PositionSensor { name "left position" } ]
+                  endPoint Solid {
+                    translation -0.055 0 -0.10
+                    children [ Pose { translation -0.005 0 0.035  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Box { size 0.01 0.012 0.13 } } ] } Pose { translation -0.002 0 -0.032  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.8 metalness 0 } geometry Box { size 0.0042 0.0122 0.03 } } ] } ]
+                    name "left"
+                    contactMaterial "finger"
+                    boundingObject Pose { translation -0.002 0 -0.032 children [ Box { size 0.004 0.012 0.030 } ] }
+                    physics Physics { density -1 mass 0.2 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.0003 0.0003 0.0003, 0 0 0 ] }
+                  }
+                }
+                SliderJoint {
+                  jointParameters JointParameters { axis -1 0 0 minStop -0.005 maxStop 0.056 }
+                  device [ LinearMotor { name "right" maxVelocity 2 maxForce 400 } PositionSensor { name "right position" } ]
+                  endPoint Solid {
+                    translation 0.055 0 -0.10
+                    children [ Pose { translation 0.005 0 0.035  children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 0.8 metalness 0 } geometry Box { size 0.01 0.012 0.13 } } ] } Pose { translation 0.002 0 -0.032  children [ Shape { appearance PBRAppearance { baseColor 0.04 0.54 0.56 roughness 0.8 metalness 0 } geometry Box { size 0.0042 0.0122 0.03 } } ] } ]
+                    name "right"
+                    contactMaterial "finger"
+                    boundingObject Pose { translation 0.002 0 -0.032 children [ Box { size 0.004 0.012 0.030 } ] }
+                    physics Physics { density -1 mass 0.2 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.0003 0.0003 0.0003, 0 0 0 ] }
+                  }
+                }
+                          ]
+                          name "hand"
+                          physics Physics { density -1 mass 1 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.005 0.005 0.005, 0 0 0 ] }
+                        }
+                      }
+                    ]
+                    name "lift"
+                    physics Physics { density -1 mass 1 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.01 0.01 0.01, 0 0 0 ] }
+                  }
+                }
+              ]
+              name "slide"
+              physics Physics { density -1 mass 1 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.01 0.01 0.01, 0 0 0 ] }
+            }
+          }
+        ]
+        name "bridge"
+        physics Physics { density -1 mass 2 centerOfMass [ 0 0 0 ] inertiaMatrix [ 0.01 0.01 0.01, 0 0 0 ] }
+      }
+    }
+    Display { name "board" width 1072 height 226 }
+  ]
+  name "gripper"
+  controller "hold"
+  supervisor TRUE
+  window "course_panel"
+}

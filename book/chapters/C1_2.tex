@@ -1,0 +1,1121 @@
+% Chapter for lecture C1, part 2.
+\lecture{C1}{part 2}{Why does it fail in~the~building?}{ROS 2: motors, radio, small chips, tests}{C1_2}
+The mail robot of \seel{C1_1} has passed every test on the desk. Laptop and robot are joined by a cable, the wheels turn, the robot stops in front of the box. Then it drives into the corridor. The laptop stays in the office, and a server in the next room looks for people in the pictures. After twenty metres the robot hesitates, touches a door frame and stands still. Back on the desk it works again. No program was changed. What is different in the building? (The story is invented. Its causes are measured in this chapter.)
+
+One computer became three, and a cable became radio (\figref{desk}). Five things come with this change: the connection is shared with everybody, messages need longer, some of them get lost, several computers must find each other, and each of them has a clock of its own. All five were possible on the desk too. There they had no effect, and so the tests on the desk did not show them.
+
+\fig[.80]{opening_desk_building.png}{The same robot on the desk and in the building. On the desk there is one computer and one cable. In the building there are three computers, and everything travels by radio.}{desk}
+
+How large is the effect? We sent a small packet from a laptop to the Wi-Fi router in the next room and waited for the answer, 1,500 times, ten times per second. Half of the answers came within 16\,ms. One in a hundred needed more than 207\,ms, the slowest needed 406\,ms, and one never came back (\figref{wifi}). Inside the laptop the same packet needs 0.06\,ms. At a speed of 1\,m/s, 207\,ms are 21\,cm of driving without new information. The mean value would have hidden this. For a robot, the slow messages count, and they come in groups. (This is one laptop in one flat on one evening. Your building will give another picture, and you can draw it yourself with the program \code{ping}.)
+
+\fig[.76]{opening_wifi.png}{Time there and back for 1,500 small packets between a laptop and its Wi-Fi router. The green line at the bottom is the same test inside the laptop.}{wifi}
+
+This chapter follows one command, “drive with 0.2 metres per second”, on its way down. Your program decides. The ROS~2 library packs the order into a message. The middleware finds the receiver and carries the bytes. A program called ros2\_control calculates a speed for each wheel. At the bottom a chip measures the wheel and drives the motor. With each step down the rhythm is faster, the computer is smaller, and a delay is more dangerous. At each step we ask two questions: what happens if the message is late, and what happens if nothing comes at all?
+
+You need the words of part 1: node, topic, message, best effort and reliable. You do not need a course in networks. The sections can be read one by one. The terminal output and the measurements come from ROS~2 Lyrical Luth in December 2026, on a laptop with macOS. What we did not run is named at its place.
+
+\answersbox{
+\ans{C1.4}{How does a command reach a motor in time?}
+\ans{C1.5}{How do several computers talk by radio?}
+\ans{C1.6}{What does the small chip at the motor do?}
+\ans{C1.7}{How do you find the error before the robot does?}
+\ans{C1.8}{When is it better without ROS?}}
+
+% ------------------------------------------------------------------
+\topic{C1.4}{The last step to the motor}
+
+You have written a controller for the wheels of your robot, and in the simulator it works. What must change when the real robot arrives? If one program does everything, the answer is: nearly all of it. Such a program reads the serial port, calculates, and sends bytes to one certain type of motor. With a new motor, much of it is useless.
+
+The package \term{ros2\_control} cuts the program in two. Above is the \term{controller}. It works with names such as “left wheel, velocity”. Below is the \term{driver} of the motor, which knows the bytes that this motor needs. (The documentation calls it a \emph{hardware component}.) Between them is a plug with a fixed form, the \term{interface} (\figref{plug}). You know the idea from printing: the text program says “print this page”, and the printer driver does the rest. Earlier robots had the same idea under the name ros\_control [\citeref{chitta2017}].
+
+\fig[.74]{topic4_swap.png}{The same controller with another plug. Here it turns \emph{mock wheels}. They stand in for real ones in a test and repeat the command as if it had been measured. Simulated wheels and real motors fit into the same plug.}{plug}
+
+One limit should be clear from the start. The controller stays the same program, but its numbers do not stay the same. A gain that works in the simulator can be too strong for the real motor. The gap between simulation and reality is the subject of \see{C2.3}.
+
+\subsection{Read, update, write}
+
+At the centre of ros2\_control is one loop: read the sensors, let the controllers update their result, write the commands. It is the sense, think, act of \see{A1.2} in its smallest and fastest form. The loop has a timetable. At 100 rounds per second a round starts every 10\,ms, and many arms run at 500 or 1,000 rounds per second.
+
+What happens when a round takes too long? In \figref{round} one calculation needs 9.2\,ms instead of 3, and with reading and writing the round lasts 12\,ms. When it ends, at 52\,ms, the next appointment at 50\,ms has passed. In its standard setting ros2\_control prints a warning, leaves this appointment out and starts again at 60\,ms [\citeref{ros2control_cm_lyrical}]. So the next round starts 20\,ms after the last start instead of 10. The program text shows no error, and still a round is missing.
+
+\fig[.76]{topic4_round.png}{An example of a control loop with 100 rounds per second. One round takes 12\,ms. The appointment at 50\,ms is left out, and the loop is back in its timetable at 60\,ms.}{round}
+
+A computer with twice the speed helps on average. A page of memory that must be loaded from the disk can still hold the loop for some milliseconds. So the useful test for every line inside the loop is: how long can it take in the worst case? Adding, multiplying and comparing are allowed. Waiting for a message or a file, asking the system for new memory, printing, and talking over a network are not allowed. If the answer to the question is “I do not know”, the line belongs outside.
+
+How does a result leave the loop then, for example for the topic \code{/odom}? The loop puts it into a \term{buffer}, a small place in the memory where data wait, and goes on. A second \term{thread} takes it from there and publishes it. (A thread is a line of work inside a program; one program can have several at the same time.) If the buffer is in use at this moment, the loop does not wait, and this one value is left out. This is also the reason why the loop and its controllers are written in C++. Python cleans up its memory at times that you do not choose. What Linux does with such a loop, and which settings help, is measured in \deeper{C1.G9}.
+
+\subsection{Two text files instead of a program}
+
+For an ordinary robot with two driven wheels you write no line of C++. You write two files. The first one is a new section in the robot description (URDF) from \see{C1.2}:
+
+\begin{lstlisting}[language=XML]
+<ros2_control name="wheels" type="system">
+  <hardware>
+    <plugin>mock_components/GenericSystem</plugin>
+    <param name="calculate_dynamics">true</param>
+  </hardware>
+  <joint name="left_wheel_joint">
+    <command_interface name="velocity"/>
+    <state_interface name="position"/>
+    <state_interface name="velocity"/>
+  </joint>
+  <!-- the same for right_wheel_joint -->
+</ros2_control>
+\end{lstlisting}
+
+For each joint it lists what the joint accepts, the \emph{command interface}\index{command interface}, and what it reports, the \emph{state interfaces}\index{state interface}. Our wheels accept a velocity and report position and velocity. A servo motor would accept a position. A joint that should give way accepts an effort, that is a force or a torque. The line \code{plugin} names the driver, a part that is loaded by its name when the program starts. Here it is the mock wheels that come with ros2\_control, and the line \code{param} lets them calculate their position from the speed. For a real robot you exchange the line \code{plugin} for the name of the driver of its motor board. You get this driver from the manufacturer, or you write it. \deeper{C1.G10} shows one that we wrote for a simulated board.
+
+The second file lists the controllers with their numbers:
+
+\begin{lstlisting}[language={}]
+controller_manager:
+  ros__parameters:
+    update_rate: 100          # rounds per second
+    base:
+      type: diff_drive_controller/DiffDriveController
+
+base:
+  ros__parameters:
+    left_wheel_names: [left_wheel_joint]
+    right_wheel_names: [right_wheel_joint]
+    wheel_separation: 0.30    # metres
+    wheel_radius: 0.05
+    cmd_vel_timeout: 0.5      # seconds: watchdog
+\end{lstlisting}
+
+The \emph{controller manager}\index{controller manager} is the program that runs the loop. Our controller has the name \code{base}, and its type is a ready one for two driven wheels. The last line is a \term{watchdog}, a part that acts when nothing arrives. Half a second is also its standard value [\citeref{ros2_diff_drive}], and we come back to it soon. The two listings are parts of the files that we used in our tests, \code{ctl.urdf} and \code{controllers.yaml} in the folder \code{source/C1/C1_ros2_programs}. The complete files also contain the right wheel and two more controllers.
+
+The name \code{base} also stands in front of the topics. The controller listens to \code{/base/cmd_vel}, a speed with a time stamp (\code{TwistStamped}), and publishes \code{/base/odom}. If your other programs use \code{/cmd_vel} and \code{/odom}, give the topics these names when you start the programs (\emph{remap}, as with the recording in \see{C1.3}). This changes the name and not the type. A program that sends a speed without a time stamp (\code{Twist}) does not reach this controller. Let it send \code{TwistStamped}, with the present time in the header. The command \code{ros2 topic info /base/cmd_vel --verbose} shows the types on both sides.
+
+The numbers must be measured on your robot. If the radius is wrong by 5\%, everything runs, and after ten metres the robot is half a metre away from where it believes to be.
+
+\begin{careful}[Before you change the plugin line on a robot]
+Put the robot on a box, so that the wheels turn in the air. A wrong sign in the driver makes it drive backwards, and a wrong unit makes it drive far too fast. The commands of this section move whatever robot is connected. For a try, use the mock wheels.
+\end{careful}
+
+\subsection{From one speed to two wheels}
+
+The navigator orders a speed $v$ and a turning rate $w$. A robot has no motor for “turning”. It has a left wheel and a right wheel at a distance $b$ from each other, both with the radius $r$. In a left curve the right wheel has the longer way, so it must turn faster (\figref{two}):
+\begin{equation}\label{e:C1_2:dd}
+\ca{\omega_{L}}=\frac{\cs{v}-\ct{w}\,\tfrac{b}{2}}{r},\qquad \ca{\omega_{R}}=\frac{\cs{v}+\ct{w}\,\tfrac{b}{2}}{r}.
+\end{equation}
+Here $\omega_L$ and $\omega_R$ are the turning speeds of the wheels in radians per second. The formula is derived in \see{B1.2}. The controller also uses it backwards: from the measured positions of the two wheels it calculates how the robot has moved, and publishes the result, the odometry.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Latex,font=\sffamily\footnotesize]
+\fill[dark,rounded corners=1.2mm] (0,-.55) rectangle (2.2,.55);
+\fill[act,rounded corners=.6mm] (.55,.72) rectangle (1.65,1.02);\fill[act,rounded corners=.6mm] (.55,-1.02) rectangle (1.65,-.72);
+\draw[->,very thick,sense] (1.1,0)--(4.0,0) node[right] {$v=0.2$\,m/s};
+\draw[->,very thick,act] (1.8,-.87)--(5.8,-.87) node[right] {right wheel: 5.5\,rad/s};
+\draw[->,very thick,act] (1.8,.87)--(3.6,.87) node[right] {left wheel: 2.5\,rad/s};
+\draw[<->,grey] (-.7,-.87)--(-.7,.87) node[midway,left] {$b=0.30$\,m};
+\node[grey,anchor=west] at (0,1.55) {seen from above, $w=0.5$\,rad/s, a curve to the left};
+\end{tikzpicture}
+\caption{One order becomes two wheel speeds. The robot drives to the right in this drawing, so its left wheel is at the top. It turns towards the slower wheel.}\label{f:C1_2:two}\end{figure}
+
+\begin{example}
+Take $v=0.2$\,m/s, $w=0.5$\,rad/s, $b=0.30$\,m and $r=0.05$\,m. Half the distance times the turning rate is $0.15\cdot0.5=0.075$\,m/s. The left wheel moves with $0.2-0.075=0.125$\,m/s, which is $0.125/0.05=2.5$\,rad/s. The right wheel moves with $0.275$\,m/s, which is $5.5$\,rad/s. We gave the same order to the ready controller with mock wheels, and it wrote 2.5 and 5.5.
+
+Now a hidden error. The file says 0.30\,m, but the wheels are 0.33\,m apart. On a straight line you see nothing. In every curve the robot turns by the factor $0.30/0.33$, about 9\% too little.
+\end{example}
+
+You will rarely write such a controller. Ready ones exist for two driven wheels, for cars and mecanum wheels, for arms that move through a list of points, and for arms that yield to a force (\tabref{ready}). Look into the list before you write your own. And before you buy a robot, ask whether it has a driver for ros2\_control.
+
+\begin{tabbox}{Some ready controllers of ROS~2 [\citeref{ros2controllers_list}].}{ready}{P{34mm}P{52mm}L}
+\hd{Robot} & \hd{Ready controller} & \hd{What it does}\\\midrule
+Two driven wheels & \codet{diff\_drive\_controller} & one speed to two wheels, and the odometry back\\
+Car, mecanum wheels & \codet{ackermann\_steering\_controller}, \codet{mecanum\_drive\_controller} & the same for other kinds of wheels\\
+Arm & \codet{joint\_trajectory\_controller} & moves all joints through a list of points with times\\
+Arm that gives way & \codet{admittance\_controller} & measures the force at the hand and yields\\
+Every robot & \codet{joint\_state\_broadcaster} & moves nothing, publishes the measured angles\\
+\end{tabbox}
+
+\subsection{One wheel, one owner}
+
+Two controllers want to move the same wheel. On a topic, two senders are possible, and there is no warning: in \see{C1.1} the wheels stuttered between two orders. At the motor there is one owner. A controller must \term{claim} an interface before it may write to it. We prepared a second drive controller for the same two wheels and tried to start it:
+
+\begin{lstlisting}[language={}]
+$ ros2 control list_hardware_interfaces
+command interfaces
+  left_wheel_joint/velocity   [available] [claimed]
+  right_wheel_joint/velocity  [available] [claimed]
+
+Unable to activate controller 'second_base' since the command interface
+'left_wheel_joint/velocity' is currently claimed by another controller.
+\end{lstlisting}
+
+The manager refuses, and it names the wheel and the reason. (The output is shortened.) Computer engineers know this as a lock on a resource: reading is shared, writing is exclusive. The check happens once, when a controller starts, so it costs nothing in the loop. If an arm should change from “follow the path” to “give way to a hand”, you \emph{switch}: one controller stops and the other one starts in the same round. An arm that has no controller for a second falls, unless its motors have brakes. Try this only with the arm down on a support and with nobody within its reach.
+
+The owner of the wheels is the drive controller. It receives a speed and does not know who sent it. So the same question returns one floor higher: the navigator drives the mail robot, and a person with a joystick wants to take over. Both send speeds. A small ready node stands between them, \term{twist\_mux} [\citeref{twist_mux}]. Each sender has a topic of its own and a priority, and the highest one that is active drives (\figref{mux}). The orders of the others are thrown away; they do not wait. We measured the way back at the output of twist\_mux. In 20 tries the first order of the navigator came 327 to 369\,ms after the last order of the joystick: the time limit in the file is 0.3\,s, and the navigator speaks every 50\,ms.
+
+\fig[.70]{topic4_mux.png}{Two programs send speeds. The joystick has the higher priority, so its orders reach the wheels, and those of the navigator are thrown away.}{mux}
+
+twist\_mux can also be locked: while a certain topic says “yes”, no speed passes. In our test one last order came out 5\,ms after the lock, probably already on its way, and then none in the rest of the two seconds. A locked twist\_mux sends \emph{nothing}, not even the speed zero. The wheels stop because of the watchdog in the controller, half a second later.
+
+Such a lock is no emergency stop. An emergency stop must not depend on the ordinary programs of the robot, and the lock is one of them. (A certified safety controller may run software.) An emergency stop is also an additional measure: it helps only if a person sees the danger in time, and it replaces no other protection. A danger that comes faster than a person can react needs an automatic protection (\see{E3.1}). Whether the motors lose their power at once or brake first follows from the risk assessment (\deeper{E3.G3}).
+
+\subsection{The commands stop. And the wheels?}
+
+The laptop is closed, or the radio is gone. The last command was “0.2 metres per second”, and no new one arrives. A motor that gets no new command keeps the old one. Without a watchdog the robot would drive on.
+
+We stopped the sender 20 times and watched the wheel (\figref{silence}). Its reported speed was zero between 511 and 526\,ms after the last command. The limit in the file was 500\,ms. The rest has two causes. The loop looks at the clock only once in each round, and the reported speed needs a moment until our program sees it. The travel time of the command does not count, because the controller starts from the time stamp in the command [\citeref{ros2_diff_drive}]. This has a second side. If the clock of the sender is 0.2\,s ahead, the wheels stop 0.2\,s later. If it is more than half a second behind, the controller ignores every command. So sender and robot need the same time (\see{C1.5}). Mock wheels stop at once; a real robot needs its braking distance in addition.
+
+\fig[.74]{topic4_silence.png}{The sender dies, and the wheel turns on until the watchdog of the controller acts. Own measurement with mock wheels, repeated 20 times.}{silence}
+
+How large should the limit be? Turn the question round: how far may the robot drive blind? At 0.2\,m/s, 526\,ms are 11\,cm. At 1\,m/s they are 53\,cm, too much for a corridor with people. If 20\,cm are allowed at 1\,m/s, the limit must be below 0.2\,s, and the braking distance comes on top. But the limit must also be longer than the time between two commands plus their time of travel. With ten commands per second, 0.1\,s are gone already. In our Wi-Fi measurement one packet in a hundred needed more than 207\,ms there and back, so at least one of its two ways took more than 0.1\,s. The robot would stop now and then without need. You can drive slower, or you can bring the steering onto the robot, so that the commands no longer travel by radio. The second way is the main idea of this chapter.
+
+\subsection{Who decides how fast?}
+
+\begin{tabbox}{Rhythms of a robot. Typical values from practice, for orientation. They are no limits, and we did not measure them.}{rhythm}{P{42mm}P{38mm}L}
+\hd{Job} & \hd{Where} & \hd{Times per second}\\\midrule
+Current in the motor & chip & 10,000 to 40,000\\
+Speed of the motor & chip & 1,000 to 8,000\\
+All joints together & ros2\_control & 100 to 1,000\\
+Follow a path & ROS~2 node & 10 to 50\\
+Plan a new path & ROS~2 node & 1 to 3\\
+Understand a sentence & large AI model & 0.1 to 2\\
+\end{tabbox}
+
+A robot is a set of loops inside each other (\tabref{rhythm}). An inner loop should respond three to ten times faster than the loop around it. This compares how fast the loops \emph{respond}, not how often they run, and it does not say that an order is finished before the next one comes. Suppose a speed loop answers with a time constant of 50\,ms, and the position loop around it needs about 500\,ms. The position loop may still send an order every 10\,ms. In this time the inner loop does only $1-e^{-10/50}=18\%$ of a step. This is no fault, because the order changes little from one round to the next. These are the loops of \see{A2.6}. Above about 1,000 rounds per second, a computer with ordinary Linux is the wrong place, and the work belongs to the chips at the motors.
+
+\begin{ailink}
+A model that understands sentences and pictures often needs between half a second and ten seconds for an answer. This is the last row of the table. It can choose a goal. It cannot hold the balance of a robot. This is why robots with such models have two speeds: a slow model that chooses, and a fast controller that moves (\see{D3.7}).
+\end{ailink}
+
+\subsection{Usually on time is not enough}
+
+We ran an empty loop on the laptop, 100 rounds per second, and noted how late each round started. Usually it was 2\,ms. What was the worst value? That depends on how long you watch (\figref{late}). In the first second it was 2.5\,ms. After 1,000 seconds, or 100,000 rounds, it was 9.8\,ms, and one more millisecond would have cost a round. Whoever measured for ten seconds would have reported 3.5\,ms. So a worst value always needs the number of rounds beside it, and the load of the computer.
+
+\fig[.74]{topic4_late.png}{How late does a round start? The usual value (the \emph{median}: half of the rounds are earlier, half are later) and the worst value after 1, 10, 100 and 1,000 seconds. Own measurement on a laptop with macOS, which is no real-time system.}{late}
+
+\textbf{Real time}\index{real time} means that each answer has a deadline, the latest moment that was agreed for it. In \emph{hard} real time the deadline is always kept, also on the worst day. It does not mean fast. A control loop that is due once per minute can be a real-time task, and a very fast program without a deadline is none. A measurement can only show that the limit was kept so far. If a manufacturer says that a loop is “0.1\,ms late on average”, ask for the worst value, for the number of rounds, and for what else the computer did at that time. A higher priority for the loop helps a lot: a second loop with priority, measured at the same time, was at most about 0.22\,ms late in this run (\deeper{C1.G9}). The theory is in \see{D4.4}. The most reliable way is a chip with no other program on it, the subject of \see{C1.6}.
+
+% ------------------------------------------------------------------
+\topic{C1.5}{Hello, who is there?}
+
+You switch on a laptop next to the robot, and its topics appear by themselves. No address was typed in. How does this work, and why does it sometimes fail?
+
+ROS~2 did not write a network program of its own. It uses finished ones, called \term{middleware}, the software in the middle. The usual kind is \term{DDS}, the Data Distribution Service, an industrial standard for publishing and subscribing that is used outside robotics too. The settings best effort and reliable come from it. In December 2026 the default is \emph{Fast DDS}, and \emph{Cyclone DDS} is another program for the same standard. \term{Zenoh} is newer and has a different design [\citeref{ros2_docs_middleware}]. A thin layer hides the difference from your program, so one line before the start selects another middleware:
+
+\begin{lstlisting}[language={}]
+$ ros2 doctor --report | grep middleware
+middleware name    : rmw_fastrtps_cpp
+
+$ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+\end{lstlisting}
+
+It is the plug of ros2\_control again: where something may change, define an interface. For computer engineers, this layer is called \emph{rmw}, the ROS middleware interface. Use the same middleware on all computers of a robot. Two DDS programs can often understand each other, but the documentation advises against relying on it, and DDS and Zenoh cannot talk without a bridge.
+
+\subsection{How do programs find each other?}
+
+A new program does not know who else is there. The search is called \term{discovery} (\figref{disc}). With DDS the program sends one packet to all who listen: “I am here”. The others answer with their topics. Such a packet is a \term{multicast}. Every computer that has registered for its address gets it, and here these are the computers on which ROS~2 with DDS runs. We name it a \emph{call to all} from now on. It needs no helper and no configuration. With Zenoh, ROS~2 uses a small helper program, the \emph{router}. Every program asks it for the others, as you ask at the front desk of a hotel. After the introduction, programs on one computer send their data directly to each other in both cases.
+
+\fig[.76]{topic5_discovery.png}{Two ways to find each other. Left: with DDS every program calls to all. Right: with Zenoh every program asks a router.}{disc}
+
+A classroom can play this. Five students shake hands with each other: ten handshakes. Then all five go to a sixth one, who writes down the names and tells them to the others: five visits. The router also has a weak side. If it stops, programs on one computer that know each other go on, and new ones find no other program until it runs again.
+
+How many packets does the first way cost? We started 2, 4, 8 and 16 small programs with DDS on one laptop and counted all network packets of the first 12 seconds (\figref{packets}). Each doubling gave about three times as many packets. Every program introduces itself to every other one, and the number of pairs of $n$ programs is
+\begin{equation}
+\text{pairs}=\frac{n\,(n-1)}{2}:\qquad 4\to6,\quad 16\to120,\quad 300\to44{,}850 .
+\end{equation}
+The packets do not grow quite as fast as the pairs, because a part of them belongs to each program alone. On one computer this is no problem: all programs had found each other within 0.7\,s. Now think of thirty students with ten programs each in one Wi-Fi network. These are the 300 programs of the formula.
+
+\fig[.66]{topic5_datagrams.png}{Small packets on the network in the first 12 seconds after the start, for 2 to 16 programs with Fast DDS. Own measurement on one computer; the packets of an idle computer are subtracted.}{packets}
+
+\subsection{Wi-Fi carries a call to all badly}
+
+When a Wi-Fi packet goes to one computer, the receiver confirms it. Without an answer it is sent again. A call to all has no confirmation. If a packet is lost, the sender does not learn it (\figref{call}). It is also sent at a low speed, so that the farthest computer can hear it, and this takes air time from all others. The engineers who maintain the rules of the internet have written these problems down; losses of 5\% and more are not unusual for such packets [\citeref{rfc9119}].
+
+\fig[.72]{topic5_call_to_all.png}{Left: a packet to one computer was lost, sent again, and confirmed. Right: a call to all reaches two of three receivers. The third one does not know that it missed something, and the sender does not know it either.}{call}
+
+So the search for each other, the first thing that a program does, uses the kind of packet that Wi-Fi treats worst. In addition, many networks of universities and companies block such calls. Then two programs sit side by side and never meet. This is the most common reason for “at home it works, in the university it does not”.
+
+\begin{tryit}[Test it with two commands]
+On one computer start \code{ros2 multicast receive}, on the other \code{ros2 multicast send}. Then change the sides. Also send a normal \code{ping}. If \code{ping} works and the call does not arrive, the network stops it, or a firewall on one of the computers. One failed try is a hint and no proof. Then connect both computers to the hotspot of a phone. If it works there, look for the reason in the first network.
+\end{tryit}
+
+What can you do? A small Wi-Fi router that belongs to the robot helps in every building. With DDS you can also write the address of the other computer into a list (\deeper{C1.G11}). And Zenoh does not need the call at all (\deeper{C1.G12}).
+
+\begin{tabbox}{DDS or Zenoh? State of December 2026 [\citeref{ros2_docs_middleware}, \citeref{rmw_zenoh}].}{ddsz}{P{38mm}LL}
+ & \hd{DDS} & \hd{Zenoh in ROS~2}\\\midrule
+In use by default & yes (Fast DDS) & no, one more package and one setting\\
+How do programs meet? & a call to all who listen & they ask a router\\
+Extra program & none & a router on each computer\\
+Two computers, cable & works by itself & write one address into a file\\
+Wi-Fi of a university & often blocked & needs no call to all\\
+\end{tabbox}
+
+For one computer, or a cable, leave the default. For laptop and robot over Wi-Fi, try Zenoh or a router of your own. For a robot that you bought, use what the manufacturer uses. A research group compared the programs between computers: over a cable Cyclone DDS was better, over Wi-Fi and a mobile phone network Zenoh was better [\citeref{zhang2024zenoh}]. In their tests ROS~2 itself always used DDS, and a bridge program passed the messages on to Zenoh. The Zenoh of today's ROS~2 works without this bridge, so the numbers do not carry over. Measure in your own building.
+
+\subsection{Thirty students, one room}
+
+Three groups start the same exercise in the same network, and all publish \code{/cmd_vel}. Whose robot drives? Every robot hears every laptop. This is no error; the middleware was made to bring everybody together. The \term{domain ID} separates the groups. It is a number, and programs with different numbers do not hear each other. This follows the documentation [\citeref{ros2_docs_domain}]; try it with a neighbour before you trust it. Set the number in every terminal and on the robot. For homework, a second setting keeps your programs inside your own computer:
+
+\begin{lstlisting}[language={}]
+$ export ROS_DOMAIN_ID=2                              # the number of your group, 1 to 100
+$ export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST      # search only on this computer (DDS)
+\end{lstlisting}
+
+The default number is 0, so everybody who does nothing is in the same group. Therefore take a number from 1 to 100. The documentation also allows 101, with a limit that \deeper{C1.G11} explains. Namespaces (\see{C1.1}) are something else. Two robots that work together have the same number and different namespaces. Two groups that have nothing to do with each other have different numbers.
+
+\begin{careful}[The number of a group is no lock]
+Everybody can type any number. Whoever is in the same network can listen to the robot and can also send it speeds. ROS~2 can encrypt messages and check who sends them, but this must be switched on [\citeref{ros2_docs_security}]. In 2017 and 2018 researchers searched the internet and found more than 100 computers with the older ROS~1 that answered to anybody. During this search they moved nothing. Later, with the permission of its owners, they read the camera of one robot over the internet and moved its neck [\citeref{demarinis2019}]. Security has a lecture of its own, E6. Until then keep one rule: a robot belongs in a network of its own, without unknown guests. The emergency stop is within reach, and it replaces none of this.
+\end{careful}
+
+\subsection{One picture travels in 627 pieces}
+
+A network packet holds at most about 1,500 bytes, of which 1,472 are free for data. A laser scan of 1.5\,kB needs two packets. A small raw picture of $640\times480$ pixels with 3 bytes each has 921,600 bytes. It is cut into 627 pieces, and all of them must arrive (\figref{pieces}). If one is missing, the picture cannot be put together, and with best effort it is thrown away [\citeref{rfc8085}]. Imagine a jigsaw puzzle sent by post, every piece in its own envelope, to a receiver who shows the picture only when it is complete. The problem is old: a famous paper of 1987 has the title “Fragmentation considered harmful” [\citeref{kent1987}].
+
+\fig[.72]{topic5_pieces.png}{The same picture twice. On the right 626 of 627 pieces have arrived. With best effort nothing is delivered.}{pieces}
+
+One envelope in a thousand gets lost. How many of 100 pictures arrive whole? Write down a number before you read on.
+
+If $p$ is the chance that one piece is lost, a piece arrives with the chance $1-p$. If the losses are independent of each other, $n$ pieces all arrive with
+\begin{equation}\label{e:C1_2:whole}
+P(\text{whole})=(1-\ca{p})^{\,\ct{n}} .
+\end{equation}
+For the raw picture and a loss of 1 in 1,000 this is about one half. Most people guess much more, because “one in a thousand” sounds harmless.
+
+We compared the formula with real programs (\figref{whole}). Cyclone DDS has a setting for tests that throws away a chosen share of the pieces. It cuts into pieces of 1,344 bytes, so the raw picture has 686 of them. The dots lie close to the calculated lines. With a loss of 1 in 1,000 the scan arrives, a small compressed picture (JPEG) nearly always, and the raw picture every second time: 162 of 300. With a loss of 1 in 100 the scan still arrives, and of 300 raw pictures \emph{one} came through.\idx{packet loss}
+
+\fig[.76]{topic5_whole_pictures.png}{How many messages arrive whole? Lines: calculated with \eqref{e:C1_2:whole}. Circles: measured with ROS~2 and Cyclone DDS, best effort, with an artificial random loss, 300 messages for each circle. The messages have the size of a scan, a small picture and a raw picture.}{whole}
+
+This figure explains a sentence that you will hear in every robot laboratory: “The laser works, the camera is broken.” Look at the radio first. The laser sends two pieces and the camera hundreds. On a real radio, losses come in groups, and the numbers are different, but large messages still suffer most (\deeper{C1.G13}).
+
+What helps? First, send less. A JPEG picture of 60\,kB needs 45 pieces instead of 686; the package \code{image_transport} does this in ROS~2. A person at a screen can work with 5 pictures per second. And the best picture for a weak radio is the one that stays on the robot. Let the robot do the seeing, and send “person, 3\,m, $20^\circ$ to the left”. This sentence fits into one packet. After all this, improve the radio: a network of its own for the robot, few walls, no guests.
+
+\begin{ailink}[Why the network should be on board]
+Ten raw pictures per second are 9.2\,MB/s, or 74 million bits per second. Many Wi-Fi connections are slower than this at the end of a corridor. A neural network on the robot turns each picture into a few bytes before the radio sees it. This is a strong reason for small computers with a graphics chip on board (\see{D4.3}).
+\end{ailink}
+
+\subsection{Small arrives, large does not, and no error}
+
+Large messages can also get lost without any radio. We started two programs on one laptop, sent 400 messages of each size, left all settings as delivered, and measured how old each message was when it arrived (\figref{age}). Small messages needed a few milliseconds. With the default, Fast DDS, not one of the raw pictures arrived, and there was no error message.
+
+\fig[.78]{topic5_age.png}{Age of a message at its arrival, for four sizes and three middleware programs. Dot: usual age. Line at the right end: the worst of 400. Own measurement on one laptop (macOS), standard settings, best effort. On Linux the limits can lie at other sizes.}{age}
+
+We looked for the reason. Fast DDS passes messages on one computer through a shared piece of memory of 512\,kB. Messages of 400\,kB all arrived, messages of 600\,kB did not. With 32\,MB of shared memory the 600\,kB arrived, too. The figure is no ranking of the three programs, because each of them has such limits at some size. It says two other things. Test with the sizes that your robot uses. And look at both ends, for example with \code{ros2 topic hz} on the side of the reader, before you trust a connection. Silence can mean “too large”.
+
+\subsection{Repeat, or let go?}
+
+Part 1 introduced two ways to treat a lost message. Best effort lets it go. Reliable repeats it. What does this mean for the scans of the laser when 20\% of the pieces are lost? We sent 300 messages as large as a scan, ten per second, with both settings (\figref{repeat}).
+
+\fig[.76]{topic5_repeat.png}{300 messages of the size of a laser scan with 20\% lost pieces, measured with Cyclone DDS. Above, best effort: 193 arrive, and the oldest is 4\,ms old. Below, reliable: all 300 arrive, and the oldest is 708\,ms old.}{repeat}
+
+With best effort about a third of the scans is missing: a scan has two pieces, and $0.8\cdot0.8=64\%$ arrive whole. Those that arrive are fresh. With reliable nothing is missing, but some scans are 0.7\,s old. Why do they have to wait? The reader must get the messages in the right order. When number 42 is missing, 43 and 44 lie ready, and the program does not get them before 42 has come. Reliable turns holes into waiting.
+
+For steering, one missing scan does little harm, because usually the next one follows soon. An old scan does harm: at 1\,m/s it shows a place 70\,cm behind the robot. Best effort has holes too. The longest one in this run was 0.7\,s, and 22 of them were longer than 0.25\,s in 30 seconds. So the program that steers needs a watchdog with both settings. For a map or a setting it is the other way round. There every message counts, and age matters little. The word “start” must arrive as well, but it can also become too old: a robot that starts five minutes later surprises people. Then the receiver looks at the time stamp. So ask for every topic: \emph{is an old message still worth something?} The exercise at the end of the chapter lets you drive with both settings.
+
+\subsection{Which program runs on which computer?}
+
+Now we can repair the story of the first page. The laptop was in the office, and the navigator ran on it. Every scan and every speed travelled by radio. Ask for each program what happens if the radio is silent for one second (\tabref{where}).
+
+\begin{tabbox}{Where should a program run?}{where}{P{42mm}P{32mm}L}
+\hd{One second of silence, and} & \hd{Where} & \hd{Examples}\\\midrule
+it becomes dangerous & on the robot & steering, avoiding, stopping, watchdogs\\
+the robot waits a little & robot or server & a new route, “which room is this?”, a large AI model\\
+a person sees an old picture & laptop & RViz, status, recordings\\
+\end{tabbox}
+
+The navigator moves onto the robot. The camera pictures are examined there, too, or the answer may come late; but then nobody's safety may depend on “person ahead”. Protecting people is the job of a safety function on the robot, for example with a safety scanner (\see{E3.1}). An ordinary program that reads a laser is no safety function either. The radio is not useless. Goals, new maps, reports and pictures for people travel by radio. Send goals by radio and keep speeds on board. A late goal costs time. A late speed costs a door frame.
+
+\subsection{Two computers, two clocks}
+
+The laser of the mail robot is connected to a second computer, and its clock is 0.2\,s ahead. Every scan carries a time stamp of this clock. The robot asks tf2 (\see{C1.2}): where was I when this scan was taken? For the clock of the robot this time has not come yet, and tf2 refuses (\figref{clocks}).
+
+\fig[.72]{topic5_clocks.png}{The clock of the laser computer is 0.2\,s ahead. The time stamp of the scan is later than the newest known place of the robot. The numbers in the answer of tf2 come from our test and are shortened.}{clocks}
+
+We also ran the opposite case. If the clock of the laser is 0.2\,s \emph{behind}, tf2 gives an answer, and it is wrong. The robot drove 0.3\,m/s, and the answer was a place 6\,cm behind the right one, without any warning. The first error is reported, the second one is not. The second one is worse.
+
+How do clocks get apart? Each quartz runs a little faster or slower, and a small board without a battery can start with a clock that is wrong by years. So all computers of a robot get the same time over the network, as in \see{A3.6}. On Linux the program \code{chrony} does this. On a robot without internet, one computer is the clock for the others. How two computers can find their difference, although each message between them also needs time, is shown in \deeper{C1.G14}.
+
+\begin{tryit}[Check the network before you blame your program]
+Go through this list from top to bottom on the first day with two computers. \textbf{Do they reach each other?} \code{ping} the robot, and look at the lost packets and the longest time. \textbf{Do they speak the same language?} The same domain ID, middleware and ROS~2 version on both. \textbf{Is the call to all allowed?} \code{ros2 multicast receive} here, \code{ros2 multicast send} there, then the other way round. \textbf{Do the clocks agree?} \code{date} on both, or better \code{chronyc tracking}. \textbf{Is the radio full?} \code{ros2 topic bw} for the pictures, and add up. \textbf{Is a firewall in the way?} Test in a small network of your own. Suspect your own program last.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{C1.6}{The small computer at the motor}
+
+A chip for a few euros controls the wheel a thousand times per second. It has less memory than one photo needs, and it must go on working when everything above it has failed.
+
+A \term{microcontroller} is a complete computer in one chip: processor, memory, and pins that switch and measure. It runs one program, without an operating system like Linux. Your laptop is far stronger. Why not connect the motor to the laptop? The laptop has no pins for it, its loop comes late now and then (\see{C1.4}), it goes to sleep, and it installs updates.
+
+So nearly every robot has at least two computers. One runs Linux; it sees, knows and decides. One or more microcontrollers switch, measure and keep the time. For sorting the jobs, one question is enough: \emph{what happens if it comes 0.1\,s late?} If nothing happens, the job may run on Linux. If something breaks, it belongs on the microcontroller. If somebody gets hurt, you need a \emph{safety function}: separate from the ordinary programs, tested, and acting by itself, because nobody presses a button within 0.1\,s. It can be a circuit without any program, or a certified safety controller that runs software. The red emergency stop button is something else. It is an additional measure for a person who sees a danger, and it replaces no other protection (\see{E3.1}). Counting the steps of a wheel sensor is a job for the chip: 4,096 steps per turn at 5 turns per second are 20,480 steps per second, and Linux cannot look at a pin so often without missing one. A map, a person in a picture, and the next room are jobs for Linux, and so is everything that you change every week.
+
+\subsection{The chip takes part through a translator}
+
+\term{micro-ROS} brings ROS~2 onto microcontrollers. The chip then has a node with topics, like all the others. The full language of DDS is too large for it, so it speaks a short form over a cable or Wi-Fi. On the Linux computer a program called \term{agent} translates, and opens the topics in the name of the chip (\figref{agent}). From outside, \code{/wheel_node} looks like any other node, and you cannot tell that it lives on a chip [\citeref{belsare2023}].
+
+\fig[.74]{topic6_agent.png}{micro-ROS. The chip has one connection, to the agent. The agent creates the node, the writers and the readers in the ROS~2 network.}{agent}
+
+The agent is one more part that can stop. For the other nodes the wheel node then disappears. The chip itself gets no message about this. It must notice the silence, and it must be safe without the agent. How the layers on the chip look, and what the program does at its start, is in \deeper{C1.G15}. We had no board for this chapter: the facts about micro-ROS come from its documentation and from Espressif, the maker of the ESP32 chips [\citeref{espressif2026}]. What we ran is the program of the chip, on a laptop.
+
+\subsection{When the cable falls out}
+
+A plug works loose, the laptop goes to sleep, a program hangs. Expect it. Without a watchdog the motor keeps its last command, and the robot drives on. You cannot stop it from the keyboard, because the keyboard is on the other side of the cable.
+
+\figref{cable} shows a small simulation of ours. Two robots drive with 0.8\,m/s, and the cable is pulled. The first one hits the wall 2.9\,s later. The second one has a watchdog on the chip. It waits 0.3\,s, which are 24\,cm, and brakes for another 13\,cm. After 37\,cm it stands still.
+
+\fig[.76]{topic6_watchdog.png}{The cable is pulled at 0.8\,m/s. Above: no watchdog. Below: a watchdog of 0.3\,s on the chip, then braking with 2.5\,m/s\textsuperscript{2}. Simulation.}{cable}
+
+This is the third watchdog of the lecture. The first one was in the base driver of part 1, the second one in the drive controller. The lowest one is the most important, because it needs neither the cable nor the Linux computer. On the chip it is six lines:
+
+\begin{lstlisting}[language=C]
+void on_command(const void *msg) {     // called when a command arrives
+  const Twist *m = msg;
+  last_ms = now_ms();
+  set_motors(m->linear.x, m->angular.z);
+}
+
+void on_timer(...) {                   // called by the clock of the chip, every 20 ms
+  if (now_ms() - last_ms > 300)
+    set_motors(0, 0);                  // watchdog
+}
+\end{lstlisting}
+
+Why is the check not in \code{on_command}? Because this function is not called when nothing arrives. The second function is called by the clock of the chip, with or without a network. The complete program uses \code{rclc}, the C library of micro-ROS, which also runs on an ordinary computer. We started it on the laptop, without a motor, and switched the sender off 19 times. The program ordered the speed zero after 302 to 322\,ms, because the clock looks every 20\,ms. With commands ten times per second, a limit of 300\,ms allows two missing commands in a row.
+
+Two things are not in the listing. The function \code{set_motors} only stores the wanted speeds. A third function, called about 1,000 times per second by a timer of the chip, measures the wheels and controls the motors; this is the fast loop of \see{C1.4}. And the watchdog is a part of the program. If the program itself hangs, the watchdog hangs with it. For this case most chips have a \term{hardware watchdog}, a counter that restarts the chip when the program does not reset it in time. After such a restart the motors must be off, and they stay off until a person starts the robot again.
+
+\begin{careful}[The counter jumps back to zero]
+On many chips the counter of milliseconds has 32 bits. It starts again from zero after 49.7 days. If you subtract as in the program above, with unsigned numbers of 32 bits, the result stays right across the jump. If you compare \code{now > last + 300}, it fails. Such an error waits for seven weeks, and an ordinary test on the desk does not find it. (Our program uses a counter with 64 bits, which does not have this problem.)
+\end{careful}
+
+\begin{tryit}[Pull the plug]
+Do this with every robot that you build, before it touches the ground for the first time. Put it on a box, so that the wheels turn in the air, and keep your hands away from them. Start it, and pull the plug between the computer and the chip. If the wheels go on turning, the robot stays on the box. Before you put the plug back in, stop the sender. The program above drives as soon as the next command arrives, so the wheels can start at once. On a robot among people this must not happen: after such a stop it waits until a person gives the order for a new start (\see{E3.1}).
+\end{tryit}
+
+Standing still is not always safe. A drone would fall, and a walking robot would fall over. Every robot needs a safe state of its own. We come back to the drone in \see{C1.8}.
+
+\subsection{How small is small?}
+
+The working memory of a chip is measured in kilobytes, that of a laptop in gigabytes, a million times more (\figref{mem}). A small node in Python needs 70\,MB, and no chip in the figure has room for it. A laser scan has 1.5\,kB and fits. A raw picture has 922\,kB and fits only into the largest of the chips. Therefore everything is reserved at the start: the number of topics, the length of each text, the size of each queue. While the motor turns, the program never asks for memory. It is the same rule as in the loop of \see{C1.4}. A chip whose memory is full in the middle of a drive would be a robot without control.
+
+\fig[.72]{topic6_memory.png}{Working memory. Each step to the right is ten times more. Sizes of the boards from the documentation of micro-ROS [\citeref{microros_setup}]; the Python node was measured by us; 16\,GB is an example.}{mem}
+
+\subsection{micro-ROS, or a small protocol of your own?}
+
+micro-ROS is one way to connect the chip. A line of text over the serial cable, such as “V 0.20 0.50”, is another one, and you can test it by typing it. It hardly notices damage, though: “0.20” can become “0.90” on the way. A few bytes with a \emph{checksum}\index{checksum} are better, and \deeper{C1.G16} builds such a protocol and damages it on purpose. For several motors on one cable, look at the CAN bus (\see{A3.4}). \tabref{proto} compares them. For a small project take the one that is easiest to test, and think of the people who will look after the robot in two years.
+
+\begin{tabbox}{Three ways to connect chip and computer.}{proto}{P{30mm}LLL}
+ & \hd{Own protocol on a cable} & \hd{CAN bus} & \hd{micro-ROS}\\\midrule
+Looks like & \codet{V 0.20 0.50}, or a few bytes & a number and up to 8 bytes & a normal topic\\
+Notices damage & only with a checksum & yes, built in & yes\\
+Several chips & one cable each & one cable for all & one connection each\\
+On the Linux side & you write a node & you write a node & the agent is ready\\
+Good for & a first robot, one chip & arms, vehicles & boards that others use\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{C1.7}{Test before it drives}
+
+An error in a web page costs a click. An error in a robot can cost a door frame, or worse. So a program is examined before it reaches the wheels. “You cannot test it without the robot” is the usual reason for not testing. You can test most of it.
+
+\subsection{“It works on my computer”}
+
+The first difference between desk and building is often the computer itself. The robot needs a certain Linux, a certain ROS~2 and twelve packages. Your friend has other versions, and the robot has a third set. A \term{container} is a box in which a program lives together with everything that it needs. The box is built once from a recipe. Then it is copied to the laptop, the robot and the test server (\figref{cont}). It brings no second operating system and uses the Linux below it. When you do not need it any more, you delete it. The best known program for containers is Docker [\citeref{docker_overview}]. With \code{docker run -it ros:lyrical} you get a terminal with ROS~2 without changing your computer, and an old package for an older ROS~2 can live in a second box beside it.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Latex,font=\sffamily\footnotesize]
+\foreach \c/\n/\y in {grey/Ubuntu 26.04/0,sense/ROS 2 Lyrical/.52,think/your packages/1.04,act/your program/1.56}
+ \node[fill=\c,text=white,rounded corners=.6mm,minimum width=34mm,minimum height=4.6mm] at (0,\y) {\n};
+\draw[thick,ink,rounded corners=1.2mm] (-1.9,-.42) rectangle (1.9,1.98);
+\foreach \x/\n in {5.3/laptop,8.0/robot,10.7/test server}{
+ \foreach \c/\y in {grey/.1,sense/.38,think/.66,act/.94} \fill[\c,rounded corners=.3mm] (\x-.8,\y) rectangle (\x+.8,\y+.22);
+ \fill[dark,rounded corners=.4mm] (\x-1.05,-.2) rectangle (\x+1.05,.02); \node[anchor=north] at (\x,-.25) {\n};}
+\draw[->,thick,grey] (2.1,.75)--(4.1,.75) node[midway,above] {copy};
+\end{tikzpicture}
+\caption{One recipe, built once, copied to every computer. Each layer stands on the one below.}\label{f:C1_2:cont}\end{figure}
+
+\Needspace{17\baselineskip}
+The recipe is a text file with the name \code{Dockerfile}:
+
+\begin{lstlisting}[language={}]
+FROM ros:lyrical
+
+WORKDIR /mail_ws
+COPY src/ src/
+
+RUN apt-get update && rosdep update && \
+    rosdep install --from-paths src -y
+
+RUN . /opt/ros/lyrical/setup.sh && colcon build
+
+CMD ["bash", "-c", ". install/setup.bash && \
+      ros2 launch mail_robot robot.launch.py"]
+\end{lstlisting}
+
+Read it from top to bottom. Begin with the official image, a box that has ROS~2 inside. Copy our package into it. Install what the package asks for, and build it. The last line says what starts when the box starts. The file also answers a question that many teams cannot answer: what does our robot need? What is missing here was installed by hand and forgotten. (Docker was not available on the computer on which we prepared this chapter, so we did not build the file. It follows the page of the official image [\citeref{docker_ros}].)
+
+What does the box \emph{not} carry? Cameras, USB ports and motors must be allowed when the box starts. A box has a network of its own, and for ROS~2 it usually shares that of the computer. It makes a loop neither more nor less punctual. The wheel radius of your robot stays in a file outside the box. And radio, delay and clocks are the same as before. A container makes the programs equal. It does not make the buildings equal.
+
+\subsection{Many small tests, few large ones}
+
+\begin{tabbox}{Four floors of tests. Each floor finds other errors, and the lower the floor, the cheaper the error.}{floors}{P{30mm}P{46mm}L}
+\hd{Test} & \hd{Takes} & \hd{Finds}\\\midrule
+Real robot & hours, people, broken parts & slipping, light, dust, people\\
+Simulation & minutes, the world reacts & wrong decisions, collisions\\
+Recordings & seconds, real sensor data & strange data from a real day\\
+Small tests & milliseconds, thousands of them & wrong formulas, forgotten cases\\
+\end{tabbox}
+
+\tabref{floors} is known from software engineering as the test pyramid: a broad base of small tests, and fewer tests on each floor above. How do you make a robot program testable on the lowest floor? Keep the decision apart from ROS. A function that gets numbers and returns yes or no knows nothing about nodes and topics, and you can test it in a millisecond. The node around it only carries the data in and out.
+
+\begin{ailink}
+A test set for a neural network is a relative of the two lower floors. The answer is a percentage instead of a yes or no, so somebody must decide what the wrong answers may cost (\see{E3.6}).
+\end{ailink}
+
+\subsection{Find the error}
+
+Here is the safety stop of a robot, one line long. In the simulator it always worked.
+
+\begin{lstlisting}
+def must_stop(ranges, stop_at):
+    return min(ranges) < stop_at
+\end{lstlisting}
+
+In front of a black, shiny box the real robot does not stop. The limit was 0.6\,m, and the laser had sent the distances \code{[nan, 0.5, 3.1]}. The word \emph{nan}\index{nan} means “not a number”. In ROS a laser sends it when the measurement of a beam has failed. Two more special values are common: $+\infty$ means that nothing is within reach, and $-\infty$ that something is too near to be measured [\citeref{rep117}]. (The story with the box is invented. The behaviour of the program is real.) What does Python answer to \code{min([nan, 0.5, 3.1])}? Think for a minute before you read on.
+
+The answer is \code{nan}. The function goes through the list and keeps the smallest value so far, and it starts with the first one, nan. Is 0.5 smaller than nan? No. Is 3.1 smaller than nan? No. So nan stays. The questions “smaller”, “larger” and “equal” are always answered with no when one side is nan, because the standard for computer numbers says so. (Only the question “different?” gives yes, and \code{nan != nan} is a known way to find it.) Then the program asks: is nan smaller than 0.6? No. So there is no reason to stop, and the robot drives into a box that is half a metre away.
+
+If the bad beam is not the first one, the result is right: \code{min([0.5, nan, 3.1])} gives 0.5. So the error can hide for a long time. C++ behaves in the same way; we tried both. And there is a second case. With an empty list the program crashes.
+
+The repair begins with a test that shows the error:
+
+\begin{lstlisting}
+from math import nan
+
+def test_one_beam_without_echo():
+    assert must_stop([nan, 0.5, 3.1], 0.6)
+
+def test_no_data_at_all():
+    assert must_stop([], 0.6)
+\end{lstlisting}
+
+We ran four tests, these two and two ordinary cases: 2 failed, 2 passed. Then we repaired the function until all four passed:
+
+\begin{lstlisting}
+from math import isnan
+
+def must_stop(ranges, stop_at):
+    seen = [r for r in ranges if not isnan(r)]
+    return not seen or min(seen) < stop_at
+\end{lstlisting}
+
+The function drops the values that are nan and keeps all others, also the two infinities. This is on purpose. With $+\infty$ the way is clear, and with $-\infty$ something is very near. \code{min} treats both correctly: $-\infty$ is smaller than every limit, so the robot stops. The function \code{isfinite}, which many programs use here, would throw this warning away.
+
+The order of work matters. Write the test and see it fail; a test that you have never seen failing may test nothing. Repair until it is green. Then keep the test, and the same error cannot come back unnoticed. The new function also contains a decision: “no data” means stop. It never means “the way is clear”.
+
+Is the function complete now? No, two things are missing. One good value among 359 bad ones is a thin basis for the answer “drive”; write a fifth test for this case. And if the laser falls silent, no list arrives at all, and the function is not called. Only a timer can notice this. The longer version in \deeper{C1.G1} has both.
+
+\begin{careful}[Green and wrong]
+An AI assistant can write such functions, and it can write the tests too. Read the tests yourself. If the same model makes the same wrong assumption in the program and in the test, everything is green and wrong.
+\end{careful}
+
+\subsection{A server runs all tests after every change}
+
+Who runs the tests on a Friday evening, right before the demonstration? A tired person forgets them. So a server does it. After each change it takes a fresh container, builds everything and runs all tests. This is called \term{continuous integration} (\figref{ci}). If one step is red, the change stays outside. The cheap tests come first. If they fail, the long simulation does not start.
+
+\fig[.74]{topic7_server.png}{Two changes arrive at the test server. The first one contains the error and is stopped by the small tests. The second one contains the repair and passes all four steps.}{ci}
+
+If you use GitHub, you know the green ticks and red crosses beside each change. This is where they come from. The file that GitHub reads for our robot, and a test that starts the real node, are in \deeper{C1.G17}. A simulation can be one of the steps, because Webots and Gazebo also run without a screen: a small program looks whether the robot has arrived and whether it has touched something. The exercises of this course are checked in this way.
+
+Start in the first week of a project, with one test and one such file. Green is a permission to try the program on the real robot. It is no proof that the robot is safe.
+
+\subsection{An old recording is a test, too}
+
+In \see{C1.3} the robot recorded its drives. Such a recording can become a test (\figref{replay}). You have changed the navigator. The new program gets the old laser scans again and decides anew, and a small program checks its answers: does it order “stop” in every scan in which the box is nearer than 0.6\,m? The question must have a yes or a no. “Does it drive nicely?” is no test. “Does the robot stand still before the box?” cannot be answered with a recording either, because the answer depends on the braking distance.
+
+\fig[.74]{topic7_replay.png}{A recorded drive is given to the changed program, and a second program asks one question about its answers.}{replay}
+
+So the building comes to the desk, with its glass doors, its dark boxes and its missing echoes. If the time stamps are kept, the late data of the corridor come too, and with them the error of the first page. The method has a limit that you know from part 1. The recorded robot does not react. If the new program would drive another way, you need a simulation.
+
+Which drives should you keep? All in which something went wrong. After a year this is a valuable collection: everything that has ever happened to your robot. Every accident becomes a recording, and every recording becomes a test.
+
+% ------------------------------------------------------------------
+\topic{C1.8}{When ROS does not fit}
+
+A drone needs no ROS to fly, and a toy car does not need it either. When is ROS~2 worth the effort, and what do the others use?
+
+\subsection{What you get, and what you give}
+
+You get finished parts: drivers, maps, navigation, arms. You get tools to record, replay, look and measure. Parts can be exchanged, because the messages are common. Many people know it already, and there is no licence fee. You give a computer with Linux and its battery, and weeks of learning. A new version appears every year, and a version gets updates for at most five years; for the present one with long support this means until May 2031 [\citeref{lyrical_notes}]. A machine in a factory often runs longer. And as you download it, ROS~2 has no certificate for functional safety. In machines that need one, the safety part is separate.
+
+What does it cost in numbers? We wrote a program that says “hello” once per second, without ROS and as a node (\figref{cost}). In Python the node needs 70\,MB instead of 10. In C++ it is 28\,MB. From the start to the first message it takes 0.17\,s instead of 0.01\,s. On a laptop you will not notice it. On a chip with 520\,kB it is impossible.
+
+\fig[.74]{topic8_cost.png}{What one small node costs. Own measurement on a laptop with macOS and ROS~2 Lyrical, median of ten starts. The start of the C++ node is not shown, because our example waits before its first message.}{cost}
+
+ROS~2 is strong when the robot changes and many people work on it: in research, in teaching, in prototypes. For one small robot that is built 100,000 times and does one job, something smaller is usually better. A middle way is common, too. Develop with ROS~2, find out what the robot needs, and replace parts later. Or keep ROS~2 on the large computer and leave everything urgent on the small one.
+
+\subsection{The autopilot flies without ROS}
+
+The middle way has a famous example. \term{PX4} is a complete autopilot for drones. It runs on a small flight controller and keeps the drone level hundreds of times per second (\see{B1.4}). To see and to plan, a second computer with ROS~2 comes on board, and an agent translates between the two, as with micro-ROS [\citeref{px4_xrce}]. The roles are clear. ROS~2 says \emph{where to}. PX4 decides \emph{how}. If the ROS~2 computer fails, PX4 runs on. What the drone does then is a setting, and you must know it before you fly.
+
+The pattern is more important than the product: something small keeps the machine level and inside its limits, and something large gives orders. The small one has the last word, because it is simple enough to be tested thoroughly, and because it does not depend on the radio. Many robot dogs and arms are built in the same way. The box of the manufacturer keeps the limits, and your program sends orders.
+
+\subsection{Silence is a message, too}
+
+Open drones speak \term{MAVLink}, a language of very short messages for slow radios. The shortest talk is the \term{heartbeat}: “I am here”. It has 21 bytes and is sent about once per second. When four or five are missing, the partner counts as gone [\citeref{mavlink_heartbeat}].
+
+A computer that steers the drone must do more. PX4 wants a \emph{sign of life} from it, again and again: with MAVLink the target values themselves, with ROS~2 the message \code{OffboardControlMode}. A heartbeat alone is not enough. If the sign stops for longer than a time limit, PX4 leaves this mode (\figref{proof}). It holds its position, lands or flies home, as you have set it before the flight [\citeref{px4_offboard}]. Why must the sign be sent all the time, and not once at the start? Because a computer that has crashed cannot report it. Only the missing sign shows it.
+
+With ROS~2 there is a trap. The sign and the order are two messages, and PX4 watches only the sign. If the orders stop and the sign goes on, no reaction starts [\citeref{px4_offboard}], and the drone follows an old order. So the program that calculates the orders must also send the sign, and only after a new order.
+
+\fig[.74]{topic8_proof.png}{A computer steers a drone and dies. The autopilot waits for the time limit, and then it acts on its own, as it was set before the flight.}{proof}
+
+\begin{careful}
+Know the settings of your drone before you fly: what it does when the sign of life stops, and how the pilot takes over. Test both in the simulator. Then test the takeover on the real drone without propellers. Then fly in a safe place without people, with an experienced pilot at the remote control. The settings and their delivered values are in \deeper{C1.G18}.
+\end{careful}
+
+It is the watchdog once more, with another reaction. Stopping the motors is right for the mail robot and wrong for a drone, because it falls. The 21 bytes of the heartbeat, the different directions of the axes, and the order of a hand-over are in \deeper{C1.G18}. (We had no drone. The facts come from the guides of PX4 and MAVLink, December 2026.)
+
+\subsection{Other languages, and how to decide}
+
+\begin{tabbox}{Other ways to connect the parts of a robot.}{lang}{P{36mm}LL}
+\hd{What} & \hd{In one sentence} & \hd{Take it when \ldots}\\\midrule
+MAVLink & very short messages for drones & the radio is slow, the partner is an autopilot\\
+LCM [\citeref{huang2010}] & publish and subscribe, and little else & one research team with fast loops\\
+ZeroMQ, gRPC & connections from the world of servers & a neural network runs on another computer\\
+MQTT & one post office for many devices & a fleet reports its state once per minute\\
+Manufacturer's library & made for this one robot & you need a function that only it has\\
+\end{tabbox}
+
+You can mix them. One node talks to the foreign part, and the rest of your robot speaks ROS~2. Some robots make it easier: those of Unitree speak DDS inside, so ROS~2 can read their messages [\citeref{unitree_ros2}].
+
+\begin{tabbox}{Five questions before you decide.}{decide}{P{44mm}LL}
+\hd{Question} & \hd{Speaks for ROS~2} & \hd{Speaks against it}\\\midrule
+Which computer is on board? & Linux with some gigabytes & one chip, a small battery\\
+What must it know? & maps, 3D, arms, several sensors & one or two numbers\\
+How many people, how many changes? & a team, new parts every month & one person, ready in three weeks\\
+How many robots, for how long? & a few, for some years & many thousands, for ten years\\
+What do you know already? & somebody knows ROS~2 & no experience, and the date is near\\
+\end{tabbox}
+
+“We may need it later” is not on the list. If the deciding part of your program does not know ROS~2, you can add ROS~2 or remove it later.
+
+\begin{example}[Six cases]
+Decide first: with ROS~2, without, or a mix? Then read our opinions. Another answer with better reasons is welcome.
+
+\textbf{A line follower} for a school competition in three weeks, one chip and five light sensors: without. The others drive while you still install.
+
+\textbf{A master's thesis} in which an arm learns to sort waste: with. Drivers, frames and recordings are ready, and the trained network is one node.
+
+\textbf{A lawn mower}, 50,000 pieces per year: the prototype with, the product probably without. One euro more in each piece is 50,000 euros per year.
+
+\textbf{A racing drone} with a pilot: without. A ready autopilot flies it, and the radio is slow.
+
+\textbf{A rescue robot} of eight students, with a laser and a thermal camera, in a ruin with a bad radio: with, and everything urgent on board.
+
+\textbf{A greenhouse} with 200 sensors and three robots that harvest tomatoes: a mix. The sensors send one number per minute with MQTT, the robots have ROS~2 inside, and one node connects both.
+\end{example}
+
+\begin{keyidea}
+At every place where something can be late, lost or silent, decide beforehand what the robot does then, and put this decision as close to the motor as you can.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{the bad radio}{C1_2_bad_radio}
+A robot drives through a corridor with bends. The program that steers it runs on a laptop, and laser scans and speeds go by radio. The radio loses packets, and it carries at most 250\,kB per second. You decide how bad it is and how it treats lost packets. You do not need ROS~2.
+
+\textbf{Guess first,} because the first run starts by itself. In this run the radio loses nothing. Laptop and robot look for new messages every 0.02\,s. How old is a scan when the robot gets the command that belongs to it: 0, about 40 or about 400\,ms? Write it down. Then open \code{worlds/bad_radio.wbt}, and press play if the simulation is paused. A board shows the path from above and the age of the scan behind the last command. A control panel opens in your browser (\figref{panel}). For every other run open an experiment, choose what you expect, and press the button. The same settings are the constants at the top of \mbox{\code{controllers/remote/remote.py}}. If you prefer the program, change them there, save the file and reload the world. The function that steers is correct in every experiment. The error is not in it.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=84mm]{exercise_panel.png}\hspace{8mm}\includegraphics[height=84mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment~4 is open, before the run. Right: after a run with own values, which are in no experiment: 30\% loss, and a camera with pictures of 15\,kB on the same radio. The robot has arrived, and the curve shows the age of the scan behind the last command.}\label{f:C1_2:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. Predict first, then run. Measured in Webots R2027a, one run for each setting. All values that are not named are as at the start; in 3, 4 and 5, \codet{START} stays reliable. The ages are those at the arrival of a command.}{exp}{P{51mm}P{37mm}L}
+\hd{Change} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace nothing & How old are the data? & Arrives after 13.8\,s, 40\,ms\\
+2\enspace\codet{LOSS = 0.2}, then also \codet{START = ("reliable", 1)} & What can go wrong if each message is sent once? & Never starts: “start” got lost. In the second run it arrives after 13.9\,s, 40\,ms\\
+3\enspace\codet{LOSS = 0.4}, then \codet{0.6} & Does it still arrive? How long does it take? & Arrives after 15.0\,s and after 24.2\,s, both times 40\,ms\\
+4\enspace\codet{LOSS = 0.4}, \codet{SCAN} and \codet{COMMAND = ("reliable", 100)} & Everything is repeated until it arrives. Does it drive better? & Crash after 8.7\,s, up to 1,100\,ms\\
+5\enspace as 4, with \codet{("reliable", 1)} & Does the short queue help? & Crash after 10.8\,s, up to 660\,ms\\
+6\enspace\codet{LOSS = 0.0}, best effort, \codet{CAMERA = 20}, then \codet{30} & When is the radio full? & 20\,kB: arrives after 13.8\,s, 120\,ms. 30\,kB: crash after 4.6\,s, 1,040\,ms\\
+\end{tabbox}
+
+\fig[.62]{exercise.png}{Experiment 5: 40\% loss, everything “reliable”, one message may wait. Green bars are fresh data, red ones are older than 0.4\,s. When the red bars come, look at the path. At the end the robot touches the wall.}{radio}
+
+With 40\% loss and best effort the robot arrived, even with 60\%. With everything repeated it crashed at 40\% (\figref{radio}). Why? With best effort, the data are fresh when they arrive. Then the robot goes on with this command until the next one comes, and the scan behind it gets older. Often one of the next scans gets through. In a longer gap the watchdog stops the robot half a second after the last command, so the scan behind its movement is never much older than half a second. At 60\% loss the robot stands for 9.7\,s in total. It is slow, and in most runs it arrives. With reliable, new scans wait behind the lost one, and the robot steers with an old picture of the corridor. At 0.8\,m/s, 1,100\,ms are almost 90\,cm. The short queue helps a little, but the repetition itself takes time. The camera is the clearest case. The packets of this radio hold 1.5\,kB each. A picture of 20\,kB needs 14 of them, that is 21\,kB, so ten pictures per second and the scans are $210+15=225$\,kB per second, and the radio can carry them. With 30\,kB it is 315\,kB per second. This is more than 250, so the queue grows without end, although the radio loses no packet. In all three experiments old data were more dangerous than missing data.
+
+“Reliable” is not bad. For the message “start”, which is sent once, it was the right choice. And the best repair is not a setting: put the steering on the robot, and send only goals by radio.
+
+One run can be luck. The number \code{LUCK} decides which packets are lost, and the same number gives the same run again. Experiment 7 in the panel repeats experiment 5 with four other numbers: one run arrives, three crash. So we rebuilt the exercise as a small program without pictures and let each setting drive 200 times (\figref{runs}). We compared it with Webots in five settings, with 11 numbers in each: in 52 of the 55 pairs even the single run ended in the same way. With best effort all 200 runs arrive up to 40\% loss, and at 60\% still 190. With reliable and a long queue, 197 arrive at 20\% loss, 60 at 30\%, and none at 40\%. With the short queue 185 arrive at 30\% and 64 at 40\%. Imagine that you had tested the short queue once, at 30\%. More than nine times out of ten you would have reported a success. A single success says little. Repeat, count, then report.
+
+\fig[.70]{simulation_many_runs.png}{How many of 200 runs reach the green line? Own simulation with the radio, the corridor and the steering of the exercise. The settings belong to scans and speeds; “start” is always reliable here. The order of the three lines is the message; the exact values belong to this model of a radio.}{runs}
+
+The folder \code{tests} needs no simulator. It contains the safety stop of \see{C1.7} and four tests. Run \code{python3 test_safety.py}: 2 passed, 2 failed. Repair \code{safety.py} until all four are green. Then write two tests of your own. Which other strange lists can a laser send? Two ideas: only nan, and minus infinity, which means “too near to measure”. A third one needs a decision: only “infinity” in the whole list. In a large hall this means that the way is clear. In front of a glass wall it means danger. Decide, write it as a test, and give the reason in the name of the test.
+
+\begin{takehome}
+\home{C1.4}{Every round must start on time. Every wheel has one owner, and it stops when the commands stop.}
+\home{C1.5}{Large messages die on a bad radio, small ones arrive. An old message can be worse than a missing one.}
+\home{C1.5}{Goals travel by radio. Speeds stay on the robot.}
+\home{C1.6}{What must be in time belongs on the chip. Pull the plug before the first drive.}
+\home{C1.7}{Keep the decision apart from ROS~2 and test it. Every accident becomes a test.}
+\home{C1.8}{ROS~2 is for robots that change. One small robot with one job is better without it.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The watchdog acts 0.5\,s after the last command. How far does a robot with 0.6\,m/s drive before it begins to brake?}{$0.6\cdot0.5=0.30$\,m. The braking distance comes in addition.}
+\question{A message has 100 pieces. Each piece is lost with a chance of 1\%, independently of the others. About how many of 100 messages arrive whole?}{$0.99^{100}=0.366$, so about 37. If the losses come in long groups, more messages arrive whole.}
+\question{At home laptop and robot see each other, in the university they do not. What do you suspect first?}{The network or a firewall blocks the call to all. Try \codet{ros2 multicast receive} and \codet{send} in both directions, a normal \codet{ping}, and the hotspot of a phone. Also compare the domain ID.}
+\question{Laser scans, best effort or reliable? And the message “start”?}{Scans: best effort, because the next one usually comes soon and an old one is dangerous. The watchdog covers the longer gaps. “Start”: reliable, because it is sent once.}
+\question{Why does the watchdog for the wheels belong on the chip and not into the navigator?}{It must also work when the cable, the radio or the large computer has failed.}
+\question{What does \codet{min([nan, 0.4]) < 0.6} give in Python? What does the robot do?}{\codet{False}, because \codet{min} gives nan, and nan is not smaller than 0.6. The robot does not stop.}
+\question{A maker says: “Our loop is 0.1\,ms late on average.” Which two questions do you ask?}{What was the worst value? In how many rounds, and with what else running?}
+\question{A container makes laptop and robot equal. Name two differences that remain.}{For example radio, delay, clocks, cameras, and the numbers of the wheels.}
+\question{A robot drives straight on at 0.3\,m/s. The wheels have a radius of 5\,cm. How fast do they turn?}{$v/r=0.3/0.05=6$\,rad/s, both wheels.}
+\question{20 programs introduce themselves to each other in pairs. How many pairs? And with 40 programs?}{$20\cdot19/2=190$, and $40\cdot39/2=780$, about four times as many.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C1.G9}{The control loop, seen from Linux}
+After this section you can judge how punctual a loop on Linux is, which settings change it, and what no setting can change.
+
+\subsubsection*{Who gets the processor next?}
+Linux shares the processor among all threads. A thread that sleeps until the next appointment is not running. When its time comes, it must first be chosen again, and other threads want the processor too. With the usual rule it waits its turn. With the rule \term{SCHED\_FIFO} and a priority from 1 to 99 it goes before all ordinary threads, and it keeps the processor until it sleeps or a thread with a higher priority arrives [\citeref{linux_sched}]. This is powerful and dangerous. A loop that never sleeps could starve everything else, and so Linux leaves by default 5\% of the time to ordinary threads.
+
+We measured the effect with a small C++ program. We started it twice at the same time. Each process has one empty loop with 100 rounds per second, and only one of them asks for priority (\figref{prio}). The normal thread was usually 2.0\,ms late and at worst 9.8\,ms. The one with priority was usually 0.009\,ms late and at worst 0.222\,ms. This is a laptop with macOS and other programs running, no Linux and no real-time system. Its scheduler is different. The program asks there for a thread with a time constraint (\code{THREAD_TIME_CONSTRAINT_POLICY}), the kind that sound programs use; SCHED\_FIFO is used only when it is built on Linux, and we did not run it there. The direction of the effect is the same. Much of the 2\,ms is on purpose: laptops collect the wake-ups of ordinary threads to save energy.
+
+\fig[.80]{G9_priority.png}{How late did 100,000 rounds start? Each bar counts rounds; to the right the scale is logarithmic, and so is the height of the bars. Above: a normal thread. Below: a thread that asked for priority. Both ran at the same time.}{prio}
+
+\subsubsection*{The settings of ros2\_control}
+\tabref{cmset} lists the parameters of the controller manager that matter for the time [\citeref{ros2control_cm_lyrical}]. The priority needs a permission, on Linux the limit \code{rtprio} for the user. Without it the program writes a warning and goes on. The robot also drives then, only less punctually, so look at the first lines of the log. In our run they said “Successful set up FIFO RT scheduling policy with priority 50”. In a container the permission must be passed on, with \code{--cap-add=sys_nice --ulimit rtprio=99}.
+
+\begin{tabbox}{Parameters of the controller manager, ROS~2 Lyrical, December 2026.}{cmset}{P{34mm}P{38mm}L}
+\hd{Parameter} & \hd{Default} & \hd{What it does}\\\midrule
+\codet{update\_rate} & 100 & rounds per second\\
+\codet{thread\_priority} & 50 & priority of the loop with SCHED\_FIFO\\
+\codet{lock\_memory} & only with a real-time kernel & keeps all memory in the RAM, no waiting for the disk\\
+\codet{cpu\_affinity} & none & ties the loop to one core; other programs can still run there\\
+\codet{overruns.manage} & true & after a round that is too long, leaves out missed appointments and warns\\
+\end{tabbox}
+
+\subsubsection*{Measure it on your robot}
+The topic \code{/controller_manager/statistics/full} contains statistics about the rounds of the loop. In our run with mock wheels the rate was 100.2 per second on average, 90.8 at the lowest and 111.1 at the highest. A rate of 90.8 means that one round came 11.0\,ms after the one before. To test the computer without ROS~2, the usual tool on Linux is \code{cyclictest} from the package \code{rt-tests}; we did not run it. Measure under load: camera, recording, map and radio at the same time, for at least an hour. An idle computer can be late too, and it says little about the busy one. Report the worst value together with the number of rounds, the load, the kernel and the computer, and compare it with the time that you can lose. At 100 rounds per second one round is 10\,ms.
+
+\subsubsection*{What a priority does not solve}
+\textbf{Waiting for a lock.} The loop wants a lock that a slow, ordinary thread holds. A third thread of middle priority keeps the slow one from running. So the most important thread waits for the least important one. This \term{priority inversion} made the computer of the Mars Pathfinder restart again and again in 1997 [\citeref{jones1997}]. A control loop therefore tries to take a lock and never waits for it. If it is taken, one value is left out in this round.
+
+\textbf{New memory.} The first use of a page of memory costs a page fault, and if the page is on the disk, milliseconds. Reserve everything at the start, and lock the memory.
+
+\textbf{The kernel.} In an ordinary kernel a driver for the network or the graphics can hold the processor. The option \term{PREEMPT\_RT} makes most of the kernel interruptible. It has been part of the normal Linux kernel since version 6.12, November 2024 [\citeref{linux612}], and must be switched on when the kernel is built.
+
+\textbf{The machine.} The firmware can stop all cores for its own work, the processor changes its speed to save energy, and a hot chip slows down. Settings of the machine and good cooling help.
+
+All this lowers the worst case. It does not prove a limit. \see{D4.4} explains the theory and what a proof needs. What must never be late belongs on a chip with nothing else to do (\see{C1.6}).
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G10}{A driver of your own for ros2\_control}
+You see a driver that we wrote, built, loaded and ran. Its motor board is simulated, everything else is real. The files are in \code{source/C1/C1_ros2_programs/part2_two_wheels} of the course package.
+
+\subsubsection*{The life of a driver}
+A driver is a C++ class, and ros2\_control calls its functions in a fixed order (\figref{life}). \code{on_init} reads the parameters of the robot description, for example the name of the port. It should not open the port, because the class may be loaded only to be looked at. \code{on_configure} opens the port. \code{on_activate} allows movement and starts with zero. From then on \code{read} and \code{write} are called in every round. \code{on_deactivate} must leave the wheels standing. These are the states of a managed node from \deeper{C1.G1} [\citeref{ros2control_hw}].
+
+\fig[.76]{G10_life.png}{The life of a driver. An error in \code{read} leads back to the beginning.}{life}
+
+Our class inherits from \code{SystemInterface}, for several joints that belong together. For one joint there is \code{ActuatorInterface}, and for a device that only measures \code{SensorInterface}. Two errors are common. The first: a command has the value nan until a controller writes it, and a driver that passes this on to a motor can cause anything. The second: \code{on_activate} moves an arm to a stored position. It should take the measured position as the first command.
+
+\Needspace{20\baselineskip}
+\subsubsection*{Two functions do the work}
+\begin{lstlisting}[language=C++]
+Answer read(const Time &, const Duration &dt) override {
+  if (!board_.exchange(dt.seconds()))
+    return Answer::ERROR;                       // no answer from the board
+  for (size_t i = 0; i < info_.joints.size(); i++)
+    set_state(info_.joints[i].name + "/velocity", board_.speed[i]);
+  return Answer::OK;
+}
+Answer write(const Time &, const Duration &) override {
+  for (size_t i = 0; i < info_.joints.size(); i++) {
+    double w = get_command<double>(info_.joints[i].name + "/velocity");
+    board_.wanted[i] = std::isfinite(w) ? w : 0.0;       // never pass on nan
+  }
+  return Answer::OK;
+}
+PLUGINLIB_EXPORT_CLASS(two_wheels::TwoWheels, hardware_interface::SystemInterface)
+\end{lstlisting}
+
+The listing is shortened; the complete class also reports the position. \code{read} talks to the board and stores what was measured, and \code{write} takes the orders of the controller. The last line registers the class under the name that stands in the robot description. With the order 0.2\,m/s and 0.5\,rad/s our wheels reached 2.5 and 5.5\,rad/s, the values of \see{C1.4}. They do not jump to them. The simulated board behaves like a small motor with a time constant of 50\,ms: after 50\,ms the wheel has made 63\% of the change, after 150\,ms 95\%.
+
+Both functions run in the loop, so the time for the answer of the board is part of the 10\,ms. At 115,200 bits per second, 8 bytes there and 12 bytes back need $20\cdot10/115{,}200=1.7$\,ms, one sixth of the round. A missing answer costs the whole time limit of the port. It is better to give the port a thread of its own, and to let \code{read} take the newest value without waiting.
+
+\subsubsection*{When the board falls silent}
+We let the simulated board stop answering after 6\,s. \code{read} returned an error, ros2\_control set the driver to “unconfigured” and both controllers to “inactive”, and no more messages came on \code{/joint_states}. In this state ros2\_control can no longer reach the wheels. It cannot send a zero through a broken cable. Whether the wheels stand is decided by the board alone (\tabref{silent}).
+
+\begin{tabbox}{Who stops the wheels? Rows 1 and 2: own tests with a simulated board. Row 3 follows from the design.}{silent}{P{40mm}LP{36mm}}
+\hd{What fails} & \hd{What happens} & \hd{Who stops the wheels}\\\midrule
+The sender of the commands & the controller stays active and orders 0 after 0.5\,s & the drive controller\\
+The motor board, or its cable & driver “unconfigured”, controllers “inactive” & only the board itself\\
+ros2\_control itself & no more bytes arrive at the board & only the board itself\\
+\end{tabbox}
+
+\begin{careful}[Before the first drive]
+The robot stands on a block with its wheels in the air, and the switch of the power is within reach. \textbf{1.}~Disconnect the motor power and check it: an order does not move the wheels. An emergency stop is not enough. Only now turn each wheel forwards by hand once: does its position rise by 6.28? \textbf{2.}~Hands away. Connect the power. Order 0.05\,m/s: do both wheels turn forwards? \textbf{3.}~Start the wheels and stop the sender. \textbf{4.}~Start the wheels again and pull the cable. \textbf{5.}~Start them again and end ros2\_control with \code{kill -9}. After each of the last three the wheels must stand. Start them again before each test, because wheels that already stand prove nothing. Before you put the cable back, stop the sender. Otherwise the wheels can start at once.
+\end{careful}
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G11}{What DDS sends on the network}
+After this section you can read the traffic of DDS, for example with the program Wireshark, and you know what each setting changes.
+
+\subsubsection*{How a loss is repaired}
+Every message of a writer has a number. From time to time the writer says which numbers it has. This message is called a \term{heartbeat}, like the one of MAVLink, but its job is another one. A reader that uses reliable answers with the numbers that it misses, and the writer sends them again (\figref{repair}). Later messages wait in the reader, because the program gets them in order. Best effort uses none of this.
+
+\fig[.60]{G11_repair.png}{Message 42 is lost. After the next heartbeat the reader asks for it, and the writer sends it again. Message 43 had to wait.}{repair}
+
+Where does the time go? The gap is noticed at the next heartbeat. Cyclone DDS sends one about every 100\,ms in its standard setting [\citeref{cyclone_config}], and if the repetition gets lost as well, another round begins. This is why the ages in \figref{repeat} lie at about 100, 200 and 300\,ms, and at worst at 708. Fast DDS has other times and lets you set them for each writer. How long can a message be repeated? As long as it is in the queue of the writer. When number 42 has left the queue, the writer says so, and the reader goes on with 43. A short queue therefore limits the waiting (\deeper{C1.G8}). Compare with TCP, if you know it. There the receiver confirms what arrives, and the sender watches the time. Here the reader asks, and so one writer can serve many readers.
+
+\subsubsection*{The search has two steps}
+In step 1 programs find programs. A small announcement goes by multicast to the address 239.255.0.1, several times at the start and then regularly. If it stays away for a certain time, the program counts as gone. In Cyclone DDS this is 10\,s in the standard setting. So a program that has crashed stays in \code{ros2 node list} for some seconds. In step 2 writers find readers. The two programs exchange lists of their topics, types and settings, directly and reliable, once for each pair [\citeref{fastdds_discovery}]. This is the part that grows with the number of pairs. Then both sides compare the settings, and only after this the data flow.
+
+\begin{tabbox}{The two steps of the search.}{search}{P{24mm}LL}
+ & \hd{Step 1: who is there?} & \hd{Step 2: who has what?}\\\midrule
+Between & programs & the writers and readers of two programs\\
+How & a call to all, again and again & directly and reliable, once for each pair\\
+Content & address and name of the program & topic, type, quality of service\\
+Fails when & the network blocks calls to all & a firewall blocks the ports\\
+\end{tabbox}
+
+All nodes of one process take part as one. Ten nodes in one process search only once.
+
+\subsubsection*{The ports behind the domain ID}
+The domain ID chooses the network ports [\citeref{ros2_docs_domain}]. DDS calls a program a \emph{participant}; usually each process is one. With the number $d$ of the group and the number $p$ of the participant on this computer, counted from 0, the search uses the port
+\begin{equation}
+\text{port}=7400+250\,\ct{d}+10+2\,\ca{p},
+\end{equation}
+and the data use the next one. The call to all goes to $7400+250\,d$. For $d=2$ and the first program these are 7910, 7911 and 7900. Each number has 250 ports, two for each program. If more than 120 participants with one number run on one computer, the ports run into those of the next number: for $d=1$ and $p=120$ the formula gives 7900, the first port of number 2. In a simulation with a hundred robots this can happen. Numbers up to 232 would fit below the largest port, 65,535, the last one only for its first 63 participants. Linux gives the ports from 32,768 on to other programs. The numbers 0 to 100 stay below this for all 120 participants. Number 101 begins at 32,650, so only its first 54 participants ($p=0$ to 53) stay below, and the documentation of ROS~2 names the same limit. The formula is not the only way: Cyclone DDS can also take any free ports [\citeref{cyclone_config}]. Look at the real ports before you open a firewall. Zenoh does not use these ports. There the number is part of the name of each topic.
+
+\subsubsection*{Fewer calls}
+You can lower the number of calls without changing a program [\citeref{ros2_docs_range}, \citeref{ros2_docs_discserver}]. There are three recipes. Take \emph{one} of them:
+
+\begin{lstlisting}[language={}]
+# 1. search only on this computer, in every terminal
+$ export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+
+# 2. laptop and robot, in a network that blocks calls to all
+$ export ROS_STATIC_PEERS="192.168.8.2"     # laptop: the address of the robot
+$ export ROS_STATIC_PEERS="192.168.8.3"     # robot: the address of the laptop
+
+# 3. one server collects the announcements (only Fast DDS)
+$ fastdds discovery -i 0 -l 192.168.8.2 -p 11811       # on the robot, let it run
+$ export ROS_DISCOVERY_SERVER="192.168.8.2:11811"      # in every other terminal
+\end{lstlisting}
+
+The addresses are examples. Do not mix the recipes. A list of addresses opens the way out of the computer again, also with \code{LOCALHOST}, and one address on one side is enough for it. In recipe 3 the variable starts no server; it only says where the server is. The command \code{ros2 topic list} then shows too little, because an ordinary client hears only what it needs; the documentation explains the “super client” for it. Write your recipe into one file that every terminal loads. A value that is missing in one terminal hides half of the robot. We ran recipe 1 in all our measurements; the other two follow the documentation. With each of them it helps to put several nodes into one process.
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G12}{Zenoh on two computers}
+After this section you can connect a laptop and a robot with Zenoh, and you know what is different from DDS. We had one computer, so the connection of two follows the documentation [\citeref{rmw_zenoh}]. On one computer we ran Zenoh for all measurements of \see{C1.5}.
+
+Each computer has its own router (\figref{routers}). Programs on one computer find each other through it and then talk directly. Between two computers the data pass through the two routers, over one connection, and only topics that have a reader on the other side cross the radio. One connection also means one address, one port (7447) and one line in the firewall. It uses TCP in the standard setting, which repeats lost packets by itself. This is good for the search and for goals. For streams it can create waiting, as reliable does.
+
+\fig[.66]{G12_routers.png}{Zenoh in ROS~2 with two computers. The routers introduce the programs and carry the data between the computers.}{routers}
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}[language={}]
+# on both computers, in every terminal
+$ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+
+# robot, address 192.168.8.2
+$ ros2 run rmw_zenoh_cpp rmw_zenohd
+
+# laptop: its router connects to the router of the robot
+$ export ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/192.168.8.2:7447"]'
+$ ros2 run rmw_zenoh_cpp rmw_zenohd
+\end{lstlisting}
+
+Start the routers before the nodes. If nothing appears in the list of topics, the first variable is missing in one terminal, or the background program of the command line tools was started with another middleware; \code{ros2 daemon stop} ends it. For a robot that stays in use, write the setting into a file and name it with \code{ZENOH_ROUTER_CONFIG_URI}.
+
+Three things behave differently. \textbf{Pairs of settings.} DDS refuses a best effort writer with a reliable reader and prints a warning. We sent 60 messages: with Fast DDS and Cyclone DDS 0 arrived, with Zenoh all 60, and without a warning. This is convenient, but a program that was tested only with Zenoh can be silent with DDS. \textbf{Large messages.} On our laptop, with nothing tuned, all 400 messages of 2.76\,MB arrived with Zenoh, usually after 4.0\,ms and at worst after 10.1\,ms. With the two DDS programs none arrived. For 1\,kB there is no difference that a robot would notice. \textbf{Range.} The variables for the range of the search belong to the DDS programs. Zenoh has settings of its own, and its router listens on all network connections of the computer. In a foreign network limit it to one address.
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G13}{Pieces, buffers and bursts}
+This section explains two effects that the formula of \see{C1.5} does not contain, and the settings for them.
+
+\subsubsection*{Why a connection hangs for seconds}
+Some middleware sends packets of up to 64\,kB and leaves the cutting to the operating system. Linux keeps the pieces of an unfinished packet and waits for the missing one, up to 30\,s. The memory for this has 4\,MB in the source code of Linux 6.12 [\citeref{linux_ipfrag}]. Linux counts its own notes about each piece as well, so an unfinished packet of 64\,kB costs 129,736 bytes there, and $4{,}194{,}304/129{,}736\approx32$ of them fill the memory (\figref{buffer}). A raw picture of 921,600 bytes becomes 15 packets, 14 full ones and a short one with the rest. Ten pictures per second are 150 packets, and with a loss of one piece in a thousand about 6 of them lose a piece every second. The memory is full after about 5 seconds, and the leftovers stay for 30. Then new packets find no room, also those of undamaged pictures. (The page of ROS~2 names 256\,kB, the value of older systems. The command \code{sysctl net.ipv4.ipfrag_high_thresh net.ipv4.ipfrag_time} shows yours.) The sign is typical: some seconds of data, then half a minute of silence, then data again. On the side of the sender everything looks normal [\citeref{ros2_docs_tuning}]. We calculated these times and did not measure them; macOS has other limits.
+
+\fig[.70]{G13_buffer.png}{The memory for unfinished packets is full. 32 packets of 64\,kB each lost a piece and wait for it.}{buffer}
+
+\subsubsection*{Losses come in groups}
+The formula assumes that each piece is lost independently of the others. On a radio, losses come together: a door closes, a microwave oven starts, somebody walks through the beam. We calculated this with the simplest model of two states. In the good state nothing is lost, in the bad state everything, and on average the share of lost pieces is the same in each column (\tabref{bursts}). A simulation of the same model confirms the values.
+
+\begin{tabbox}{Share of pictures that arrive whole when losses come in groups. Calculated with a model of two states.}{bursts}{LP{27mm}P{27mm}P{27mm}}
+\hd{Mean length of a group} & \hd{1 piece} & \hd{10 pieces} & \hd{100 pieces}\\\midrule
+Small picture, 45 pieces, 1\% lost & 63.3\% & 94.7\% & 98.6\%\\
+Raw picture, 686 pieces, 0.1\% lost & 50.3\% & 93.3\% & 99.2\%\\
+\end{tabbox}
+
+In this model long groups hit fewer pictures, with the same share of lost pieces on average. For the groups of 10 and 100 pieces the formula of \see{C1.5} is too pessimistic. This is no general rule: for groups of length 1 it gives 63.6\% for the small picture and is a little too optimistic, because in this model two losses then never come together. A real radio can behave differently. The damage moves to another place. During a long group everything is lost, also the scans and the commands, and the robot is blind for a while. This is what the watchdog is for. When you describe a radio, report two numbers: the share of losses and the longest gap.
+
+\subsubsection*{Settings for large messages}
+First send less (\see{C1.5}). Settings come second. On Linux, \code{net.ipv4.ipfrag_time=3} throws leftovers away after 3\,s instead of 30, \code{net.ipv4.ipfrag_high_thresh} gives more room for unfinished packets, and \code{net.core.rmem_max} allows a larger buffer for a burst that arrives faster than it is read. The three settings count for the whole computer, need administrator rights and are gone after a restart, unless you write them into a file in \code{/etc/sysctl.d}. On one computer the size of the shared memory matters. We sent messages of 600\,kB with Fast DDS: 0 of 40 arrived with the delivered 512\,kB, and 40 of 40 with \code{segment_size} set to 32\,MB. If a camera and a neural network run on the same computer, put both nodes into one process and switch on the direct way between them (in C++ the option \code{use_intra_process_comms}). Then the picture is handed over without any network.
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G14}{How two clocks agree}
+After this section you can calculate the difference of two clocks and the largest error of the result.
+
+The robot asks a server for the time. The answer also needs time, so the robot cannot use it directly. The solution is to note four times (\figref{four}): $t_1$, the question leaves; $t_2$, it arrives; $t_3$, the answer leaves; $t_4$, it arrives. $t_1$ and $t_4$ are read from the clock of the robot, $t_2$ and $t_3$ from that of the server. The way there seems to take $t_2-t_1=0.212$\,s, and the way back $t_4-t_3=-0.192$\,s. A message cannot arrive before it was sent. The clocks differ.
+
+\fig[.62]{G14_four_times.png}{Four times, two clocks. The numbers are an example.}{four}
+
+Let $\theta$ be the time by which the clock of the server is ahead, and $a$ and $b$ the true times of the two ways. Then
+\begin{equation}
+t_2=t_1+a+\theta ,\qquad t_4=t_3+b-\theta .
+\end{equation}
+Add $t_2-t_1=a+\theta$ and $t_3-t_4=\theta-b$, and divide by two:
+\begin{equation}
+\ct{\theta}+\frac{a-b}{2}=\frac{(t_2-t_1)+(t_3-t_4)}{2}=\frac{0.212+0.192}{2}\,\text{s}=\ct{0.202\,\text{s}} .
+\end{equation}
+If both ways take equally long, this is the difference of the clocks. If not, the result is wrong by $(a-b)/2$. How large can this be? The time for both ways together is known,
+\begin{equation}
+\ca{\delta}=a+b=(t_4-t_1)-(t_3-t_2)=0.021\,\text{s}-0.001\,\text{s}=\ca{0.020\,\text{s}} ,
+\end{equation}
+and because neither $a$ nor $b$ can be negative, the error is at most $\delta/2$, here 10\,ms. This is the method of NTP, the protocol that sets the clocks of nearly all computers [\citeref{rfc5905}].
+
+It follows that a short way is a good way. Ask often, and use the answer with the shortest travel. In our Wi-Fi the usual travel was 16\,ms, so the error is at most 8\,ms. An answer that needed 400\,ms is useless. At 1\,m/s, 10\,ms are 1\,cm, good enough for scans. For cameras and lasers that must fit together at high speed, use a cable and PTP, where the network hardware notes the times, or one common trigger signal (\see{A3.6}).
+
+Two rules for a robot. Never let a clock jump back while nodes are running, because tf2 and recordings expect a time that only grows. \code{chrony} lets the clock run a little faster or slower until it fits. And if there is no internet, choose one computer of the robot as the clock for the others.
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G15}{micro-ROS from inside}
+After this section you know which parts are on the chip, what the program must do at its start, and where its limits are.
+
+\fig[.72]{G15_parts.png}{The layers of micro-ROS on the chip, and the agent on the robot computer.}{layers}
+
+\figref{layers} shows the layers. \code{rclc} offers nodes, timers and an executor in C. The client below it sends short orders such as “create a writer” and “write this” to the agent. This short protocol is called XRCE-DDS, DDS for environments with extremely few resources. The agent keeps the DDS part, because it has the memory that the chip lacks. The executor of \code{rclc} calls the callbacks in the order in which you added them. This makes the timing easier to calculate than in \deeper{C1.G4} [\citeref{belsare2023}].
+
+\begin{lstlisting}[language=C]
+OK(rclc_support_init(&support, 0, NULL, &memory))
+OK(rclc_node_init_default(&node, "wheels", "", &support))
+OK(rclc_subscription_init_best_effort(&sub, &node,
+     ROSIDL_GET_MSG_TYPE_SUPPORT(geometry_msgs, msg, Twist), "cmd_vel"))
+OK(rclc_timer_init_default2(&timer, &support, RCL_MS_TO_NS(20), on_timer, true))
+OK(rclc_executor_init(&executor, &support.context, 2, &memory))   // two members
+OK(rclc_executor_add_subscription(&executor, &sub, &command, &on_command, ON_NEW_DATA))
+OK(rclc_executor_add_timer(&executor, &timer))
+rclc_executor_spin(&executor);
+\end{lstlisting}
+
+The order is fixed: support, node, subscription, timer, executor. \code{OK} is a small macro of ours that looks at the return value, because on a chip no error text appears on a screen. The executor gets the exact number of its members, here 2. With one too few, the last one is refused. With ROS~2 Lyrical the timer function has three arguments. Older examples have two and do not compile; we met this error ourselves. On a chip two things are added. The transport is chosen first, a serial line or Wi-Fi. And if the agent is not there, \code{rclc_support_init} fails, so a robust program stops the motors and tries again in a loop. When the connection is back, the motors stay stopped until a person gives the order to start. Otherwise the robot drives off by itself when somebody puts the plug back in.
+
+Everything has a fixed size. The number of nodes, writers and readers is a constant of the build: one, two and two in the component for the ESP32 when it is delivered [\citeref{espressif2026}]. Creating one more fails. A message with a text or a list of variable length has no memory of its own in C. You must give it some before the first message arrives, or the message is lost, or the program crashes. The largest message depends on the connection, on the settings of the build and on the memory that is reserved for the queue. So send small messages with fixed fields from the chip, for example two wheel counters, and let a node on Linux make \code{/odom} from them. The agent must have the same ROS~2 version as the rest of the robot. An attempt to work without an agent, called embeddedRTPS, was marked as not working in December 2026 [\citeref{microros_setup}].
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G16}{A serial protocol that notices damage}
+This section builds a small protocol for a serial cable and tests it with damaged data. The program is \code{part2_serial_frame.py}.
+
+\subsubsection*{Eight bytes for one command}
+A serial cable carries bytes, one after the other, without a beginning and without an end. So a command travels in a \term{frame} (\figref{frame}). It begins with a fixed byte, AA. Then come a running number, the two speeds and a checksum. Speeds travel as whole numbers: 300\,mm/s and $-500$\,mrad/s need two bytes each, which reach from $-32{,}768$ to 32,767. The low byte comes first, so 2C\,01 means 0x012C, and this is 300. The running number shows gaps: after 7 comes 8, and a jump to 10 means that two frames were lost. At 115,200 bits per second and 10 bits for each byte, a frame needs 0.69\,ms. The line of text “V 0.300 -0.500” with the end of the line would need 15 bytes, and nothing in it shows damage.
+
+\fig[.70]{G16_frame.png}{The frame for 0.3\,m/s and $-0.5$\,rad/s, as our program prints it.}{frame}
+
+\subsubsection*{Adding up is not enough}
+A simple checksum adds all bytes. It notices every single damaged byte. But $a+b=b+a$, so two swapped bytes give the same sum. A \term{CRC} (cyclic redundancy check) treats the message as one long number, divides it by a fixed polynomial and sends the remainder. Here the place of each byte counts. We damaged about 300,000 frames in each of three ways (\tabref{crc}).
+
+\begin{tabbox}{How many damaged frames stay unnoticed? Own test.}{crc}{LP{27mm}P{32mm}P{30mm}}
+\hd{Damage} & \hd{Frames tested} & \hd{8-bit sum misses} & \hd{CRC-16 misses}\\\midrule
+One byte replaced & 298,789 & 0 & 0\\
+Two bytes exchanged & 297,038 & 297,038 & 0\\
+Four bytes replaced & 300,000 & 1,138 & 2\\
+\end{tabbox}
+
+The simple sum in the table has 8 bits. With 16 bits it misses 0, 297,038 and 415 of the same frames, so it is still blind for exchanged bytes. The number of bits alone says little: the sum of five bytes has only 1,276 different values. A good CRC of 16 bits spreads the messages evenly over its 65,536 values, so about one in 65,536 random damages stays hidden, here $300{,}000/65{,}536\approx5$. We found 2. Which polynomial is good for which length of message is a science of its own [\citeref{koopman2004}]; we took the one of MAVLink. A CRC finds accidents. It does not stop an attacker, who can calculate a fitting one.
+
+\subsubsection*{The reader must find the start again}
+The reader may be switched on in the middle of a frame, and bytes get lost. It takes one byte at a time:
+
+\begin{lstlisting}
+def put(self, byte):
+    self.buffer.append(byte)
+    while self.buffer and self.buffer[0] != START:
+        del self.buffer[0]                  # look for the start
+    if len(self.buffer) < 8:
+        return None                         # not complete yet
+    body = bytes(self.buffer[1:6])
+    crc, = unpack('<H', self.buffer[6:8])
+    if crc16(body) != crc:
+        del self.buffer[0]                  # damaged: search on
+        return None
+    self.buffer.clear()
+    number, v, w = unpack('<Bhh', body)
+    return number, v / 1000, w / 1000
+\end{lstlisting}
+
+After a wrong checksum it drops \emph{one} byte and searches on. Whoever throws away all eight can stay out of step for a long time, because the true start may be among them: AA can also be a part of the data. In our test one frame in ten had a damaged byte, and one in twenty had lost a byte. Of 20,000 frames 17,103 arrived undamaged; $0.90\cdot0.95\cdot20{,}000=17{,}100$ are expected. The reader accepted all 17,103 and no wrong one. We compared each accepted command with the one that had been sent.
+
+On the chip the watchdog belongs behind this function. Only a frame with a correct checksum may reset its time. Otherwise noise on the cable keeps the robot driving.
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G17}{Container, launch test, pipeline}
+This section turns the recipe of \see{C1.7} into something that you can give away: small, repeatable and tested.
+
+\subsubsection*{A box for a product}
+\begin{lstlisting}[language={}]
+FROM ros:lyrical@sha256:... AS build
+WORKDIR /ws
+COPY src/mail_robot/package.xml src/mail_robot/
+RUN apt-get update && rosdep update && \
+    rosdep install --from-paths src -y
+COPY src/ src/
+RUN . /opt/ros/lyrical/setup.sh && \
+    colcon build --install-base /opt/mail
+
+FROM ros:lyrical-ros-core@sha256:...
+COPY --from=build /opt/mail /opt/mail
+COPY src/mail_robot/package.xml /tmp/mail/
+RUN apt-get update && \
+    apt-get install -y python3-rosdep && \
+    rosdep init && rosdep update && \
+    rosdep install --from-paths /tmp/mail -y -t exec
+USER 1000
+CMD ["bash", "-c", ". /opt/mail/setup.bash && \
+      ros2 launch mail_robot robot.launch.py"]
+\end{lstlisting}
+
+The recipe has two stages. The first one builds with all tools. The second one starts from a small image and gets only the result. The \emph{digest} after \code{sha256} names exactly one image; the dots stand for its 64 characters. The word “lyrical” can mean another image next month. The file \code{package.xml} is copied first, so that the slow installation is repeated only when it changes. The line \code{USER} takes away the administrator rights inside the box. The installed packages are still the newest ones on the day of the build. For a product, keep the finished image and never build the same version twice. (Not built for this chapter, see \see{C1.7}.)
+
+\subsubsection*{A test that starts the real node}
+The small tests of \see{C1.7} see neither topics nor settings nor timers. A \term{launch test} starts the node and talks to it [\citeref{ros2_docs_testing}]. Ours examines the safety node of \deeper{C1.G1}:
+
+\Needspace{7\baselineskip}
+\begin{lstlisting}
+def generate_test_description():
+    return LaunchDescription([
+        ExecuteProcess(cmd=[sys.executable, NODE]),
+        launch_testing.actions.ReadyToTest()])
+
+class TestSafetyStop(unittest.TestCase):
+    def setUp(self):
+        ...                                    # own node with one writer, one reader
+        while not self.connected() and time.time() < end:
+            rclpy.spin_once(self.node, timeout_sec=0.1)     # at most 10 s
+
+    def test_box_behind_a_broken_beam(self):
+        self.drive()                               # clear path: it must order 0.3
+        orders = self.show(0.5, broken=161)        # ten scans, box at 0.5 m
+        self.assertLess(orders[0][0], 0.1)         # first answer within 0.1 s
+        self.assertEqual({v for _, v in orders}, {0.0})     # and only zeros
+\end{lstlisting}
+
+The test sends scans in which the first 161 beams are broken. The node looks at the beams from number 160 on, so the first distance that it sees is nan, the case of the puzzle. The test waits until the node reads the scans and writes speeds. A fixed pause of one second would fail on a slow server. Each test begins with a robot that drives, because a zero from a robot that never drove proves nothing. The first answer to the box must come within 0.1\,s; otherwise the test would also be green when the node stops only because of silence. The other two tests are a clear path and silence. The command \code{launch_test part2_launch_test.py} answered “Ran 3 tests in 7.548s OK”. Does the test find the error of \see{C1.7}? We put the one-line error back into the node. The test with the box failed, and the other two passed. Two tests at the same time must not hear each other, and no real robot may hear them: give each one its own domain ID.
+
+\subsubsection*{The file for the server}
+\begin{lstlisting}[language={}]
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: ros:lyrical
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: src/mail_robot }
+      - run: |
+          apt-get update && rosdep update
+          rosdep install --from-paths src -y
+      - shell: bash
+        run: |
+          . /opt/ros/lyrical/setup.bash
+          colcon build
+          colcon test
+          colcon test-result --verbose
+\end{lstlisting}
+
+GitHub reads this file and does the work after every change [\citeref{actions_checkout}]. The line \code{container} names the same base image as the recipe. The finished box of the product is another image; build it in a second job. Each command has a line of its own, because the server stops at the first line that fails. With \code{colcon build && colcon test} in one line, a failed build would not stop it. The last line is easy to forget: \code{colcon test} reports success also when tests have failed, and only \code{colcon test-result} makes the result red. Also look at the number of tests that it prints, because “0 tests, 0 failures” is green too. (We checked that the file is valid, and did not run it on GitHub.)
+
+\subsubsection*{A test that sometimes fails}
+A test that is green in 19 of 20 runs is called \term{flaky}. A team that presses “again” gets used to red, and then a real error passes. Five causes are common. A fixed pause fails on a slow computer: wait for a condition, with a time limit. Tests hear each other: separate their domain IDs. The first message is lost, because writer and reader have not found each other: wait until the reader is there. Chance in the test: fix the random numbers and print them. And the valuable case, a real timing error in the node: repair it, because the robot has it too.
+
+\begin{example}[How often must a repaired test be green?]
+Suppose the test still fails in 5\% of the runs. Then 20 green runs in a row happen with $0.95^{20}=36\%$, so they say little. For $n$ runs, $0.95^n$ falls below 5\% at $n=59$. After 59 green runs in a row the upper bound for the share of failures is about 5\%, at a confidence level of 95\%. This holds if the number 59 was fixed before the start, if the runs are independent, and if nothing was changed between them. The rule of thumb is three divided by the share, $3/0.05=60$.
+\end{example}
+
+% ------------------------------------------------------------------
+\deeptopic{C1.G18}{MAVLink and PX4 in detail}
+After this section you can read a MAVLink packet, convert the axes of PX4, and hand over the control in the right order. We had no drone; the packet was built by our program, and the rest follows the guides.
+
+\subsubsection*{A heartbeat, byte by byte}
+\figref{packet} shows a complete packet of MAVLink~2. We built it by hand and with the library pymavlink, and both are equal. It begins with FD. Then come the length of the content (9), two bytes of flags, the running number, the sender (system 1, component 1) and three bytes for the kind of message. The content says: a drone with four rotors, autopilot PX4, armed, active, in the automatic mode “hold” (the bytes 04 and 03). “Active” does not say that it is in the air. The last two bytes are the checksum. It includes one more byte, which is calculated from the definition of the message and is never sent. So a partner with another definition of the message is usually noticed [\citeref{mavlink_serial}].
+
+\fig[.68]{G18_packet.png}{A heartbeat in MAVLink~2: 21 bytes.}{packet}
+
+How many of them fit through a slow radio with 57,600 bits per second and 10 bits for each byte?
+\begin{equation}
+\frac{57{,}600\ \text{bit/s}}{10\ \text{bit per byte}\cdot21\ \text{bytes}}\approx274\ \text{per second.}
+\end{equation}
+A laser scan of 1,504 bytes would pass fewer than four times per second, and nothing else beside it.
+
+\subsubsection*{Two worlds, two sets of axes}
+ROS~2 counts $x$ to the east, $y$ to the north and $z$ up. PX4 counts $x$ to the north, $y$ to the east and $z$ \emph{down} (\figref{axes}). For a place in the world, swap $x$ and $y$ and change the sign of $z$. The place “5\,m to the north, 2\,m above the start” is $(0,5,2)$ in ROS~2 and $(5,0,-2)$ in PX4. On the body, $x$ points forward in both, and $y$ and $z$ change their signs. The direction of the nose is counted from the east and to the left in ROS~2, and from the north and to the right in PX4, so $\psi_{\text{PX4}}=90^\circ-\psi_{\text{ROS}}$. Topics of PX4 use its own axes, also when you see them in ROS~2 [\citeref{px4_ros2}]. A wrong sign gives no error message. The goal “2\,m up” then lies 2\,m under the ground. Test it without propellers. First disconnect the battery and take the propellers off. Then connect the battery again and do not arm the motors. Now lift the drone by hand by 0.5\,m: in the raw topic of PX4 $z$ falls by 0.5, and after your conversion it must rise by 0.5. Turn its nose to the left: the raw angle falls, and after the conversion it must rise.
+
+\fig[.60]{G18_frames.png}{The axes of the world in ROS~2 and in PX4.}{axes}
+
+\subsubsection*{Handing over the control, and taking it back}
+The mode in which PX4 follows a computer is called \emph{offboard} [\citeref{px4_offboard}]. \textbf{Before:} the sign of life is already running. Without it PX4 refuses the change. \textbf{Handing over:} the mode changes, and PX4 follows your positions or speeds. \textbf{During:} the sign says again and again that the computer is there and which kind of order it sends. PX4 watches only this sign, not the orders. \textbf{Silence:} after a time limit PX4 does what you have set. \textbf{The pilot:} a person takes over with a quick stick movement or with the mode switch of the remote control, as you have set it.
+
+\begin{tabbox}{Settings that decide in an emergency. PX4 version 1.18, values as delivered [\citeref{px4_commander}, \citeref{px4_manual}]. Another version can have other names and other values.}{pxset}{P{44mm}P{24mm}L}
+\hd{Parameter} & \hd{Delivered} & \hd{What it does}\\\midrule
+\code{COM_OF_LOSS_T} & 1.0\,s & so long may the sign of life be missing\\
+\code{COM_OBL_RC_ACT} & 0, position mode & what comes then. The position mode is for a pilot at the sticks. 3 returns, 4 lands, 5 holds, 7 stops the motors, and a flying drone falls\\
+\code{NAV_RCL_ACT} & 2, return & what comes when the remote control is lost\\
+\code{MAN_OVERRIDE_SPD} & 1 & how quick a stick movement must be for a takeover. $-1$ switches the takeover by stick off\\
+\code{COM_FAIL_ACT_T} & 5\,s & so long PX4 holds before the reaction starts. In this time the sticks do not take over, and the mode switch does\\
+\end{tabbox}
+
+Three details can surprise a pilot. First, the \emph{speed} of the stick counts since version 1.18, not how far it is pushed. With the delivered value, half of the way in about half a second changes to the position mode, or to the altitude mode if the drone does not know its position. A stick that is pushed far and held still does nothing. This works for drones with several rotors. Whoever had switched the takeover off in an older version keeps it off after the update [\citeref{px4_release}]. Second, without a remote control the position mode is impossible, and the sources do not agree about what follows. The release notes say that the drone holds. The program of version 1.18.0 takes the action for a lost remote control, which is “return” as delivered [\citeref{px4_failsafe}]. Do not trust either. Set \code{COM_OBL_RC_ACT} to 3, 4 or 5 yourself, and remember that “return” needs a position from satellites. Third, a kill switch stops all motors, and a flying drone falls. If the switch is put back within five seconds, the motors start again [\citeref{px4_safety}].
+
+PX4 also runs completely on a laptop, together with a simulator. Stop your program there in the middle of a flight. Stop only the orders. Take over with the stick and with the switch. Then repeat the takeover on the real drone without propellers, and only then in a safe place without people, with an experienced pilot. Test the takeover before every flight, and test everything again after an update.
+
+\begin{sources}
+\source{ros2control_cm_lyrical}
+\source{ros2_diff_drive}
+\source{ros2controllers_list}
+\source{ros2control_hw}
+\source{chitta2017}
+\source{twist_mux}
+\source{linux_sched}
+\source{linux612}
+\source{jones1997}
+\source{ros2_docs_middleware}
+\source{ros2_docs_domain}
+\source{ros2_docs_range}
+\source{ros2_docs_discserver}
+\source{ros2_docs_tuning}
+\source{ros2_docs_security}
+\source{rmw_zenoh}
+\source{cyclone_config}
+\source{fastdds_discovery}
+\source{zhang2024zenoh}
+\source{rfc9119}
+\source{kent1987}
+\source{linux_ipfrag}
+\source{rfc8085}
+\source{demarinis2019}
+\source{unitree_ros2}
+\source{rfc5905}
+\source{microros_setup}
+\source{espressif2026}
+\source{belsare2023}
+\source{koopman2004}
+\source{rep117}
+\source{docker_ros}
+\source{docker_overview}
+\source{ros2_docs_testing}
+\source{actions_checkout}
+\source{lyrical_notes}
+\source{px4_xrce}
+\source{px4_ros2}
+\source{px4_offboard}
+\source{px4_release}
+\source{px4_commander}
+\source{px4_manual}
+\source{px4_failsafe}
+\source{px4_safety}
+\source{mavlink_heartbeat}
+\source{mavlink_serial}
+\source{huang2010}
+\item Own measurements and simulations: folder \code{source/C1} of the course package. Not run: micro-ROS on a chip, the container, GitHub, Zenoh on two computers, PX4.
+\end{sources}

@@ -1,0 +1,958 @@
+% Chapter for lecture C6, part 1.
+\lecture{C6}{part 1}{Who decides what happens next?}{Layers, behaviour trees, delays, and what to do when something breaks}{C6_1}
+\tikzset{btc/.style={rounded corners=3.1mm,fill=think,text=white,minimum height=6.2mm,inner xsep=2.6mm},bta/.style={rounded corners=1mm,fill=act,text=white,minimum height=6.2mm,inner xsep=1.8mm},btq/.style={bta,fill=sense},btl/.style={grey!55,line width=.7pt},btn/.style={bta,fill=white,draw=grey!60,text=grey}}%
+A hotel corridor at night. A small robot brings an order to room 202. A suitcase stands in the way. The guest in 202 may be asleep. The battery is good for two more rooms, perhaps for three. In the next minute this robot has to decide how fast each wheel shall turn, on which side to pass the suitcase, how long to wait at the door, and whether to go home and charge.
+
+In the last chapters we built the parts. The robot can see, find its place, draw a map and plan a path. Each part worked alone. This chapter asks who calls the parts, in which order and how fast, and what happens when one of them fails. Think of a small company: somebody plans, somebody steers, somebody turns the wheels. It works well if all of them know three things: what they may decide alone, how quickly they must answer, and whom to call when something goes wrong.
+
+\answersbox{
+\ans{C6.1}{Who thinks slowly, and who reacts fast?}
+\ans{C6.2}{How do you write down behaviour?}
+\ans{C6.3}{How old is a decision?}
+\ans{C6.7}{What if something breaks?}}
+
+\figref{robot} shows the robot of this chapter. A laser scanner measures the distance to walls and people ten times per second. A bumper feels when the robot touches something. A gyroscope measures how fast it turns. Two wheels drive it at up to 1\,m/s. A small computer runs the programs, and a small controller next to the motors keeps the speed. It is an invented robot with ordinary values. All delays and success rates in this chapter are computed for it, and they are not measurements of a product. You need no knowledge from earlier chapters except school mathematics; laser, map and path planner are explained in a sentence where they appear.
+
+\fig[.60]{opening_robot.png}{The hotel robot, seen from above. It drives to the right. Teal: sensors. Violet: the computer. Orange: the drive. Amber: the battery.}{robot}
+
+% ------------------------------------------------------------------
+\topic{C6.1}{Who thinks slowly, and who reacts fast?}
+
+Put the decisions of our robot on a time axis (\figref{scale}). The speed of the wheels is corrected 100 times per second. Steering around a suitcase must happen within 50 milliseconds. For the question whether the battery should be charged before breakfast there is an hour of time. Between 10 milliseconds and an hour lies a factor of 360,000. A single program that does everything in one loop would have to run at the speed of the fastest decision, and each time it would also have to think about breakfast. So most robots have several loops with different speeds.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=19.5mm,font=\sffamily\footnotesize]
+\draw[ink,line width=1pt,-{Stealth}] (-0.35,0)--(6.0,0);
+\foreach \x/\c/\t/\l/\s in {0/act/10 ms/{Are the wheels fast enough?}/1, 0.7/sense/50 ms/{A suitcase!\\A little to the left}/-1, 2/think/1 s/{Which corridor goes to the lift?}/1, 3/think/10 s/{The door stays closed. Knock again?}/-1, 4.08/think/2 min/{Two orders. Which room first?}/1, 5.56/think/1 h/{Charge now or after breakfast?}/-1}{
+ \fill[\c] (\x,0) circle (2.2pt); \draw[\c] (\x,0)--(\x,\s*.5);
+ \ifnum\s=1 \node[anchor=south,align=flush center,text width=27mm] at (\x,.5) {{\bfseries\color{\c}\t}\\\l};\else\node[anchor=north,align=flush center,text width=27mm] at (\x,-.5) {{\bfseries\color{\c}\t}\\\l};\fi}
+\end{tikzpicture}
+\caption{One evening, decisions of very different speed. Every step of 19.5\,mm to the right means ten times more time.}\label{f:C6_1:scale}\end{figure}
+
+\subsection{First idea: look, think, then act}
+
+How much should a robot think before it moves? The first robot that planned its own actions was Shakey, built at the Stanford Research Institute from 1966 to 1972 [\citeref{sri_shakey}; \citeref{nilsson1984}]. It took a picture, built a model of its rooms in the computer, searched for a plan, and then drove. This style is called \term{deliberative}: sense, plan, act, one after the other. Two things from this project are still in use, the A* search (\see{C5.1}) and a way to describe actions with sentences (\see{C6.5}).
+
+Such a robot can find a way through a whole building, and it can say why it does something. Its weak point: while it thinks, it does not look. Suppose that our robot needs 2 seconds for a plan. A person walks about 1.4\,m in every second [\citeref{bohannon2011}]. After 2 seconds she is 2.8\,m away from the place where the picture showed her (\figref{walk}). The plan leads around an empty place and straight into the person. A faster planner makes the error smaller. It does not remove it, because a map and a plan always describe the past. The idea works well wherever the world waits: in chess, in a closed work cell, or for a rover that is alone on its planet.
+
+\fig[.70]{topic1_thinking_and_walking.png}{The robot has planned for 2 seconds. The faded person is the one in the picture, the other one is the person now. The dashed line is the plan.}{walk}
+
+\subsection{Second idea: simple rules, and no plan}
+
+In 1986 Rodney Brooks proposed the opposite: connect the sensors with the motors through simple rules, without one large model of the world [\citeref{brooks1986}]. Such a robot is called \term{reactive}. A sensor value goes in, a movement comes out. In the following program the functions \code{laser}, \code{turn}, \code{steer} and \code{drive} come with the robot. Plus means left, minus means right.
+
+\begin{lstlisting}
+while True:
+    left, front, right = laser()         # distances in metres
+    if front < 0.4:                      # wall ahead
+        turn(1 if left > right else -1)  # to the side with more room
+    elif min(left, right) < 0.3:         # too close
+        steer(0.2 if left > right else -0.2)
+    else:
+        drive(0.5)                       # nothing special
+\end{lstlisting}
+
+This robot keeps away from most walls and people with a very cheap computer, and several rules together can look lively. It is a sketch: a thin table leg between the three directions or a glass door is enough to fool it. And these three rules have no memory and no goal. The robot cannot go to room 202, and it cannot remember that this corridor was a dead end. It can drive into the same dead end again and again. Brooks' own robots had more than three rules. They were built from layers of small state machines; \deeper{C6.G1} shows how.
+
+\begin{tryit}
+Draw the plan of a flat with one door and a dead end. A coin is the robot. Move it by only two rules: straight on; if the coin touches a line, a quarter turn to the right. Does it find the door? Which single piece of information would help it most? Many people say: where the door is, and where it has already been. That is a goal and a memory.
+\end{tryit}
+
+\subsection{Both together}
+
+\figref{three} compares the ideas in one small world. All three robots drive at 1\,m/s and want to reach the green circle. The reactive one knows a little more than the three rules above: the direction of the goal. A wall with a dead end stands in the way, and a person walks through. The robot with reflexes drives straight towards the goal, into the dead end, and stays there. The wish “towards the goal” and the wish “away from the wall” have become equally strong. The robot with a plan knows the way around the wall. The person is not in its plan, and while it drives, it does not look. It hits her after 8 seconds. The third robot has both, a plan and a reflex. It waits for the person and arrives after 13 seconds, 2 seconds later than planned.
+
+\fig[.80]{topic1_three_robots.png}{Three robots in the same corridor. Reflexes alone get stuck in the dead end. A plan alone hits the person. A plan together with a reflex arrives. Our own simulation.}{three}
+
+The plan knows a lot and is slow. The reflex knows little and is fast. A robot among people needs both.
+
+\subsection{Three layers, three clocks}
+
+Robots that work among people are usually built in \term{layer}s. The upper ones are slow and know a lot, the lower ones are fast and know little (\figref{layers}, \tabref{layers}). In our robot the top layer decides once per second where to go and along which corridor. The middle layer decides 20 times per second how to get around this suitcase. The bottom layer checks 100 times per second whether the wheels really turn as fast as they should. The way in which the programs of a robot are divided and connected is called its \term{architecture}.
+
+\fig[.80]{topic1_three_clocks.png}{One second in a delivery robot. The top layer decides once, the middle layer 20 times, the bottom layer 100 times. At 560\,ms the wheels meet a door sill. Our own simulation.}{layers}
+
+In the figure the robot crosses a door sill at 560\,ms. The wheels become slower, the bottom layer pushes more, and after 60\,ms the speed is nearly back. The two upper layers never hear about it. This is the purpose of layers: each one hides its small troubles from the layer above.
+
+\begin{tabbox}{What each layer knows, and how late it may be.}{layers}{P{27mm}LP{34mm}L}
+\hd{Layer} & \hd{What it knows} & \hd{Time for an answer} & \hd{Runs on}\\\midrule
+\ct{Where to?} & The whole building, the orders & seconds & Robot computer, or a server\\
+\cs{Which way round?} & The next few metres & 0.05 to 0.1 seconds & Robot computer\\
+\ca{Turn the wheels} & Its own wheels, the nearest obstacle & 0.01 seconds, always & Small motor controller, robot computer\\
+\end{tabbox}
+
+A layer gives the next one a \emph{wish}, without the details: “0.6 metres per second, slightly left”. It does not say how much current each motor needs, because the layer below knows that better. The layer below is also the first to notice when something does not work. So it must be able to answer “I cannot”, with a reason: the corridor is blocked, one wheel slips. Without this answer the upper layer waits for a robot that stands in front of a closed corridor.
+
+And if a wish does not arrive? The layer below may use the old one for a short, fixed time. Then it brakes and stops. Every wish has a date of expiry. You met this idea in \see{C1.1} under the name watchdog, and it returns in \see{C6.7}.
+
+\subsection{Who gets the wheels?}
+
+Several programs want something from the wheels at the same moment. The path program wishes 0.8\,m/s. The check for obstacles sees a guest and allows 0.2. The bumper feels contact and allows nothing. The rule that decides between them is called \term{arbitration}. Here it is one word: the \emph{smallest} speed wins. Why not the average? The average of 0.8, 0.2 and 0 is 0.33\,m/s, towards the guest. Other rules, and what to do with the turning speed, are in \deeper{C6.G2}.
+
+The last check in front of the wheels is short:
+
+\begin{lstlisting}
+def safe_speed(wish, nearest, bumper):  # driving forwards
+    if bumper:                    # contact
+        return 0.0
+    if nearest > 1.5:             # metres: the way is free
+        return wish
+    if nearest > 0.5:             # somebody is near
+        return min(wish, 0.2)
+    return 0.0                    # too close, or no valid number
+\end{lstlisting}
+
+The limits 0.5 and 1.5 are examples. They come from time and braking, as you will see in \see{C6.3}: when this check reacts on its short road, a robot at 0.2\,m/s and a person who walks towards it need together about 0.44\,m until the robot stands, and from 0.8\,m/s about 1.12\,m.
+
+Why is the stop the last line? A broken sensor often gives \code{nan}, “not a number”. The questions \code{nan < 0.5} and \code{nan > 1.5} are both answered with \code{False}. Written the other way round, with \code{if nearest < 0.5} at the start and \code{return wish} at the end, the function would allow full speed for such a value. Here driving needs a clear yes, and everything else is a stop. An old distance still looks good, so the program that calls the check must first ask how old the scan is (\see{C6.7}).
+
+One can read these lines, test every branch and say in advance what they do. (Test also with \code{nan}, exactly at the limits, and with a wish that is negative.) For a planner with 100,000 lines or a neural network with billions of parameters this is much harder. So the planner proposes, and a small check permits. The planner may make a mistake or be late. A wish that is too fast is cut before it reaches the wheels. In ROS~2 the package Nav2 has a program for this place, the Collision Monitor\idx{Collision Monitor} [\citeref{nav2_collision_monitor}].
+
+\begin{careful}[A reflex in ordinary software is no safety function]
+Our check, and the bumper that it reads, are parts of an ordinary program on the same computer as the planner. If the computer hangs, so does the check. A \term{safety function} is a function of a machine whose failure would at once increase the risk of harm. How reliable it must be follows from a risk assessment. So it is separate from the ordinary programs, tested, and acts by itself. It can be a circuit without any program, or a certified safety controller that runs software, for example with a safety laser scanner, designed after a standard such as ISO 13849-1 [\citeref{iso13849-1-2023}]. The authors of the Collision Monitor say about their own program that it gives no such certified safety.
+
+The red \term{emergency stop} is something else. It is an additional measure for a person who sees a danger. It backs up the other protections and replaces none of them [\citeref{eu2023-1230}]. It has priority over the normal work, but it must not weaken other protections. It stays active until somebody resets it, and the reset starts nothing: a person has to give a new order to start.
+
+A question for the drawing board, for every robot: the main computer fails while the robot drives. What stops it? (Nobody tests this with people in the corridor.) First, the motor controller stops the wheels when no new order comes for a fixed time (\see{C1.1}). This helps the robot and the furniture. Second, a safety function sees the people without the main computer and takes the power from the drive. “The emergency stop” is a wrong answer, because perhaps nobody has noticed that the computer hangs.
+
+So build all of them. The reflex in ordinary software keeps a polite distance and slows down early. The safety function protects people, also when the software has failed. Which safety functions a robot needs is a question for \see{E3.1}; the words are explained in \deeper{C6.G8}.
+\end{careful}
+
+\begin{ailink}[Where would you put a neural network?]
+Learned parts can sit in every layer. What counts is how long they need for one answer. On top, a large model understands “the guest in 202 is asleep, leave the soup at the door”, and it may think for seconds. In the middle, a network turns camera pictures into the next piece of movement. In one published model for humanoid robots the part that sees and understands gives 10 answers per second on a strong graphics card, and the part that moves gives 120 motor commands per second [\citeref{nvidia2025gr00t}]. At the bottom, a small network keeps a walking robot in balance, in a well-known example 50 times per second [\citeref{rudin2022}].
+
+A model that needs one second for an answer cannot steer around a person who appears 1 metre in front of a robot that drives at 1\,m/s, however clever it is. And the last check among our own programs stays a few readable rules.
+\end{ailink}
+
+\begin{tryit}[Which layer decides this?]
+Give each case to a layer: top (seconds), middle (a tenth of a second) or bottom (at once). For two of them one layer is not enough. (1)~A child runs in front of the robot. (2)~The lift is out of order. (3)~One wheel slips on a wet spot. (4)~A suitcase stands in the corridor. (5)~The battery lasts ten more minutes. (6)~The guest says “come back later”. (7)~The corridor is completely blocked. (8)~The laser has been silent for half a second.
+
+\textbf{Answers.} Bottom: 1, because there is no time to ask, and 8, because driving without seeing is dangerous now: the robot brakes at once. (These are the answers for our own programs. That the child is not hurt must be the job of a safety function.) Middle: 4, there is room to go around it. Top: 2, 5 and 6. In case 3 the bottom layer corrects the wheel and tells the others, because the position is now uncertain. In case 7 the middle layer notices it, and the top layer decides, because only the top knows another corridor.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{C6.2}{How do you write down behaviour?}
+
+Every single skill of the robot works. Now somebody has to say what comes when, and what comes instead.
+
+The first program of a room-service robot is short and clear. Then the wishes come: the guest may be asleep, the battery may be low. For every wish the programmer adds a variable with yes or no, a \term{flag}: \code{waiting}, \code{knocked}, \code{low_battery}. In every \code{if} one has to think of all of them.
+
+\begin{lstlisting}
+if order and not waiting and not low_battery:
+    drive_to(room)
+if at_door and not knocked:
+    knock();  knocked = True;  waiting = True
+if waiting and door_open:
+    waiting = False
+    if not low_battery:              # why here?
+        hand_over()
+if low_battery and not charging:
+    drive_to(reception)              # and waiting?
+\end{lstlisting}
+
+Can you find the mistake? There are several. Here is one: the battery becomes low while the robot waits at a door. It drives home to charge. The flag \code{waiting} is still true, so the robot stands in the reception and waits for a door to open. Five flags have $2^5=32$ combinations, ten flags have $2^{10}=1{,}024$. Many of them make no sense, but the program can get into them, and hardly any was tested.
+
+\subsection{State machines: always exactly one thing}
+
+A better way is to replace all flags by \emph{one} variable, the state. In a \term{state machine} the robot is always in exactly one state, and an event leads from one state to the next (\figref{fsm}). What is not drawn cannot happen. The drawing fits on a sheet of paper. A hotel manager can read it and ask: “And if the guest does not open?” The drawing shows the gaps before the robot stands in the corridor.
+
+\fig[.68]{topic2_state_machine.png}{A state machine for the room service. The robot is always in one box, and every arrow carries the name of its event. In room 202 the door stays closed, and after 10 seconds the robot leaves a note.}{fsm}
+
+In code, a state machine is little more than a table from (state, event) to the next state (\deeper{C6.G5}). Lifts, washing machines and network connections are often written like this, and industrial controllers have used step chains for decades (\see{B2.6}). For a job with few states and the same cycle every day it is still a very good tool.
+
+The trouble begins with faults (\figref{arrows}). Take a simple round with six states and six arrows. The battery can become low in \emph{every} state, so we need six more arrows. The laser can become silent: six more. Somebody presses the stop button: six more. Three faults add $6\times3=18$ arrows. And one question stays open: where does the robot continue after charging? There are better state machines, in which one draws a box around all six states and a single arrow out of the box. They are called statecharts [\citeref{harel1987}], and they solve a large part of the problem. One difficulty stays: each state must know who comes next, like a \code{goto} in an old programming language.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{topic2_more_arrows.png}\hfill\includegraphics[width=.485\linewidth]{topic2_more_branches.png}
+\caption{The same three faults in two forms. Left: in a state machine every fault needs an arrow from every state, 18 more arrows. Right: in a behaviour tree every fault is one more branch on the left, and the work on the right is not changed.}\label{f:C6_1:arrows}\end{figure}
+
+\subsection{Behaviour trees: every part answers with one of three words}
+
+A \term{behaviour tree} is another way to write the same job. It works like function calls: each branch knows only its own job and reports how it went. Such trees became known through computer games [\citeref{isla2005}], and in 2012 two groups brought them into robotics [\citeref{iovino2022}]. The lowest parts, the \textbf{leaves}\idx{leaf (behaviour tree)}, do something or ask something. Every leaf answers at once, with one of three words:
+
+\begin{itemize}
+\item \textcolor{ok}{\textbf{success}}: it is done, or the answer is yes. “I am in front of room 202.”
+\item \ca{\textbf{running}}: still working on it, ask me again soon. “I am on the way.”
+\item \textcolor{red!70!black}{\textbf{failure}}: it did not work, or the answer is no. “The corridor is blocked.”
+\end{itemize}
+
+The second word makes the tree useful for robots. A normal function call blocks the program until it is finished, and driving to a room takes 40 seconds. A leaf that answers “running” gives the control back immediately, so that the tree can ask other questions in the meantime. Failure is a normal answer. It tells the part above to try something else.
+
+The nodes above the leaves do no work. They only decide who is asked next (\figref{two}). Two of them are enough to understand nearly everything.
+
+\begin{itemize}
+\item A \term{Sequence} asks the nodes below it, its \emph{children}, from left to right. If one fails, it stops and answers failure. If one is running, it answers running, and the next round goes on there. If all succeed, it answers success. It is like \code{and} in Python: drive to the room, knock, hand over.
+\item A \term{Fallback} also asks from left to right, but it looks for one that works. If one succeeds, it stops and answers success. If one is running, it answers running, and the next round goes on there. If all fail, it answers failure. It is like \code{or}: take the short way, else the long way, else call a person.
+\end{itemize}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize]
+\node[btc] (s) at (0,0) {Sequence $\rightarrow$}; \node[bta] (a) at (-2.3,-1.15) {drive to 202}; \node[bta] (b) at (0,-1.15) {knock}; \node[bta] (c) at (2.1,-1.15) {hand over};
+\foreach \n in {a,b,c}{\draw[btl] (s.south)--(\n.north);}
+\node[btc] (f) at (7.4,0) {Fallback ?}; \node[bta] (d) at (5.2,-1.15) {short way}; \node[bta] (e) at (7.4,-1.15) {long way}; \node[bta] (g) at (9.8,-1.15) {call a person};
+\foreach \n in {d,e,g}{\draw[btl] (f.south)--(\n.north);}
+\end{tikzpicture}
+\caption{The two most important nodes. The Sequence wants all of its children, the Fallback wants one. Violet nodes decide, orange leaves act; in later figures teal leaves ask.}\label{f:C6_1:two}\end{figure}
+
+\begin{tryit}[What do these small trees answer?]
+The leaves would answer as written, if somebody asked them. What does the top node answer, and which leaves are never asked?
+
+(A)~Sequence(success, failure, success)\qquad (B)~Fallback(failure, running, success)\\
+(C)~Sequence(success, Fallback(failure, success))\qquad (D)~Fallback(Sequence(success, failure), success)
+
+\textbf{Answers.} (A)~Failure; the third leaf is not asked. (B)~Running; the third leaf is not asked in this round. (C)~Success: inside, the Fallback has found a child that works. (D)~Success: the Sequence fails, so the Fallback tries its plan~B. In C and D a whole branch answers with the same three words as a single leaf. So a branch can stand wherever a leaf can stand, also in the tree of another robot.
+\end{tryit}
+
+\subsection{One tick after the other}
+
+Many times per second the robot sends a question from the top through the tree: “what now?” This is called a \term{tick}. It goes from left to right. If a leaf answers running, Sequence and Fallback above it answer running too, and this round is over. \figref{tick} shows two ticks of the library of the exercise, with about two seconds between them. The robot stands in front of room 202, and the guest does not open. Around “knock” there is a \term{Timeout}: after 10 seconds it turns running into failure. In tick~9 it has waited 9 seconds, and the leaf is still running. In tick~10 the time is over, and the Timeout answers failure. The Sequence above it gives the failure to the Fallback, and the Fallback asks its second child: leave a note. The whole tree answers success.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,r/.style={fill=act},g/.style={fill=ok},x/.style={fill=red!70!black}]
+\foreach \dx/\t/\a/\b/\c/\d/\n in {0/{Tick 9: still waiting}/act/act/act/act/0, 7.6/{Tick 10: the time is up}/ok/ok/red!70!black/red!70!black/1}{
+\begin{scope}[xshift=\dx cm]
+\node[font=\sffamily\bfseries\footnotesize,anchor=west] at (-2.6,.65) {\t};
+\node[btc,fill=\a] (s) at (0,0) {Sequence};
+\node[btn] (dr) at (-1.9,-1) {drive to 202}; \node[btc,fill=\b] (f) at (1.2,-1) {Fallback};
+\node[btc,fill=\c] (q) at (0,-2) {Sequence};
+\ifnum\n=1 \node[bta,fill=ok] (l) at (2.9,-2) {leave a note};\else\node[btn] (l) at (2.9,-2) {leave a note};\fi
+\node[bta,fill=\d] (k) at (-1.1,-3) {knock, 10 s at most}; \node[btn] (h) at (1.35,-3) {hand over};
+\draw[btl] (s.south)--(dr.north) (s.south)--(f.north) (f.south)--(q.north) (f.south)--(l.north) (q.south)--(k.north) (q.south)--(h.north);
+\end{scope}}
+\end{tikzpicture}
+\caption{Two ticks of the same tree. Orange: running. Red: failure. Green: success. White: not asked in this round. “Drive to 202” was finished earlier and is not asked again.}\label{f:C6_1:tick}\end{figure}
+
+Nowhere is there an “if the guest is asleep”. Plan B needed no flag. In a real robot the ticks follow each other much faster: Nav2, which you will meet below, makes 100 per second [\citeref{nav2_docs}]. What a tick is in the language of control theory, and what one can prove with it, is in \deeper{C6.G3}.
+
+\subsection{Some questions must be asked again and again}
+
+Is the battery good enough? At the start the answer was yes. Is it still true three rooms later? A normal Sequence remembers its successes and does not ask again. The robot on the left of \figref{guard} asked once, at the start. It delivers three orders and then stands in the corridor with an empty battery, 29 seconds after the start. The robot on the right asks at every tick. After room 201 the answer is no. It drives home, charges, finishes the work and is home after 57 seconds (with one more repair, which follows below).
+
+\fig[.80]{topic2_battery_guard.png}{The exercise of this chapter with a battery of 42\% at the start. Left: the question is asked once, and the robot does not come home. Right: it is asked at every tick.}{guard}
+
+The node on the right is a \term{ReactiveSequence}. It starts again with its \emph{first} child at every tick, and goes on to the right until a child answers running or failure (\figref{reactive}). While the battery is good, the first child answers success, and the work goes on. When the answer changes, the first child begins to charge and answers running, and the work on the right is interrupted. So the order of the children is an order of importance: stop button, laser, battery, work. (The stop itself is done by the emergency stop, without this program. The branch asks: “has a person given the start order since the last stop?” With the question “is the button free?” the robot would drive off by itself when somebody releases the button.) A question that protects the work behind it is called a \emph{guard}\idx{guard (behaviour tree)}. The interrupted action must leave everything in order, for example stop the wheels. Which nodes remember and which do not, and how the libraries call them, is in \deeper{C6.G4}.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize]
+\node[btc] (r) at (0,0) {ReactiveSequence $\rightarrow$}; \node[btc] (f) at (-2.2,-1.05) {Fallback ?}; \node[bta] (w) at (2.8,-1.05) {the work};
+\node[btq] (q) at (-4.4,-2.1) {battery good?}; \node[btc] (s) at (-.6,-2.1) {Sequence $\rightarrow$}; \node[bta] (h) at (-1.7,-3.15) {drive home}; \node[bta] (c) at (.5,-3.15) {charge};
+\draw[btl] (r.south)--(f.north) (r.south)--(w.north) (f.south)--(q.north) (f.south)--(s.north) (s.south)--(h.north) (s.south)--(c.north);
+\end{tikzpicture}
+\caption{The guard for the battery. Read it aloud: “Is the battery good, or else make it good. Then work.”}\label{f:C6_1:reactive}\end{figure}
+
+\subsection{Ask “is it true?” before you make it true}
+
+After charging, the work starts again at the first room. Does the robot wake the guest in 201 twice? In our first version of the exercise it did. A small pattern repairs this, and it is worth learning by heart:
+\begin{center}\sffamily Fallback( is it true?,\; make it true )\end{center}
+Battery good? If not, drive home and charge. Order delivered? If not, go and deliver it. On the third floor? If not, take the lift. The robot does not ask “what is my next step?”. It looks at the world and finds its place in the work again, after every interruption. We measured the difference: with the guard alone the robot is home after 60 seconds and has knocked at 201 twice. With “already done?” in front of every room it needs 57 seconds and wakes everybody once. The pattern has a limit. The question must have an answer that the robot can find out. “Is the order delivered?” is easy to store, “Is the guest content?” is not.
+
+With this, the program for one room has twelve lines. \code{PATIENCE} is a number at the top of the file, 10 seconds:
+
+\begin{lstlisting}
+def order(room):
+  return Fallback(
+    Check(hotel.done, room),                 # is it true?
+    Sequence(
+      Fallback(                              # plan A or B
+        Do(hotel.drive_to, room, "short"),
+        Do(hotel.drive_to, room, "long")),
+      Fallback(
+        Sequence(
+          Timeout(PATIENCE, Do(hotel.knock_and_wait, room)),
+          Do(hotel.hand_over, room)),
+        Do(hotel.leave_note, room))))        # plan C
+\end{lstlisting}
+
+\code{Do} is an action, \code{Check} a question. Read the program from the outside to the inside: \emph{either} the room is already done, \emph{or} go there, the short way or else the long way; then knock, ten seconds at most, and hand over, \emph{or else} leave a note. Every line is a sentence that a hotel manager can check. She may also ask what happens if the robot has left a note and the guest opens one minute later. This tree does nothing, because the room counts as done. Whether that is right is a question for the hotel, and the tree has made it visible.
+
+In larger projects the tree is often a text file that can be changed without compiling. Well-known libraries are BehaviorTree.CPP for C++ [\citeref{behaviortreecpp}] and py\_trees for Python [\citeref{pytrees}].
+
+\subsection{State machine or tree?}
+
+There is no winner (\tabref{fsmbt}). Your washing machine is a state machine. A robot that sets the table in a flat that it does not know needs a tree, or a planner (\see{C6.5}). Many robots use both: a tree on top, and inside one leaf a small state machine, for example for docking at the charging station. What each form can express is in \deeper{C6.G5}.
+
+\begin{tabbox}{State machine and behaviour tree.}{fsmbt}{P{29mm}LL}
+ & \hd{State machine} & \hd{Behaviour tree}\\\midrule
+It answers & What am I doing, and what comes after this event? & What is the most important thing that is possible now?\\
+A new fault & An arrow from every state (fewer in statecharts) & One branch on the left\\
+Use a part again & Hard: the states know each other & Easy: every branch gives the same three answers\\
+A cycle that repeats & Natural & Start the tree again, or use an extra node\\
+After an interruption & You draw the way back & The next tick finds it, if you ask “is it true?”\\
+Good for & Lift, gripper, charging station & Deliveries, search, tasks with many faults\\
+\end{tabbox}
+
+\subsection{A real one: the tree inside Nav2}
+
+Nav2 is the usual navigation package of ROS~2 [\citeref{nav2_docs}; \citeref{macenski2020}]. A behaviour tree in a text file decides what happens next. \figref{nav} shows its standard tree, simplified [\citeref{nav2_tree}]. The top node, RecoveryNode, tries the work. If the work fails, it runs one repair and tries the work again. It allows at most six repairs on one trip, so seven tries. On the left is the work: about once per second the tree checks whether a new path is needed, and the robot follows the path all the time. On the right are the repairs, one after each failure: clear the \term{costmap}s, which are the maps of obstacles that the planner uses; turn on the spot by $90^\circ$; wait 5 seconds; drive back 0.30\,m. You recognise everything: a plan B, a check that is repeated, patience with an end. If you ever see a robot that turns on the spot in a corridor for no visible reason, it is probably in the right branch. The complete tree is in \deeper{C6.G6}, and \see{C4.3} shows Nav2 as a whole.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,every node/.style={align=center}]
+\node[btc] (r) at (0,0) {\textbf{RecoveryNode}\\at most 6 repairs}; \node[btc] (p) at (-3.7,-1.25) {\textbf{PipelineSequence}\\the work}; \node[btc] (o) at (3.2,-1.25) {\textbf{RoundRobin}\\one repair, next time the next one};
+\node[bta] (a) at (-5.1,-2.55) {\textbf{Compute a path}\\checked every second}; \node[bta] (b) at (-2.2,-2.55) {\textbf{Follow the path}\\all the time};
+\node[bta] (c) at (.75,-2.55) {\textbf{Clear the}\\costmaps}; \node[bta] (d) at (2.55,-2.55) {\textbf{Spin}\\$90^\circ$}; \node[bta] (e) at (4.05,-2.55) {\textbf{Wait}\\5 s}; \node[bta] (f) at (5.75,-2.55) {\textbf{Back up}\\0.30 m};
+\draw[btl] (r.south)--(p.north) (r.south)--(o.north) (p.south)--(a.north) (p.south)--(b.north); \foreach \n in {c,d,e,f}{\draw[btl] (o.south)--(\n.north);}
+\end{tikzpicture}
+\caption{The standard tree of Nav2 for ROS~2 Lyrical, December 2026, simplified.}\label{f:C6_1:nav}\end{figure}
+
+\begin{tryit}[The robot takes the lift]
+The robot must go from the ground floor to the third floor. It can press buttons by radio. Draw the tree, with Sequence, Fallback, ReactiveSequence, Timeout and leaves that you invent. Think of five cases: the lift is full; the door closes while the robot drives in; the lift does not come; the robot is already on floor~3; nothing works. Then let a friend play the world and decide what each leaf answers. Can your friend break the tree?
+
+\textbf{One possible tree} is in \figref{lift}. The first question covers the case “already there”. The first Timeout covers the lift that does not come, and the lift that comes but is full: its child goes on waiting until there is one with room. “Door open?” is asked at every tick while the robot drives in. The last child calls a person. One question stays open: what should the robot do if the door closes while it is half inside? The tree does not know the answer, but it shows the place where somebody has to decide. And a harder one: the lift stops between two floors, where there is no network, and the robot cannot call. Then somebody outside must notice that the robot has become silent.
+\end{tryit}
+
+\begin{figure}[htbp]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+\node[btc] (f) at (0,0) {Fallback ?}; \node[btq] (q) at (-6.6,-1) {on floor 3?}; \node[btc] (s) at (0,-1) {Sequence $\rightarrow$}; \node[bta] (p) at (6.6,-1) {call a person};
+\node[bta] (a) at (-5.7,-2.1) {drive to the lift}; \node[btc] (t) at (-2.9,-2.1) {Timeout 120 s}; \node[btc] (rs) at (.6,-2.1) {ReactiveSequence $\rightarrow$}; \node[btc] (u) at (3.7,-2.1) {Timeout 60 s}; \node[bta] (o) at (5.8,-2.1) {drive out};
+\node[bta] (c) at (-2.9,-3.15) {wait for a lift with room}; \node[btq] (d) at (-.2,-3.15) {door open?}; \node[bta] (i) at (1.4,-3.15) {drive in}; \node[bta] (w) at (3.7,-3.15) {ride to floor 3};
+\draw[btl] (f.south)--(q.north) (f.south)--(s.north) (f.south)--(p.north) (t.south)--(c.north) (rs.south)--(d.north) (rs.south)--(i.north) (u.south)--(w.north); \foreach \n in {a,t,rs,u,o}{\draw[btl] (s.south)--(\n.north);}
+\end{tikzpicture}}
+\caption{One possible tree for the lift. Violet decides, teal asks, orange acts.}\label{f:C6_1:lift}\end{figure}
+
+% ------------------------------------------------------------------
+\topic{C6.3}{How old is a decision?}
+
+A guest steps out of a door. When do the wheels begin to brake? Let us follow the news “a guest!” through all programs of the robot and count the milliseconds. \tabref{chain} lists the five parts. Each program has its own clock. It wakes up, takes the newest message, works on it, passes the result on, and sleeps until its next turn. The time between two turns is the \term{period}: 10 rounds per second are a period of 100\,ms. The motor is no program. It needs about 50\,ms until the force is there.
+
+\begin{tabbox}{From the laser to the brakes: the five parts of our example robot.}{chain}{P{27mm}LP{25mm}P{17mm}P{25mm}}
+\hd{Part} & \hd{Job} & \hd{Rounds per second} & \hd{Period} & \hd{Working time}\\\midrule
+\cs{Laser} & Measures distances & 10 & 100\,ms & 5\,ms\\
+\ct{Map} & Enters the points into the map & 5 & 200\,ms & 15\,ms\\
+\ct{Path follower} & Chooses speed and direction & 20 & 50\,ms & 10\,ms\\
+\ca{Wheels} & Tells the motors how fast to turn & 100 & 10\,ms & 1\,ms\\
+\ca{Motor} & Builds up the force & & & 50\,ms\\
+\end{tabbox}
+
+All working times together are 81\,ms. Guess before you read on: how long does it take until the robot brakes?
+
+In \figref{guest} the robot drives at 1\,m/s. The laser has just looked in the direction of the door when the guest appears, and its next look comes 96\,ms later. Then the news waits 141\,ms for the next round of the map program, 7\,ms for the path follower and 5\,ms for the wheels. After 330\,ms the brakes begin to work. The robot has driven 33\,cm, and it needs 25 more to stop. Add up the two kinds of time. Working: $5+15+10+1+50=81$\,ms. Waiting: $96+141+7+5=249$\,ms. Three quarters of the time the news only waits. (In the meantime the laser looks a second time. The map program uses this newer reading, which shows the guest as well. So the news arrives no later, and the reading behind it is younger. \deeper{C6.G7} separates these two times.)
+
+\fig[.80]{topic3_guest.png}{One example. The guest appears at time zero, the brakes begin to work after 330\,ms, and the robot stands after 58\,cm. Below: how long the news waited for each program, and how long the program worked.}{guest}
+
+\subsection{On average a message waits half a period}
+
+The working time is always the same. The waiting time depends on luck (\figref{half}). A program looks for messages every 200\,ms. If a message comes just before the look, it waits almost nothing. If it comes just after the look, it waits almost 200\,ms. All moments are equally likely, so the average is in the middle:
+\begin{equation}
+\text{mean wait}=\frac{\text{period}}{2},\qquad \text{longest wait}=\text{period}.
+\end{equation}
+You know this from a bus that comes every 20 minutes. Without a timetable you wait 10 minutes on average, and 20 at most.
+
+\fig[.66]{topic3_half_a_period.png}{A program looks for messages every 200\,ms. Nine messages arrive at different moments. Together their waiting times have an average of 100\,ms.}{half}
+
+Now we can add up the whole chain. With good luck every program looks at the right moment, and only the 81\,ms of work remain. On average half a period is lost in front of each of the four programs: $50+100+25+5=180$\,ms, together 261\,ms. With bad luck it is a whole period each time: $100+200+50+10=360$\,ms, together 441\,ms. At 1\,m/s this is 8, 26 or 45\,cm before the brakes work.
+
+Always say which of these numbers you mean. The average describes how the robot feels to a user. For safety only the longest time counts. But our 441\,ms are the longest time of a \emph{model} with constant working times. On an ordinary computer a program can be interrupted for longer, and nobody promises a limit. \emph{Hard real time} means that a time limit is always kept (it does not mean “fast”), and somebody has to prove it. \deeper{C6.G7} gives the formulas and their limits.
+
+\subsection{Which improvement helps?}
+
+You can choose one of three offers. (A)~A new computer: all four programs calculate twice as fast. (B)~A faster clock: the map program runs 10 times per second instead of 5. (C)~An alarm bell: map and path follower have no clock any more, a new message wakes them. Put them in order before you look at the right side of \figref{luck}.
+
+\fig[.94]{topic3_luck_and_offers.pdf}{Time from the guest to the brakes. Left: good luck, average and bad luck with today's robot. Right: the average and the longest time after each of the three improvements.}{luck}
+
+The new computer saves 16\,ms, because the programs were only working for 31. The faster map saves 50\,ms on average and 100 at most; it needs 15\% of a processor core instead of 7.5\%. The alarm bell saves 125\,ms on average and 250 at most, because the messages no longer wait in front of map and path follower. So if a robot reacts slowly, first look for the program that sleeps longest.
+
+Why do so many programs run on a clock? Because this is easy to write: “do this 20 times per second”. The other way is called \term{event-driven}: the program sleeps until a message wakes it, and begins at once if the processor is free. In ROS~2 the two versions differ in one line, a timer or a subscription (\see{C1.1}).
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}
+# with a clock: store the message, use it at the next round
+self.create_subscription(Scan, "scan", self.store, 1)
+self.create_timer(0.2, self.work)                      # every 200 ms
+
+# woken by the message: work at once
+self.create_subscription(Scan, "scan", self.work, 1)
+\end{lstlisting}
+
+Laser and wheels keep their clocks. A laser has to turn, and a wheel controller needs a steady rhythm.
+
+A computer let 10,000 guests step out at random moments, once for each version (\figref{hist}). These are the assumptions: the guest comes at a random moment, every clock starts at its own random moment, the working times are constant, and messages between programs take no time. With four clocks the delays spread from 90 to 440\,ms, with an average of 261; 95\% of them are below 369. With messages all delays lie between 81 and 191\,ms, with an average of 136. The computer and the algorithms are the same. Only the way of calling them has changed. The narrow hill is worth a lot: a robot that always reacts in nearly the same time is easier to plan with.
+
+\fig[.78]{topic3_ten_thousand_guests.pdf}{Time until the brakes work for 10,000 simulated guests. Laser and wheels keep their clocks in both versions.}{hist}
+
+\begin{careful}[Three cautions when messages wake your programs]
+\textbf{Silence.} If the sensor stops, the bell never rings, and the program sleeps on. Add a time limit: “nothing for 0.3 seconds? Brake.” \textbf{Too many messages.} If they come faster than you can work, a queue grows, and you work on old news. Keep only the newest message. \textbf{Steady rhythm.} A wheel controller calculates with the time between two steps (\see{A2.6}). Leave the lowest loop on its own clock.
+\end{careful}
+
+\subsection{Milliseconds become centimetres}
+
+The \emph{stopping distance}\idx{stopping distance} has two parts. During the delay $t$ the robot drives on with its speed $v$. Then it brakes. If it loses the speed $a$ in every second, the way is
+\begin{equation}\label{e:C6_1:stop}
+d=\ca{v\,t}+\frac{v^2}{2a}.
+\end{equation}
+\figref{stop} uses the longest delay, rounded up to 0.45\,s, and $a=2$\,m/s$^2$, which means that the robot becomes slower by 2\,m/s in every second. (What a robot \emph{needs} is rounded up, what it is \emph{allowed} is rounded down.) At 1\,m/s the robot needs $0.45+0.25=0.70$\,m, at 2\,m/s $0.90+1.00=1.90$\,m. The first part grows with the speed, the second with the square of the speed. A robot whose laser recognises a standing suitcase at 1.5\,m may drive at 1\,m/s, and not at 2.
+
+\fig[.66]{topic3_stopping_distance.pdf}{Stopping distance with a delay of 0.45\,s and a braking of 2\,m/s$^2$. At low speed the delay is the larger part, at high speed the brake.}{stop}
+
+A person also moves. If she walks towards the robot, both ways add up. Until the robot stands, 0.95 seconds go by, and in this time she walks 1.33\,m. Robot and person together need 2.03\,m (\deeper{C6.G8}). Three ways out are left: drive slowly where you cannot see far, react more quickly, or see further. In a hotel corridor a door may open half a metre in front of the robot. At 1\,m/s no reaction is quick enough. So the robot drives slowly past doors, in the middle of the corridor.
+
+\begin{example}[Worked example: a drone in the forest]
+A drone flies at 8\,m/s. Its camera takes 20 pictures per second. Every picture wakes the program that finds trees; it needs 40\,ms. The path program runs 10 times per second and needs 10\,ms. Then it takes 100\,ms until the drone tilts and brakes, with 6\,m/s$^2$. It sees trees at a distance of 12\,m.
+
+\textbf{Longest time:} $50+40+100+10+100=300$\,ms. The first 50 are the period of the camera, the 100 in the middle the period of the path program. \textbf{Way:} $8\cdot0.300+8^2/(2\cdot6)=2.40+5.33=7.73$\,m, rounded up 7.8\,m. So 12\,m are enough, with 4.2\,m to spare, if the first picture already shows the tree.
+
+\textbf{What would you change first?} Let the picture wake the path program: 100\,ms less, and the drone stands after 7.0\,m. Flying more slowly helps more. At 6\,m/s it needs $1.80+3.00=4.8$\,m, because most of the way is braking.
+
+\textbf{And 30 pictures per second?} They would not help. The program needs 40\,ms for each picture, so it can take at most 25 per second. The others pile up or are thrown away.
+\end{example}
+
+\subsection{Two roads for the same news}
+
+Not every message has to take the long road through map and path. A second, short road leads from the laser directly to the last check in front of the wheels. It carries one piece of news: something is close. The long road knows the map, and where there is room to pass. The short road does not, but it is quick (\tabref{roads}). Every new scan wakes the check, and it needs 5\,ms. It runs beside the long road: it keeps its limit ready, and the wheels get the smaller one of wish and limit. So the longest time is $100+5+5+10+1+50=171$\,ms.
+
+\begin{tabbox}{The long and the short road, computed for our example robot.}{roads}{LP{24mm}P{24mm}P{36mm}}
+\hd{Until the brakes work} & \hd{Average} & \hd{Longest} & \hd{Longest, at 1\,m/s}\\\midrule
+Long road: laser, map, path, wheels & 261\,ms & 441\,ms & 45\,cm\\
+Short road: laser, check, wheels & 116\,ms & 171\,ms & 18\,cm\\
+\end{tabbox}
+
+Your body does the same. When you touch a hot stove, the signal turns back in the spinal cord and pulls your hand away; it does not wait for the brain [\citeref{openstax_reflex}]. Now you see a second reason why the small check of \see{C6.1} sits next to the wheels: it is simple, and its road is short. It is still ordinary software and no protection of people. (If you measure such a time on a real robot, put the robot on a support and move a box in front of it, with a camera that sees the box and the wheels. Nobody steps in front of a robot to find out how quickly it stops.)
+
+\subsection{Every reading carries its time}
+
+Where does your robot lose its time? The code does not show it, because the time is lost \emph{between} the programs. A \term{time stamp} makes it visible. The laser writes the moment of the measurement into the message, and every program copies it into its own output. At the wheels you compute “now, minus the time stamp”. This is the \emph{age}\idx{age of data} of the data.
+
+\begin{lstlisting}
+def scan_arrived(scan):
+    cmd = follow_path(scan)
+    cmd.stamp = scan.stamp        # not now()!
+    publish(cmd)
+
+# at the wheels
+age = now() - cmd.stamp
+if not 0 <= age <= 0.5:           # seconds
+    brake()
+\end{lstlisting}
+
+When the wheel program of our robot reads the command, the data is ordinarily 0.2\,s old, and 0.38\,s with bad luck. The limit of 0.5\,s is a little longer. The question runs at every round of the wheel program, also if no new command comes. It is written so that only a clear yes lets the robot drive: a negative age means that two clocks do not agree. (The delay from the guest to the brakes is longer than this age, because it also contains the wait before the laser looks and the 50\,ms of the motor.) A number for every reading helps, too: with \code{cmd.id = scan.id}, in a field that you define yourself, you see which readings were used and which were replaced by a newer one before they were read. The most common mistake is a program that takes an old picture, works for 200\,ms and writes the \emph{current} time into its result. Then the result looks fresh, and the delay is invisible. Two computers need clocks that agree (\see{A3.6}). Show the age on the screen of your robot. If it jumps from 0.2 to 0.8 seconds, you have found a fault.
+
+% ------------------------------------------------------------------
+\topic{C6.7}{What if something breaks?}
+
+Cables become loose, wheels slip, guests put beds into the corridor. What a robot does in the minute after that decides whether it is useful.
+
+There are four ways to fail, and each needs its own alarm (\tabref{faults}). A program that crashes is easy to notice, because the operating system reports it. The other three look healthy from the outside. A silent sensor sends no message. Wrong values arrive on time: the lens is dirty, the wheel slips, the door is made of glass. Slowness is right, but too late. A neural network usually fails in the third way. It gives an answer even for a picture of something that it has never seen.
+
+\begin{tabbox}{Four ways to fail, and the alarm that each of them needs.}{faults}{P{23mm}P{36mm}P{36mm}L}
+\hd{Fault} & \hd{What happens} & \hd{Who notices it?} & \hd{Your alarm}\\\midrule
+Crash & The program is gone & The operating system & Start it again, and count the restarts\\
+Silence & No message any more & Only a clock & A time limit\\
+Wrong values & On time, but not true & Only a comparison & A second source\\
+Slowness & Right, but too late & Only the time stamp & Watch the age of the data\\
+\end{tabbox}
+
+\subsection{Silence needs a time limit}
+
+A silent laser sends no obstacles. For a careless program this looks like an empty corridor. In the exercise of this chapter the laser becomes silent after 1.5 seconds. Without a check the robot believes that the way is free, and it crashes after 3 seconds. So the program has to ask a second question: when did the last message arrive?
+
+\begin{lstlisting}
+def scan_arrived(scan):
+    robot.heard = now()                       # not scan.stamp!
+
+def laser_ok():
+    return now() - robot.heard < 0.3          # seconds
+\end{lstlisting}
+
+A regular sign of life is called a \term{heartbeat}, the alarm a \term{timeout}. Our laser sends ten times per second. With a limit of 0.3 seconds, three messages are missing before the alarm rings. One lost message makes a gap of 0.2 seconds. So a limit below 0.2 seconds gives an alarm for every single lost message. A longer limit is quiet, but the robot drives blind for longer. During the 0.3 seconds a robot with 0.8\,m/s drives $0.8\cdot0.3=0.24$\,m. \deeper{C6.G9} computes how often such a limit gives a false alarm.
+
+Why not the time stamp of the scan? Because these are two questions. “Is the sensor silent?” compares now with the moment of \emph{arrival}, and both come from the clock of the same computer. “Is the reading old?” compares now with the moment of the \emph{measurement} (\see{C6.3}). A laser that sends every 0.1 seconds, but always 0.35 seconds late, is not silent: only the second question finds it. A program needs both, and before the first message has come, the answer of \code{laser_ok} must be no. What follows from the alarm? The robot brakes. In the exercise it may go on slowly, because nobody is in the corridor.
+
+\subsection{Two sensors that fail for different reasons}
+
+How do you notice wrong values if you do not know the truth? Compare two sources. In \figref{resid} the wheels and the gyroscope both report how fast the robot turns. Between 4.0 and 5.2 seconds one wheel spins on a wet floor. The wheels say “we are turning”, the gyroscope says “we are not”. Each curve alone looks healthy. One of them must be wrong. The method works because the two have different weak points. Two equal wheel sensors would make the same mistake together.
+
+The difference of the two is called a \term{residual}:
+\begin{equation}
+r=\ca{\omega_{\text{wheels}}}-\ct{\omega_{\text{gyro}}} .
+\end{equation}
+Here $\omega$ is the turning speed in radians per second; one radian is about $57^\circ$. Sensors are noisy, so the residual is never exactly zero. The alarm compares its size $|r|$, without the sign, with a \emph{limit}, and it needs some \emph{patience}. On a good day the largest difference was 0.10. Our limit is 0.15, and our patience is six measurements in a row, one every 0.05 seconds. The slip begins at 4.0 seconds, and the alarm rings at 4.25. A low limit gives false alarms, and soon they are ignored. A high limit finds the fault too late. Take the limit from recordings of good days, then record or simulate the fault and check that it is found in time.
+
+\fig[.76]{topic7_residual.pdf}{Above: wheels and gyroscope agree in every real turn. Between 4.0 and 5.2\,s a wheel slips. Below: the size of their difference passes the limit, and after six measurements the alarm rings. A simulation with noise.}{resid}
+
+The same method works with many pairs: the current of a motor against its speed (something is blocked), the laser against the map (I am not where I think), the camera against the laser (a glass door). Two sources can only say \emph{that} something is wrong. To find out \emph{which} one, you need a third source, or knowledge: on a wet floor the wheels are wrong.
+
+\subsection{The ladder: small remedies first, a person last}
+
+The robot cannot get through. Now what? It climbs a ladder of remedies, and the cheap and harmless ones come first (\figref{ladder}). In the first case the map still contains a person who has left; clearing the map is enough. In the second case there really is a box. A new scan does not help, waiting does not help. The robot backs up and takes the other corridor. The lowest rung that works is the best one. In a behaviour tree the ladder is a Fallback: drive; or else clear the map and drive; or else turn and drive; and so on, and at the end call a person. The new try to drive belongs to every rung, because a clean map alone brings no order to room 202. What a robot does after a failure to get back to work is called \term{recovery}.
+
+\fig[.78]{topic7_ladder.png}{A ladder of five remedies. A real box stands in the corridor, so the first three rungs do not help. The fourth one does, and no person has to come.}{ladder}
+
+Three rules belong to the ladder. \textbf{Harmless first:} driving backwards is not harmless, because many robots do not see what is behind them. \textbf{A limit for every rung,} in seconds and in tries; without it a robot turns on the spot all night. \textbf{Count:} ten small repairs per hour show that something larger is wrong. Nav2 has such a ladder with four rungs: clear the maps of obstacles, spin by $90^\circ$, wait 5 seconds, back up 0.30\,m at 0.15\,m/s. After each failure it takes the next rung. On one trip it repairs at most six times. If the work then fails once more, it reports failure to the program that called it [\citeref{nav2_tree}]. (This is the state of December 2026.) The fifth rung, calling a person, is your job.
+
+\subsection{Doing less is often better than stopping}
+
+When a robot has lost something, there are two bad reactions. One is to carry on as before. The other is to stand still in the corridor for every small thing. Between them lies \term{graceful degradation}: do less, and do it safely (\tabref{less}). The rule behind the table is that the speed follows the quality of the information. In our exercise a robot without a laser crawls at 0.3 instead of 0.8\,m/s, and its bumper is enough to touch the cleaning cart gently. This is allowed only because nobody is in the corridor. In a hotel with people it is the wrong answer: without its laser the robot cannot know whether somebody is near, and a low speed alone protects nobody. There it stops and calls a person, unless a safety function covers the drive.
+
+\begin{tabbox}{Something is lost: two bad reactions, and a better one.}{less}{P{34mm}P{31mm}P{31mm}L}
+\hd{What is lost} & \hd{Bad: carry on} & \hd{Bad: stand still} & \hd{Better}\\\midrule
+The laser & Hits the cart & Tells nobody & Among people: stop and call. In a closed corridor: crawl\\
+The Wi-Fi & Waits for an answer & Stands in the lift & Finish the order, report later\\
+Its own position & Enters a wrong room & Stands anywhere & Slow down, look for a known place\\
+Most of its energy & Stops on the way & Refuses all orders & Finish one order, then charge\\
+The model in the cloud & Repeats itself & Does nothing & Drive on, without talking\\
+\end{tabbox}
+
+Sometimes the machine has to give up. “If in doubt, stop” is right for a robot vacuum. A drone that switches its motors off falls from the sky; it should hover and then land, in a free place. A car that brakes hard on a motorway is dangerous for the others; it should move slowly to the side. A lift for patients must never let go: a brake holds the person, also without current, the lift calls for help, and a helper can lower it slowly by hand. Every machine needs its own \term{safe state}, and it is found before the machine is switched on for the first time (\see{E3.1}). It also depends on what still works: a drone without its camera can hover, a drone with an empty battery cannot. Three questions help. What happens if the energy is suddenly gone? What happens if the machine stands exactly here for one hour? Who is near it?
+
+\subsection{Many good steps make a mediocre job}
+
+An order needs five steps: lift, corridor, door, hand over, way home. Each one works in 99 of 100 cases. If the steps fail independently of each other, we multiply:
+\[
+0.99\cdot0.99\cdot0.99\cdot0.99\cdot0.99=0.951 .
+\]
+About 95 of 100 orders succeed. With 20 steps only 82 remain (\figref{steps}). One can make every step better. Or the robot notices a failure and tries again. If the second try also works in 99 of 100 cases, one step fails only with $0.01\cdot0.01$ and works with 0.9999. For 20 steps this gives 99.8\%. Two conditions belong to this calculation. The robot must \emph{notice} the failure: a gripper without a sensor believes that it holds the cup. And the \emph{reason} for the failure must be gone: a locked door is locked the second time, too. \deeper{C6.G10} shows what remains if this is not so.
+
+\fig[.70]{topic7_chain.pdf}{Jobs that succeed, if every step works in 99\% of the cases.}{steps}
+
+\subsection{Two robots, 1,000 orders}
+
+Can one measure how good a recovery is? Compare two robots. Robot~A is precise. Each of its five steps works in 99\% of the cases, and if one fails, it calls a person. Robot~B makes more mistakes, 97\% per step. But it tries again, up to two more times, and each new try works in 80\% of the cases and takes 40 seconds. Both notice 95\% of their failures, also in a later try. The other 5\% stay unnoticed, and the order goes to the wrong door. The steps do not influence each other. Which robot is better? \figref{thousand} shows what the calculation gives for 1,000 orders.
+
+\fig[.74]{topic7_thousand_orders.png}{1,000 orders for each robot. One small square is one order. Our own calculation with the numbers in the text, rounded to whole orders.}{thousand}
+
+\begin{tabbox}{One “success rate” hides five different numbers. Values for 1,000 orders.}{five}{LP{42mm}P{42mm}}
+\hd{Question} & \hd{Robot A: precise} & \hd{Robot B: tries again}\\\midrule
+Right at the first try & \textbf{951} & 859\\
+Right in the end, without a person & 951 & \textbf{986}\\
+Cost of recovery: time of the robot & \textbf{none} & 1.9 hours\\
+Help from a person, 3 minutes for each call & 47 calls, 2.3 hours & \textbf{5 calls, 15 minutes}\\
+Wrong, and not noticed & \textbf{2} & 9\\
+\end{tabbox}
+
+A film of both robots shows only the first line of \tabref{five}, and there A is better. In the end, without a person, B is better, and robot A needs a person about nine times as often. It pays with robot time, about 7 seconds per order. The last line is worse for B, because trying again helps only when the failure was noticed. So robot~B needs better checks before it needs better hands: if it noticed 99\% of its failures, about 2 wrong orders would remain instead of 9. For medicine the last line counts most, for a hotel with one person at night the line with the person. A report about a robot should name all five numbers. “98\% success” without the words “at the first try” or “in the end” says little.
+
+\subsection{How to call for help}
+
+The last rung of the ladder is a person. She sits in an office, looks after twenty robots, and has thirty seconds. “Robot 7: ERROR 0x3F navigation aborted” does not help her. A good call answers four questions: where is the robot, what did it want, what has it tried, and what can I click?
+
+\begin{quote}\sffamily\small\textbf{Robot 7, third floor, in front of room 314.} I want to bring an order to 318. A bed stands across the corridor. I have waited for 5 minutes. The other corridor is closed. I am standing at the wall.\quad [Show camera]\enspace[Wait 10 min]\enspace[Go back]\enspace[Call the floor]\end{quote}
+
+The robot makes proposals, and the person only chooses. The clicks can be collected; after some hundred calls you know the most frequent case, and that is the next thing to repair. Every click is also a labelled example for training. While the robot waits, it stands at the side of the way.
+
+How many robots can one person serve? Suppose that a robot calls after two hours of work on average, and that each call takes 3 minutes. Then 20 robots need about half an hour of work per hour, and this looks like room for 40. But calls come at random moments. If the person is busy, the next robot waits. In our simulation a call waits 1.2 minutes on average with 20 robots, 9 minutes with 40, and 57 minutes with 60. An average hides the bad evenings: with 40 robots one call in twenty waits longer than 23 minutes. So decide first how long a robot may wait. For 3 minutes on average the limit is 29 robots, not 40. A robot that stands in the way while it waits may cause the next call. Fewer calls per robot help everybody, so count them. \deeper{C6.G10} has the calculation, and \seel{E1_2} is about fleets.
+
+\begin{keyidea}
+Build the complete, simple loop first: slow thinking on top, fast reflexes below, a plan B for every step, and an alarm for every kind of silence. Then make the parts better.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{room service with obstacles}{C6_1_room_service}
+A robot brings orders to the rooms 201, 202 and 203 and drives back to the reception. A behaviour tree decides what it does, and a board shows live which node is running. The tree that you get works on a perfect day. Then you switch on the faults of \tabref{exp} and repair the tree, 10 to 20 lines. The library behind it has about 100 lines, and you can read all of it. \textbf{Guess before you open the world,} because the first run starts by itself. It is a perfect evening. To room 203 and back the robot has 16 metres to drive, at 0.8\,m/s; each guest opens after 2 seconds, and handing over takes 1 second. After how many seconds is the robot back? And how many of the 14 nodes of the tree are asked in one single tick: one, a few, or all? (The answers are in the README of the exercise.) A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. You write your tree in the program \code{controllers/hotel/hotel.py}. Our tree is built in, too: the panel lets you tick its ideas one after the other, so you can do the experiments without programming. For each fault write down what you expect from the first tree before you run it: how many orders arrive, and how does it end?
+
+\fig[.56]{exercise.png}{The exercise in Webots on the evening with all faults. A cleaning cart stands in the left corridor, one guest is asleep, the battery is low, and the laser becomes silent.}{ex}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_first.png}\hspace{8mm}\includegraphics[height=92mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment 3 before the run. Right: our tree with a guard for the battery. When the battery (amber) meets what the way home needs (teal), the guard sends the robot home, and it charges.}\label{f:C6_1:panel}\end{figure}
+
+\begin{enumerate}
+\item \textbf{Cart.} Give every drive a plan B. The corridor is a ring.
+\item \textbf{Asleep.} Limit the patience, and leave a note.
+\item \textbf{Battery.} Build a guard. Where must it stand in the tree?
+\item \textbf{Battery again.} One guest is woken twice. Why? Repair it with one question.
+\item \textbf{Laser.} First try only plan B of experiment 1. Then add a second guard.
+\item \textbf{All, then none.} Put everything together. Does the tree still work on a perfect day?
+\end{enumerate}
+
+\begin{tabbox}{What we measured in Webots R2027a. Predict first, then run.}{exp}{P{14mm}P{41mm}LP{37mm}}
+\hd{FAULT} & \hd{With the first tree} & \hd{What helps} & \hd{Then}\\\midrule
+none & 32\,s, 3 orders, at home & nothing needed & full tree: also 32\,s\\
+cart & gives up after 5\,s, 0 orders & Fallback: short way, long way & 50\,s, 3 orders\\
+asleep & still waiting after 180\,s, 1 order & Timeout of 10\,s, else a note & 39\,s, 2 orders, 1 note\\
+battery & 3 orders, then empty in the corridor after 29\,s & a guard in a ReactiveSequence & 60\,s, but 201 is woken twice\\
+ & & the guard, and “already done?” & 57\,s, everybody once\\
+laser & crash after 3\,s & guard (laser good, else slow) and plan B & 104\,s, 3 orders\\
+all & crash after 3\,s & everything together & 145\,s, 2 orders, 1 note\\
+\end{tabbox}
+
+The laser is the most instructive evening. With plan B alone the robot crashes exactly as before. A silent laser looks like a free corridor, so no leaf ever answers “failure”, and plan B is never asked. A plan B needs somebody who notices that plan A has failed. The guard alone is not enough, either: the robot drives slowly, touches the cart gently, and gives up after 5 seconds without an order. With both it touches the cart with its bumper and takes the other way. (The exercise simulates the silence: its library ignores the laser from this moment and counts the seconds since the last scan itself. And the slow drive is allowed only because nobody is in the corridor.) In this simulation the robot does not have to find its position, and its motors are perfect, because the exercise is about decisions.
+
+\begin{takehome}
+\home{C6.1}{Plans are slow and know a lot, reflexes are fast. A small check is the last program before the wheels. People need a safety function in addition.}
+\home{C6.2}{Failure is an answer, and it leads to plan B. Important questions are asked at every tick.}
+\home{C6.3}{Most of the delay is waiting between the programs. Look at the clocks before you buy a computer.}
+\home{C6.7}{A silent sensor needs a time limit, and then the robot brakes. Report the first try, the end result and the help separately.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Your hand leaves the hot plate before the brain has decided anything. Which layer of a robot is like this, and why is it built this way?}{The lowest layer. The way through the upper layers would take too long. A reflex knows little and is fast, like the check in front of the wheels.}
+\question{A Sequence has three children. They would answer success, failure, success. What does the Sequence answer? Which child is not asked?}{Failure. The third child is not asked.}
+\question{A Fallback has three children. They would answer failure, running, success. What does the Fallback answer?}{Running. The third child is not asked in this round.}
+\question{Sequence(battery good?, work) or ReactiveSequence(battery good?, work): what is the difference?}{The first asks about the battery once, at the start. The second asks at every tick and interrupts the work. This alone does not bring the robot home: with the exercise it gives up after 11 seconds in the corridor. It also needs a plan B on the left: Fallback(battery good?, Sequence(drive home, charge)).}
+\question{Messages arrive at random moments. A program looks for them 10 times per second. How long does one wait, on average and at most?}{The period is 100\,ms. On average the message waits half a period, 50\,ms, and at most a whole one, 100\,ms.}
+\question{A robot drives at 0.5\,m/s, needs 0.3\,s to react and brakes with 1\,m/s$^2$. How far does it go until it stands?}{$0.5\cdot0.3+0.5^2/(2\cdot1)=0.15+0.125=0.275$\,m, about 28\,cm.}
+\question{A job has 10 steps, and each works in 98\% of the cases, independently of the others. How many of 100 jobs succeed on average? And if the robot notices every failure and tries the step once more, with the same chance?}{$0.98^{10}=0.817$, on average about 82 of 100. With a second try one step works with $1-0.02^2=0.9996$, and the job with $0.9996^{10}=0.996$.}
+\question{A delivery robot loses its laser on a railway crossing. What is the safe state?}{Not on the rails. But driving blind is not safe, either. So it needs a plan that was made before: leave the crossing slowly with the sensors that still work, or call for help at once. Perhaps such a robot may not cross rails at all.}
+\end{checkyourself}
+
+\godeeper
+
+\deeptopic{C6.G1}{Architectures since Brooks}
+You get an overview of the architectures that exist, and of the ideas that survived.
+
+Brooks' \term{subsumption architecture} [\citeref{brooks1986}] is built from layers, and every layer is a complete behaviour: avoid contact, wander, explore. A layer consists of small state machines that send messages over wires. The lowest layer works alone. A higher one is added later, without a change below, and it goes on using the lower one. It can influence the lower layer at two places. It can \emph{suppress} the input of a module, which means that it replaces the message on this wire for a fixed time. Or it can \emph{inhibit} an output, which means that it blocks the message (\figref{subs}).
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,>=Latex,l/.style={rounded corners=1mm,text=white,minimum width=25mm,minimum height=7.5mm},s/.style={circle,fill=think,text=white,inner sep=1.3pt,font=\sffamily\bfseries\scriptsize}]
+\node[l,fill=think] (e) at (0,0) {Explore}; \node[l,fill=think] (w) at (0,-1.15) {Wander}; \node[l,fill=act] (a) at (0,-2.3) {Avoid}; \node[l,fill=act,minimum width=17mm] (m) at (6,-2.3) {Wheels};
+\node[text=sense,font=\sffamily\bfseries\footnotesize] (x) at (-3.4,-1.15) {Sensors};
+\foreach \n in {e,w,a}{\draw[->,thick] (x.east) -- ++(.35,0) |- (\n.west);}
+\node[s] (s1) at (2.3,-1.15) {S}; \node[s] (s2) at (3.6,-2.3) {S};
+\draw[thick,think] (w)--(s1); \draw[->,thick,think] (e)-|(s1); \draw[->,thick,think] (s1)-|(s2); \draw[thick] (a)--(s2); \draw[->,thick] (s2)--(m);
+\end{tikzpicture}
+\caption{Subsumption with three layers. At S the higher layer replaces the message on the wire.}\label{f:C6_1:subs}\end{figure}
+
+So in Brooks' design the \emph{higher} layer takes over. The rule of \see{C6.1}, “the check below may always slow down”, is a later choice, made for robots among people. Colledanchise and Ögren show that a subsumption architecture can be written as a behaviour tree: a reactive Fallback with the highest layer on the left [\citeref{colledanchise2017}].
+
+Several ideas survived: build a complete simple robot first and add layers; do not depend on a perfect model of the world; keep fast loops close to the hardware. The independence of the layers did not survive. Gat reports that higher layers interfere with the inside of the lower ones, so that a small change below forces changes above [\citeref{gat1998}]. He describes the design that most robots with ROS~2 still have, the \term{three-layer architecture}. He divides by memory. The controllers at the bottom keep no memory of the past, or very little. The \emph{sequencer} (also called executive) in the middle remembers what has been done. The planner on top looks into the future. In Nav2 these are the controller servers, the behaviour tree and the planner servers. In \see{C6.1} we divided by speed; in most robots both divisions give the same layers. The executive is the subject of \see{C6.2}.
+
+\begin{tabbox}{Six architectures, each in its simple form. Real robots mix them: a modern planner goes on looking while it thinks, and a reactive robot may have a memory.}{arch}{P{24mm}P{39mm}LL}
+\hd{Architecture} & \hd{How it works} & \hd{Strong} & \hd{Weak}\\\midrule
+Deliberative & Look, build a model, plan, act & Finds routes, can explain itself & Slow, blind while it thinks\\
+Subsumption & Layers of simple rules, joined by wires & Fast, works without a world model & Layers depend on each other's inside\\
+Three layers & Planner, executive, controllers & Long plans and fast reactions & Needs clear contracts between the layers\\
+Blackboard & All modules share one memory & Easy to add a module & Hidden dependencies: every module can change every value\\
+End-to-end & One network from picture to motor (\seel{D3_1}) & Skills that are hard to write as rules & A failure is hard to locate\\
+Learned layers & Models plan or move, rules check & Flexible, and still limited & Two worlds to test\\
+\end{tabbox}
+
+\deeptopic{C6.G2}{Who gets the wheels}
+You can choose a rule for several programs that want the same wheels, limit a speed without leaving the path, and put a simple guard over a complex planner.
+
+\subsection{Priorities, votes, or the smallest value}
+With \textbf{priorities}, the most important source that is alive wins. The small ROS~2 package twist\_mux works like this [\citeref{twist_mux}]. Each source has a priority and a time limit. In its example file the joystick of a person has priority 100 and the navigation 10, and each source counts as silent after 0.5\,s. Then the next source that has a fresh command takes over. If all of them are silent, no new speed arrives, so the wheel controller needs a time limit of its own. There is also a trap: a joystick that sends “0\,m/s” for ever blocks the robot. So a joystick should send only while its dead-man button is pressed. And when the person lets go of it, the navigation takes the wheels again after the time limit, by itself. Everybody near the robot must know this. A lock in such a program is no emergency stop (\see{C1.4}).
+
+With \textbf{votes}, every behaviour gives points to many possible commands, and the command with the best weighted sum wins. Rosenblatt's DAMN is the classical example [\citeref{rosenblatt1997}]. The dynamic window approach of \see{C5.3} is a relative: it scores many possible speeds. Averaging the \emph{commands} themselves is dangerous. If one behaviour wants to pass a tree on the left and another one on the right, the average is straight on.
+
+The \textbf{smallest value} is good for limits, and it says nothing about the direction:
+\begin{equation}
+v=\min\bigl(\ct{v_{\text{path}}},\ \cs{v_{\text{check}}},\ \ca{v_{\text{bumper}}}\bigr),\qquad v\ge0 .
+\end{equation}
+For driving backwards one needs a second limit from the sensor at the back. Common practice combines two of the three rules: a priority switch chooses the source, and behind it a limiter takes the smallest allowed speed.
+
+\subsection{Slow down without leaving the path}
+A mobile robot gets two numbers, the forward speed $v$ and the turning speed $\omega$. For $\omega\ne0$ the radius of its curve is $|v/\omega|$; for $\omega=0$ it drives straight on. If a limiter reduces only $v$, the curve becomes tighter, and the robot leaves the path that the planner has checked. So multiply both with the same factor:
+\begin{equation}
+(v,\omega)\ \rightarrow\ \ca{\lambda}\,(v,\omega),\qquad \ca{\lambda}=\min\!\Bigl(1,\ \frac{v_{\max}}{|v|}\Bigr)\quad\text{for }v\ne0 .
+\end{equation}
+An example: the wish is 0.8\,m/s and 0.8\,rad/s, a curve with a radius of 1\,m. The limit is 0.2\,m/s. If only $v$ is limited, the radius becomes $0.2/0.8=0.25$\,m, and the robot turns nearly on the spot, into the wall at its side. With $\lambda=0.25$ both numbers become 0.2, and the radius stays 1\,m. But the path stays the same only if the plan waits for the robot. Suppose that the plan says “one second straight on with 0.8\,m/s, then turn”. With $\lambda=0.25$ the robot has driven 0.2 and not 0.8\,m after one second. If the plan goes on with its own clock, the turn comes 0.6\,m too early. So the time of the plan has to run slower by the same factor, or the follower looks for its place on the path in every round. For arms this is called time scaling: scale all joint speeds \emph{and} the clock of the plan together, and the hand stays on its line. Two limits of the idea: during hard braking the real robot has to follow the curve, too; and a robot that must turn away from an obstacle needs permission to turn on the spot. For $v=0$ the formula gives no limit, so turning on the spot needs a limit of its own for $\omega$. Tell the controller above that its command was limited. Otherwise its integral part collects a large error during the stop (\see{A2.5}).
+
+\subsection{A simple controller stands by for a complex one}
+In the \term{simplex architecture} of Lui Sha the complex controller drives as long as a monitor agrees [\citeref{sha2001}]. Before the robot reaches a state from which the simple controller could not save it, the monitor switches over. The proof of safety then needs the monitor, the simple controller, the switch, the brakes and the sensors, and a longest delay that is known. The complex controller may be a neural network, as long as it cannot disturb the others, for example by using up the processor. In reinforcement learning the same idea is known as a shield.
+
+For a robot on wheels the simple controller is “brake on the present curve”. The monitor must switch before the free distance on this curve becomes smaller than $v\,t+v^2/(2a)$. This is the check of \see{C6.1} again, now with a reason for its limits. At 1\,m/s and with the short road of \see{C6.3} it is $0.18+0.25=0.43$\,m. Braking is not a safe controller for every machine: a drone has to hover, and a walking robot needs a step into a stable stance. And the argument rests on the sensors. If they are wrong, a correct monitor decides wrongly.
+
+\deeptopic{C6.G3}{What a tick is, formally}
+You get the exact definition of a behaviour tree and see what follows from it.
+
+Let $x$ be the complete state of robot and world. Following \citeref{colledanchise2017} (and the book \citeref{colledanchise2018}), a tree is a triple
+\begin{equation}
+\mathcal T=\{\ca{f},\ \ct{r},\ \Delta t\},\qquad x_{k+1}=\ca{f}(x_k),\qquad \ct{r}(x)\in\{R,S,F\}.
+\end{equation}
+The function $f$ is the closed loop, the robot together with the controller of the active leaf. The function $r$ gives the answer: running, success or failure. $\Delta t$ is the time between two ticks. A Sequence of two children is again such a triple, with
+\begin{equation}
+f_0,r_0=\begin{cases}f_2,\,r_2&\text{if }r_1(x)=S\\ f_1,\,r_1&\text{otherwise.}\end{cases}
+\end{equation}
+For a Fallback replace $S$ by $F$ in the condition. More than two children follow by applying the rule again. So a tree is a switch between controllers, and because the result has the same form as its parts, trees can be put into trees. These equations describe nodes \emph{without} memory, such as ReactiveSequence: which leaf acts depends on the present state $x$ only. A node with memory needs an additional variable in $x$ (\deeper{C6.G4}).
+
+The answer $r$ divides all states into three regions $R_i$, $S_i$ and $F_i$ for each child $i$. The regions of a node follow from those of its children, like \emph{and} and \emph{or} for sets (\tabref{regions}).
+
+\begin{tabbox}{Regions of a node with two children. $\cap$: in both regions. $\cup$: in at least one of them.}{regions}{P{40mm}LL}
+ & \hd{Reactive Sequence} & \hd{Reactive Fallback}\\\midrule
+Success region & $S_1\cap S_2$ & $S_1\cup(F_1\cap S_2)$\\
+Failure region & $F_1\cup(S_1\cap F_2)$ & $F_1\cap F_2$\\
+Child 2 acts in & $S_1$ & $F_1$\\
+A node without children answers & success & failure\\
+\end{tabbox}
+
+Two statements are used most often. \textbf{Safety} (here a word of control theory, for a model, and no safety function for people): the first child of a reactive Sequence can keep the robot out of a forbidden region, whatever the children to its right do. The condition is that it becomes active early enough. Suppose that everything from $x=1.0$ on is forbidden, and that the guard also acts from 1.0 on. In the state 0.9 the work is active and moves the robot by 0.2 in one step, to 1.1. The guard was never asked in between. So its border must lie further out than the largest step of the other child, and a delay and a braking way move it out further. \textbf{Success in finite time:} if each child reaches its goal in finite time and does not leave the goals of the earlier ones, the Sequence succeeds in finite time. When this condition is broken, the tree may never finish. Example: the robot opens the door with its only hand, takes the box with the same hand, and the door falls shut.
+
+The pattern “is it true? make it true” leads to a method for \emph{building} trees. Take a goal, replace it by Fallback(goal reached?, action that reaches it), and put the conditions of the action in front of it, as a Sequence. Repeat this for every condition. The method is called backward chaining, and part~2 uses it for planning (\see{C6.5}).
+
+\deeptopic{C6.G4}{Memory, reactive nodes, decorators}
+You can copy a tree from one library to another without changing its behaviour. This is less obvious than it seems, because “Sequence” is not the same everywhere (\tabref{libs}).
+
+\begin{tabbox}{The same behaviour in BehaviorTree.CPP 4.11, py\_trees 2.6 (December 2026) and our exercise. Nav2 uses BehaviorTree.CPP.}{libs}{LP{33mm}P{39mm}P{29mm}}
+\hd{Behaviour} & \hd{BehaviorTree.CPP} & \hd{py\_trees} & \hd{Our exercise}\\\midrule
+One after the other, goes on where it was & \codet{Sequence} & \codet{Sequence(memory=True)} & \codet{Sequence}\\
+The same, also after a failure & \codet{SequenceWithMemory} & -- & --\\
+Starts again on the left at every tick & \codet{ReactiveSequence} & \codet{Sequence(memory=False)} & \codet{ReactiveSequence}\\
+Plan A, else B, goes on where it was & \codet{Fallback} & \codet{Selector(memory=True)} & \codet{Fallback}\\
+Plan A, else B, starts again on the left & \codet{ReactiveFallback} & \codet{Selector(memory=False)} & --\\
+\end{tabbox}
+
+A node \emph{with memory} remembers which child was running and continues there at the next tick. A node \emph{without memory}, a reactive node, begins at the left at every tick. After a failure the Sequence of BehaviorTree.CPP begins again at its first child, and SequenceWithMemory continues at the child that has failed. ReactiveSequence in BehaviorTree.CPP expects that at most one child answers running. In version 4.11.2 the check for this is switched off; after \code{ReactiveSequence::EnableException(true)} a second one throws an exception [\citeref{behaviortreecpp}; \citeref{pytrees}].
+
+\subsection{Without memory the robot starts charging 99 times}
+We changed one word in the tree of the exercise: the Fallback of the battery guard became reactive (\figref{chat}). With memory, charging runs until the battery is full, and the robot is home after 57 seconds with three deliveries. Without memory the question “battery good?” is asked again while the robot charges. At the reception the answer becomes yes at 10\%. The robot leaves, drives 5\,cm, is below its limit, and returns. In 180 seconds it charged 99 times, each time for one time step of 0.03\,s, and delivered one order.
+
+\fig[.92]{G4_chattering.pdf}{Battery in two runs of the exercise, in plain Python without Webots. Left: the first minute. With a reactive Fallback it stays near 10\%. Right: five seconds of this run, enlarged. The robot leaves, turns back, charges for one time step and leaves again.}{chat}
+
+Engineers call this \term{chattering}. The book of Colledanchise and Ögren describes it for a battery as well [\citeref{colledanchise2018}]. The usual answer is \term{hysteresis}: two limits, one to begin charging and a higher one to stop. A Fallback with memory does the same without a second number, because charging answers running until 100\%. During that time this Fallback does not look at its question. Everything further to the left in the ReactiveSequence is still asked.
+
+\subsection{Decorators and parallel nodes}
+A \term{decorator} has exactly one child and changes its answer, or the moment at which it is asked.
+
+\begin{tabbox}{Useful nodes besides Sequence and Fallback. The first four are decorators.}{deco}{P{25mm}P{45mm}P{33mm}L}
+\hd{Node} & \hd{What it does} & \hd{Example} & \hd{Watch out}\\\midrule
+Timeout & running becomes failure after a time & knock, 10\,s at most & The action must stop when it is halted\\
+Retry & failure starts the child again, at most $n$ tries & grasp, 3 tries & Steps that were done are done twice\\
+Inverter & exchanges success and failure & no new goal? & running stays running\\
+RateController & after a success: waits before it starts its child again & new path, about once per second & A node of Nav2\\
+Parallel & asks its unfinished children in every tick, until its own answer is fixed & drive, and play a sound & Two children must not use the same wheels\\
+\end{tabbox}
+
+Count carefully. In BehaviorTree.CPP three tries (\code{num_attempts}) are the first one and at most two more. RecoveryNode in Nav2 counts the repairs instead: six repairs allow seven tries of the work. RateController starts its child at once, asks it in every tick while it is running, and after a success it waits for one period. The working time of the child comes on top, so “1\,Hz” is about once per second, and no clock.
+
+When a Timeout or a ReactiveSequence interrupts an action, the action has to clean up: stop the wheels, cancel the goal in ROS~2. In BehaviorTree.CPP this is the function \code{onHalted()}. A missing clean-up is a common bug. The tree believes that the robot stands, and the old goal is still active. A Parallel node asks its children one after the other in the same thread. In BehaviorTree.CPP it has two limits: it answers success after so many successes (standard: all) and failure after so many failures (standard: one). As soon as its own answer is fixed, it stops the others, and children further to the right are not asked in this tick. It describes jobs that overlap in time, and no computation in parallel. Progress and shared resources in such trees are treated in \citeref{colledanchise2022}.
+
+\deeptopic{C6.G5}{Trees and state machines}
+You can write a state machine in a few lines, tame it with statecharts, and know what each form can express.
+
+\begin{lstlisting}
+NEXT = {
+  ("drive", "arrived"):   "knock",
+  ("knock", "opened"):    "hand over",
+  ("knock", "10 s over"): "note",
+  ("hand over", "done"):  "room done",
+  ("note", "done"):       "room done",
+  ("room done", "another"): "drive",
+  ("room done", "no more"): "drive home",
+}
+def on_event(state, event):
+    if (state, event) not in NEXT:
+        log("ignored", state, event)
+        return state
+    return NEXT[state, event]
+\end{lstlisting}
+
+This is the machine of \figref{fsm}. An entry that is missing is an ignored event or an error; decide which, and write it into the log. A log of time, state and event is one of the best tools for finding faults in a robot. What happens on \emph{entering} a state, such as starting the timer for 10 seconds, belongs to the state and not to every arrow that leads there.
+
+\subsection{Statecharts}
+Harel's \term{statecharts} add three things: depth (states inside states), parallel parts, and messages between them [\citeref{harel1987}]. With depth, one arrow out of the common box counts for all states inside. For our three faults this is one arrow instead of six for each fault. A \emph{history} entry leads back to the last state inside the box. It answers the question “where do we continue after charging?”. With one arrow out and one back, the three faults need 6 arrows instead of 18 without any way back.
+
+\subsection{What can each of them express?}
+A tree without memory and without variables chooses its action from the present input only. It cannot do “first A, then B” if the input does not show that A is finished. \citeref{biggar2021} compare the forms strictly (\tabref{express}). Pure behaviour trees are as strong as decision trees and weaker than state machines. Memory nodes make them stronger, but do not reach every state machine. With variables (a blackboard) that have finitely many values, trees and state machines can express the same. A variable that counts without a limit is more than a finite state machine has.
+
+\begin{tabbox}{What the forms can express, after \citeref{biggar2021}. Every row can do at least what the row above can do.}{express}{P{62mm}L}
+\hd{Form} & \hd{What it can express}\\\midrule
+Pure behaviour tree, decision tree & Reactions to the present input\\
+Tree with memory nodes & More, but not every state machine\\
+Finite state machine; tree with variables that have finitely many values & Every behaviour with finitely many states\\
+\end{tabbox}
+
+How large is the machine behind a tree with memory? Sequence(drive, knock, hand over) has three positions, so three states and two ends, success and failure. Two such Sequences in a Parallel already have $3\times3=9$ states in which both are running. In the other direction one variable holds the state, and a Fallback asks for each state “is it this one?”. A tree that writes its state into variables is therefore a state machine in disguise, and harder to read. Use questions about the world instead of variables about the program. If the world cannot answer (did I already say hello?), a variable is right. “More powerful” is a weak argument for a choice: \code{goto} can express everything, too. Ask who has to read and change the program, and how often it will be interrupted.
+
+\deeptopic{C6.G6}{The standard tree of Nav2}
+You can read the file \code{navigate_to_pose_w_replanning_and_recovery.xml} and predict what the robot does when the way stays blocked. We read it in the version for ROS~2 Lyrical in December 2026 [\citeref{nav2_tree}].
+
+\begin{figure}[htbp]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\sffamily\scriptsize,every node/.style={align=center}]
+\node[btc] (r) at (0,0) {\textbf{RecoveryNode} “NavigateRecovery”, 6 retries};
+\node[btc] (p) at (-4,-1.05) {\textbf{PipelineSequence} “NavigateWithReplanning”}; \node[btc] (s) at (4.2,-1.05) {\textbf{Sequence}};
+\node[btc] (a) at (-5.8,-2.1) {RateController 1 Hz}; \node[btc] (b) at (-2.2,-2.1) {RecoveryNode, 1 retry};
+\node[btc] (a2) at (-5.8,-3.05) {RecoveryNode, 1 retry}; \node[bta] (a3) at (-5.8,-4.2) {\textbf{path still good?}\\else ComputePathToPose}; \node[bta] (b2) at (-2.2,-4.2) {\textbf{FollowPath}};
+\node[btq] (u) at (2.1,-2.1) {repair useful?}; \node[btc] (f) at (5.6,-2.1) {ReactiveFallback};
+\node[btq] (g) at (3.3,-3.05) {GoalUpdated?}; \node[btc] (o) at (6.0,-3.05) {RoundRobin};
+\node[bta] (c1) at (1.55,-4.2) {\textbf{clear}\\costmaps}; \node[bta] (c2) at (3.35,-4.2) {\textbf{Spin}\\1.57 rad}; \node[bta] (c3) at (5.05,-4.2) {\textbf{Wait}\\5.0 s}; \node[bta] (c4) at (6.8,-4.2) {\textbf{BackUp}\\0.30 m};
+\draw[btl] (r.south)--(p.north) (r.south)--(s.north) (p.south)--(a.north) (p.south)--(b.north) (a.south)--(a2.north) (a2.south)--(a3.north) (b.south)--(b2.north) (s.south)--(u.north) (s.south)--(f.north) (f.south)--(g.north) (f.south)--(o.north);
+\foreach \n in {c1,c2,c3,c4}{\draw[btl] (o.south)--(\n.north);}
+\end{tikzpicture}}
+\caption{The standard tree of Nav2, simplified. Left out: the selector nodes at the beginning and the repairs inside the two small RecoveryNodes, which clear only the costmap that belongs to their part.}\label{f:C6_1:navfull}\end{figure}
+
+\textbf{The work} is on the left of \figref{navfull}. About once per second the tree checks whether a new path is needed (\deeper{C6.G4} explains the “about”). If the goal has not changed, is near, and the rest of the path is still valid, the old path stays. FollowPath hands the path to the controller server. The special node \emph{PipelineSequence} asks the planning on its left again in every round while FollowPath is running. An ordinary Sequence would not do this.
+
+\textbf{The repair} begins with a question about the error codes: would a repair help at all? Then comes “GoalUpdated?”. If a person gives a new goal, the repair stops. Then \emph{RoundRobin} takes one remedy.
+
+RecoveryNode asks the work first. If it fails, RecoveryNode asks the repair. If the repair works, it counts one retry and starts the work again. After the sixth repair the work gets a seventh and last try. RoundRobin remembers its place, so each failure gets the next remedy (\tabref{retries}). A repair that fails, for example because there is no room to spin, passes the turn to the next one. If the last one of the list, BackUp, fails, or if the error codes say that no repair would help, the navigation ends at once, also before the sixth repair.
+
+\begin{tabbox}{The way stays blocked, and every repair itself succeeds.}{retries}{P{38mm}L}
+\hd{Failure of the work} & \hd{Repair}\\\midrule
+1st and 5th & clear both costmaps\\
+2nd and 6th & Spin by $90^\circ$\\
+3rd & Wait for 5\,s\\
+4th & BackUp: 0.30\,m at 0.15\,m/s\\
+7th, after the sixth repair & none: the navigation reports failure\\
+\end{tabbox}
+
+Before each failure the controller has tried for a while, so a blocked robot can stand in the corridor for a minute or more before Nav2 reports. The counter belongs to one trip. It goes back to zero only when the goal is reached, and a few metres of progress between two failures do not change it. So a long trip with seven problems fails. And a robot that needs three repairs on every trip looks healthy from the outside. Nav2 reports the repairs of the present trip in its feedback (\code{number_of_recoveries}); you have to add them up over the day yourself. To change the behaviour, copy the file, edit it, and give its name in the parameters of the program \code{bt_navigator}.
+
+\deeptopic{C6.G7}{The delay of a chain, exactly}
+You get the formulas behind 81, 261 and 441 milliseconds, and their limits.
+
+Let $T_i$ be the period of program $i$ and $C_i$ its longest \emph{response time}, from its start to its result, with all interruptions by other programs. If the programs have independent clocks and read the newest message at their start, then
+\begin{equation}
+L_{\max}\ \le\ \sum_i(\cp{T_i}+\cs{C_i}),\qquad
+\bar L=\sum_i\Bigl(\frac{\cp{T_i}}{2}+\cs{\bar C_i}\Bigr).
+\end{equation}
+The bound was used for cars by \citeref{davare2007}. For our robot it gives $105+215+60+11=391$\,ms, and the motor adds 50. The formula for the mean uses the mean response times $\bar C_i$ and random phases. On a busy computer $C_i$ can be many times the computing time, so measure it on the complete robot. Tighter bounds exist if the programs share a processor and their schedule is known [\citeref{durr2019}], and for chains over several computers [\citeref{gunzel2021}]. In ROS~2 the executor adds waiting times of its own [\citeref{casini2019}; \deeper{C1.G4}].
+
+\subsection{Reaction time and age of the data}
+These are two questions (\figref{clocks}). \emph{Reaction time:} something happens; how long until the first movement that takes it into account? This matters for a guest who steps out. \emph{Age:} the wheels turn now; how old is the reading behind this movement? This matters for steering, because a control loop with old data swings (\see{A2.6}). At 1\,m/s and 0.26\,s the robot corrects where it was 26\,cm ago. With the motor both have the same average in our chain (261\,ms) and the same limit (441\,ms). \citeref{gunzel2023} prove that the two longest values are equal. In a single case they differ. The guest of \figref{guest} had to wait 330\,ms. The news was in two readings, taken at 96 and at 196\,ms, and the map program used the second one. So the reading behind the braking was only $330-196=134$\,ms old. The age can be measured on the running robot with time stamps. The reaction time needs an event with a known moment, for example a lamp that a computer switches on and a camera that sees lamp and wheel.
+
+\fig[.74]{G7_four_clocks.png}{One event and four clocks. Time runs to the right. Amber: the news waits. Dark teal: the round in which it is worked on. The first wheel command comes after 323\,ms, and the motor adds 50.}{clocks}
+
+\subsection{One start, one delay}
+If all programs run on one computer with one clock, and if their periods divide each other as in our robot, their phases are fixed at the moment of the start, and the pattern repeats every 200\,ms. The robot is then lucky or unlucky until it is switched off. We simulated 400 starts. The mean delay of one start lies between 186 and 333\,ms, with 265 in the middle. So a test after a single start says little. Start the robot many times, or choose the phases: start the map shortly after the laser, and the path follower shortly after the map. In the ideal case this gives $81+50+50=181$\,ms on average: the work, the waiting for the laser, and 50 because the map uses only every second scan. Waking by messages is still better (136\,ms), because the map then works on every scan. If the clocks sit in different computers, they drift, and the robot wanders slowly through good and bad minutes. This looks like a mysterious fault.
+
+\subsection{Queues turn a slow program into old news}
+A program needs 120\,ms for each message, but ten messages arrive per second. In one minute 600 arrive and 500 are worked on. If all are kept, 100 messages wait after one minute, and the result is 10 seconds old. With a queue for ten messages the age stays near 1.1\,s. With a queue for one message the program drops some readings and works on fresh ones, and the age is about 0.2\,s. For sensor data keep only the newest message (\deeper{C1.G8}). Orders of guests must all be kept, so there the program has to be fast enough. Look for hidden queues, too, for example in the driver of a camera. And drop at the beginning of the chain: work that will be thrown away should not be started.
+
+\deeptopic{C6.G8}{Reflex and safety function}
+You get the words that you need for \seel{E3}, and the distance that a walking person needs.
+
+\begin{tabbox}{Words from the standards. A first orientation; the texts of the standards count.}{safe}{P{38mm}LP{28mm}}
+\hd{Word} & \hd{Meaning} & \hd{Standard}\\\midrule
+Stop category 0 & Power off at once & IEC 60204-1\\
+Stop category 1 & Brake under control, then power off & IEC 60204-1\\
+Stop category 2 & Brake under control, power stays on & IEC 60204-1\\
+Emergency stop & An additional measure, pressed by a person; category 0 or 1; it weakens no other protection, and its reset starts nothing & ISO 13850\\
+Performance level a to e & How rarely the safety function itself may fail dangerously. Level d: between $10^{-7}$ and $10^{-6}$ times per hour & ISO 13849-1\\
+\end{tabbox}
+
+The stop categories are defined in \citeref{iec60204-1-2021}, the emergency stop in \citeref{iso13850-2015}, the performance levels in \citeref{iso13849-1-2023}. Besides the probability of a dangerous failure, a performance level asks for a structure (often two channels), for diagnosis, and for a controlled way of development. Software is allowed, for example in a certified safety controller, where it was developed and tested for this job. An ordinary program on an ordinary computer has none of these, however short it is. Which level a machine needs follows from a risk assessment or from the standard for its type, for example \citeref{iso3691-4-2023} for driverless trucks. A reflex in software may act earlier and more politely than the safety function. It must not be able to switch it off.
+
+The emergency stop has priority over all functions of the normal work. But other protections must go on working, for example the release of a trapped person or a fire extinguisher. The regulation of the EU calls it a backup to other safeguarding measures and not a substitute for them, and releasing the device must not restart the machine [\citeref{eu2023-1230}].
+
+\subsection{A person who walks}
+Until the robot stands, $t+v/a$ seconds go by. In this time a person with the speed $w$ comes closer. Robot and person together need
+\begin{equation}
+S=\underbrace{v\,t+\frac{v^2}{2a}}_{\text{robot}}+\underbrace{\ca{w}\Bigl(t+\frac va\Bigr)}_{\text{person}} .
+\end{equation}
+
+\begin{tabbox}{Robot + person in metres, for $w=1.4$\,m/s and $a=2$\,m/s$^2$. Every value is rounded up. A calculation for our example robot, no design rule.}{walk}{LP{46mm}P{46mm}}
+\hd{Speed of the robot} & \hd{Long road, 0.45 s} & \hd{Short road, 0.18 s}\\\midrule
+1.0\,m/s & $0.70+1.33=\mathbf{2.03}$ & $0.43+0.96=\mathbf{1.39}$\\
+0.5\,m/s & $0.29+0.98=\mathbf{1.27}$ & $0.16+0.61=\mathbf{0.77}$\\
+0.3\,m/s & $0.16+0.84=\mathbf{1.00}$ & $0.08+0.47=\mathbf{0.55}$\\
+\end{tabbox}
+
+The way of the person is the larger part in every line, so a low speed alone protects nobody. The delays are those of our ordinary programs. For a protective field one uses the times of the certified devices. ISO 13855 uses the same kind of sum for the distance of a protective device, with an approach speed from the standard and additions for the kind of sensor and for reaching arms [\citeref{iso13855-2024}]. Take the values from the standard, never from this table. For a light, slow and soft robot a gentle touch may be acceptable; then limits for force and pressure count instead of the distance (\seel{E3}).
+
+\deeptopic{C6.G9}{Detecting faults}
+You can choose time limits and thresholds by calculation, find small faults, and say which sensor is wrong. First three words [\citeref{avizienis2004}]: a \emph{fault} is the cause (a loose cable), an \emph{error} is a wrong state inside the system (the map is old), a \emph{failure} is the wrong behaviour that others see (the robot hits the cart). Detection should happen at the error, before the failure.
+
+\subsection{How long to wait}
+Messages get lost, even when the sensor is healthy. Let $f$ be the number of messages per second and $p$ the share of lost ones. If $k$ messages in a row are lost, there is a false alarm. A gap begins after a message that has arrived, with the probability $1-p$, and then $k$ messages are lost. If the losses are independent, the mean time between two such alarms is
+\begin{equation}
+T_{\text{false}}=\frac{1}{f\,(1-\ca{p})\,\ca{p}^{\,k}} .
+\end{equation}
+
+\begin{tabbox}{False alarms with 10 messages per second.}{lost}{LP{25mm}P{40mm}P{40mm}}
+\hd{Limit} & \hd{Reaction} & \hd{1\% lost} & \hd{5\% lost}\\\midrule
+2 missing messages & 0.2\,s & every 17 minutes & every 42 seconds\\
+3 missing messages & 0.3\,s & every 28 hours & every 14 minutes\\
+5 missing messages & 0.5\,s & every 32 years & every 94 hours\\
+\end{tabbox}
+
+One more period of patience makes false alarms $1/p$ times rarer, and costs one more period of driving blind. Losses often come in groups, for example on radio links. Then the table is too optimistic, and you should measure the gaps. A message can also be late without being lost, so add a margin. How to judge such detectors is worked out in \citeref{chen2002}.
+
+\subsection{How high to set the limit}
+The noise $n$ of our simulated residual has a standard deviation of $\sigma=0.039$\,rad/s. The probability that one measurement without a fault passes the limit $h$ is
+\begin{equation}
+P(|n|>\ca{h})=2\,\bigl(1-\Phi(\ca{h}/\sigma)\bigr),
+\end{equation}
+where $\Phi$ is the distribution function of the normal distribution. With 20 measurements per second, single measurements give one false alarm in 5 seconds for $h=0.10$, in 24 seconds for 0.12, in 7 minutes for 0.15 and in 46 hours for 0.20. With six in a row there was no alarm in 300 simulated hours, and this patience costs at least 0.25\,s. But this calculation assumes a bell curve and independent noise. A bump in the floor lasts longer than one measurement, and real residuals have more large values than the bell curve. So take the limits from recorded good days.
+
+Think also of the base rate. If there is one real slip per day and one false alarm per hour, 24 of 25 alarms are wrong, and people switch the alarm off.
+
+\subsection{Small faults: add up the evidence}
+A wheel that slips slightly gives a residual of 0.08\,rad/s, about half of our limit. The test with six in a row found it in 0 of 1,000 simulated runs of one minute. The \term{CUSUM} test (cumulative sum) adds the residuals, minus a small allowance $\kappa$ in each step [\citeref{page1954}]:
+\begin{equation}
+g_k=\max(0,\ g_{k-1}+r_k-\cs{\kappa}),\qquad\text{alarm if }g_k>\ca{H}.
+\end{equation}
+Here $r_k$ keeps its sign; a second sum with $-r_k$ finds slips in the other direction. Noise cancels out, a constant error grows (\figref{cusum}). With $\kappa=0.04$, half of the slip that we want to find, and $H=0.35$ the alarm came after 0.43\,s on average. It found the slip in all 1,000 runs. In 300 simulated hours without a fault neither test gave a false alarm. This shows only that there is at most about one in 100 hours (rule of three, \deeper{C6.G10}). The weak point: a slow drift of a healthy sensor also adds up. A gyroscope has such a drift (\see{A3.1}), so estimate its offset while the robot stands. The innovation test of a Kalman filter (\see{C3.3}) is a relative of this method. The standard text on the whole subject is \citeref{isermann2006}.
+
+\fig[.74]{G9_cusum.pdf}{A slip of 0.08\,rad/s begins at 5 seconds. The residual (grey) hardly shows it. The sum (orange) passes its limit after 0.4 seconds.}{cusum}
+
+\subsection{Which sensor is wrong?}
+With three sources a large fault leaves its own pattern in the three differences (\tabref{who}). For the turning speed the third source can be the laser: how far did the walls turn between two scans? After the diagnosis the robot goes on with the two healthy sources.
+
+\begin{tabbox}{Three sources, three differences. The pattern tells which one is wrong, if there is one large fault at a time.}{who}{P{34mm}LLL}
+\hd{Fault in} & \hd{wheels $-$ gyroscope} & \hd{gyroscope $-$ laser} & \hd{wheels $-$ laser}\\\midrule
+none & small & small & small\\
+wheels (slip) & \ca{large} & small & \ca{large}\\
+gyroscope & \ca{large} & \ca{large} & small\\
+laser & small & \ca{large} & \ca{large}\\
+\end{tabbox}
+
+A majority helps only if the sources have different weak points. Two encoders on the same slipping wheel agree with each other, are both wrong, and outvote the gyroscope. A power cut takes all three. And a small fault may cross the limit in only one of the two differences. Then no line of the table fits, and the answer is “not sure”: do not exclude a sensor on such evidence, but drive more slowly and look again.
+
+\deeptopic{C6.G10}{Reliability with retries}
+You know how far you may trust the multiplication of success rates, how many tests a rate needs, and how long a robot waits for a person.
+
+\subsection{Measure how often the second try works}
+Let $p$ be the success of a step, $q$ the success of the second try after a failure, and $n$ the number of steps. If every failure is noticed,
+\begin{equation}
+p'=1-(1-p)\,(1-\ca{q}),\qquad P=(p')^{\,n}.
+\end{equation}
+
+\begin{tabbox}{First try 99\%. How good is a job with one second try per step?}{retry}{LP{36mm}P{36mm}}
+\hd{Second try works in} & \hd{One step} & \hd{20 steps}\\\midrule
+99\% (the failure was bad luck) & 99.99\% & \textbf{99.8\%}\\
+80\% & 99.8\% & 96.1\%\\
+50\% & 99.5\% & 90.5\%\\
+0\% (the reason is still there) & 99\% & \textbf{81.8\%}\\
+\end{tabbox}
+
+If the failure was bad luck, a bump or a reflection, $q$ is as good as $p$. If the reason is still there, a locked door or a wrong map, $q$ is near zero, and the second try only costs time. So measure $q$ separately, and change something before the second try. If only a share $c$ of the failures is noticed, the step reaches $1-(1-p)(1-c\,q)$. The part $(1-p)(1-c)$ stays, however often the robot tries. Robot~B of \see{C6.7} has two more tries. One of its steps works with $0.97+0.03\cdot0.95\cdot(0.8+0.2\cdot0.95\cdot0.8)=0.9971$: at the first try, or after one noticed failure, or after two. Five steps work with $0.9971^5=0.986$, the 986 orders of \tabref{five}. Steps can also depend on each other: an order that begins with a poor localisation has trouble in all of its steps.
+
+\subsection{How many tests stand behind a success rate?}
+A step worked in 100 of 100 tests. With 95\% confidence its success rate is at least $0.05^{1/100}=97.0\%$. The \term{rule of three} says the same without a calculator: no failure in $n$ tests allows a failure rate of up to about $3/n$ [\citeref{hanley1983}]. If 95\% of the jobs with 20 steps shall succeed, one step needs $0.95^{1/20}=99.74\%$. To show this without a single failure takes about 1,200 tests. So test the complete job, too, and write down all five numbers of \tabref{five}. The last one, wrong and not noticed, needs an independent check: a person has to look at every result, because the robot does not know about these failures. \deeper{A1.G9} has more about such tests, and \deeper{B2.G25} has intervals for success rates between 0 and 1. If you compare two real robots, do not look whether their two intervals overlap: use a test of the difference (\deeper{C2.G19}).
+
+\subsection{The queue in front of the operator}
+$N$ robots work for a time $Z$ on average, then each one calls. A call takes the time $S$. Together they get $X$ answers per minute, with all times in minutes. In the whole cycle there are always $N$ robots, so $N=X\,(Z+W+S)$ with the mean waiting time $W$. This is Little's law [\citeref{little1961}]. One person gives at most $1/S$ answers, and so
+\begin{equation}
+W=\frac NX-Z-S\ \ge\ \max(0,\ N\,S-Z-S) .
+\end{equation}
+
+\fig[.64]{G10_fleet.pdf}{Mean waiting time of a robot. One person, 3 minutes for each call, one call after two hours of work on average. Our own simulation and the lower limit from the formula.}{fleet}
+
+For $N=60$, $Z=120$ and $S=3$ minutes the limit is $180-123=57$ minutes, and the simulation gives 56.8 (\figref{fleet}). For 40 robots the limit is zero, but the simulation gives 9 minutes, because the calls come at random moments. Near the ratio $Z/S=40$ the person has almost no free time left. How many robots one person can serve, the \term{fan-out} [\citeref{olsen2004}], depends on the waiting time that you accept: 29 robots for 3 minutes on average. A common shortcut treats the calls as a stream from outside that does not depend on the queue. It gives longer waiting times for a crowded fleet, because it forgets that a waiting robot does not call again. Our model forgets something, too: a waiting robot can block a corridor, and then others call as well.
+
+\begin{sources}
+\source{sri_shakey}
+\source{nilsson1984}
+\source{brooks1986}
+\source{bohannon2011}
+\source{nvidia2025gr00t}
+\source{rudin2022}
+\source{isla2005}
+\source{iovino2022}
+\source[The standard book. Chapters 1 to 3 need no mathematics]{colledanchise2018}
+\source{harel1987}
+\source{behaviortreecpp}
+\source{pytrees}
+\source{nav2_docs}
+\source{nav2_tree}
+\source{nav2_collision_monitor}
+\source{macenski2020}
+\source{openstax_reflex}
+\source{iso13849-1-2023}
+\source{iso13850-2015}
+\source[Annex III, part 1.2.4.3: the emergency stop is a backup and not a substitute for other protections]{eu2023-1230}
+\source{gat1998}
+\source{rosenblatt1997}
+\source{twist_mux}
+\source{sha2001}
+\source{colledanchise2017}
+\source{colledanchise2022}
+\source{biggar2021}
+\source{davare2007}
+\source{durr2019}
+\source{gunzel2021}
+\source{gunzel2023}
+\source{casini2019}
+\source{iec60204-1-2021}
+\source{iso13855-2024}
+\source{iso3691-4-2023}
+\source{avizienis2004}
+\source{chen2002}
+\source{page1954}
+\source{isermann2006}
+\source{hanley1983}
+\source{little1961}
+\source{olsen2004}
+\item All delays, success rates and waiting times are our own calculations and simulations for an invented robot. The exercise was measured in Webots R2027a (Cyberbotics) on 26 December 2026.
+\end{sources}

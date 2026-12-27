@@ -1,0 +1,864 @@
+\lecture{D2}{part 1}{Learning by trying}{Rewards, walking robots, networks, imagined worlds}{D2_1}
+Think back to the day on which you learned to ride a bicycle. Somebody showed it to you, somebody held the saddle, and you fell. The equations of motion were not part of the lesson. This chapter is about machines that learn in a similar way: they try something, they are told how good the result was, and they try again.
+
+So far this book has mostly \emph{written down} what a robot has to do. An engineer writes the rules: kinematics, control, planning. This is exact, and one can prove things about it, but somebody must understand the task well enough to describe it. Try to write down how to tie a shoe. A second way is to \emph{show} the skill: a person does it, and the robot copies. That is the subject of \seel{D2_2}. In the third way we say only what is good, and the robot has to find out how. This is called \term{reinforcement learning}, learning by trying. It works well for walking and balancing. It is difficult when a try is expensive, and it goes wrong when we reward the wrong thing. Robots often mix the three ways: a learned walk sits on top of a motor controller that a person has written.
+
+One small arm runs through the whole chapter. All its numbers come from programs that were written for this course, and each comparison was repeated with 12 to 50 different series of random numbers. Where a picture or a number shows one single example, the text says so. They are results of a simulation, not of a real arm. You need torque from \see{A2.4} and a loop in Python. If you have read lecture D0, you know networks and training already; both are explained again here in a few lines. The main sections need no formulas beyond school mathematics. The formulas for specialists stand in the Go deeper part at the end.
+
+\answersbox{
+\ans{D2.1}{How does a machine learn by trying?}
+\ans{D2.2}{How does a robot dog learn to walk?}
+\ans{D2.6}{What if the table is too small?}
+\ans{D2.7}{What if you ask for the wrong thing?}
+\ans{D2.8}{Can a robot practise in its imagination?}}
+
+% ------------------------------------------------------------------
+\topic{D2.1}{Learning by trying}
+
+You know the arm in \figref{weak} from \seel{A2_2}: a weight of 1.2\,kg, 30\,cm from the joint. To hold it level, the motor needs a torque of
+\[
+1.2\,\text{kg}\cdot 9.81\,\tfrac{\text{m}}{\text{s}^2}\cdot 0.30\,\text{m}=\ca{3.53\,\text{Nm}} .
+\]
+In A2 the motor had 12\,Nm. Now it has only 2\,Nm. A program that pushes up with full force swings a little and comes to rest about $34^\circ$ above the lowest point, where $\sin\varphi=2/3.53$. Between this angle and $146^\circ$ gravity is stronger than the motor. With a steady push more time does not help, and more effort is not possible.
+
+The arm can stand up all the same. The one on the right of the figure first moves \emph{away} from the goal, comes back with speed, and is up after 1.35 seconds, 27 decisions. Children on a swing do this. How can a machine find such a movement if it is never shown the solution?
+
+\fig[.80]{opening_weak.png}{The same arm with the same 2\,Nm motor. Left: a program that pushes up with full force. It swings past the dashed line, falls back and comes to rest there. Right: a program that has practised. It has moved away from the goal first and is on its way back. The violet arrow is the torque.}{weak}
+
+This small example contains the central difficulty of learning by trying: at first the right action looks wrong. Going away from the goal costs points now and brings points later. A program that improves only the next moment does not find the swing.
+
+\subsection{State, action, reward}
+
+Twenty times per second the arm goes through the same loop (\figref{loop}). The \term{state} says where it is and how fast it moves. Here these are two numbers. The \textbf{action}\idx{action (of a learner)} is what it does. Here it has three possibilities: push one way with 2\,Nm, let go, push the other way with 2\,Nm. The \term{reward} says how good that was, in one number: $-1$ at the bottom, $0$ at the top, and in between it follows the height of the weight. The world answers with a new state, and the loop starts again.
+
+\fig[.80]{topic1_loop.png}{One step of the loop with the numbers of a learned arm. It is $56^\circ$ from the bottom and hardly moves. It chooses $-2$\,Nm, and the reward for this step is $-0.80$.}{loop}
+
+Compare this with learning from examples. There a teacher shows a picture and says “this is a cat”: the right answer, at once, for data that were there before the learning. In learning by trying the teacher only says “that was $-0.4$”. The grade often comes much later than the action that deserved it, and the data come from what the learner does itself. Our arm is up after 27 decisions. Which of them was the good one? This question is called the \term{credit assignment problem}. And because the learner makes its own data, an arm that never reaches the top learns nothing about the top.
+
+The state must contain everything from the past that matters for the future. Look at a photo of a ball in the air above a net. You cannot say who will get the point. With two photos you can, because now you know the speed, too. For the arm it is the same (\figref{state}). At the same angle the best push is to the left if the arm swings away, and to the right if it swings back. With angle \emph{and} speed the learner may forget how it got here. This is the \term{Markov property}, and a task in which it holds is a \term{Markov decision process} (MDP).
+
+\fig[.72]{topic1_state.png}{Same angle, opposite speed, opposite best push. The angle alone is not enough.}{state}
+
+Real robots often violate this rule without anybody noticing it at first. If a motor obeys 40\,ms late, the last commands are still on their way, so they belong to the state. If a camera sees only the front, a person behind the robot is missing. Then the learner gets several pictures, the last commands, or a memory. When a robot learns badly, ask first whether a person could decide well with the same numbers.
+
+\subsection{The reward says what you want, not how to do it}
+
+Three rules sound reasonable for the weak arm (\figref{dials}). With \emph{height}, every centimetre upwards counts: a path with signposts. With \emph{top}, only the last $20^\circ$ count: the goal, but no hint on the way. With \emph{speed}, moving fast counts, because after all it has to swing. We take the first rule. What the arm makes of the other two comes in \see{D2.7}. You may write down your prediction now.
+
+\fig[.72]{topic1_dials.png}{Three rewards. The ring shows how many points the arm gets at each angle. With “speed” the place does not matter.}{dials}
+
+\subsection{Later points count less}
+
+An action is good if all the points after it are good. So we add them up. But a point in ten seconds is less sure than a point now, so each later step is multiplied once more by a number below one, the \term{discount factor} $\gamma$ (gamma):
+\begin{equation}\label{e:D2_1:gamma}
+\text{sum}=\cp{r_1}+\ct{\gamma}\,\cp{r_2}+\ct{\gamma^2}\,\cp{r_3}+\ct{\gamma^3}\,\cp{r_4}+\dots
+\end{equation}
+This sum is called the \term{return}. It is known only afterwards. The return that the learner \emph{expects} is called the \term{value}, and this is what it can use for a decision. We call $\gamma$ the patience of the learner. The first reward comes 50\,ms after the action and counts fully. Seen from there, with $\gamma=0.5$ almost nothing counts after a quarter of a second ($0.5^5=3\%$). With $\gamma=0.95$ the arm looks about one second ahead: as a rule of thumb the learner sees $1/(1-\gamma)$ steps, here 20 steps of 50\,ms. The same number gives a feeling for the size of the values. An arm that hangs at the bottom for ever gets $-1$ in every step, and its value is $-1/(1-0.95)=-20$. An arm that stands at the top for ever has the value 0. All other values lie between these two.
+
+Is patience important? The swing costs points for about half a second, and only then come the good ones. \figref{patience} shows a test with 50 arms for each $\gamma$. They differ only in their random numbers. After every two minutes of practice each arm has an \emph{exam}: ten seconds from hanging, without random moves. It passes if it is up for more than half of the time, and “up” means within about $30^\circ$ of the top. (The reward “top” is stricter. An arm at $25^\circ$ is up in the exam, but with this reward it gets $-1$.) In this chapter an arm has \emph{learned} the swing, or stands at the end, if it has passed at least three of its last five exams. Up to $\gamma=0.4$ no arm learns it. At 0.5 there are 16 of 50, and from 0.6 on almost all.
+
+\fig[1]{topic1_patience.pdf}{Patience. Left: how much a point counts if it comes later than the first reward. Right: 50 arms for each value of $\gamma$, each with 1,000 rounds of practice.}{patience}
+
+\begin{careful}[Think in seconds, not in steps]
+If you double the control rate and keep $\gamma$, the learner looks only half as far ahead: 20 steps are now half a second instead of one. To keep the same patience, take the square root: $\sqrt{0.95}\approx0.975$. This mistake is easy to make when a program for one robot is copied to a faster one.
+\end{careful}
+
+\subsection{A table with 2,700 numbers}
+
+Where does the arm keep what it learns? In a table (\figref{cell}). Cut the angle into 36 pieces and the speed into 25. That gives 900 cells, 900 different situations. In every cell stand three numbers, one for each action: “If I do this here, how many points will follow?” Such a number is called a \term{Q-value}. $900\cdot3=2{,}700$ numbers are the whole memory of the arm. With the table, acting is easy: find your cell and take the action with the largest number.
+
+\fig[.74]{topic1_cell.png}{One cell of a real table in the middle of its training. The arm is $10^\circ$ before the lowest point and swings with 3\,rad/s. The number for $+2$\,Nm is the largest, so the arm pushes this way.}{cell}
+
+How do the numbers get into the table? After each action the arm compares two things: what the table said, and what happened.
+
+\begin{example}[Worked example: one step of learning]
+This is one step of a real training, in round 501. The arm is in the cell of \figref{cell} and pushes with $+2$\,Nm. The table said $-7.88$. Now the reward comes: $-1.00$, because the arm is at the bottom. In the new cell the best of the three numbers is $-6.95$. It lies one step later, so it is multiplied by the patience 0.95. What happened is therefore worth $-1.00+0.95\cdot(-6.95)=-7.60$. This is better than the table said, so the number rises a little, by a fifth of the difference (\figref{step}):
+\[
+\ck{-7.88}+\ca{0.20}\,\bigl(-7.60-(-7.88)\bigr)=\ck{-7.82}.
+\]
+\end{example}
+
+\fig[.72]{topic1_step.png}{The step of the example. The table said $-7.88$ (pale point), what happened is worth $-7.60$ (green). The number moves one fifth of the way.}{step}
+
+The same step, written once for all cells:
+\begin{equation}\label{e:D2_1:q}
+\ck{Q(s,a)}\;\leftarrow\;\ck{Q(s,a)}+\ca{\alpha}\,\Bigl(\underbrace{\cp{r}+\ct{\gamma}\,\max_{a'}\ck{Q(s',a')}}_{\text{what happened}}-\underbrace{\ck{Q(s,a)}}_{\text{what the table said}}\Bigr).
+\end{equation}
+Here $s$ is the old state and $a$ the action, $r$ the reward, $s'$ the new state and $\max Q(s',a')$ the best number there. The arrow means: replace the old number by the new one. The part in brackets is the surprise. The \term{learning rate} $\ca{\alpha}$ (alpha) says how far the number moves towards the news. In our program it starts at 0.35 and becomes smaller during the training. This rule is called \term{Q-learning}. Chris Watkins described it in his thesis in 1989 (\citeref{watkins1989}).
+
+The arm does not wait for the end of the round. It corrects a guess with the next reward and the next guess, one step later. The reward is real, so a little truth comes in with every step. You do the same on a journey. You drive from Konya to Ankara and expect three hours. After one hour a sign tells you that you need two and a half more. You do not have to arrive to know that your first guess was too low. Learning a guess from a later guess is called \term{bootstrapping}, and the difference between the two is a \term{temporal difference}. \deeper{D2.G1} shows the equation behind this rule and what the numbers converge to. \deeper{D2.G2} compares it with relatives that look more than one step ahead.
+
+The core of the exercise at the end of this chapter is this method in plain Python:
+\begin{lstlisting}
+for n in range(rounds):
+    angle, speed = hanging_down()
+    cell = table.cell(angle, speed)
+    for _ in range(120):                # 6 seconds
+        row = table.q[cell]
+        if random() < curiosity:
+            a = randrange(3)            # try something
+        else:
+            a = row.index(max(row))     # the best so far
+        angle, speed = move(angle, speed, MOVES[a])
+        cell = table.cell(angle, speed)
+        best = max(table.q[cell])
+        news = points(angle) + patience * best
+        row[a] += rate * (news - row[a])
+\end{lstlisting}
+The last three lines are the formula. One round has 120 decisions, which is six seconds, and 1,000 rounds are 100 minutes for the arm and about one second for your computer. The word “swing” is nowhere in this program. The arm finds the swing because it gives more points.
+
+\figref{table} shows how experience fills the table. The arm starts at the bottom, with zeros everywhere, and what it learns spreads from cell to cell. The light band through the finished map is the way up: enough speed in the right place. White cells with a point are different: the arm was there, but at least one action is still untried, so the best number is only the zero of the start. The table contains only experience, no formula of physics.
+
+\fig[1]{topic1_table.pdf}{The table of one arm at three ages. Across: the angle. Up: the speed, with “at rest” in the middle. The colour is the best number of each cell. Dark: many minus points will follow. Light: the arm is soon at the top. Grey: never visited. White with a point: visited, but an action is still untried.}{table}
+
+\subsection{Try something new, or use what you know?}
+
+You are new in Adana, and the first restaurant is quite good. Do you always go there, or do you try others? A learner has this question in every cell. Trying is called \textbf{exploration}\idx{exploration (learning)}, using what it knows is \term{exploitation}. The common rule is the line with \code{random()}: with a small probability, here 10\%, take a random action (epsilon-greedy\idx{epsilon-greedy}).
+
+\figref{learning} shows what random moves do. With 10\% of them 48 of 50 arms learn the swing. With only random moves none does: the arm stays near the bottom, and in its exam it turns round and round instead of standing. But without any random move it works, too, for all 50 arms. Why?
+
+The reason is the first number in every cell. Our table starts with zeros. Zero is the best possible value here, because no reward is above zero. So every minus point makes a tried action look worse than one that was not tried yet, and the arm tries new things by itself. This is called \term{optimistic start values}. It does not guarantee that everything is tried: a cell that the arm never reaches stays empty, and where a reward and the next value are both exactly zero, the number does not change. If the table starts with $-20$, the value of hanging for ever, every new thing looks bad, and the arm stays with what it knows. None of 50 such arms ever stands, even after 300 minutes, although every tenth move is still random. We counted how many of the 2,700 numbers were ever tried (middle one of 50 arms): 2,608 with the start value 0, and 259 with $-20$. \deeper{D2.G3} shows that some changes of the reward act like a change of the start values.
+
+\fig[1]{topic1_learning.pdf}{How long the arm is up in its exams. Left: the mean of 50 arms with none, some and only random moves. Middle: two single arms with 10\% random moves. Right: all 50 arms with 10\% random moves; the violet area holds the middle 80\% of them. The way up takes at least about 1.3 seconds, so even the best exams show about 87\% and not 100\%.}{learning}
+
+\subsection{What has it learned?}
+
+The arm learns to arrive before it learns to stay. The arm that we filmed for the slides knows the bottom after 10 minutes of practice. After 30 minutes it passes the top but cannot stop there. After 100 minutes it goes up and stays. You will see the same order in the exercise.
+
+The finished table can be turned into a map that shows the best action for every situation (\figref{policy}). Such a rule is called a \term{policy}. You can read physics in the map. In the upper half the arm turns one way, and the push is mostly orange. In the lower half it turns the other way, and the push is mostly violet. In plain words: push where you already go, as on a swing. At the edges of the map the colours look like noise. The arm was there only a few times, and you should not trust the map in these places.
+
+\fig[.72]{topic1_policy.png}{The policy of a learned arm. The line is one example of its way through the map, with a start $1.7^\circ$ beside the lowest point: a swing to one side, back through the bottom with high speed, and up to the centre. The yellow point is the present state.}{policy}
+
+Keep the two words apart. The policy says what to do in every situation, and the robot needs it to act. The value says how good a situation is, and the learner needs it to find the policy.
+
+Learning can also go backwards. The violet line in the middle of \figref{learning} is one single arm. After 78 minutes of practice it is up for 80\% of its exam. Two minutes later it does not get up at all, and another two minutes later it stands again. The table is a chain of guesses that use each other. One changed number in an important cell sends the arm another way, to cells where the numbers are bad.
+
+In the right part of the figure all 50 arms run the same program, and only their random numbers differ. The first one passes an exam after 14 minutes, the last one after 36. In the very last exam 41 of the 50 arms stand and 9 fail. So one run says little. Whenever you read that a robot “has learned” something, ask how many runs there were and what happened in the bad ones. In your own project, train several times, report all runs, and keep the best version instead of the last one. \deeper{D2.G14} says how many runs a claim needs.
+
+\begin{ailink}[Two names behind this section]
+Much of what you have read here goes back to Andrew Barto and Richard Sutton. Their papers on it began to appear in the 1980s, and in March 2025 they were named as winners of the Turing Award, the best-known prize in computer science (\citeref{nsf2025turing}). Their textbook, \citeref{sutton2018}, is free on the page of the authors. Its chapters 1, 3 and 6 fit this section.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{D2.2}{Learning to walk}
+
+Our arm needed about half an hour of practice. Walking needs much more, and a beginner falls all the time. On a real robot, falls break gears. So the robot practises in a simulator, and not alone. In a well-known study from Zurich, 4,096 copies of the robot dog ANYmal practised at the same time on one graphics card (\citeref{rudin2022}). All copies shared one policy, so each of them learned from the experience of all.
+
+\begin{example}[Worked example: thirty-four days in twenty minutes]
+The study made 1,500 steps of learning. Before each of them all 4,096 copies made 24 decisions, and one decision stands for 0.02 seconds of walking:
+\[
+4{,}096\cdot1{,}500\cdot24\cdot0.02\,\text{s}\approx2.95\ \text{million seconds}\approx\ct{34\ \text{days}}.
+\]
+On the clock of the laboratory this took 20 minutes, on a computer with one NVIDIA RTX A6000. For flat ground less than four minutes were enough. After that the policy was copied to a real robot, which walked over stairs and slopes. The time that people needed to find a good reward is not in these numbers.
+\end{example}
+
+\subsection{What the dog feels, and what it decides}
+
+The policy is a small network, a long calculation with many adjustable numbers that we look at in \see{D2.6}. Into it go the 12 joint angles and 12 joint speeds, the direction of gravity, the speed of the body, the last command, the wish of the user (“forward with 0.6\,m/s and turn left”) and, in this study, 108 heights of the ground around the robot. Out of it come 12 target angles, one for each motor, 50 times per second. Below the policy a classical controller from \see{A2.5} turns every target angle into a torque, in the simulator of this study 200 times per second. Learning sits on top, classical control below. What is already known does not have to be learned.
+
+\subsection{Nine terms in one number}
+
+“Walk nicely” is not a reward. The reward must be one number, 50 times per second. The study adds nine terms, each with a weight (\tabref{terms}). Three of them give points for what we want. The other six cost points, because a learner finds movements that work in the simulator and would break a real robot.
+
+\begin{tabbox}{The nine terms of the reward in Rudin et al.~(2022). The last column is our explanation.}{terms}{P{24mm}P{50mm}L}
+\hd{} & \hd{Term} & \hd{Without it \dots}\\\midrule
+Gives points & follow the wanted speed & standing still is good enough\\
+ & follow the wanted turn & it drifts to one side\\
+ & long steps & it takes many tiny steps\\\midrule
+Costs points & moving up and down & it hops\\
+ & rolling and tilting & camera and load shake\\
+ & fast joint movements & gears wear out\\
+ & large torques & motors get hot\\
+ & sudden new commands & it trembles\\
+ & a knee touches something & it crawls\\
+\end{tabbox}
+
+The weights are a compromise that people have to find. If the costs are too high, lying down and doing nothing is best. What would our weak arm do if every push cost a lot of points? It would hang. With the nine weights the engineers put their knowledge into the robot, and this is a large part of the work in such a project. \deeper{D2.G10} lists the weights and the noise of the study.
+
+\subsection{Levels: practise at the border of your ability}
+
+Put a beginner on high stairs, and every try ends in the same fall. It learns nothing, for the reason that you know from the arm: whoever never reaches a good place does not learn that it is good. So the training ground has levels, as in a video game (\figref{terrain}). A robot that crosses its field moves one level up. A robot that does not come far moves one level down. A robot that has finished the highest level continues on a random one. After some time each copy practises where it sometimes succeeds and sometimes fails. This is called a \term{curriculum}.
+
+\fig[.78]{topic2_terrain.png}{Levels of difficulty: flat ground, slopes, low stairs, high stairs. Our own pictures with the model of a Unitree Go2; the rule for the levels is from Rudin et al.~(2022).}{terrain}
+
+\subsection{Our own test: half a dog learns 44 numbers}
+
+For this course we trained a much smaller robot (\figref{dog}). Our dog can only move in a plane, and we draw half of it. It has eight motors, and its policy is a small matrix with 44 numbers: 22 for the two front legs and 22 for the two hind legs. One paragraph is enough for the method. Change the 44 numbers a little, at random, in 12 directions, forwards and backwards. This gives 24 slightly different dogs. Let them run for four seconds each. Move the numbers towards the better dogs. Repeat this 100 times. The dog gets points for moving forward and for staying on its legs, and it loses some for expensive movements. In the simulator the policy chooses target angles 50 times per second, and a simple controller turns them into torques. The outputs of the matrix are changes: they are added to the angles of a resting pose. We say that a dog \emph{walks} if it stays upright for the full four seconds, comes further than 2\,m, and touches the ground with its feet only. \deeper{D2.G12} gives the formula of this method, a random search.
+
+\fig[.80]{topic2_dog.png}{One of our twelve trainings. Each row shows the dog after a run of four seconds, and the number says how far it came. After 51 minutes of practice it throws itself forward, after 65 minutes it walks.}{dog}
+
+For the first 51 minutes this dog collects its points by falling forward, 0.4\,m, and then the run is over. All small changes of this behaviour are worse, so the learner stays with it for a long time. Such a behaviour is called a \term{local optimum}. Many trainings look like a failure in this phase.
+
+We gave the dog one hint: a clock with two beats per second. Two diagonal legs get the same beat, the other two the opposite one. Does it matter? We trained 12 dogs with the clock and 12 without it (\figref{clock}). With the clock all 12 walk at the end, at about one metre per second. Without it none does. They all stay with falling forward. A learner does not have to find everything alone, so put in what you know. (Another learner with a memory may well find a rhythm without a clock. We tested only this one.)
+
+\fig[.74]{topic2_clock.pdf}{Twenty-four half dogs. Each line is one training. The hint of a clock decides between walking and falling forward.}{clock}
+
+\subsection{Vary what you do not know}
+
+A policy that has practised in one perfect world can fail in the real one. \see{C2.3} explains why, and \seel{C2_2} shows how to measure the differences. Learners use both ideas. What we do not know is varied: each copy of the robot practises in a slightly different world. This is called \term{domain randomisation} (\tabref{vary}). After a thousand different worlds, the real one can be one more of them. Too much variation makes the robot timid. It walks as if every floor were ice.
+
+\begin{tabbox}{What the Zurich study varies during the training. The last column is our explanation.}{vary}{P{30mm}P{48mm}L}
+\hd{Not known} & \hd{In the simulator} & \hd{The robot learns}\\\midrule
+Friction & random, 0.5 to 1.25 for each robot & not to rely on the floor\\
+Pushes & one every 10 seconds & to be ready for a step to the side\\
+Sensor errors & random errors on every value & not to trust one single value\\
+\end{tabbox}
+
+Some differences can be measured. Then do not guess them. In a study of 2026 a team built a new humanoid (\citeref{hu2026humanoid}, a preprint, December 2026). From a command to the first movement of the joint about 13 milliseconds passed. The team measured this delay, and it measured its motors. Then it trained 16,384 copies with random delays from 0 to 25 milliseconds. The measured value lies in the middle of this range. How much this step alone brings on the real robot was not tested separately. Variation does not repair a wrong centre: first measure, then vary around the measured value.
+
+How much does variation bring? We trained 12 half dogs in one fixed world and 12 in worlds with varied friction, delay and weight. Then we tested all of them in worlds that they had not seen (\tabref{worlds}). On slippery ground and with late commands most dogs of both groups walk, so there the variation brings little. The difference comes with a load of 30\%: 1 of 12 against 7 of 12. But we had tested nine new worlds and then looked at the one with the largest difference, and in this way chance looks like a result. So we asked this one question again with 24 new dogs. The answer became clearer: 1 of 12 against 11 of 12. With 60\% more weight variation hardly helps. Such a test shows what variation brings, and it is cheap, because the new worlds are in the simulator, too.
+
+\begin{tabbox}{How many of 12 half dogs walk in a new world? Our own test in simulation.}{worlds}{LP{36mm}P{40mm}}
+\hd{New world} & \hd{Trained in one world} & \hd{Trained in many worlds}\\\midrule
+Slippery: friction 0.3 & 9 of 12 & 10 of 12\\
+Commands 40\,ms late & 12 of 12 & 11 of 12\\
+Trunk 30\% heavier & 1 of 12 & 7 of 12\\
+The same, 24 new dogs & 1 of 12 & 11 of 12\\
+Trunk 60\% heavier & 0 of 12 & 1 of 12\\
+\end{tabbox}
+
+\subsection{A teacher that sees everything}
+
+The simulator knows the friction under each foot. A real robot does not. Some teams use this hidden knowledge in two steps (\figref{teacher}). First a \emph{teacher} learns by trying and may look at everything that the simulator knows. Then a \emph{student} copies the teacher and gets only what real sensors deliver, with a memory of the last moments (\citeref{lee2020}). The memory helps it to guess what it cannot see. You do the same on ice: you do not see it, but after one step you know it. Only the student goes onto the robot. \deeper{D2.G11} compares this with a second way that needs only one training.
+
+\fig[.78]{topic2_teacher.pdf}{Teacher and student. The teacher learns by trying, the student by copying.}{teacher}
+
+\subsection{What these studies tested, and what stays open}
+
+\citeref{rudin2022} report a real robot on stairs and slopes; in their simulation it manages steps of 20\,cm and slopes of $25^\circ$, and on steeper ones it slides. \citeref{lee2020} walked over mud, snow and rubble without a camera, only by feeling. Both studies also say what was difficult. With a height map that is partly wrong, the robot in Zurich had to walk more slowly on stairs, at most 0.6\,m/s. And thousands of simulated tests with some real ones are no proof that a robot never falls. A common way to be safer is this: the learned part proposes, and a small written part checks torque, angle and speed. \see{E3.6} continues with this idea.
+
+% ------------------------------------------------------------------
+\topic{D2.6}{From table to network}
+
+Our arm has two measured values. Many robots have ten times as many. Cut each value into only ten pieces and count the cells (\tabref{cells}). For the six angles of a robot arm there are a million cells, and a robot that visits 1,000 new cells per second needs at least 17 minutes to see all of them once. With the six speeds there are $10^{12}$ cells, and the same takes at least 32 years. This growth is called the \term{curse of dimensionality}. There is a second problem: what our table has learned at $29^\circ$ does not help it at $31^\circ$, because this is another cell. We need something that guesses between the places it has seen.
+
+\begin{tabbox}{Ten pieces for each value, 1,000 new cells per second. The 78 values of the humanoid are the inputs of the policy in Hu et al.~(2026).}{cells}{LP{16mm}P{24mm}P{34mm}}
+\hd{Robot} & \hd{Values} & \hd{Cells} & \hd{Time, at least}\\\midrule
+Weak arm: angle, speed & 2 & 100 & 0.1 seconds\\
+Robot arm: 6 angles & 6 & 1,000,000 & 17 minutes\\
+Robot arm: 6 angles, 6 speeds & 12 & $10^{12}$ & 32 years\\
+Humanoid & 78 & $10^{78}$ & impossible\\
+\end{tabbox}
+
+\subsection{A network: numbers in, sums, numbers out}
+
+A \term{neural network} is a long calculation with many adjustable numbers, the \textbf{weights}\idx{weights of a network}. It is built from layers of \textbf{neurons}: each one multiplies its inputs by weights, adds them and bends the sum. Numbers go in on one side, and a result comes out on the other side (\figref{fit}). \textbf{Training}\idx{training of a network} means: show an example, compare the output with the right answer, and change every weight a little so that the error becomes smaller. The \term{gradient} says in which direction the error grows fastest, so training goes the opposite way. The network of our arm has 4,611 weights and gets three inputs: the angle as sine and cosine, so that $359^\circ$ and $1^\circ$ are neighbours, and the speed.
+
+\fig[.80]{topic6_fit.png}{A real training with 3,000 steps. The network learns how many points will follow if the arm is at rest at a given angle. It has seen the black points. The curve also goes through the open points, which were never shown.}{fit}
+
+The network guesses between the examples. Far away from them it guesses, too, without a warning.
+
+\subsection{DQN: a network instead of the table}
+
+In a \term{DQN}, a deep Q-network, the state goes in and three numbers come out, one Q-value for each action. The rule of learning stays the same as in \eqref{e:D2_1:q}. \figref{maps} compares a table and a network that were trained on the same arm. Both bring it to the top. The network has no empty cells and no noise, because it fills every place with a guess. So a table shows where it knows nothing, and a network does not show it. DQN became famous when the same method, with the same settings, learned 49 video games from the picture on the screen (\citeref{mnih2015}).
+
+\fig[.78]{topic6_netmap.png}{Two policies for the same arm. Colours as in \figref{policy}. In the corners both have seen little. The table shows it as noise, the network covers it with a smooth guess.}{maps}
+
+How much practice does the network save? We gave the same arm to both and asked after how many minutes it passes its first exam. The middle one of 50 tables needs 28 minutes (14 to 36), the middle one of 30 networks 5.4 minutes (4.6 to 6.7). One reason is the neighbourhood: one experience at $29^\circ$ also teaches the network something about $31^\circ$.
+
+DQN needs two ideas to work well. The first is a \term{replay memory}. Neighbouring moments look almost the same, and a network that sees “hanging down” two hundred times forgets everything else. So every experience goes into a large store, in our program the last 60,000 decisions, and for each step of learning the network gets a random handful of 64 from it. It is like a box of vocabulary cards: mix them, and use each card many times. Old experience is allowed here, because the rule asks for the best next action and not for the one that the robot really took. Methods that can learn from the experience of another policy, also of an older version of themselves, are called \term{off-policy}.
+
+The second idea is a \textbf{slow copy}, in papers called target network\idx{target network}. The network learns from its own guess for the next moment. If it changes at every step, its goal moves, too. So there are two networks. One learns. The other one is a copy that follows by 1\% per step, and the copy says what comes next. We switched off both ideas to see what they are worth (\figref{dqn}). Without the slow copy the arm needs 14.0 minutes instead of 5.4. If the network gets the newest 64 decisions instead of a random handful, it needs 7.5 minutes. Without both ideas only 16 of 30 arms stand at the end. \deeper{D2.G4} explains why such a learner can even diverge, and lists the settings of our programs.
+
+\fig[.76]{topic6_dqn.pdf}{Minutes of practice until the weak arm passes its first exam, middle one of 50 tables and of 30 networks for each version. “Only the newest 64”: the memory is not mixed. At the end all 30 arms stand in the first three versions of DQN, and only 16 of 30 in the last one.}{dqn}
+
+\subsection{Three buttons are not enough}
+
+DQN calculates one number for each action. This works for a short list of actions, as in a video game. But a motor has no buttons. It takes any torque between $-2$ and $+2$\,Nm. Even with only three steps for each of the 12 motors of a dog there are $3^{12}=531{,}441$ combinations, and DQN would need one output for each. So we ask the network another question. We no longer ask “how good is each action?” but “what shall I do?”.
+
+The answer is a bell curve for each motor (\figref{curves}, left): about this much, and so unsure am I. The robot draws its action from the curve. So it tries new things all the time, and its tries stay close to what already works. Early in the training the curve is wide, later it becomes narrow. After the training the robot takes the middle of the curve.
+
+\fig[1]{topic6_three_curves.pdf}{Left: the bell curve from which the robot draws its torque. Middle: the gain in PPO. For a good action it becomes flat above 1.2, for a bad action below 0.8. Right: how often SAC goes around a tree on the left or on the right, with a hot and with a cold temperature.}{curves}
+
+How do we teach a bell curve? Throw eight paper balls (\figref{throws}). Some land closer to the basket than usual, some further away. Now move the curve towards the good throws and away from the bad ones, and throw again:
+\begin{equation}\label{e:D2_1:pg}
+\ct{\text{middle}}\;\leftarrow\;\ct{\text{middle}}+\ca{\alpha}\cdot\text{average of }\bigl(\ck{\text{result}}-\text{usual result}\bigr)\bigl(\text{throw}-\ct{\text{middle}}\bigr).
+\end{equation}
+If a strong throw was better than usual, both brackets are positive and the middle moves up. If a strong throw was worse, it moves down. This rule is called the \term{policy gradient} (\citeref{williams1992}). It works for one number and for a network with millions of weights. In the first rounds all balls miss, and the rule still finds the direction, because some misses are smaller than others. (For the picture we simplified: the results are divided by their spread, and the curve becomes narrower by a fixed plan.) The derivation stands in \deeper{D2.G5}.
+
+\fig[.62]{topic6_throws.png}{The first and the twelfth round of throws. Green: better than usual. Red: worse. The violet curve says how strongly the robot will throw next. It has moved towards the good throws and has become narrow.}{throws}
+
+\begin{tryit}
+Crumple a sheet of paper and throw it into the waste bin with closed eyes. After each throw a friend tells you one number from 0 to 10, and nothing else: no “left”, no “stronger”. After five to eight throws you feel what the learner has to work with.
+\end{tryit}
+
+\subsection{Better than usual? A critic knows}
+
+Minus five points: is that good? For an arm at the bottom it is very good. For an arm that already stands it is bad. So a second network learns how many points are usual in each situation. It is called the \textbf{critic}, and its number for a state $s$ is written $V(s)$. The network that acts is the \textbf{actor}\idx{actor and critic}. After every action we ask whether it was better than usual. This difference is the \term{advantage}. We can estimate it from one step:
+\begin{equation}
+\ck{\text{advantage}}\approx\cp{r}+\ct{\gamma}\,V(s')-V(s).
+\end{equation}
+An example: the critic expected $-6.0$ points. The action brings the reward $-0.40$, and in the new state $-5.0$ points are usual. Then the advantage is $-0.40+0.95\cdot(-5.0)-(-6.0)=\ck{+0.85}$. The action was better than usual, so the actor will take it more often. After the training the robot needs only the actor. \deeper{D2.G6} mixes the advantage from more than one step.
+
+\subsection{PPO: small steps, because a policy can break}
+
+After one step of learning that is too large, a robot can forget how to walk, and then all new experiences are about falling. \term{PPO}, proximal policy optimization, has a brake (\citeref{schulman2017}). It asks how much more often the robot would take this action now than before the step. This ratio is 1 if nothing has changed.
+
+The middle of \figref{curves} shows what PPO does with it. If the action was good, better than usual, then more often is rewarded, but only up to a ratio of 1.2. After that the line is flat, and the learner gains nothing by going further. If it was bad, worse than usual, the picture is reversed: less often is rewarded, but only down to 0.8. Look at the other ends of the two lines, too. They are not flat. If a good action has become rarer by mistake, or a bad one more frequent, the full slope is still there, and the next step can repair it.
+
+The 20\% are chosen by the user. With 5\% our arm learns slowly, with 40\% most arms lose the skill again, and without any limit none of 30 arms learns. \deeper{D2.G7} has the formula, all four cases and the measured numbers.
+
+After a few small steps PPO throws its experiences away and collects fresh ones. So it is \term{on-policy}: it improves the policy that has just collected the experience. It needs much practice. The brake makes a break less likely, but it does not exclude it. In a fast simulator fresh experience is cheap, and so PPO and simulators fit together. The studies of \see{D2.2} with 4,096 and with 16,384 copies both used PPO.
+
+\subsection{SAC: points for staying undecided}
+
+\term{SAC}, soft actor-critic, gives points for two things: for the result, and for not being too sure (\citeref{haarnoja2018}). If two actions are almost equally good, it keeps both alive. A number called \textbf{temperature}\idx{temperature (of a choice)} says how much this counts. The right part of \figref{curves} shows a robot in front of a tree. The way on the right is slightly better. When the temperature is high, both ways are used often. When it is low, the robot decides for the better one.
+
+Like DQN, SAC has a memory and uses each experience many times. So it needs little practice, but more computing for each step. When a real robot has to practise, each try costs time and wear, and SAC fits there. The formulas are in \deeper{D2.G8}.
+
+\subsection{Same arm: 3, 5 and 34 minutes of practice}
+
+All three methods got the weak arm, and all their networks have two layers of 64 neurons. We trained 30 arms with each (\figref{methods}). The middle arm passes its first exam after 2.9 minutes with SAC, 5.4 with DQN and 34 with PPO. The two methods with a memory need much less practice. PPO is also less steady here: at the end 23 of its 30 arms stand, while all 30 do with the other two.
+
+\fig[.74]{topic6_three_methods.pdf}{Three methods, 30 arms for each. Lines: the mean. Pale areas: the middle 80\% of the arms. We tested SAC for 25 minutes, DQN for 50 and PPO for 333.}{methods}
+
+Do not conclude that SAC is better than PPO. This is one small task with one group of settings, and the programs differ in more than one point: the kind of actions, the number of weights, and how often each experience is used. And look at the clock on the wall. In PPO 16 arms practised at once. With thousands of copies in a simulator, half an hour of practice takes a moment. Practice of the robot and time on the clock are two different measures, and a report should give both.
+
+\subsection{Which method for which robot?}
+
+Three questions help before you choose. Are the actions buttons or numbers? For a short list of actions DQN is possible; torques or angles need PPO or SAC. Is a try cheap or expensive? If it is cheap, in a fast simulator, take PPO. If it is expensive, on a real robot, take SAC with its memory. Is the skill known already? If somebody can show it, copy first (\seel{D2_2}). If somebody can write it down, no learning is needed. \tabref{which} uses the three questions.
+
+\begin{tabbox}{A good first choice for five tasks.}{which}{P{37mm}P{20mm}P{44mm}L}
+\hd{Task} & \hd{Actions} & \hd{A try is \dots} & \hd{First choice}\\\midrule
+Robot dog learns to walk & 12 angles & cheap: thousands of copies in a simulator & PPO\\
+Real arm puts a plug into a socket & 6 numbers & expensive: a real arm, a real socket & SAC, with demonstrations\\
+Which robot takes the next order? & a short list & cheap, in a simulated hall & DQN, or a classical planner\\
+Our weak arm & 3 torques & cheap & a table is enough\\
+Move a box from A to B & 6 numbers & not needed & no learning: a planner knows it\\
+\end{tabbox}
+
+You do not have to write these methods yourself. \citeref{raffin2021} offer tested programs to use, and \citeref{huang2022} offer programs to read, each method in one file. (Both were available in December 2026.)
+
+\begin{careful}[It does not learn. What now?]
+Work through this list from the top.
+(1)~Can the task be solved at all? Steer by hand, or write a simple rule first.
+(2)~What does the robot do? Watch it. A film often shows more than the learning curve.
+(3)~Which term of the reward wins? Print each term. Perhaps one of them makes almost the whole sum.
+(4)~Does it ever reach the good place? If it never does, it cannot learn that the place is good.
+(5)~Are the inputs of similar size? All of them should lie between about $-1$ and 1, with angles as sine and cosine.
+(6)~Do the times fit? Patience in seconds, decisions per second and delay belong together.
+(7)~Was it bad luck? Train at least five times with different random numbers, more for a comparison (\see{D2.G14}).
+(8)~Only now try another algorithm. Often the reason was one of the first seven.
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{D2.7}{You get what you ask for}
+
+Take the same arm, the same program and the same 100 minutes of practice, and change only the reward and the start values (\figref{three}). If speed counts, the arm turns for ever. If only the top counts and the table starts with $-20$, every try below the top gives $-1+0.95\cdot(-20)=-20$, the start value again. All moves look the same, and the arm never reaches the top by accident. So it never gets the message that the top is good. If height counts and new things look good, it stands. All three follow their reward. The first two fail for different reasons.
+
+\fig[.82]{topic7_says.png}{Three rewards, three behaviours after the same practice.}{three}
+
+There are two different problems here, and we counted them with 50 arms for each line of \tabref{wishes}. A \emph{wrong wish}: the points rise, and the robot does the wrong thing. A \emph{silent wish}: the reward is right, but the robot never finds the good place, and the points stay flat. A silent wish is easy to see, because nothing happens. A wrong wish is more dangerous, because the learning curve looks good. So a rising curve is not enough. Look at the robot. The third line of the table shows that a wish is not silent by itself: with good start values the reward “top” works, too.
+
+\begin{tabbox}{The weak arm with four combinations of reward and start values, 50 arms for each.}{wishes}{P{25mm}P{30mm}LP{32mm}}
+\hd{Reward} & \hd{New things look} & \hd{Arms that stand} & \hd{Problem}\\\midrule
+speed & good & 0 of 50, 48 turn & the wish is wrong\\
+only the top & bad & 0 of 50, all hang & the wish is silent\\
+only the top & good & 44 of 50 & none\\
+height & good & 48 of 50 & none\\
+\end{tabbox}
+
+\subsection{Two loopholes that became famous}
+
+In 2016 a research team trained a program on a video game with a boat race (\citeref{openai2016}). The points of the game came from targets along the way, and arriving gave nothing extra. The boat found a quiet bay with three targets that came back again and again (\figref{boat}). It drove in circles there, hit other boats and caught fire. It got about 20\% more points than human players, and it never finished the race. The easy number, the points, had replaced the real wish, to win the race.
+
+In another study people watched short films of a simulated hand and only said which of two films looked better. The hand should grasp an object. It learned to stop between the camera and the object, and in the film this looked like a grasp (\figref{hand}, \citeref{openai2017}). The people were satisfied, and the object was never touched. The team then added thick lines to the picture, so that people could judge the depth. People are a measuring instrument, too, and they can be deceived if they see only one picture.
+
+\fig[.64]{topic7_boat.png}{Our own drawing of the boat. It circles in the bay and collects the same targets again and again.}{boat}
+
+\fig[.68]{topic7_hand.png}{Our own drawing of the hand: what the judge saw, and the same moment from the side.}{hand}
+
+Such behaviour is called \term{reward hacking} or specification gaming; \citeref{krakovna2020} collect about 60 examples. The program did not make a mistake. It did what gave points. The general rule behind it is \term{Goodhart's law}: as soon as a number becomes the goal, it says less about what we wanted. The rule is named after an economist. \citeref{strathern1997} used it to describe what happens when universities are judged by points.
+
+Now it is your turn. A cleaning robot gets points for grams of dust per hour. A delivery robot gets points for deliveries per hour. Find one loophole in each reward before you read on. The cleaning robot can drop the dust and pick it up again. The delivery robot can leave parcels at the nearest door. Better questions are: is the floor clean at the end? Did the right parcel arrive, and was the way safe? Three habits help. Reward the result and not the way. Watch films. And look for the loophole yourself, before the training.
+
+\subsection{Which one is better, A or B?}
+
+Some wishes are hard to write down. What is a \emph{friendly} walk? But when you see two walks, you can say which one is friendlier. So let people compare two short films. A program looks for a reward that explains the answers, and the robot learns with this reward. This is called \term{learning from preferences}. The usual rule for the fit says how likely the answer “A” is:
+\begin{equation}\label{e:D2_1:pref}
+P(\ca{A}\text{ is better})=\frac{1}{1+e^{-(\ca{R_A}-\cs{R_B})}} .
+\end{equation}
+$R_A$ and $R_B$ are the guessed points of the two films. If they are equal, the formula gives 50\%. With one point more for A it gives 73\%, with three points more 95\%. The same formula was made in 1952 for comparing more than two things in pairs (\citeref{bradley1952}). In a study of 2017 about 900 answers, less than one hour of work for a person, taught a simulated figure a backflip (\citeref{christiano2017}).
+
+We tried it with our arm (\figref{tests}, left). A judge compared two films of one second each and chose the one in which the weight was higher on average. The judge was a small program that sees the angle in steps of $10^\circ$. Films that are nearly equal can therefore come in the wrong order: in our check about 60 of 10,000 pairs, all of them less than 1\,cm apart. From the answers another program guessed a reward for every angle, and the arm practised with the guessed reward. After 10 answers 27 of 50 arms learn to stand, after 50 answers 41. More answers help only a little; with the true reward, the height in the same steps of $10^\circ$, it is 49. So few answers are enough, because the arm does not need the exact reward. A guessed reward that ranks the heights in the right order was usually good enough here. It is no guarantee: points are added up over time, and with another scale a long time in the middle can beat a short time at the top. \deeper{D2.G3} gives the details of the fit.
+
+\fig[1]{topic7_two_tests.pdf}{Left: a reward guessed from answers of the type “A is better”. Right: learning from old recordings of weak arms only, with a careful rule and by copying. The axis is the length of the recordings.}{tests}
+
+\begin{ailink}
+You use a relative of this experiment when you talk to a chat program. People compare two answers of a language model, a reward is fitted to their choices with formula~\eqref{e:D2_1:pref}, and the language model is trained with it. This is called \term{RLHF}, reinforcement learning from human feedback.
+
+The help also goes in the other direction: a language model can write the reward. In the study Eureka a language model wrote 16 rewards at once as Python functions, a simulator trained 16 robots with them, and the numbers went back to the language model, which wrote better versions. In 83\% of 29 simulated tasks the result was more successful than the reward of a human expert (\citeref{ma2024}, tests of the authors). One decision stays with a person: what is success?
+\end{ailink}
+
+\subsection{Old recordings: what was never tried looks good}
+
+A company has recorded its robot for a year. Can it train a better program from these recordings, without one new try? This is called \term{offline learning}, in papers offline reinforcement learning. It would be useful, because recordings are cheap and safe.
+
+We recorded a trained arm for five minutes. In this time it visited only a small part of its table: 906 of the 2,700 pairs of cell and action (\figref{offline}). The actions that it never tried keep their start value. It is too high, and no experience corrects it. The learner takes the largest number, so it chooses exactly these actions. High start values help a learner that can try. They mislead a learner that cannot.
+
+\fig[.74]{topic7_offline.png}{What is in five minutes of recordings of a trained arm? In most cells only one of the three actions was seen.}{offline}
+
+A careful learner treats what is not in the recordings as very bad. We tested both rules with recordings of 50 different trained arms, five minutes each, with 10\% random moves. With the normal rule none of 50 arms stands. With the careful rule 37 stand. Copying the most frequent action of each cell gives 47. So if the recorded arm is already good, copying is enough. Careful learning is worth more if the recorded arm was weak (\figref{tests}, right). There the recorded arms had stopped their practice early: they reach the top but cannot stay, and copying repeats this. The careful rule combines good pieces of different bad rounds: from 100 minutes of recordings 35 of 50 arms learn to stand. \deeper{D2.G9} explains the reason, called distribution mismatch, and two careful methods for networks.
+
+% ------------------------------------------------------------------
+\topic{D2.8}{Practise in imagination}
+
+You do not have to drop a glass a thousand times to know that it breaks. You can imagine it. Until now the arm learned what is \emph{good}. Now it learns something else, what \emph{happens}: I am here, I push like this, where will I be in 50 milliseconds?
+\begin{equation}
+\ck{\text{next state}}=\ct{f}\,(\cs{\text{state}},\;\ca{\text{action}}).
+\end{equation}
+This is learning from examples. Every moment is one example, and the right answer comes by itself, 50 milliseconds later. The result is a \term{learned model} $f$, a small simulator, also called a \term{world model}. It can be asked again and again: the arm imagines one step, then the next step from there, and so on.
+
+We let the arm move at random for only 10 seconds. This gives 200 examples for the network. After one imagined second the angle is typically wrong by $1.3^\circ$. With only 3 seconds of practice it is $5.4^\circ$ (\figref{imagined}). The error grows, because every imagined step starts from the last imagined one. You know this from wheel odometry in \see{B1.2}. So a model is good for a short look ahead and not for a long one.
+
+\fig[.68]{topic8_imagined.png}{The same movement, 1.4 seconds ahead. Left: after 3 seconds of practice the prediction is $10^\circ$ wrong. Right: after 10 seconds it is $1^\circ$ wrong.}{imagined}
+
+\subsection{Plan, make one step, plan again}
+
+Now the arm uses its model (\figref{plans}). It invents 400 plans for the next 1.8 seconds, calculates all of them and counts the points. It takes the best plan and does \emph{only the first step} of it. After 50 milliseconds it looks where it really is and plans again. So a wrong prediction does little harm. You know this principle from walking robots (\see{B1.4}): \term{model predictive control}. The difference is that here the model is learned.
+
+\fig[.74]{topic8_plans.png}{Planning with the learned model, 0.4 seconds after the start. Violet: 24 of the 400 plans. Orange: the best one. Only its first step is made.}{plans}
+
+After ten seconds of random movements we let 30 such arms plan. All 30 stood up at the first planned try. What it costs is computing: $400\cdot36\cdot20=288{,}000$ imagined steps per second, where the table needs one look per decision. \deeper{D2.G13} shows how errors grow in such a model, how long a plan must be, and what research does about it.
+
+\subsection{How much practice each method needs}
+
+The right part of \figref{ladder} puts all methods of this chapter side by side. PPO throws its experience away. The table keeps it but does not share it between places. DQN and SAC share it and use each experience many times. The planner has learned how the world answers and calculates the rest. In general, less practice on the robot means more computing in the computer.
+
+\fig[1]{topic8_error_and_ladder.pdf}{Left: how the error of the imagined angle grows, after 3, 10 and 20 seconds of practice (middle value of 30 trainings with 30 tests each). Right: practice until the weak arm passes its first exam (middle one of 30 arms, table: 50). For the learned model the 10 seconds were fixed before, and then all 30 arms passed.}{ladder}
+
+Our arm is an easy case: two numbers and smooth movement. A model of a wet towel is much harder to learn. A planner also searches for every mistake of its model that promises points, as a learner searches for loopholes in a reward. \tabref{model} compares the two families.
+
+\begin{tabbox}{Learning without and with a model.}{model}{P{34mm}LL}
+\hd{} & \hd{Without a model} & \hd{With a learned model}\\\midrule
+It learns & what is good, or what to do & what happens next\\
+Practice & much & little\\
+Computing while acting & little: one lookup or one pass through a network & a planner: much. An actor that practised inside the model: little\\
+A new goal & learn again & keep the model. A planner only needs the new reward\\
+When it goes wrong & it learns slowly or gets stuck & it trusts a wrong prediction\\
+Examples & table, DQN, PPO, SAC & our planner; DayDreamer (with an actor)\\
+\end{tabbox}
+
+The line “a new goal” deserves a second look. If the arm shall now stay near $20^\circ$ instead of at the top, the physics has not changed, so the model stays valid. (Is this goal possible? Holding the arm still at $20^\circ$ needs 1.21\,Nm, but our arm can only choose $-2$, 0 or $+2$\,Nm. So it cannot stand still there. It can change between the pushes and stay near the angle, if we permit a small error. We tried this with the table and a permitted error of $5^\circ$: 20 of 20 arms learned it and stayed between $18^\circ$ and $23^\circ$. At $45^\circ$ even 2\,Nm all the time are not enough: holding needs 2.50\,Nm.) A Q-table must be learned again, because its numbers count the old points. The actor of DayDreamer must practise again, too, but it can do so inside the model.
+
+\subsection{Learning on the real robot takes hours, not days}
+
+Both ways to save practice have been shown on real robots. In the study DayDreamer a robot dog starts on its back, learns a model and practises inside it (\citeref{wu2023}). After about one hour, without any simulator, it turns over, stands up and walks. When the researchers push it, it adapts within 10 minutes. In the study HIL-SERL real arms learn precise tasks such as putting parts into a computer (\citeref{luo2025}). They have a memory, some demonstrations, and a person who corrects them. Most tasks needed 1 to 2.5 hours, and in most of them 100 of 100 tests succeeded. For comparison, the simulated dogs of \see{D2.2} had 34 days of practice. All these numbers come from the authors.
+
+\begin{keyidea}
+A machine that learns by trying gets better at what we reward, so choose the reward with care; and the more expensive a try is, the more it has to remember and to imagine.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{too weak}{D2_1_too_weak}
+The arm of lecture A2 gets a motor with only 2\,Nm. It has to find out by itself how to stand up.
+\begin{enumerate}
+\item Guess first, and write it down. One round of practice is six seconds for the arm. How many rounds will it need, 20, 200 or 1,000? And which way will it take to the top?
+\item Open \code{worlds/too_weak.wbt} in Webots. The first run starts by itself. (If the simulation is paused, press play.) The arm first practises 1,000 rounds in its own small simulator. This takes about one second. Then it moves the arm of Webots. \figref{exercise} shows what you see.
+\item A control panel opens in your browser. Put it beside the Webots window. Choose an experiment there, or change a number at the top of \code{swing_up.py}, save the file and reload the world.
+\end{enumerate}
+Without any change the arm is up after 1.4 seconds and stays there for 93\% of the 20 seconds. (In the exams of the practice even the best arms show only 87\%. An exam lasts ten seconds, so the way up takes a larger share of it.) Write your predictions for the seven experiments of \tabref{predict} down before you run them. The learning program, \code{practice.py}, has 79 lines of plain Python, so you can read all of it.
+
+The panel (\figref{panel}) first counts the rounds of practice, and the arm in Webots hangs still. Then it shows the learned table as a map: angle and speed, and in each cell what the arm does there. In empty cells it has learned nothing yet. The dark line is the way of the arm in Webots. The left and the right edge of the map are the same place: the arm hangs down. There the line begins. It ends in the middle, at the top.
+
+\fig[.74]{exercise.png}{The exercise in Webots. Left: the arm. Right: the learned map, the exams during the practice, and the state of the arm.}{exercise}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_map.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the end of the first run, with 1,000 rounds of practice. Orange: $+2$\,Nm. Violet: $-2$\,Nm. Grey: let go.}\label{f:D2_1:panel}\end{figure}
+
+\begin{tabbox}{Seven experiments. The numbers are the same as in the panel. Predict first, then run.}{predict}{P{31mm}P{42mm}L}
+\hd{Experiment} & \hd{In the program} & \hd{Predict first}\\\midrule
+1\enspace Little practice & \codet{ROUNDS = 100}, then 300 & What comes first: arriving at the top, or staying there?\\
+2\enspace Impatient & \codet{PATIENCE = 0.3} & Does it reach the top within 20 seconds?\\
+3\enspace Random moves & \codet{CURIOSITY = 0}, then 1 & Does it need random moves?\\
+4\enspace Low start values & \codet{FIRST\_GUESS = -20}, then also \codet{CURIOSITY = 0} & What does it do if new things look bad?\\
+5\enspace Another reward & \codet{REWARD = "speed"}, then \codet{"top"} & What do you get?\\
+6\enspace A wrong arm & \codet{BELIEVED\_MASS = 0.6}, then 2.0 & It practised with a wrong weight. Does it still stand?\\
+7\enspace Other random moves & \codet{SEED = 1}, 2, then 10 & Will every arm stand?\\
+\end{tabbox}
+
+\tabref{measured} shows what we measured. Look at it after your own runs.
+
+\begin{tabbox}{What we measured with Webots R2027a and \codet{SEED = 5} in 20 seconds, December 2026.}{measured}{P{32mm}P{57mm}L}
+\hd{Experiment} & \hd{Result} & \hd{What we read from it}\\\midrule
+1\enspace 100, then 300 rounds & never up; then up for 47\%, it falls again & arriving comes before staying\\
+2\enspace Patience 0.3 & never up & the swing needs patience\\
+3\enspace Curiosity 0, then 1 & up for 90\%; then 48 turns & here the start values make it try\\
+4\enspace First guess $-20$ & never up & with low start values it tries little\\
+5\enspace “speed”, then “top” & 44 turns; then up for 89\% & you get what you ask for\\
+6\enspace 0.6\,kg, then 2.0\,kg & up for 90\%; then 22 turns & a wrong weight makes it less certain\\
+7\enspace Seed 1, 2, then 10 & up for 93\%, 92\%, then 20\% & one arm is only one arm\\
+\end{tabbox}
+
+In experiment 6 the arm has practised with a weight that is half as heavy as the real one, and still it stands up. It looks at the world 20 times per second and chooses a new action each time. This feedback probably helps, but we did not test it separately. The arm that practised with 2.0\,kg passes the top again and again. These are single runs. We repeated them with twelve values of \codet{SEED}. With 0.6\,kg eleven arms were up for 84 to 92\% of the time, and one never got up. With 2.0\,kg the results went from 21 to 93\%, so the result depends on the wrong weight and on the random numbers of the practice. The standard program, too, had one bad value among twelve: with \codet{SEED = 10} the arm runs through the top again and again, although its last exam in the practice was good. The reason is small. The lowest point is the border between two cells of the table. The exam of the practice begins on one side of it, and Webots, $0.0002^\circ$ away, on the other. There the first move is another one, and so is the whole way. When we started Webots $0.006^\circ$ on the other side, this arm stood, too, for 93\% of the time. So test every arm from more than one start. One more remark on experiment 1: with \codet{ROUNDS = 300} the learning rate also falls faster, so this arm is not exactly the standard arm after 300 rounds. And its result is very sensitive. With a start that differs by hundredths of a second we also measured 29\% and 15.5 turns, and twelve seeds gave 0 to 86\%.
+
+\begin{takehome}
+\home{D2.1}{State, action, reward. After every step the robot compares what it expected with what happened.}
+\home{D2.2}{Walking robots practise in thousands of simulated copies, in varied worlds. Then one real robot walks.}
+\home{D2.6}{Tables become networks. If a try is cheap: PPO. If a try is expensive: SAC, with a memory.}
+\home{D2.7}{You get what you ask for. Watch the robot, not only the curve. Old recordings need a careful learner.}
+\home{D2.8}{A robot that has learned how the world answers can plan with it and needs far less practice.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A weight of 0.5\,kg sits 40\,cm from the joint. The motor can do 1.5\,Nm. Can it hold the arm level? Where does a steady push end?}{No: level needs $0.5\cdot9.81\cdot0.40=1.96$\,Nm. The push ends at about $50^\circ$ from the bottom, because $1.5/1.96=0.76$ is the sine of this angle.}
+\question{The table says $-5$, the reward is $-1$, the best next value $-4$. With $\gamma=0.9$ and $\alpha=0.5$: what is the new number?}{What happened is worth $-1+0.9\cdot(-4)=-4.6$. The new number is $-5+0.5\cdot(-4.6+5)=-4.8$.}
+\question{A robot decides every 20\,ms with $\gamma=0.98$. About how far does it look into the future?}{$1/(1-0.98)=50$ steps. At 20\,ms per step this is one second.}
+\question{Why does a learner without any random moves still try new actions, if its table starts with zeros and no reward is above zero?}{Every minus point makes a tried action look worse than zero. So the actions that were not tried look best, and it tries them. Experience then corrects their numbers.}
+\question{2,048 robots practise. Each one makes 24 decisions of 20\,ms in every round of learning. How much practice is in 10 rounds?}{$10\cdot2{,}048\cdot24\cdot0.02\,\text{s}\approx9{,}830$\,s, about 2.7 hours.}
+\question{Why does PPO need so much more practice than SAC? Why is it used for walking robots anyway?}{PPO learns only from fresh experience and throws it away after a few steps. SAC keeps it in a memory and uses it many times. In a fast simulator with thousands of copies fresh experience is cheap, and the brake of PPO makes a break less likely.}
+\question{A walking robot gets one point for every second in which it has not fallen. What will it learn?}{Probably to stand still, because this already gives all the points. It also needs points for moving, for example for following a wanted speed.}
+\question{A program learns from old recordings only. Why is it dangerous to take the action with the largest number?}{Actions that are not in the recordings keep a wrong, high number. No experience corrects it, and the largest number wins. A careful rule treats everything that was never seen as bad.}
+\end{checkyourself}
+
+% ------------------------------------------------------------------
+\godeeper
+
+\deeptopic{D2.G1}{The Bellman equation}
+This section shows which numbers the table is looking for, and when Q-learning finds them. Let $\ck{Q^*(s,a)}$ be the value of action $a$ in state $s$ if every later action is the best one, $P(s'|s,a)$ the probability of the next state $s'$, and $r(s,a,s')$ the reward of the step. Then
+\begin{equation}\label{e:D2_1:bellman}
+\ck{Q^*(s,a)}=\sum_{s'}P(s'\,|\,s,a)\Bigl[\cp{r(s,a,s')}+\ct{\gamma}\,\max_{a'}\ck{Q^*(s',a')}\Bigr],\qquad 0\le\ct{\gamma}<1 .
+\end{equation}
+In words: the value of an action is its reward plus the discounted value of the best next action, averaged over what may happen. This is the \term{Bellman equation} (\citeref{bellman1957}, a reprint of the book of 1957). The unknown stands on both sides. With a finite number of states there are as many equations as unknowns, and the maximum makes them nonlinear. For our arm the physics has no chance in it: exact angle, exact speed and torque give exactly one next state. The table is coarser. In a cell of $10^\circ$ two different situations can lead to two different next cells, so for our 2,700 numbers the equation is only an approximation. In every state an action with the largest $Q^*$ is a best action. For a finite number of states and actions one policy is best in all states at once (\citeref{sutton2018}).
+
+\textbf{If the physics is known}, no trying is needed. Put a fine grid over all states, start with zeros, calculate the right side at every point, and repeat. (The next state usually lies between the points, so its value is interpolated.) This is \term{value iteration} (\figref{sweeps}). With $V(s)=\max_a Q(s,a)$ each sweep $k$ shrinks the largest error at least by the factor $\gamma$:
+\begin{equation}
+\max_s\bigl|V_{k+1}(s)-V^*(s)\bigr|\;\le\;\ct{\gamma}\,\max_s\bigl|V_k(s)-V^*(s)\bigr| .
+\end{equation}
+So the sweeps are a contraction, and there is exactly one solution. On a fine grid ($720\times481$ points) the value of hanging still goes to $-11.95$. Late in the calculation we measured a factor of 0.947 per sweep, close to the bound of 0.95. The coarse tables of the main part promise $-11.13$, because a cell of $10^\circ$ mixes different situations.
+
+\fig[.80]{G1_sweeps.png}{Value iteration for the weak arm. Light: high value. The knowledge spreads from the top, sweep by sweep.}{sweeps}
+
+\textbf{If the physics is not known}, Q-learning replaces the sum over $s'$ by one real sample and moves a small step towards it. In the average it moves towards the right side of \eqref{e:D2_1:bellman}, and it needs no $P$. Therefore it is called \term{model-free}. \citeref{watkins1992} proved that a finite table with bounded rewards converges to $Q^*$ with probability 1 if every pair of state and action is tried again and again and the learning rates $\alpha_n$ of each pair satisfy
+\begin{equation}
+\sum_n\ca{\alpha_n}=\infty,\qquad\sum_n\ca{\alpha_n}^2<\infty .
+\end{equation}
+The first sum says that every number can still get everywhere, the second that the noise dies out. $\alpha_n=1/n$ satisfies both, a constant does not. Our exercise violates the conditions: it stops after 1,000 rounds, its $\alpha$ goes from 0.35 to 0.05, and a cell that hides a part of the state is no Markov state. This is one reason why skills are sometimes lost again.
+
+\deeptopic{D2.G2}{Temporal differences}
+Q-learning looks one step ahead and then takes the number from the table. This section shows what happens if the learner waits longer, and two well-known relatives. The learner can add up $n$ real rewards first and guess later:
+\begin{equation}
+G^{(n)}_t=\cp{r_{t+1}}+\ct{\gamma}\cp{r_{t+2}}+\dots+\ct{\gamma^{n-1}}\cp{r_{t+n}}+\ct{\gamma^n}\,\ck{V(s_{t+n})} .
+\end{equation}
+The difference between such a target and the present number is the error that \citeref{sutton1988} called temporal difference. With few steps there is little noise, but the error of the guess comes in (bias). With many steps the guess counts less, but the chance of all later moves comes in (variance). With $\gamma=0.95$ the guess after 20 steps still counts $0.95^{20}=36\%$, after 200 steps almost nothing. \tabref{targets} measures the second effect for the weak arm with a good policy and carefully learned values. The targets are those of the start state, for this policy with its random moves. The means agree. A target with 200 real rewards and no guess is six times as noisy as one with a single step. In a real training the values are wrong at first, and then few steps have a systematic error as well. The method TD($\lambda$) takes a weighted mixture of all lengths.
+
+\begin{tabbox}{Targets for the start state (hanging), with a good policy and 10\% random moves, 4,000 rounds.}{targets}{LP{17mm}P{17mm}P{17mm}P{27mm}}
+\hd{Steps before the guess} & \hd{1} & \hd{5} & \hd{20} & \hd{200, no guess}\\\midrule
+Mean of the target & $-14.25$ & $-14.25$ & $-14.27$ & $-14.26$\\
+Spread (standard deviation) & 0.22 & 0.55 & 1.20 & 1.31\\
+\end{tabbox}
+
+\textbf{SARSA} takes the action $a'$ that really comes next, also a random one, instead of the best one:
+\begin{equation}
+\ck{Q(s,a)}\leftarrow\ck{Q(s,a)}+\ca{\alpha}\bigl(\cp{r}+\ct{\gamma}\,\ck{Q(s',a')}-\ck{Q(s,a)}\bigr).
+\end{equation}
+It learns the value of its own policy with its random moves, so it is on-policy. Near a cliff SARSA stays away from the edge, because a random move could make it fall. Q-learning walks along the edge.
+
+\textbf{Double Q-learning} works against an error of the maximum. If several guesses are right in the average but noisy, the largest of them is on average too high, because $\mathbb E[\max]\ge\max\mathbb E$. \citeref{vanhasselt2010} uses two tables: one chooses the action, the other one gives its value, and a coin decides after each step which table is corrected.
+\begin{equation}
+\ck{Q_A(s,a)}\leftarrow\ck{Q_A(s,a)}+\ca{\alpha}\Bigl(\cp{r}+\ct{\gamma}\,\cs{Q_B}\bigl(s',\arg\max_{a'}\ck{Q_A(s',a')}\bigr)-\ck{Q_A(s,a)}\Bigr).
+\end{equation}
+
+On the weak arm the second table does not help (\tabref{relatives}). Each table gets only half of the experience, and here values that are too good are useful for trying. With large networks overestimation is often harmful; \citeref{vanhasselt2016} showed it for DQN on video games.
+
+\begin{tabbox}{Three rules on the weak arm, 50 new arms for each. “Promised” is the value of hanging in the table, “collected” the discounted sum that the arm really gets without random moves.}{relatives}{LP{19mm}P{27mm}P{21mm}P{21mm}}
+\hd{Rule} & \hd{Learned} & \hd{First good exam} & \hd{Promised} & \hd{Collected}\\\midrule
+Q-learning & 49 & 28 min & $-11.13$ & $-12.64$\\
+SARSA & 49 & 28 min & $-11.19$ & $-12.42$\\
+Double Q-learning & 38 & 49 min & $-11.58$ & $-15.07$\\
+\end{tabbox}
+
+\deeptopic{D2.G3}{Rewards in detail}
+This section says which changes of a reward leave the best policy as it is, why a learner may notice them all the same, and how a reward is fitted to comparisons.
+
+\textbf{A constant.} Add the same number $c$ to every reward. If the task has no end, all values move by the same amount, and the best action stays the best:
+\begin{equation}
+\cp{r}+c\;\;\Rightarrow\;\;\ck{Q^*}+\frac{c}{1-\ct{\gamma}},\qquad\frac{1}{1-0.95}=20 .
+\end{equation}
+But the learner notices it, because the table starts with fixed numbers. “Reward 0 to 1 with a table of zeros” is the same as “reward $-1$ to 0 with a table of $-20$”. In both cases every new thing looks bad, and in both cases 0 of 50 arms learn the swing, against 48 of 50 with “reward $-1$ to 0 and zeros”. If a round has a real end, for example a fall, a constant does change the task: a positive one rewards long rounds, a negative one rewards a quick end. A robot that gets only negative rewards may learn to fall down quickly.
+
+\textbf{Signposts.} Extra points on the way often create loopholes. One form is safe, the difference of a potential $\Phi(s)$, for example of the height:
+\begin{equation}
+\cp{r'}=\cp{r}+\ct{\gamma}\,\Phi(s')-\Phi(s)\;\;\Rightarrow\;\;\ck{Q'^{*}(s,a)}=\ck{Q^*(s,a)}-\Phi(s) .
+\end{equation}
+Added up over $N$ steps, the extra rewards give
+\begin{equation}
+\sum_{t=0}^{N-1}\ct{\gamma^t}\bigl(\ct{\gamma}\,\Phi(s_{t+1})-\Phi(s_t)\bigr)=\ct{\gamma^N}\,\Phi(s_N)-\Phi(s_0) .
+\end{equation}
+For a bounded $\Phi$ the first part goes to zero on a long way, and $-\Phi(s_0)$ is the same for every way that begins here. So no detour collects extra points. \citeref{ng1999} proved that only this form is safe for every possible task; if the task has an end, $\Phi$ must be zero there. \citeref{wiewiora2003} then showed that for Q-learning such signposts are the same as other start values, namely the old ones plus $\Phi(s)$. In our table this holds only approximately, because $\Phi$ is calculated from the exact angle and is not constant inside a cell.
+
+We tested it with the reward “top” and $\Phi=k\,(h-1)$, where the height $h$ goes from 0 to 1, so $\Phi$ lies between $-k$ and 0 (\tabref{shaping}). With start value 0 and $k=5$ the signposts make the learning faster. The step from 44 to 45 arms is chance. With $-20$ they did not help in our test. At the start they add the same amount to all three actions of a cell, so they change no order there. Later it depends on the place. An arm that hangs still gets $-1$, and without signposts a tried action stays at $-1+0.95\cdot(-20)=-20$, equal to the untried ones. With $k=1$ it rises to $-19.95$, so the tried action even looks a little better, and nothing pulls the arm to new ones. Where the arm falls fast it can be the other way round. So this is a result for our arm and no law. The zero point of $\Phi$ matters for the learner, too. With $\Phi=k\,h$, the same signposts plus a constant, $k=5$ was slower than no signposts at all (33 of 50 arms, 40 minutes, in a second experiment). It acts like start values that are far too high, and the arm tries for a longer time.
+
+\begin{tabbox}{Reward “top” with signposts: arms that learn the swing, of 50, and the first good exam.}{shaping}{LP{27mm}P{27mm}P{34mm}}
+\hd{} & \hd{$k=0$} & \hd{$k=1$} & \hd{$k=5$}\\\midrule
+Start value 0 & 44, 30 min & 45, 26 min & 50, 18 min\\
+Start value $-20$ & 0 & 0 & not tested; $k=10$: 0\\
+\end{tabbox}
+
+\textbf{A reward from comparisons.} In formula \eqref{e:D2_1:pref} only the difference of the two sums counts. Fitting means: change the guessed reward until the answers that were really given become as probable as possible (maximum likelihood). Our reward has 36 numbers, one for each $10^\circ$ of the angle, and the sum $R$ of a film is four times the mean of these numbers over its 20 moments. Two small costs are added to the fit: neighbouring angles should have similar numbers, and all numbers should stay small. Without them the angles that no film shows would stay undecided. At the end the reward is shifted and scaled to the range from $-1$ to 0, so that zeros in the table are good start values. The judge was a program that gives the same answer every time and is wrong only for films that are nearly equal. People make more mistakes, and with them we would expect to need more comparisons.
+
+\deeptopic{D2.G4}{DQN in detail}
+This section writes down what DQN minimises, and why it can fail. The network with the weights $w$ learns, $\bar w$ are the weights of the slow copy, and the average runs over a random handful from the memory:
+\begin{equation}
+L(w)=\text{average of }\Bigl(\cp{r}+\ct{\gamma}\,\max_{a'}\cs{Q_{\bar w}(s',a')}-\ck{Q_w(s,a)}\Bigr)^2,\qquad\cs{\bar w}\leftarrow 0.99\,\cs{\bar w}+0.01\,\ck{w}.
+\end{equation}
+The gradient goes only through $Q_w(s,a)$ and not through the target, so it is called a semi-gradient. As long as the target stands still, this is ordinary training. But the target moves with the network, and the memory changes, so the whole learning does not go down one fixed error.
+
+\textbf{Why it can diverge.} Three things come together. A network: a change for one state also changes all others. A guess in the target: the network learns from its own output, and errors can feed themselves. Old experience: the data do not come from the present policy, and states that it now visits may be missing. Any two of the three are usually harmless. All three together, the \term{deadly triad}, can diverge even in small linear examples (\citeref{sutton2018}, chapter 11). The memory and the slow copy make this less likely. They do not exclude it. \term{Double DQN} (\citeref{vanhasselt2016}) lets the learner choose the next action and the slow copy give its value, which reduces the overestimation of \see{D2.G2}. Other additions in use are a memory that prefers surprising experiences, targets over several steps, and networks that predict a distribution of the return instead of its mean.
+
+\textbf{Settings of our three programs.} Every network has two hidden layers with 64 neurons, tanh, and the optimiser Adam. DQN has one that learns, PPO two (actor and critic), SAC three (an actor and two critics). $\gamma$ is 0.95. SAC uses the temperature 0.05, PPO a limit of 20\%, 10 rounds (epochs) over the same data and $\lambda=0.95$ (\tabref{settings}). The three programs use experience in different ways. DQN makes one gradient step for every 4 decisions, SAC one for every 2, PPO 80 for every 1,920. So each decision is used about 16 times by DQN, 32 times by SAC and 10 times by PPO, by PPO only immediately after it was collected. The methods also differ in the kind of actions and in the number of weights, so our comparison does not isolate one cause. The settings were chosen without a long search, for all three methods. The computing time for 30 arms was 16\,s for DQN, 38\,s for SAC and 46\,s for PPO on a laptop with an Apple M5 Pro.
+
+\begin{tabbox}{Settings of our programs for the weak arm.}{settings}{LP{28mm}P{36mm}P{34mm}}
+\hd{} & \hd{DQN} & \hd{SAC} & \hd{PPO}\\\midrule
+Actions & $-2$, 0, $+2$\,Nm & $-2$ to 2\,Nm & $-2$ to 2\,Nm\\
+Arms at once & 4 & 2 & 16\\
+Memory (decisions) & 60,000 & 30,000 & 1,920, then deleted\\
+Samples per gradient step & 64 & 64 & 240\\
+Learning rate & 0.001 & 0.002 critics, 0.001 actor & 0.003\\
+Slow copy, per step & 1\% & 1\% & none\\
+Weights that learn & 4,611 & 13,636 & 8,963\\
+\end{tabbox}
+
+\deeptopic{D2.G5}{The policy gradient}
+This section derives the rule with the paper balls for any policy $\pi_\theta(a|s)$ with weights $\theta$. Let $\tau$ be one complete round, $R(\tau)$ its discounted sum of rewards, $p_\theta(\tau)$ its probability, and $J$ the average of $R$ over all rounds. With $\nabla p=p\,\nabla\ln p$:
+\begin{equation}
+\nabla_\theta J=\nabla_\theta\sum_\tau p_\theta(\tau)\,\cp{R(\tau)}=\sum_\tau p_\theta(\tau)\,\nabla_\theta\ln p_\theta(\tau)\,\cp{R(\tau)} .
+\end{equation}
+So the gradient becomes an average over rounds, and it can be estimated by trying. The probability of a round is a product of the physics $P(s'|s,a)$ and the policy. Its logarithm is a sum, and only the terms of the policy depend on $\theta$. The physics drops out, and the robot does not have to know it. Rewards that came before an action cannot depend on it, so they drop out, too. What remains of $R(\tau)$ is $\gamma^tG_t$, where $G_t$ is the sum of the rewards after time $t$, discounted from $t$ on:
+\begin{equation}
+\nabla_\theta J=\mathbb{E}\Bigl[\sum_t\ct{\gamma^t}\,\nabla_\theta\ln\ct{\pi_\theta(a_t|s_t)}\,\bigl(\cp{G_t}-b(s_t)\bigr)\Bigr].
+\end{equation}
+Most programs, ours too, leave out the factor $\gamma^t$. Late actions then count as much as early ones, and this is not exactly the gradient of $J$. \citeref{williams1992} described this estimator, and \citeref{sutton1999pg} proved the general form with a learned critic.
+
+\textbf{The baseline.} $b(s)$ is the “usual result” of the main text. It may be any function of the state, because it adds zero in the average: all probabilities together are always 1.
+\begin{equation}
+\sum_a\nabla_\theta\ct{\pi_\theta(a|s)}\,b(s)=b(s)\,\nabla_\theta\sum_a\ct{\pi_\theta(a|s)}=b(s)\,\nabla_\theta 1=0 .
+\end{equation}
+For a bell curve with middle $\mu$ and a fixed width $\sigma$ the gradient is $\nabla_\mu\ln\pi(a)=(a-\mu)/\sigma^2$. This gives \eqref{e:D2_1:pg}; there $1/\sigma^2$ is a part of $\alpha$. What is the baseline good for? We calculated the exact gradient for the ball, 0.550, and then estimated it 200,000 times from eight throws each (\tabref{baseline}). All versions are right in the average and differ in the noise. (The mean of all eight throws, including the present one, is also used as a baseline. Then the estimate is too small by the factor $7/8$.) If all results are large and positive, the direction is almost a coin toss without a baseline.
+
+\begin{tabbox}{Estimates of the same gradient from eight throws.}{baseline}{LP{32mm}P{32mm}}
+\hd{Estimate} & \hd{Mean $\pm$ spread} & \hd{Wrong direction}\\\midrule
+No baseline & $0.55\pm0.40$ & 4\%\\
+Minus the usual result & $0.55\pm0.25$ & 0\%\\
+Minus the mean of the other seven throws & $0.55\pm0.27$ & 0\%\\
+All results plus 10 points, no baseline & $0.55\pm8.2$ & 47\%\\
+\end{tabbox}
+
+\deeptopic{D2.G6}{How good was one action?}
+The exact advantage is $A(s,a)=Q(s,a)-V(s)$: the value of this action, compared with the usual result. The learner does not know it and can only estimate it. The main text uses one real step and then the critic. This section mixes all lengths, as in \see{D2.G2}. Let
+\begin{equation}
+\delta_t=\cp{r_{t+1}}+\ct{\gamma}\,V(s_{t+1})-V(s_t),\qquad
+\ck{A_t}=\delta_t+(\ct{\gamma}\ca{\lambda})\,\delta_{t+1}+(\ct{\gamma}\ca{\lambda})^2\,\delta_{t+2}+\dots
+\end{equation}
+This is \term{generalised advantage estimation}, GAE (\citeref{schulman2016gae}). With $\lambda=0$ it is the one-step advantage: little noise, but if the critic is wrong, the advantage is wrong. With $\lambda=1$ the real rewards count to the end, and the noise is large. The critic is then only a baseline, except at the end of the recorded piece: what comes after it is still its guess. The authors found the best results for $\lambda$ between 0.92 and 0.99 on their tasks. The left part of \figref{settings} shows our test with PPO. $\lambda=0$ is clearly the worst value, and 0.95 is as good as 1. In a program the sum is calculated backwards from the end of the collected piece: $A_t=\delta_t+\gamma\lambda A_{t+1}$.
+
+\fig[1]{G7_settings.pdf}{How many of 30 weak arms stand at the end of the training, for three settings. Left: $\lambda$ of the advantage (\see{D2.G6}). Middle: the limit of PPO (\see{D2.G7}). Right: the temperature of SAC (\see{D2.G8}).}{settings}
+
+\deeptopic{D2.G7}{PPO: four cases}
+This section gives the formula of the limit and shows that it works on one side only, once for each sign of the advantage. Let $\ct\rho$ be the ratio of the probabilities, $\ck A$ the advantage and $\ca\varepsilon$ the limit. PPO maximises
+\begin{equation}
+L=\text{average of }\min\bigl(\ct{\rho}\,\ck{A},\;\operatorname{clip}(\ct{\rho},\,1-\ca{\varepsilon},\,1+\ca{\varepsilon})\,\ck{A}\bigr),\qquad\ct{\rho}=\frac{\ct{\pi_{\text{new}}(a|s)}}{\pi_{\text{old}}(a|s)} .
+\end{equation}
+For $A>0$ this is $\min(\rho,1+\varepsilon)\,A$. For $A<0$ it is $\max(\rho,1-\varepsilon)\,A$, because $A$ is negative and the minimum takes the more negative product (\tabref{fourcases}). With $\varepsilon=0.2$ and $A=+1$ a ratio of 1.5 gives 1.2 and a ratio of 0.5 gives 0.5. With $A=-1$ a ratio of 0.5 gives $-0.8$ and a ratio of 1.5 gives $-1.5$.
+
+\begin{tabbox}{The four cases outside the limits. Between $1-\varepsilon$ and $1+\varepsilon$ the gain is always $\rho A$.}{fourcases}{P{27mm}P{41mm}P{17mm}L}
+\hd{Advantage} & \hd{Ratio} & \hd{Gain} & \hd{Effect on the learner}\\\midrule
+$A>0$, good action & $\rho>1+\varepsilon$, already more frequent & $(1+\varepsilon)A$ & flat: no reason to go further\\
+$A>0$, good action & $\rho<1-\varepsilon$, became rarer by mistake & $\rho A$ & full gradient: make it more frequent\\
+$A<0$, bad action & $\rho<1-\varepsilon$, already rarer & $(1-\varepsilon)A$ & flat: no reason to go further\\
+$A<0$, bad action & $\rho>1+\varepsilon$, became more frequent by mistake & $\rho A$ & full gradient: make it rarer\\
+\end{tabbox}
+
+The second and the fourth case are the reason for the minimum. With clipping alone the gradient would be zero there, too, and the mistake would stay. The limit is soft: clipping removes the gradient of single samples only, and other samples still move the network. Therefore many programs also watch how much the old and the new policy differ.
+
+\textbf{How large should $\varepsilon$ be?} \citeref{schulman2017} compared three limits on seven simulated tasks. 0.2 had the best average score (0.82), before 0.1 (0.76) and 0.3 (0.70). On our arm the first good exam comes after 62, 43, 34 and 50 minutes for limits of 5, 10, 20 and 40\%. The middle part of \figref{settings} shows the end of the training: a small limit is slow but steady, a large one is not faster and forgets the skill again. Without a limit no arm passes a single exam; we kept 10 rounds (epochs) over the same data and a learning rate of 0.003, and with gentler settings this could be different. \citeref{engstrom2020} found that details of the programs explain a large part of the success of PPO: scaling of the rewards, a falling learning rate, start values of the network. So compare programs, not names.
+
+The walking study used 4,096 robots with 24 decisions each, 5 epochs, $\varepsilon=0.2$, $\gamma=0.99$, $\lambda=0.95$, and it adapted the learning rate. The KL divergence, a measure for the difference of two policies, had a target of 0.01. Above 0.02 the learning rate became 1.5 times smaller, below 0.005 it became 1.5 times larger.
+
+\deeptopic{D2.G8}{SAC in detail}
+This section shows how “staying undecided” enters the formulas. Let $\ca\alpha$ be the temperature and $H$ the entropy, which is large if the policy is undecided:
+\begin{equation}
+J=\mathbb{E}\Bigl[\sum_t\ct{\gamma^t}\bigl(\cp{r_{t+1}}+\ca{\alpha}\,H(\pi(\cdot|s_t))\bigr)\Bigr],\qquad H=-\mathbb{E}\,[\ln\pi(a|s)] .
+\end{equation}
+Two critics learn the same target $y$. It takes the smaller of two slow copies, which works against overestimation:
+\begin{equation}
+y=\cp{r}+\ct{\gamma}\Bigl(\min_{i=1,2}\cs{Q_{\bar w_i}(s',a')}-\ca{\alpha}\ln\pi(a'|s')\Bigr),\qquad a'\sim\pi(\cdot|s').
+\end{equation}
+The action $a'$ is drawn from the present policy, so old experience from the memory can be used. The actor is moved uphill on $\min_i Q_i(s,a)-\alpha\ln\pi(a|s)$; the gradient goes through the action (reparametrisation). For a given $Q$ the best policy is proportional to $e^{Q/\alpha}$, and this formula made the right part of \figref{curves}. The action $a$ is the torque divided by 2\,Nm, and a tanh keeps it between $-1$ and 1. The tanh squeezes the bell curve, so the probability needs a correction:
+\begin{equation}
+a=\tanh u,\qquad\ln\pi(a|s)=\ln\mathcal{N}(u;\mu,\sigma)-\ln\bigl(1-\tanh^2u\bigr).
+\end{equation}
+
+\textbf{The temperature is measured in points.} If all rewards are ten times as large, it must be ten times as large, too. On our arm, with rewards from $-1$ to 0, all 30 arms learn with 0.01, 0.05 and 0.2 (\figref{settings}, right). At 0 nothing rewards trying any more, and only 1 of 30 arms stands. (The program still draws every push from the curve and keeps a smallest width, but this noise can be very small.) At 0.5 staying undecided pays more than standing. In a later report the same group adjusts $\alpha$ during the training (\citeref{haarnoja2018apps}, arXiv:1812.05905). It minimises
+\begin{equation}
+J(\ca{\alpha})=\mathbb{E}\,\bigl[-\ca{\alpha}\ln\pi(a|s)-\ca{\alpha}\,\bar H\bigr],
+\end{equation}
+where $\bar H$ is a wanted entropy, usually minus the number of motors. If the policy is too sure, $\alpha$ rises. In this report a small four-legged robot learned to walk with about two hours of real training, without a simulator.
+
+\deeptopic{D2.G9}{Offline learning}
+This section explains why recordings mislead a normal learner, and three ways out. The recordings come from an old policy $\beta$. The new policy wants to act differently, so it needs values of actions that are not in the data, and later it reaches states that are not in the data. \citeref{levine2020offline} call this \term{distribution mismatch}\idx{distribution shift} the central difficulty. The maximum in \eqref{e:D2_1:q} chooses the values that are too high by mistake, and each step of learning carries the error further. In our test with recordings of 5 minutes the normal rule promises $-0.5$ points from hanging. A good arm collects about $-12.7$.
+
+\begin{tabbox}{Recordings of good arms: how many of 50 new arms stand. The last column counts which of the 2,700 pairs of cell and action are in the data.}{offlinetab}{LP{19mm}P{19mm}P{17mm}P{24mm}}
+\hd{Recording} & \hd{Normal} & \hd{Careful} & \hd{Copy} & \hd{Pairs seen}\\\midrule
+No random moves, 5 min & 0 & 48 & 48 & 229\\
+10\% random, 5 min & 0 & 37 & 47 & 785\\
+10\% random, 25 min & 0 & 28 & 50 & 1,414\\
+30\% random, 25 min & 0 & 49 & 50 & 2,193\\
+Half random, 25 min & 2 & 50 & 50 & 2,225\\
+Only random, 25 min & 0 & 0 & 0 & 693\\
+\end{tabbox}
+
+\tabref{offlinetab} shows that more data help only if they contain other actions. The last row shows the other side: random moves never reach the top, so the recordings contain nothing good. If the recorded arm is good, copying is as good and much simpler.
+
+\textbf{Conservative Q-learning}, CQL (\citeref{kumar2020cql}), adds a cost to the usual error. The first average pushes the values of all actions down, the second one pushes the values of the actions in the data up. $\ca\kappa$ says how careful the learner is, and $y$ is the usual target:
+\begin{equation}
+\min_Q\;\ca{\kappa}\,\Bigl(\mathbb{E}_{s}\bigl[\ln\sum_a e^{Q(s,a)}\bigr]-\mathbb{E}_{s,a}\bigl[Q(s,a)\bigr]\Bigr)+\tfrac12\,\mathbb{E}\bigl[(Q(s,a)-y)^2\bigr].
+\end{equation}
+What was not seen usually ends low. The careful rule for our table is a simpler relative and not CQL itself: it gives every pair that was not seen the value $-20$, the worst value that this arm can have.
+
+\textbf{Implicit Q-learning}, IQL (\citeref{kostrikov2022iql}), never asks for an action outside the data. $V$ is an average over the seen actions that gives more weight to the good ones:
+\begin{equation}
+\min_V\;\mathbb{E}_{s,a}\bigl[\,\bigl|\ca{\tau}-1_{u<0}\bigr|\,u^2\,\bigr],\qquad u=Q(s,a)-V(s).
+\end{equation}
+With $\tau=0.5$ it is the mean, with $\tau$ near 1 almost the best action that was seen. $Q$ then learns from the target $r+\gamma V(s')$, which needs no action at all in the new state. Finally the actor copies the actions of the data, with a weight that grows with their advantage. In short, CQL is pessimistic about the unknown, and IQL does not ask about it.
+
+\textbf{When is this better than copying?} We recorded 50 arms after only 30 minutes of practice. They reach the top but do not stay: they are up for 25\% of the time. From 5, 25 and 100 minutes of these recordings the careful rule gives 13, 27 and 35 standing arms of 50, copying gives 1, 0 and 0. One round contains a good way up and then a mistake, another one a good moment of balancing. The learning rule connects the two where they share a cell. This is called \textbf{stitching}\idx{stitching (offline learning)}. So offline learning often became better than its recordings: 132 of the 150 careful learners were up for longer than the arm that they had learned from. Of the 150 copies 17 were better, but only one of them passed the exam, and 115 got exactly the result of the recorded arm. Taking the most frequent action of a cell can remove a single mistake, but as a rule a copy repeats what was recorded.
+
+\deeptopic{D2.G10}{Walking: rewards and noise}
+This section gives the numbers of the walking study for readers who want to build something similar. \tabref{weights} lists the nine terms with their weights (\citeref{rudin2022}, appendix). The function
+\begin{equation}
+\varphi(x)=\exp\!\left(-\frac{\lVert x\rVert^2}{0.25}\right)
+\end{equation}
+turns an error into points: 1 without an error, 0.37 with an error of 0.5\,m/s. All weights are multiplied by the time of one decision, 0.02\,s.
+
+\begin{tabbox}{The nine terms of Rudin et al.~(2022) with their weights.}{weights}{P{22mm}LP{24mm}}
+\hd{} & \hd{Term} & \hd{Weight}\\\midrule
+Gives points & follow the wanted speed, $\varphi(\text{error})$ & $+1$\\
+ & follow the wanted turn, $\varphi(\text{error})$ & $+0.5$\\
+ & time of the feet in the air, minus 0.5\,s & $+2$\\\midrule
+Costs points & vertical speed$^2$ & $-4$\\
+ & roll and pitch speed$^2$ & $-0.05$\\
+ & joint accelerations$^2$ and speeds$^2$ & $-0.001$\\
+ & torques$^2$ & $-0.00002$\\
+ & change of the command$^2$ & $-0.25$\\
+ & number of collisions & $-0.001$\\
+\end{tabbox}
+
+Read the sizes. Following the speed gives at most $1\times0.02$ points per decision. A vertical speed of 0.5\,m/s costs $4\cdot0.25=1$, also times 0.02, so hopping eats all points of the speed. The torque term looks tiny, but torques are large numbers: twelve motors with 30\,Nm cost $12\cdot900\cdot0.00002=0.22$, times 0.02 this is 0.0043 per decision, about a fifth of the most that following the speed can give. The weights belong to this robot, about 50\,kg, and must be chosen again for another one.
+
+\textbf{Noise.} In every decision each measured value gets a random error, uniform within these limits: joint angles $\pm0.01$\,rad, joint speeds $\pm1.5$\,rad/s, speed of the body $\pm0.01$\,m/s, its turning speed $\pm0.2$\,rad/s, direction of gravity $\pm0.05$, heights of the ground $\pm0.1$\,m. Friction is chosen once for each robot, and every 10 seconds a push changes the speed of the body by up to 1\,m/s in each horizontal direction.
+
+\textbf{The end of a round.} A round that ends only because the time is over is not a failure. The critic must then be asked for the value of the last state. In the study this correct treatment gave 10 to 20\% more reward.
+
+\deeptopic{D2.G11}{Teacher and student}
+This section compares two ways to use knowledge that only the simulator has, for example friction, exact speeds and the shape of the ground (\tabref{hidden}).
+
+\begin{tabbox}{Two ways to use hidden knowledge.}{hidden}{P{31mm}LL}
+\hd{} & \hd{Teacher and student} & \hd{Critic with hidden knowledge}\\\midrule
+Trainings & two: first trying, then copying & one\\
+Sees everything & the teacher & only the critic\\
+Real sensors, memory & the student & the actor\\
+Goes onto the robot & the student & the actor\\
+Strong because & copying a good teacher is easy & simple, no second training\\
+Weak because & the teacher may do things that the student cannot know & the actor must still find everything by trying\\
+\end{tabbox}
+
+\citeref{lee2020} used a teacher and a student. The student got the measurements of its own joints over the last seconds and learned two things: to act like the teacher, and to guess an inner summary of the hidden values. \citeref{pinto2018} gave the full state to the critic only. This is allowed because the robot does not need the critic after the training. If the robot has to \emph{act} differently for different hidden values, both ways need a trace of these values in its sensors. Friction leaves one: the foot slips. A hole that the robot cannot feel or see does not. A critic with hidden knowledge can still help without such a trace, because it knows why some rounds gave fewer points, and its judgement has less noise. But the actor then learns one behaviour for all cases, the one that is best on average.
+
+\deeptopic{D2.G12}{Random search}
+This section gives the method with which our half dog learned, augmented random search (\citeref{mania2018}). The policy is linear. Each leg gets 11 inputs and has two joints, so it needs two rows with 11 numbers. The front legs share two rows, the hind legs the other two, and $W$ has $4\cdot11=44$ numbers. The two outputs are changes: each one is limited to $-1$ to 1, multiplied by 0.6\,rad and added to the angle of the resting pose. This gives the target angles, and a simple controller turns them into torques. In each round draw 12 random changes $\Delta_k$ and test $W+\nu\Delta_k$ and $W-\nu\Delta_k$. $R_k^+$ and $R_k^-$ are the sums of rewards of the two runs. Sort the pairs by the better of their two results, keep the $b$ best pairs, and move:
+\begin{equation}
+\ct{W}\leftarrow\ct{W}+\frac{\ca{\alpha}}{b\,\sigma_R}\sum_{k\in\text{best }b}\bigl(\cp{R_k^+}-\cp{R_k^-}\bigr)\,\Delta_k .
+\end{equation}
+$\sigma_R$ is the spread of the rewards of the used pairs, so the step does not depend on the size of the points. For the half dog $b=6$, $\nu=0.08$, $\alpha=0.06$, 100 rounds, runs of 4 seconds. There is no critic, no gradient of a network and no memory: only the sum of the rewards of a whole run.
+
+The authors showed that this method can compete with network methods on standard walking tasks, and they tested it with 100 random seeds. Their conclusion was a warning, too: these tasks are easier than people thought, and few seeds hide a large spread. With few numbers and a fast simulator, random search is a good first test. With thousands of weights gradients are much better. Our clock enters as two of the 11 inputs, the sine and cosine of a phase with two turns per second. The front left and the hind right leg get the same phase, the other two legs are half a turn later. Without it a linear policy is a pure function of the present state, and it has difficulty in making a rhythm.
+
+\deeptopic{D2.G13}{Learned models}
+This section says why imagined futures drift away, how long a plan must be, and what research does about it. Let $\varepsilon$ be the error of the model in one step, and let $L$ say how strongly the system itself pulls two neighbouring states apart in one step. Then the error $e_n$ after $n$ steps, starting from zero, has an upper limit:
+\begin{equation}
+e_{n+1}\le \ca{L}\,e_n+\varepsilon\quad\Rightarrow\quad e_n\le\varepsilon\,\frac{\ca{L}^{\,n}-1}{\ca{L}-1} .
+\end{equation}
+If $L<1$, old errors fade. If $L=1$, they add up to at most $n\varepsilon$. If $L>1$, they can grow like compound interest. This is the worst case; real errors can also cancel. Near the top our arm is a system with growing differences. The linearised equation has the growth rate $4.88$ per second, so in one step of 50\,ms the growing part of a difference becomes $e^{4.88\cdot0.05}=1.28$ times as large, and in one second about 130 times. A difference of the angle alone, with equal speeds, grows about 70 times in one second: $0.1^\circ$ become $7^\circ$. A small difference decides to which side the arm falls. Therefore the middle error in \figref{drift} is small, but one test in ten is very wrong: worse than $31^\circ$ after one second. The answer of the planner is to measure the true state after every step, so that $n$ starts again at zero.
+
+\fig[1]{G13_errors_and_plans.pdf}{Left: the error of a model from 10 seconds of practice, 30 trainings with 30 tests each. Right: how long a plan must be, with 400 plans for each decision, 30 arms for each length.}{drift}
+
+\textbf{How long, and how many?} The plan must be long enough to see the gain of a swing. Up to 0.2 seconds no arm stands, and 0.4 seconds is already enough. This is much shorter than the way to the top, 1.4 seconds, because the arm pumps the swing step by step and the reward counts height at every moment. With the reward “top” the plan would have to reach the top. The number of plans matters, too. With plans of 1.8 seconds, 20, 50, 100 and 400 plans give 14, 26, 30 and 30 standing arms with the learned model. With the exact physics 20 plans are enough for all 30. A planner takes the plan with the best prediction, and among wrong predictions the ones that are too good win.
+
+Better planners draw new plans around the best ones instead of completely random ones (cross-entropy method\idx{cross-entropy method}, MPPI\idx{MPPI}). Lecture C7 is about planning of this kind with models that people have written.
+
+\textbf{Two directions of research.} The first uses several models that vote. \citeref{chua2018} train five networks on the same experience; where they disagree, data are missing. The planner calculates each plan with all of them and takes the average of the points. This does not forbid an uncertain plan: 0 and 10 points still beat 4 and 4. An extra cost for disagreement is a separate choice. On a simulated runner this needed about 8 times less practice than SAC. It needs much computing while the robot acts. The second lets an actor practise inside the model. Dreamer (\citeref{hafner2025}) turns pictures into a small inner state, predicts this state, and trains an actor and a critic in the predicted world. The same settings worked on more than 150 tasks, and the actor is fast, because it needs only one pass through its network. DayDreamer from \see{D2.8} is the version on real robots. All these numbers come from the authors. The danger is the same in both directions: the learner uses the mistakes of the model. Common protection is to imagine only short paths, to start them from real states, and to add new real experience all the time.
+
+\deeptopic{D2.G14}{How many runs?}
+This section says how much a small number of runs can prove. At the end 23 of our 30 PPO arms stand and 7 do not. Suppose we had trained only five. If the true rate is $23/30$, all five are good with the probability
+\begin{equation}
+\left(\tfrac{23}{30}\right)^5\approx 0.26 ,
+\end{equation}
+and we would write “PPO always works here”. \tabref{intervals} shows which true rates fit to a result.
+
+\begin{tabbox}{95\% intervals for a success rate (Wilson).}{intervals}{P{34mm}P{30mm}L}
+\hd{Good runs} & \hd{Share} & \hd{The true rate can be}\\\midrule
+5 of 5 & 100\% & 57\% to 100\%\\
+4 of 5 & 80\% & 38\% to 96\%\\
+8 of 10 & 80\% & 49\% to 94\%\\
+24 of 30 & 80\% & 63\% to 90\%\\
+80 of 100 & 80\% & 71\% to 87\%\\
+30 of 30 & 100\% & 89\% to 100\%\\
+\end{tabbox}
+
+To distinguish a true rate of 70\% from one of 90\% you need about 60 runs for each method (80\% power, 5\% level). \citeref{henderson2018} divided ten runs of the same program with the same settings into two groups of five, and the two average curves looked like two different methods. For a comparison of learners we use these rules, partly from \citeref{agarwal2021}:
+\begin{itemize}
+\item Decide before the test how many runs you make, how long they practise, and what counts: the first good exam or the end. Our PPO shows that the two can differ. All 30 arms pass an exam at some moment, and 23 stand at the end.
+\item Show the spread, with an interval or with all curves. The average alone hides the runs that failed.
+\item Search settings for every method equally long, also for the old one.
+\item Choose the settings with one group of runs and test with new random numbers.
+\item Name the computer. Practice of the robot, computing time and the machine are three different facts.
+\end{itemize}
+The same question for tests on a real robot is \see{D2.9}, and \see{C2.G19} treats it for simulators.
+
+\begin{sources}
+\source[Free on the page of the authors. Chapters 1, 3 and 6 fit the first section]{sutton2018}
+\source[Explanations and short programs]{spinningup}
+\source{raffin2021}
+\source{huang2022}
+\source{watkins1989}
+\source{watkins1992}
+\source{nsf2025turing}
+\source{rudin2022}
+\source{lee2020}
+\source{hu2026humanoid}
+\source{mnih2015}
+\source{williams1992}
+\source{schulman2017}
+\source{haarnoja2018}
+\source{openai2016}
+\source{krakovna2020}
+\source{openai2017}
+\source{christiano2017}
+\source{bradley1952}
+\source{strathern1997}
+\source{ma2024}
+\source{wu2023}
+\source{luo2025}
+\source{bellman1957}
+\source{sutton1988}
+\source{vanhasselt2010}
+\source{vanhasselt2016}
+\source{ng1999}
+\source{wiewiora2003}
+\source{sutton1999pg}
+\source{schulman2016gae}
+\source{engstrom2020}
+\source{haarnoja2018apps}
+\source{levine2020offline}
+\source{kumar2020cql}
+\source{kostrikov2022iql}
+\source{pinto2018}
+\source{mania2018}
+\source{chua2018}
+\source{hafner2025}
+\source{henderson2018}
+\source{agarwal2021}
+\source[Model of the robot dog in the pictures: Unitree Go2, BSD-3-Clause licence]{menagerie}
+\end{sources}

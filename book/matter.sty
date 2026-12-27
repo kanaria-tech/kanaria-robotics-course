@@ -1,0 +1,49 @@
+% matter.sty: cover, contents, part pages, appendices of the book (needs robobook.sty)
+\ProvidesPackage{matter}[2026/12/26]
+\RequirePackage{titletoc,multicol,longtable,emptypage}
+% cover, title page, imprint: the names come from course.tex, the other lines from the head of book.tex
+\newcommand\cover{\thispagestyle{empty}%
+  \AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{\figdir cover.jpg}}}%
+  \AddToShipoutPictureFG*{\AtPageUpperLeft{\begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{37}{42}\selectfont,align=left,text width=140mm] (A) at (20mm,-14mm) {\booktitle};
+    \node[anchor=north west,text=amber,font=\sffamily\fontsize{14.5}{19}\selectfont,align=left,text width=140mm] (B) at ([yshift=-3.5mm]A.south west) {\booksubtitle};
+    \node[anchor=south west,text=white!85,font=\sffamily\small,align=left,text width=146mm] (C) at (20mm,-233mm) {\bookschool\enspace·\enspace\bookedition};
+    \node[anchor=south west,text=white,font=\sffamily\bfseries\Large,align=left,text width=146mm] at ([yshift=.2mm]C.north west) {\bookauthor};
+  \end{tikzpicture}}}\null\cleardoublepage}
+% The back cover is the last page and a left one. The page before it stays empty, like the inside of a real cover
+\newcommand\backcover[1]{\clearpage\ifodd\value{page}\else\null\thispagestyle{empty}\clearpage\fi\null\thispagestyle{empty}\clearpage
+  \typeout{[[Back cover]]}\thispagestyle{empty}%
+  \AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{\figdir backcover.jpg}}}%
+  \AddToShipoutPictureFG*{\AtPageUpperLeft{\begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,text=white,font=\sffamily\fontsize{11.5}{17}\selectfont,align=left,text width=132mm] at (20mm,-19mm) {\setlength\parskip{7pt}\raggedright #1};
+    \node[anchor=south west,text=white!85,font=\sffamily\small,align=left,text width=146mm] at (20mm,-233mm) {\bookschool\enspace·\enspace\bookedition\\\bookdoi};
+  \end{tikzpicture}}}\null\clearpage}
+\newcommand\bookemailsep{}
+% \bookpart{A}{The body}{text}
+\newcommand\closepart{\ifdefempty{\openpart}{}{\stopcontents[\openpart]}\gdef\openpart{}}\newcommand\openpart{}
+\newcommand\bookpart[3]{\stopdeep\closepart\gdef\openpart{#1}\clearpage\thispagestyle{partpage}\phantomsection\label{p:#1}\addcontentsline{toc}{part}{#1\quad #2}\markboth{}{}%
+  \AddToShipoutPictureBG*{\AtPageLowerLeft{\color{dark}\rule{\paperwidth}{\paperheight}}}%
+  \null\ifstrequal{#1}{C}{\vspace*{6mm}}{\vspace*{22mm}}{\noindent\sffamily\bfseries\color{amber}\fontsize{84}{84}\selectfont #1\par}\vspace{7mm}{\noindent\sffamily\bfseries\color{white}\fontsize{30}{35}\selectfont\raggedright #2\par}\vspace{9mm}
+  {\color{white!92}\large\setlength\parindent{0pt}\setlength\parskip{7pt}\raggedright\hsize=125mm\linewidth=125mm #3\par}\vspace{8mm}
+  {\color{white!92}\sffamily\setlength\parindent{0pt}\startcontents[#1]\printcontents[#1]{p}{0}{\setcounter{tocdepth}{0}}\par}\clearpage}
+\newcommand\frontchapter[2]{\stopdeep\clearpage\typeout{[[#1]]}\phantomsection\label{#2}\addcontentsline{toc}{chapter}{#1}\markboth{#1}{#1}\thispagestyle{plain}{\noindent\sffamily\bfseries\fontsize{24}{28}\selectfont\color{ink}#1\par}\vspace{6mm}\makeatletter\@afterindentfalse\@afterheading\makeatother}
+% contents
+\contentsmargin{29pt}% room for page numbers with four digits
+\titlecontents{part}[0pt]{\Needspace{8\baselineskip}\addvspace{16pt}\sffamily\bfseries\Large\color{act}}{}{}{\hfill\color{act}\contentspage}[\addvspace{2pt}]
+\titlecontents{chapter}[2em]{\addvspace{7pt}\sffamily\bfseries\normalsize\color{ink}}{\contentslabel{2em}}{\hspace*{-2em}}{\normalfont\sffamily\color{ink}\hfill\contentspage}[\addvspace{1pt}]
+\titlecontents{section}[5em]{\small\color{ink}}{\contentslabel[\normalfont\sffamily\footnotesize\color{grey}\thecontentslabel]{3em}}{}{\titlerule*[.7pc]{\color{grey!50}.}\contentspage}
+\titlecontents{deepsection}[8.3em]{\footnotesize\color{grey}}{\contentslabel[\normalfont\sffamily\scriptsize\color{think}\thecontentslabel]{3.6em}}{}{\titlerule*[.7pc]{\color{grey!50}.}\contentspage}
+\titlecontents{pchapter}[0pt]{\vspace{5pt}\color{white}}{\makebox[2.2em][l]{\color{amber}\bfseries\thecontentslabel}}{}{\hfill\color{white!80}\contentspage}
+% labels of several chapters may have the same name: put the name of the deck in front
+\renewcommand\fig[4][1]{\begin{figure}[htbp]\centering\includegraphics[width=#1\linewidth]{#2}\caption{#3}\label{f:\deck:#4}\end{figure}}
+\renewcommand\figtwo[5][.485]{\begin{figure}[htbp]\centering\includegraphics[width=#1\linewidth]{#2}\hfill\includegraphics[width=#1\linewidth]{#3}\caption{#4}\label{f:\deck:#5}\end{figure}}
+\renewcommand\figref[1]{Figure~\ref{f:\deck:#1}}\renewcommand\tabref[1]{Table~\ref{tab:\deck:#1}}
+\RenewDocumentEnvironment{tabbox}{mmm+b}{\begin{table}[htbp]\sffamily\footnotesize\renewcommand\arraystretch{1.22}\setlength\tabcolsep{4.5pt}\caption{#1}\label{tab:\deck:#2}\begin{tabularx}{\linewidth}{@{}#3@{}}\toprule #4\bottomrule\end{tabularx}\end{table}}{}
+% glossary line
+\newcommand\gl[4]{\par\noindent\hangindent=1em\hangafter=1{\sffamily\bfseries\small #1}\ifx&#2&\else{\enspace\small\itshape\color{sense}#2}\fi\enspace{\small #3}~{\sffamily\scriptsize\def\gl@c{}\@for\gl@x:=#4\do{\gl@c\expandafter\see@short\expandafter{\gl@x}\def\gl@c{, }}}\par\vspace{2.6pt}}
+\newcommand\see@short[1]{\ifcsdef{r@t:#1}{\hyperref[t:#1]{\textcolor{think}{#1}}}{\textcolor{think}{#1}\robo@nolink{section}{#1}}}
+\newcommand\glhead[1]{\par\needspace{4\baselineskip}\vspace{7pt}{\noindent\sffamily\bfseries\large\color{act}#1\par}\nopagebreak\vspace{2pt}\nopagebreak}
+\newcommand\indexhead[1]{{\noindent\sffamily\bfseries\fontsize{24}{28}\selectfont\color{ink}#1\par}\vspace{4mm}}
+\renewcommand\@idxitem{\par\hangindent 1.2em}\renewcommand\subitem{\@idxitem\hspace*{1.2em}}
+\indexsetup{level=\indexhead,firstpagestyle=plain,headers={Index}{Index},othercode=\small}
+\endinput

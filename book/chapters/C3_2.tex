@@ -1,0 +1,1507 @@
+% Chapter for lecture C3, part 2. The figures are made by source/C3/C3_part2_book_figures.py, the numbers by C3_part2_numbers.py.
+\lecture{C3}{part 2}{How sure are you?}{Filters: how a robot combines weak information}{C3_2}
+Two robots stand in front of a door. Both report: “I stand exactly in the middle.” The door is 90\,cm wide and each robot is 50\,cm wide, so there are 20\,cm of free space on each side. May they drive? From this sentence alone the question cannot be answered. You need a second number: how far from the middle can the robot really be?
+
+Robot A knows its place to about 5\,cm. In most cases its error is smaller than that, sometimes it is larger. Robot B knows its place to about 20\,cm. \figref{doors} shows 40 possible places for each of them. All these places fit to the report “in the middle”. Assume that both robots drive straight and that their errors follow the usual bell curve (\see{A3.3}). If they tried it again and again, robot A would touch the frame once in 16,000 cases, robot B in one of three. Is once in 16,000 good enough? For a robot with a cup of tea yes, for a wheelchair perhaps not. This is a decision about risk, and people have to take it. The number is also only as good as the bell, and real errors have outliers, as you will see soon.
+
+\fig[.74]{opening_doors.png}{Forty possible places for each robot, seen from above. The answer is the same, the risk is not.}{doors}
+
+You know this from your phone. The map shows your place with a blue circle around it. In the street the circle is small, between high houses it is large, and you trust it accordingly. A robot that knows how large its error can be is able to stop, look for the door frame, and drive after that. So \textbf{a measured value is only half of an answer. The other half is how wrong it can be.}
+
+The last chapter, \seel{C3_1}, got numbers out of pictures, and every number had an error. The wheels have errors too, and so have lasers, gyroscopes and radio beacons. How can a robot know where it is when every sensor is a little wrong? This chapter gives four answers. The first three repeat the same two steps (\figref{steps}). The fourth one collects everything first and calculates later. Picture what the robot knows as a hill over all places: high means likely.
+
+\textbf{Move.} The wheels report “one metre further”. The hill moves along. It gets wider, because no wheel is exact. \textbf{Look.} A sensor fits to some places better than to others. The hill usually gets narrower. (One very surprising measurement can also make it wider for a moment.) A robot repeats this ten to a thousand times per second. A program that does it is called a \textbf{filter}\idx{filter (of a state)}.
+
+\fig[.72]{opening_steps.png}{The two steps of every filter. Moving makes the hill wider, looking usually makes it narrower.}{steps}
+
+You need averages, squares, square roots and a little probability. Matrices and derivatives wait in the part “Go deeper” at the end of the chapter. A mark such as \deeper{C3.G11} shows the way. In the whole chapter “$\pm$” has one meaning: $2.00\,\text{m}\pm10$\,cm says that sigma is 10\,cm. Sigma is explained on the next pages.
+
+\answersbox{
+\ans{C3.2}{What does the robot know, and how sure is it?}
+\ans{C3.3}{Two sensors disagree. Whom do you trust more?}
+\ans{C3.4}{Where am I, if I have no idea at all?}
+\ans{C3.8}{Who is who?}
+\ans{C3.10}{Where did it go?}
+\ans{C3.9}{Can a robot correct the past?}}
+
+% ------------------------------------------------------------------
+\topic{C3.2}{What does a robot know?}
+
+\subsection{Noise has a shape}
+
+A robot stands still and measures the distance to the same wall 2,000 times. The wall is 200\,cm away. The answers differ: 201.3, 198.6, 200.4, and so on. This is \term{noise}: small random errors that change from one measurement to the next. There is an order in it. Most answers lie near 200, a few lie far away, and together they form a bell (\figref{bell}, left).
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.44\linewidth}\includegraphics[width=\linewidth]{chart_bell.pdf}\end{minipage}\hfill
+\begin{minipage}[c]{.54\linewidth}\includegraphics[width=\linewidth]{topic2_tail.png}\end{minipage}
+\caption{Left: 2,000 simulated measurements of a wall that is 200\,cm away. Right: the same measurements, enlarged. The long bars are cut off. Eighteen values lie far to the right, where the bell expects 0.06 values, so usually none.}\label{f:C3_2:bell}\end{figure}
+
+The width of the bell is called \term{sigma}\idx{standard deviation}, written $\sigma$. It is the standard deviation that you know from \see{A3.3}. Here it is 3\,cm (the few very long values on the right are not counted, we come to them at once). About two thirds of all values lie within one sigma of the middle (we counted 68\%) and about 95\% within two (we counted 94\%). So the short text $200\pm3$\,cm stands for 2,000 numbers. The square of sigma has a name of its own, the \term{variance}. Squares will be practical later, because variances can be added.
+
+The bell does not know everything. Look at the right side of \figref{bell}. Eighteen values are 12\,cm or more too long, the worst one by 33\,cm. Their signal took a detour: it hit a second wall before it came back. This happens with radio, sound and light. A bell with a sigma of 3\,cm expects a value more than four sigma too long once in 30,000 cases. For 2,000 measurements this means 0.06 on average, so usually none. A bell has only two numbers, its middle and its sigma, and neither of them says anything about detours. Such an absurd value is called an \term{outlier} (\see{A3.3}). Real noise is a bell \emph{plus a few outliers}. We calculate with the bell first and take care of the outliers later, when one of them pulls a robot half a metre away.
+
+\subsection{Random errors partly cancel, constant errors add up}
+
+A robot takes 100 steps. In the first case each step is wrong by about 1\,cm, sometimes too long, sometimes too short. In the second case each step is wrong by only 3\,mm, but always too long. Which robot is farther from its goal? Decide before you read on.
+
+In the first case the errors partly cancel. \figref{walk} shows 60 such walks. The errors grow with the \emph{square root} of the number of steps, in the second case they grow with every step:
+\begin{equation}
+\text{random: }\sqrt{100}\cdot1\,\text{cm}=\cs{10\,\text{cm}},\qquad\qquad
+\text{constant: }100\cdot0.3\,\text{cm}=\ca{30\,\text{cm}} .
+\end{equation}
+At the beginning the small constant error looks harmless. After 12 steps it has overtaken the random one.
+
+\fig[.62]{topic2_walk.png}{Sixty walks of 100 steps with a random error of 1\,cm per step (teal). The violet lines are two sigma, and at the end 58 of the 60 walks are between them. Orange: a constant error of 3\,mm per step.}{walk}
+
+\begin{tryit}[Toss a coin]
+Stand up and toss a coin nine times: one step to the left for heads, one step to the right for tails. How far are you from the start? Usually about three steps, seldom nine. Now take nine steps to the right. This is the difference between a random error and a constant one.
+\end{tryit}
+
+Small stones on the floor cause random errors. A wheel that is larger than the program assumes causes a constant one, and wheel odometry has both kinds (\see{B1.2}). A filter can calculate with the random part. The constant part must be found and removed first. This is \term{calibration} (\see{A3.5}). If a constant error remains and the program does not know about it, the filter reports a small uncertainty and is wrong all the same.
+
+\subsection{The sensor says “door”. Is it true?}
+
+A robot drives through a corridor. One fifth of all places are doors. The door sensor makes two kinds of mistakes: it reports only 80\% of the doors, and it also rings at 10\% of the walls. Now it rings. How sure can the robot be that it stands at a door?
+
+Most people say 80\%. Count instead (\figref{count}). Of 100 places, 20 are doors, and 16 of them ring. The other 80 places are walls, and 8 of them ring too, because there are so many walls. So there are 24 alarms, and 16 of them are true:
+\begin{equation}\label{e:C3_2:bayes}
+P(\text{door}\mid\ca{\text{alarm}})=\frac{0.8\cdot0.2}{0.8\cdot0.2+0.1\cdot0.8}=\ca{67\%} .
+\end{equation}
+The line on the left reads: the probability of “door”, if we know that the alarm rang. This way of counting is \term{Bayes' rule}. The answer depends on the quality of the sensor \emph{and} on what we knew before the alarm.
+
+\fig[.66]{topic2_count.png}{A hundred places. Teal: doors. Grey: walls. An orange ring means that the sensor says “door” there.}{count}
+
+The robot stands still and measures again, and the sensor rings a second time. What was the answer a moment ago is now what we knew before: instead of 20\% we start with 67\%. Count again, and the result is 94\% (\tabref{bayes}). A filter does the same. The result of one round is the start of the next one.
+
+\begin{tabbox}{The same sensor in four situations. How likely is a door?}{bayes}{LP{24mm}P{24mm}P{52mm}}
+\hd{What happens} & \hd{Before} & \hd{After} & \hd{Of 1,000 places}\\\midrule
+The sensor rings once & 20\% & \textbf{67\%} & 160 true, 80 false alarms\\
+It rings a second time & 67\% & \textbf{94\%} & \\
+It does \emph{not} ring & 20\% & \textbf{5\%} & 40 doors missed, 720 walls silent\\
+Doors are rare, it rings once & 1\% & \textbf{7\%} & 8 true, 99 false alarms\\
+\end{tabbox}
+
+The third row shows that silence is information too. The last row is a warning. If only one place in a hundred is a door, most alarms are false, although the sensor is the same. This is one reason why a positive screening test in medicine is checked with a second, different test.
+
+There is one condition: the mistakes must have nothing to do with each other. If a dark painting on the wall fools the sensor, it will fool it again a second later. Then the second ring is worth nothing, and the program does not notice. It multiplies, and it becomes too sure. The same information counted twice is one of the most common mistakes in practice. It comes back three times in this chapter.
+
+\begin{ailink}[Rare things and false alarms]
+Among all alarms, the share of true ones is called precision. You know it from the detectors in \see{C3.5}. It depends on how frequent the object is. So the same trained network has another precision in another building, without any change of its weights.
+\end{ailink}
+
+\subsection{Three doors, one robot}
+
+Now the robot gets a map: a corridor of 10\,m with doors at 2.0, 3.5 and 8.0\,m. It does not know where it stands. We cut the corridor into small places and give each place a number: how likely is it that the robot is here? All numbers together are 100\%. This list is called the \term{belief}. It is a technical word: how likely each possible place is, for the program of the robot. Here it is written as a list. \figref{corridor} shows five moments. Follow it from top to bottom.
+
+\fig[.80]{topic2_corridor.png}{The belief of the robot (violet) at five moments. The black robot below each line is the real place, which the program does not know. “Right place” is the share of the belief within 35\,cm of it.}{corridor}
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item The robot sees a door. Three hills appear. It could stand in front of any of the three, and 22\% of the belief lies near the real place.
+\item It drives 1.5\,m. All hills move along and get flatter, because driving is not exact. The share near the real place falls to 20\%.
+\item It sees a door again. After the drive three places were possible: 3.5\,m, 5\,m and 9.5\,m. Only at 3.5\,m is there a door. This hill grows to 55\%, the others shrink.
+\item It drives another 1.5\,m: 50\%.
+\item It sees a wall, and there is a wall at 5\,m. Now the number is 54\%, and every other place has less than 10\%.
+\end{enumerate}
+
+No single measurement told the robot where it is. All of them together did. The number 54\% is far from certainty, because this sensor makes many mistakes. A program should report it as it is. And what if all doors had the same distance from each other? Then all hills would survive, and driving would not help until the robot reaches the end of the corridor.
+
+\subsection{The same filter as a short program}
+
+A filter that stores one number for every place is called a \term{histogram filter}. Here is one for ten places in a ring. A 1 in \code{world} is a door, a 0 is a wall.
+\begin{lstlisting}
+import numpy as np
+world  = np.array([0, 0, 1, 0, 1, 0, 0, 0, 1, 0])
+belief = np.ones(10) / 10            # no idea
+
+def look(b, door):
+    p = np.where(world == 1, 0.8, 0.1)  # ring?
+    b = b * (p if door else 1 - p)
+    return b / b.sum()
+
+def move(b, n):
+    b = np.roll(b, n)
+    return (0.8 * b + 0.1 * np.roll(b, 1)
+                    + 0.1 * np.roll(b, -1))
+
+b = look(belief, 1)
+b = move(b, 2)
+b = look(b, 1)
+print(b.round(2))
+\end{lstlisting}
+\code{look} is Bayes' rule for all places at once. The list \code{p} holds the probability of a ring: 0.8 at a door, 0.1 at a wall. If the sensor rings, the belief is multiplied by it. If the sensor is silent, it is multiplied by $1-p$, so by 0.2 at a door and by 0.9 at a wall. Then the function divides by the sum, so that the total is 1 again. \code{move} shifts the list by \code{n} places. A tenth arrives one place too early, a tenth one place too late. After “door, two places further, door” the list is
+\begin{center}\sffamily\footnotesize
+\begin{tabular}{@{}lcccccccccc@{}}
+Place & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9\\
+Belief & .07 & .02 & .09 & .02 & \textbf{.58} & .03 & .07 & .02 & .09 & .02
+\end{tabular}
+\end{center}
+The program has found place 4 (Python counts from 0). The same two steps, written as formulas, are the root of all filters in this chapter. They are in \deeper{C3.G11}, together with models for real wheels and real lasers.
+
+\begin{ailink}
+\code{move} is a convolution with the kernel $(0.1,\,0.8,\,0.1)$ and a shift. \code{look} is a product and a normalisation, like a softmax without the exponential. A network could learn both. Here we know them, so there is nothing to train.
+\end{ailink}
+
+\begin{careful}[Never write a zero]
+What if you tell the program “my sensor finds every door”, with 1.0 instead of 0.8? Then silence at a door has the probability 0. The robot stands in front of the door at place 4, and the sensor answers six times (\figref{zero}). The second answer is a mistake: silence. In the first program silence at a door has the probability 0.2. The probability of place 4 falls from 0.74 to 0.65 and comes back. In the second program it falls to zero, and so do all other doors. Zero times anything is zero. The sensor rings four more times, and the program is still sure that it stands at a wall. (If the robot drives on, the movement fills the zeros again, but the belief can then be at a wrong door. We let it drive four places further, to the door at place 8. After the next ring place 4 has 0.70 and the right place only 0.05.) So allow a small probability for every mistake. No sensor is always right.
+\end{careful}
+
+\fig[.62]{chart_zero.pdf}{One wrong answer of a robot that does not move. If the program allows for a mistake it recovers, with a probability of 0 it does not.}{zero}
+
+\subsection{Why not always a list of places?}
+
+Because the list grows too fast. A robot in a hall of $10\times10$\,m needs its place and its direction. With cells of 5\,cm and directions in steps of $5^\circ$ this makes $200\cdot200\cdot72=2.9$ million numbers, and all of them are updated several times per second. A computer can do this. A drone needs three unknowns more: its height, its roll and its pitch. In a hall 5\,m high, with equally small steps, the list has 1.5 million million numbers. Every new unknown multiplies the list, and almost all its numbers are nearly zero.
+
+So we need shorter ways to write down a belief. The rest of the chapter shows three of them.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \textbf{One hill} (\see{C3.3}, \see{C3.8}). Store only the middle and the width. For a robot on the floor this makes nine numbers instead of 2.9 million. But one hill cannot say “at one of three doors”.
+\item \textbf{Many guesses} (\see{C3.4}). Store some thousand possible places, and put them only where the robot can be.
+\item \textbf{A net of springs} (\see{C3.9}). Store all measurements of the whole drive and calculate the path that fits best.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\topic{C3.3}{Whom do you trust more?}
+
+\subsection{Two sensors, one wall}
+
+An ultrasonic sensor says that the wall is 2.00\,m away. It is wrong by about 10\,cm. A laser says 2.12\,m. It is wrong by about 5\,cm. Where is the wall?
+
+The plain average is 2.06\,m. This would be fair if both sensors were equally good. But the laser is twice as exact and should count more. How much more? Think of repeated measurements. If you measure four times with the ultrasonic sensor and take the average, the random errors partly cancel, and the average is wrong by $10/\sqrt4=5$\,cm. This is as good as one look with the laser. So one laser value has the same weight as \emph{four} ultrasonic values (\figref{four}).
+
+\fig[.76]{topic3_four_looks.png}{Four values with $\pm10$\,cm are as good as one value with $\pm5$\,cm. So we have five equal opinions.}{four}
+
+Now take the average of five equal opinions, one of 2.00\,m and four of 2.12\,m:
+\begin{equation}\label{e:C3_2:five}
+\frac{\ct{2.00}+4\cdot\cs{2.12}}{5}=\ca{2.10\,\text{m}},\qquad\qquad \frac{10\,\text{cm}}{\sqrt5}=\ca{4.5\,\text{cm}} .
+\end{equation}
+The rule behind it: twice as exact counts four times. The weight of a value is $1/\sigma^2$, one divided by its variance.
+
+The second number in \eqref{e:C3_2:five} deserves attention. The result, $\pm4.5$\,cm, is better than the better sensor (\figref{two}). Even a weak sensor helps, \emph{if you know how weak it is}. In 400,000 simulated cases the weighted average was wrong by 4.5\,cm, the plain average by 5.6\,cm. With the plain average it would have been better to throw the ultrasonic sensor away. But “better” is meant on average. In 42\% of the single cases the laser alone was nearer to the truth.
+
+\fig[.62]{chart_two.pdf}{What the two sensors say about the wall, and both together. The common curve is narrower than each of the others.}{two}
+
+\subsection{The gain: how far to go towards the measurement}
+
+There is a second way to write the same calculation. A robot needs this one, because it already has a guess when a measurement arrives. Start at the guess. The difference to the measured value is the \textbf{surprise}\idx{surprise (of a filter)}\idx{innovation}; the technical word is innovation. Go a part of this way. The part is called the \term{gain} $K$, or Kalman gain:
+\begin{equation}\label{e:C3_2:update}
+\ca{\text{better}}=\ct{\text{guess}}+K\,(\cs{\text{measured}}-\ct{\text{guess}}),\qquad\qquad
+\ct{2.00}+0.8\cdot(\cs{2.12}-\ct{2.00})=\ca{2.10\,\text{m}} .
+\end{equation}
+With $K=0$ we ignore the measurement. With $K=1$ we forget the guess. With $K=0.5$ we meet in the middle. In our example $K$ is 0.8, because four of the five opinions come from the laser.
+
+The gain is not chosen by hand. It follows from the two uncertainties:
+\begin{equation}\label{e:C3_2:gain}
+K=\frac{\ct{\sigma_{\text{guess}}}^2}{\ct{\sigma_{\text{guess}}}^2+\cs{\sigma_{\text{sensor}}}^2} .
+\end{equation}
+For the wall this is $0.10^2/(0.10^2+0.05^2)=0.8$. \tabref{gain} shows three other cases. A good guess and a bad sensor give a small $K$. A bad guess and a good sensor give a $K$ close to 1.
+
+\begin{tabbox}{The gain follows from the two uncertainties.}{gain}{P{24mm}P{24mm}P{16mm}L}
+\hd{Guess} & \hd{Sensor} & \hd{$K$} & \hd{What the filter does}\\\midrule
+$\pm10$\,cm & $\pm50$\,cm & 0.04 & It almost ignores the sensor\\
+$\pm20$\,cm & $\pm20$\,cm & 0.50 & It takes the middle\\
+$\pm50$\,cm & $\pm10$\,cm & 0.96 & It takes over the measurement\\
+\end{tabbox}
+
+This rule is the heart of the \term{Kalman filter}, published by \citeref{kalman1960}. It soon helped to navigate the Apollo capsule to the Moon [\citeref{mcgee1985}]. Where the formula comes from, and how it looks for several numbers at once, is shown in \deeper{C3.G12}. The view with the five opinions, in which certainties are added, also has a name. It is the information form in \deeper{C3.G13}.
+
+\begin{ailink}
+New value = old value + rate $\times$ error: this is one step of training. The gain plays the role of the learning rate. The difference is that a Kalman filter calculates its learning rate in every step from the two uncertainties.
+\end{ailink}
+
+\subsection{Predict, look, correct}
+
+Put the gain into a loop. A cart drives along a rail, and in each round it does the same three things (\figref{round}).
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \ct{\textbf{Predict.}} The wheels say 1.15\,m, with an error of 25\,cm. The hill moves along. The variances are added, so its width grows from 25 to $\sqrt{25^2+25^2}=35$\,cm.
+\item \cs{\textbf{Look.}} A sensor reports the place of the cart, with $\pm35$\,cm.
+\item \ca{\textbf{Correct.}} Guess and measurement are combined, as with the two sensors at the wall. $K$ is 0.50, and the result has a width of 25\,cm again.
+\end{enumerate}
+So the prediction takes the place of the first sensor. This loop is the Kalman filter.
+
+\fig[.64]{topic3_round.png}{One round. Violet: the prediction. Teal: the measurement. Orange: the result, narrower than both. The cart is a little beside the middle, and this is correct: in about two of three rounds it should be within one sigma.}{round}
+
+\figref{rounds} shows the calculated width over 16 rounds. It goes up while the cart drives and down when it looks. After four rounds there is a balance: 35\,cm after driving, 25\,cm after looking. What is lost by driving is won back by looking. Without the sensor the error would grow for ever.
+
+\fig[.64]{chart_rounds.pdf}{The calculated width. Up: predict. Down: correct. Without measurements it only goes up.}{rounds}
+
+In rounds 9 to 12 the sensor is silent. The filter goes on predicting, and it reports that it knows less and less: 56\,cm at the end of round 12. In round 13 the cart moves once more, which makes 61\,cm, and then one look brings the width back to 30\,cm. In this round $K$ is 0.75 instead of 0.50. After a long silence the filter listens more, and this needs no extra rule. It follows from \eqref{e:C3_2:gain}. A robot can use the width too: it should drive more slowly while its sensor is silent.
+
+\subsection{A Kalman filter in eight lines}
+
+For one unknown the whole filter needs two numbers: the guess \code{x} and its variance \code{P}.
+\begin{lstlisting}
+x, P = 0.0, 1.0            # guess, squared width
+MOVE, SENSE = 0.2, 0.3     # noise: wheels, sensor
+
+for step, z in [(1, 1.2), (1, 1.9), (1, 3.1)]:
+    x, P = x + step, P + MOVE**2      # predict
+    K = P / (P + SENSE**2)            # the gain
+    x = x + K * (z - x)               # correct
+    P = (1 - K) * P
+    print(f"{x:.2f} +- {P**0.5:.2f}  K {K:.2f}")
+\end{lstlisting}
+
+\begin{example}[Three rounds by hand]
+Round 1. The guess moves from 0 to 1.0, its variance grows from 1.0 to $1.0+0.2^2=1.04$. The gain is $K=1.04/(1.04+0.3^2)=0.92$. At the start the filter knows almost nothing, so it takes nearly all from the sensor: $x=1.0+0.92\cdot(1.2-1.0)=1.18$. The new width is $\sqrt{(1-0.92)\cdot1.04}=0.29$.
+
+Round 2 gives $x=2.02\pm0.23$ with $K=0.58$, round 3 gives $x=3.06\pm0.21$ with $K=0.51$. The width gets smaller, and so does $K$.
+\end{example}
+
+Look for the measured value \code{z} in the program. It changes \code{x}, but it never appears in a line with \code{P}. So the width does not depend on \emph{what} the sensor says. It depends only on the numbers that you typed in, the start value of \code{P} and the two noise numbers, and on when a measurement arrives. If the noise numbers are wrong, the width is wrong, and nothing in the program notices. Keep this in mind. The second half of this topic is about it.
+
+\subsection{It finds a speed that no sensor measured}
+
+A sensor reports the place of a cart, ten times per second, wrong by 5\,cm. We want its \emph{speed}. The simple way is the difference of two places, divided by the time of 0.1\,s. But both places are wrong. Their difference is wrong by $\sqrt2\cdot5=7$\,cm, and divided by 0.1\,s this makes 0.7\,m/s. The grey curve in \figref{speed} (left) cannot be used.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_speed.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_place.pdf}
+\caption{A cart whose sensor reports only its place. Left: its speed. Right: a part of the drive. The average of the last ten values runs behind.}\label{f:C3_2:speed}\end{figure}
+
+The Kalman filter keeps \emph{two} numbers for the cart: place and speed. It predicts the next place from both. If the measured place is again and again a little ahead of the prediction, the speed in the filter must be too small. So it corrects both. In 500 simulated drives the error of the speed fell from 0.70\,m/s to 0.14\,m/s, five times smaller. This is useful for a PID controller, whose D part needs a clean speed (\see{A2.5}).
+
+For the place there is another advantage. In \see{A3.3} we smoothed a signal with an average, and the result came too late, because an average looks into the past. The same happens here (\figref{speed}, right). The average of the last ten places is smooth, and it is 33\,cm behind the moving cart. The Kalman filter is wrong by 3.4\,cm, the raw sensor by 5.0\,cm. Before the filter uses an old value, it moves it to the present: place plus speed times time. It can do this because it has a \textbf{model}\idx{model (of a movement)} of the movement. If nothing is known about the movement, or if the thing hardly moves, like the temperature of a motor, an average is simple and good.
+
+The battery in \see{A5.G12} is the same story with other names. There the counted current predicts, and the voltage corrects.
+
+\subsection{Two noise numbers that you must choose}
+
+A Kalman filter asks its user two questions.
+
+\textbf{How wrong is the sensor?} This is easy to find. Let the robot stand still, record 1,000 values and calculate sigma, as in \see{A3.3}. Engineers call its square $R$.
+
+\textbf{How much can the world surprise the model?} The model says “the speed stays the same”. But somebody pushes the cart, the floor rises, a wheel slips. How large can such changes be? This is difficult, because no sensor measures it, so one has to try values. In our program the number is the sigma of an unknown acceleration, in m/s$^2$. Its square goes into a table that engineers call $Q$ (\see{C3.G12}).
+
+\fig[1]{chart_three.pdf}{The speed of the cart with three values for “how much can the speed change”. Grey: the truth. Everything else is the same.}{three}
+
+\figref{three} shows what this number does. If it is too small, the filter trusts its model “the speed never changes”. It is smooth and late. If it is too large, the filter runs after every measurement, and the curve jumps around. (The right curve is cut off. It goes from $-1.5$ to 3.3\,m/s.) How exact must the number be? We tried nine values in 200 drives each (\figref{tune}). The valley is wide. Between 1 and 3 there is almost no difference. A factor of two does not matter, a factor of a hundred does.
+
+\fig[.68]{chart_tune.pdf}{Error of the place for nine noise numbers of the movement. The number is the sigma of an unknown acceleration. The raw sensor has an error of 5.0\,cm.}{tune}
+
+The two sides of the valley are different. A number that is far too large gives the raw sensor back, 4.9\,cm. A number that is far too small makes everything worse than without a filter, 27.8\,cm. And there is a second reason to avoid the left side. The calculated width is then too small as well. For the values 0.01 to 0.1 the truth lay inside the calculated 95\% range in only 9 to 21\% of the moments. From 1 upwards it was about 95\%.
+
+So a practical way is this. Start with a number that is too large. The curve jumps around. Divide this sigma by three, again and again, until the filter begins to be late. Then go one step back, and test the result with drives that you have not used for the choice. If you are in doubt, take the larger number.
+
+\subsection{Errors hang together}
+
+A robot starts and does not know its direction exactly: $\pm4^\circ$. It drives four metres. If it looked a little too far to the left at the start, it is now too far to the left, \emph{and} it still looks too far to the left. The two errors belong together, they are \textbf{correlated}\idx{correlated errors} (\figref{together}).
+
+\fig[.60]{topic3_together.png}{Five hundred possible robots after four metres. Those that are too far to the left also look to the left.}{together}
+
+The filter stores this connection too. For several unknowns, $P$ is a table, the \term{covariance matrix}. On its diagonal stand the squared widths. Beside the diagonal stands how two errors hang together (\tabref{cov}). In a drawing the table becomes an ellipse, and if two errors hang together, the ellipse is tilted.
+
+\begin{tabbox}{The covariance matrix $P$ for two unknowns, in words.}{cov}{P{28mm}LL}
+\hd{$P$} & \hd{sideways} & \hd{direction}\\\midrule
+\hd{sideways} & how wrong is the place & \ca{how they hang together}\\
+\hd{direction} & \ca{how they hang together} & how wrong is the direction\\
+\end{tabbox}
+
+What is this good for? Now a beacon tells the robot its sideways \emph{place}, wrong by 10\,cm. It says nothing about the direction. But many of the 500 possible robots do not fit to this place any more, and those that fit point in similar directions (\figref{direction}). So the direction becomes known much better, from $\pm4.0^\circ$ to $\pm1.4^\circ$, although no sensor measured it. The speed of the cart was found in the same way. If a piece of chalk lands to the left of the bin, you also know something about the angle of the throw, although you only saw where it landed.
+
+\fig[.62]{topic3_direction.png}{A beacon reports the place (teal band). Only the orange robots fit to it. Their directions are similar. The arrows are drawn 2.2 times too steep.}{direction}
+
+\subsection{When a robot turns: the extended filter}
+
+A Kalman filter calculates with straight lines. A robot that turns moves on curves, and sine and cosine appear. The way out is known from the Jacobian of an arm (\see{A2.8}): replace the curve by its \emph{tangent} at the present guess, and take a new tangent in the next step. This is the \term{extended Kalman filter}\idx{EKF}, EKF for short.
+
+\fig[.68]{topic3_banana.png}{Simulated robots drive four metres (teal). Orange: the 95\% ellipse of the extended filter. Left: the start direction is known to $\pm5^\circ$. Right: to $\pm30^\circ$. The violet point is the middle of all robots.}{banana}
+
+How good is the tangent? If the direction at the start is known to $5^\circ$, the 95\% ellipse of the filter contains 94\% of the possible places (\figref{banana}). With $30^\circ$ the places form a banana. The straight ellipse contains only 47\% of them, and its middle lies at 4.0\,m, where few robots are; the middle of all robots is at 3.5\,m. So the tangent is good as long as the guess is good. An extended filter needs a good start and frequent looks. If it is far away from the truth, it takes the tangent at the wrong place, and the next guess can be even worse. The exact formulas, and a relative that uses test points instead of tangents, are in \deeper{C3.G14}.
+
+\figref{beacons} shows the extended filter in the exercise of this week. A robot drives laps for one minute. Four radio beacons stand in the corners. Each tells only a distance, wrong by 10\,cm, and ten times per second one of them reports.
+
+\fig[.80]{topic3_beacons.png}{The same drive with two filters, after 60 seconds. Teal: the truth. Orange: the estimate. Violet: the 95\% ellipse. On the right the ellipse is too small to see.}{beacons}
+
+The numbers were measured with the exercise in Webots, the pictures come from the same program without Webots, with a simpler wheel. With the wheels alone the robot is wrong by 75\,cm on average and by 172\,cm at worst. The right wheel is half a percent larger than the program assumes, a constant error, and so the laps slowly turn. With the beacons the average error is 5\,cm, although each single distance is wrong by 10\,cm and gives no place at all, only a circle around the beacon. In one minute more than 600 of these weak pieces of information come together, and the wheels connect them. Now look at the ellipse on the left. It is large, it is long across the direction of travel, and it contains the truth. Both filters are the same program. The left one knows less, and shows it.
+
+\subsection{Wheels and gyroscope help each other}
+
+Many robots on wheels have this pair: wheels that count, and a gyroscope. The wheels slip a little in every turn. The gyroscope (\see{A3.1}) measures turns well, but it has a small constant error, its \term{bias}: it reports a slow turning even when the robot stands still. In our simulation each of them alone is wrong by about $30^\circ$ after one minute (\figref{gyro}).
+
+\fig[.66]{chart_gyro.pdf}{Wheels and gyroscope alone lose the direction. The filter keeps it.}{gyro}
+
+The filter uses each one where it is good. On a straight line the wheels say “no turning”. So what the gyroscope reports there must be its constant error. The filter keeps this error as an unknown, finds it, as it found the speed of the cart ($0.50^\circ$ per second), and subtracts it from then on. In a turn it trusts the gyroscope: the program gives the wheels a larger noise number while the robot turns. In 100 simulated drives the direction was wrong by $1.0^\circ$ after one minute, and by $3.6^\circ$ in the worst moment of all drives. The filter needs the straight parts. We let the robot turn for the whole minute. Then the wheels slip by the same 8\% all the time, and the filter takes this for an error of the gyroscope. It reports $-1.8^\circ$ per second instead of $+0.5^\circ$, becomes more sure of it from step to step, and at the end the direction is wrong by $139^\circ$. The gyroscope alone would be wrong by $30^\circ$.
+
+\subsection{In ROS 2 you fill in a table}
+
+For a robot with ROS~2 you do not have to program this filter. The package \code{robot_localization} [\citeref{moore2016}] contains an extended Kalman filter. You tell it which sensor delivers which numbers (\tabref{ros}).
+
+\begin{tabbox}{What to take from which sensor, after the setup guide of Nav2 [\citeref{nav2_ekf}].}{ros}{P{36mm}P{40mm}L}
+\hd{Number} & \hd{Wheels} & \hd{Inertial sensor}\\\midrule
+Place & no & no\\
+Direction & no & only with a good compass\\
+Speed forward & \ck{yes} & no\\
+Speed sideways & \ck{yes}, it is zero & no\\
+Turning speed & \ck{yes} & \ck{yes}\\
+\end{tabbox}
+
+Why not take the \emph{place} from the wheels? The wheels have added it up themselves, with all old errors in it. The speed is fresh in every message. And why the speed sideways, if the robot cannot drive sideways? Because this zero is useful information.
+
+Never give the filter the same information twice. It would count it like two independent sensors. We tried it: a measurement with an error of 10\,cm, counted ten times, makes the filter report $\pm3$\,cm. The real error is still 10\,cm. The complete settings file is in \deeper{C3.G16}, also with a careful rule for two sources that share a part of their error.
+
+\begin{careful}[A zero for the noise means two different things]
+Many messages in ROS~2 have a field \term{covariance}. The driver of the sensor writes into it how wrong the values can be, and the filter reads it. What does a zero mean there?
+
+\textbf{In the formula} a variance of zero is a perfect sensor. Then $K=1$, and everything else is ignored.
+
+\textbf{In the message} of an inertial sensor (\code{sensor_msgs/Imu}) all zeros mean something else. By agreement they say: the noise is \emph{unknown} [\citeref{ros2_common_interfaces}]. The definition of the odometry message says nothing about zeros.
+
+\textbf{The package} \code{robot_localization} asks you never to use a zero [\citeref{robot_localization_data}]. If it finds one in a correction, the program (read in December 2026) uses a tiny number instead, a variance of $10^{-9}$. It mentions this only in its diagnostics, and they are switched off by default. So a sensor with unknown noise is treated as almost perfect.
+
+Measure the noise, and write it into the message. If your filter gives strange results, look at this field first.
+\end{careful}
+
+\subsection{When a sensor says something absurd}
+
+Back to the robot with four beacons. Now some radio signals take a detour over a wall. About one distance in eight gets 0.6 to 2\,m extra, on top of the usual noise. These are the outliers from the beginning of the chapter, the ones that the bell does not know. A Kalman filter calculates only with bells. So it takes every value seriously and goes a part of the way. The average error rises from 5 to 19\,cm, and in the worst moment the robot is wrong by 80\,cm. The ellipse stays small. The filter takes the wrong distance for a normal one, and \code{P} gets smaller after every measurement, whatever it says. The ellipse contains the truth in only 31\% of the time.
+
+The help is one question before each correction: how large is the surprise, and how large may it be? If the measurement is more than three sigma away from the expected value, ignore it. This check is called a \textbf{gate}\idx{gate (of a filter)} (\figref{gate}). In the program:
+\begin{lstlisting}
+surprise = measured - expected
+if surprise**2 > 3**2 * S:   # more than 3 sigma
+    return x, P              # ignore it
+\end{lstlisting}
+\code{S} is the expected squared size of the surprise, the variance of the guess plus the variance of the sensor. With the gate the average error is 5\,cm again, and the ellipse contains the truth in 98\% of the time. A gate for two or more numbers at once is in \see{C3.G18}.
+
+\fig[.64]{topic3_gate.png}{The gate. Measurements within three sigma of the expected value are used, the others are ignored.}{gate}
+
+The gate has a danger. If the \emph{filter} is wrong, it ignores the good measurements that could save it. So count the ignored ones. You do the same. If one friend tells you that it snows in Adana in July, you do not believe it. If ten people say it, you look out of the window.
+
+Are there too many ignored measurements? First find out why. Perhaps the sensor is broken, a clock is wrong or the room has changed. Often the filter itself is wrong, for example because somebody pushed the robot. Only then make $P$ larger, so that the filter becomes unsure again. A larger $P$ opens the gate for bad measurements too. With a guess that is good to 5\,cm and a sensor with 10\,cm the gate lies at 34\,cm, and a detour of 60\,cm stays outside. With 50\,cm instead of 5 the gate lies at 1.53\,m, and the same detour comes in. A robot that does not find the reason should stop and ask for help.
+
+\subsection{Does the ellipse contain the truth?}
+
+A filter gives two results, an estimate and an uncertainty. Most people test only the first one. In a simulation we can test both, because we know the truth. A 95\% ellipse should contain it in about 95\% of the time (\tabref{truth}).
+
+\begin{tabbox}{One minute of laps with five settings of the same filter. Measured with the exercise in Webots.}{truth}{P{40mm}P{22mm}P{28mm}L}
+\hd{Setting} & \hd{Average error} & \hd{Truth in the ellipse} & \hd{What it means}\\\midrule
+Only wheels & 75\,cm & 97\% & \ck{large error, large ellipse}\\
+Wheels and beacons & 5\,cm & 99\% & \ck{small error, small ellipse}\\
+“My wheels are perfect” & 42\,cm & \textbf{2\%} & \ca{dangerous: almost ignores the beacons}\\
+“The beacons are perfect” & 10\,cm & \textbf{3\%} & \ca{dangerous: it follows every error}\\
+Only one beacon & 32\,cm & 89\% & too little information\\
+\end{tabbox}
+
+The filter with the largest error in the table tells the robot about it, so the robot can react: slow down, look for a landmark, ask for help. Whether 75\,cm are good enough is another question. In a hall perhaps, in a doorway not. \textbf{The most dangerous filter is the one that is wrong and reports a small uncertainty.} In the third and fourth row somebody typed a noise number that is far too small, and the filter took it for granted. The opposite is not good either. A filter whose ellipse contains the truth in 100\% of the time may be far too careful, and its robot stops in front of doors that are wide enough.
+
+\subsection{One run proves little}
+
+The numbers of \tabref{truth} come from one drive each. How much of them is chance? We ran the same program 200 times with other random errors of the beacons (\figref{runs}). For most settings the dots lie close together, so one run tells the story. With only one beacon they are spread from 11 to 36\,cm. Our run in Webots, 32\,cm, was one of the unlucky ones, and somebody else could have measured 15\,cm with the same program. With reflections the spread is large too. So repeat a test many times, and show the spread. A filter that works once in a demonstration has proved nothing.
+
+\fig[.88]{topic3_many_runs.png}{Two hundred runs for each experiment of this week. Every dot is the average error of one minute. The black line is the run in Webots.}{runs}
+
+\subsection{A test without the truth}
+
+On a real robot you do not know the truth. How can you test the uncertainty then? The filter knows how large its \emph{surprises} should be. With good noise numbers a surprise is larger than two sigma in only about 5\% of the cases. So count them while the robot drives.
+
+\fig[.68]{chart_surprises.pdf}{Counting surprises finds a wrong noise number, without knowing the truth. Average of 200 runs.}{surprises}
+
+\figref{surprises} shows the counts for the robot with beacons. With the right numbers 4\% of the surprises are too large. If the beacons or the wheels are called perfect, it is more than half. If the beacons are called terrible, with $\pm1$\,m instead of $\pm10$\,cm, there are none at all: this filter is too careful, and it wastes good measurements. The test needs three lines of code, and every robot should run it all the time. Versions with exact limits are in \deeper{C3.G15}.
+
+% ------------------------------------------------------------------
+\topic{C3.4}{A thousand guesses}
+
+\subsection{When one hill is not enough}
+
+A robot is switched on somewhere in a building. It has a map and a laser, but no idea where it is. One hill cannot describe this. So the program puts 3,000 guesses on the map. Each guess is a possible place and a possible direction. It is called a \term{particle}, and the method is the \term{particle filter} [\citeref{gordon1993}; \citeref{dellaert1999}]. Three steps repeat.
+
+\ct{\textbf{Move.}} Every guess drives like the robot, with its own small random error. The cloud gets wider.
+
+\cs{\textbf{Weigh.}} The program asks each guess: what would the laser see from there? How well the measured distances fit is the \textbf{weight}\idx{weight (of a guess)} of the guess. Good places get heavy.
+
+\ca{\textbf{Draw again.}} A new crowd of the same size is chosen at random. Heavy guesses are chosen several times, light ones often never. The technical word is \term{resampling}. It turns weights into copies and brings no new information.
+
+Add the weights of all guesses near a place, and you get the probability of this place. Directly after drawing all weights are equal, so there you can also count. No formula for the shape of the belief is needed. Three hills, a banana or a ring are all possible.
+
+\fig[1]{topic4_rooms.png}{A robot (black) and 3,000 guesses (orange). Left: at the start, “anywhere”. Middle: after 1.8\,m, “here or there”. Right: in the corridor, “here”.}{rooms}
+
+In \figref{rooms} the robot starts in the upper left room. After 1.8\,m two groups are left, because the two rooms on the left have the same walls and the same cupboards. Of the 16 laser beams 15 would measure the same in both. Only the beam through the open door differs: from the upper room it goes on into the hall and finds nothing within 5\,m. Our program ignores beams without an echo, so it does not use this difference. What should the program report now? The violet cross in the picture is the average of all guesses, and hardly any guess is near it. The average of two good answers can be a bad answer. A better report is “here or there”. Then the robot drives into the corridor. Its two ends are at different distances, so the two places are no longer the same, and one group disappears. Movement gives information. If you woke up in an unknown hotel corridor, you would also walk until you see something special.
+
+\subsection{How the crowd is drawn again}
+
+Imagine a wheel of fortune (\figref{wheel}). Each guess has one field, and a heavy guess has a large field. The wheel has as many arms as there are guesses, at equal distances. One turn chooses the whole new crowd. In the picture guess 4 has 30\% of the wheel and is chosen three times. Guesses 1, 3, 5 and 7 are gone.
+
+\fig[.68]{topic4_wheel.png}{Eight guesses with different weights, and eight arms. The dots on the right show the new crowd.}{wheel}
+
+After the draw several guesses stand at exactly the same place. The random error of the next move separates them. Without this error the crowd would soon consist of copies of one single guess. When to draw, and when better not, is explained in \deeper{C3.G17}.
+
+\subsection{A particle filter as a short program}
+
+Here is the corridor with three doors again, now without cells. \code{x} is a list of 1,000 places.
+\begin{lstlisting}
+import numpy as np
+r = np.random.default_rng(0)
+doors = np.array([2.0, 3.5, 8.0])
+x = r.uniform(0, 10, 1000)          # 1000 guesses
+
+def move(x, d):
+    return x + d + r.normal(0, 0.1, 1000)
+
+def look(x, door):
+    near = np.abs(x[:, None] - doors).min(1) < 0.3
+    p = np.where(near, 0.8, 0.1)               # ring?
+    w = p if door else 1 - p                   # weigh
+    return r.choice(x, 1000, p=w / w.sum())    # draw
+
+x = look(x, True)
+x = move(x, 1.5)
+x = look(x, True)
+print(np.mean(np.abs(x - 3.5) < 0.4))    # 0.546
+\end{lstlisting}
+\code{choice} is the wheel of fortune with one arm that is turned 1,000 times. After “door, 1.5\,m, door” 55\% of the guesses are within 40\,cm of the right door. A list with cells of 1\,cm, calculated with the same rules, gives 57\%. Two very different programs, almost the same belief. The difference is chance: with 1,000 other start numbers for the random generator the result was $57\pm4\%$, and with 10,000 guesses the chance almost disappears. (The 55\% in \figref{corridor} belong to a sensor and a drive with other noise. Do not compare them.)
+
+For a real robot the list becomes three lists, for $x$, $y$ and the direction. \code{move} uses the wheels, \code{look} compares the laser with the map. The structure stays the same. It continues with a real map in \see{C4.3}.
+
+\subsection{How many guesses do you need?}
+
+We started the robot in the building of \figref{rooms} 200 times with each number of guesses and counted how often it found itself (\figref{guesses}, left). “Found” means that the average error over the last 70\,cm of the drive is below 30\,cm. With few guesses, none of them stands near the robot at the start, and then nothing good can be drawn. With 2,000 it works in 83\% of the cases, with 5,000 in 99\%.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_guesses.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_kidnapped.pdf}
+\caption{Left: how often the robot found itself, 200 runs for each number. Right: the robot is carried away. The curves show the middle (median) of 200 runs.}\label{f:C3_2:guesses}\end{figure}
+
+An experiment has an uncertainty too. Why is 50 better than 100 in the figure? It is not. With 200 runs a percentage near 50 can be wrong by 7 points (two sigma), and one near 15 by 5 points. Our first test had only 30 runs for each number. It showed 93\% for 2,000 \emph{and} for 5,000 guesses, and we concluded that more guesses do not help. But with 30 runs such a value is easily wrong by 10 points. The conclusion was wrong.
+
+Once the robot knows its place, a few hundred guesses are enough. Good programs change the number while driving: many when the guesses are spread, few when they stand together [\citeref{fox2002}]. How to calculate a number for the start is shown in \see{C3.G17}.
+
+\subsection{Somebody carries the robot away}
+
+The robot knows its place. Then somebody lifts it and puts it down in another room. A cleaning robot is lifted now and then. All guesses are now at the wrong place. No guess is near the truth, so none can be drawn. The test is called the \term{kidnapped robot}. In our 200 runs the filter never found the place again (\figref{guesses}, right). (Zero of 200 is no proof of “never”. The real share can still be up to about 1.5\%.)
+
+The way out: in every round 5\% of the guesses are put on the map at random. Most of them disappear at once. If the crowd is wrong, one of them is the start of a new crowd. With this change 157 of 200 robots found their place again. You know the rule from the list of places: never write a zero. A place without a guess has the number zero. The random guesses cost a little accuracy, so better programs add them only when the measurements suddenly fit badly [\citeref{thrun2001}].
+
+\subsection{Ready to use in ROS 2: AMCL}
+
+In Nav2 the particle filter is called \term{AMCL}, adaptive Monte Carlo localisation. It needs a finished map (\seel{C4_1}), a laser scanner and the wheels. \tabref{amcl} translates its most important settings.
+
+\begin{tabbox}{Settings of AMCL. Default values of Nav2, read in December 2026 [\citeref{nav2_amcl}].}{amcl}{P{34mm}P{40mm}L}
+\hd{Question} & \hd{Default} & \hd{Why}\\\midrule
+How many guesses? & 500 to 2,000 & few when they stand together, many when they are spread\\
+When does it look? & after 25\,cm in $x$ or in $y$, or after 0.2\,rad ($11^\circ$) & a robot at rest gets almost the same information again and again\\
+How does it weigh? & \codet{likelihood\_field} & is there a wall on the map where the beam ended?\\
+Where does it start? & a person clicks on the map & searching the whole building needs time and driving\\
+Random guesses? & switched off & for a robot that is carried around, switch them on\\
+\end{tabbox}
+
+In the second row the way itself does not count: after 20\,cm in $x$ and 20\,cm in $y$, together 28\,cm, the program still waits [\citeref{nav2_amcl_source}]. The reason for waiting is the painting from \see{C3.2} once more. If a robot stands still, the random noise of the laser is new in every scan, but a chair that is missing on the map is missing in every scan. A hundred scans are then worth little more than one.
+
+Four kinds of places are difficult for this method. In a \emph{long corridor} without doors every place looks the same, and the crowd stretches out along it. Through \emph{glass} the laser measures the wall behind. On an \emph{old map} the shelves stand elsewhere. And if \emph{many people} stand around the robot, most beams end at legs. A cheap help for all four is a printed marker at the difficult place (\see{C3.6}). One look at it gives place and direction.
+
+The method has one more limit. Every new unknown needs many times more guesses. For $x$, $y$ and the direction a few thousand are enough. For the 15 unknowns of a drone it is hopeless (\see{C3.G17} shows the numbers), and there one takes a Kalman filter.
+
+% ------------------------------------------------------------------
+\topic{C3.8}{Who is who?}
+
+\subsection{A detector has no memory}
+
+Until now the robot asked: where am I? Now it asks: where are the others? The mathematics stays the same.
+
+A detector finds five people in a picture (\see{C3.5}). In the next picture it finds five people again and does not know that they are the same ones. It also misses some, because they stand behind each other, and sometimes it reports a person who is not there. A robot that wants to let somebody pass needs more: where was this person a moment ago, and how fast does he or she walk? It needs a memory. A program with such a memory is called a \textbf{tracker}\idx{tracker (of people)}. It gives every person a number and tries to keep it.
+
+\fig[.80]{topic8_track.png}{The same five simulated people twice, after 16 seconds. The grey rings are the real people. Left: every detection gets the number of the nearest old position. Right: a Kalman filter for each person.}{track}
+
+\figref{track} shows a simple idea that fails. Give each detection the number of the nearest old position. After 16 seconds five people have used up 18 numbers. The list never holds more than five at the same time, but the same person gets a new number again and again. A program that counts visitors with it reports 18, and a robot cannot say how fast somebody walks. On the right every person has a small Kalman filter, and five numbers are enough. This is one of the better scenes. In 40 different ones the simple idea used 14 numbers in the middle, the tracker 6 to 7.
+
+A tracker needs only points and numbers, no faces. But a position with a number can belong to a real person, and then the law on personal data applies, KVKK in Türkiye and the GDPR in the EU [\citeref{kvkk6698}; \citeref{eu2016-679}]. Delete the picture as soon as the point is calculated. This is a good start, but it is not enough. The path of a person can still be personal data, and then the law asks for a reason, a purpose, a time after which it is deleted, and information for the people. Before you record people, ask the office for data protection of your university (\see{E3.3}).
+
+\subsection{Four steps, ten times per second}
+
+Most trackers repeat the same loop [\citeref{bewley2016}].
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Predict.} Where should each person be now? The place moves with the speed, and the circle around it gets larger.
+\item \textbf{Assign.} Which detection belongs to which person?
+\item \textbf{Correct.} The detection pulls the guess to the right place. The circle gets smaller.
+\item \textbf{Birth and death.} Is somebody new? Has somebody left? Or was it a false detection?
+\end{enumerate}
+Steps 1 and 3 are the Kalman filter of the cart, once for every person, with place and speed. Steps 2 and 4 are new.
+
+Step 4 first. A person who is seen for the first time is only a \emph{candidate}. After three detections the candidate is \emph{confirmed} and gets a number. This removes most false detections, because they seldom appear three times at the same place. A confirmed person who is not seen is \emph{lost}, and the filter goes on alone. If the person is seen again, everything is fine. If not, the number is deleted after two seconds. So somebody may walk behind a pillar and come out again with the same number.
+
+\subsection{The nearest is not always the right one}
+
+Now step 2. Two people, A and B, walk to the right, one behind the other. Until the next picture each of them moves about a metre. In \figref{nearest} the two circles are the new detections. The left one lies 0.9\,m from A and 0.1\,m from B, the right one 2.1\,m from A and 1.1\,m from B. Which circle belongs to whom?
+
+\fig[.66]{topic8_nearest.png}{Two persons (black) and two new detections (circles). Above: nearest first. Below: the best solution for both together.}{nearest}
+
+\emph{Nearest first} gives the left circle to B, because 0.1\,m is the smallest distance. Then A has to jump over B, and the two names are exchanged. Together this makes $0.1+2.1=2.2$\,m. \emph{Best together} looks at all combinations and takes the smallest total: $0.9+1.1=2.0$\,m. Everybody walks one step. For two people there are two combinations, for five there are 120, and for twenty more than two million million million. Good methods find the best one without trying them all. The best known one is the \term{Hungarian method}, published in 1955 [\citeref{kuhn1955}]. In Python one function is enough. SciPy uses a different algorithm in it, of the Jonker-Volgenant type [\citeref{crouse2016}; \citeref{scipy_lsa}]. Both find the same best total.
+\begin{lstlisting}
+from scipy.optimize import linear_sum_assignment
+
+distance = [[0.9, 2.1],     # person A
+            [0.1, 1.1]]     # person B
+person, circle = linear_sum_assignment(distance)
+# circle = [0, 1]: A gets the left, B the right one
+\end{lstlisting}
+
+The prediction makes the puzzle easier still. The filters know the speed of each person. So the robot compares the new detections with the \emph{predicted} places instead of the old ones (\figref{predicted}). Now every circle lies 10\,cm beside the right person, and even “nearest first” finds the right answer. Pairs that are too far apart are forbidden. This is a gate again. Details for real pictures, where people appear and disappear, are in \deeper{C3.G18}.
+
+\fig[.66]{topic8_predicted.png}{The same two persons. Above: compared with the old places. Below: compared with the predicted places.}{predicted}
+
+\subsection{Gone behind the cupboard}
+
+Person number 7 walks behind a cupboard, and the detector finds nothing. Does this person still exist? For the filter, yes. It goes on predicting with the same speed in the same direction. The circle that should contain the person in 95\% of the cases grows, because nothing corrects the filter. After 1.9 seconds its radius is 98\,cm (\figref{cupboard}). The prediction itself is wrong by only 15\,cm, but the filter cannot know this. Then a person appears on the other side, inside the circle, and keeps the number 7. The circle is small again.
+
+\fig[.66]{topic8_cupboard.png}{Orange: the guess. Violet: the 95\% circle. Grey ring: the real person, hidden behind the cupboard.}{cupboard}
+
+If the person had turned around in there, the prediction would be wrong. The large circle warns the robot of exactly this. A car needs the same when a child disappears behind a parked van: if the circle reaches the lane, the car has to slow down before anything is seen.
+
+\subsection{How good is a tracker?}
+
+How long should the robot remember somebody who is not seen? \tabref{tracker} compares four settings.
+
+\begin{tabbox}{Five simulated people for one minute, average of 30 different minutes. Five numbers would be perfect.}{tracker}{LP{25mm}P{30mm}P{32mm}}
+\hd{Method} & \hd{Numbers given} & \hd{Numbers exchanged} & \hd{Ghosts (average)}\\\midrule
+Nearest old place, no filter & 40 & 45 & 0.02\\
+Kalman filter, memory 0.5\,s & 30 & 28 & 0.01\\
+Kalman filter, memory 2\,s & 14 & 14 & 0.3\\
+Kalman filter, memory 6\,s & 12 & 13 & 0.9\\
+\end{tabbox}
+
+“Exchanged” counts how often a person gets another number. A \emph{ghost} is a reported person without a real one. Usually the person was hidden and turned, and the filter went on predicting in the old direction. Sometimes one person has two numbers. The value 0.9 is an average over the minute: 63\% of the pictures have at least one ghost. A long memory gives ghosts, a short memory gives new numbers. A program that counts visitors takes the long memory. A robot that lets people pass takes the short one, otherwise it waits for ghosts. But a short memory forgets a person who is hidden and still there. So \textbf{the safety stop must never depend on this list}. It uses the distance sensors directly and reacts to every obstacle, with a number or without one. The memory also repairs the detector. In this difficult scene the detector alone misses 27\% of the people, with two seconds of memory only 8\% are missing. Even so, 14 exchanges per minute are too many for most uses. A camera under the ceiling, where people do not hide each other, would probably help more than a better program. The usual scores for trackers are in \deeper{C3.G18}.
+
+\subsection{Where will you be in two seconds?}
+
+A robot in a corridor must decide now where to drive. It needs the place of the person in the \emph{future}. The simplest prediction is “everybody goes on in the same way”: place now plus speed times time. \figref{future} shows its error in our simulation (the median, half of the errors are smaller). Already at the start it is 6\,cm, because the filter does not know the present place exactly. After one second it is wrong by 35\,cm, after two by 93\,cm. This is better than “everybody stands still”. After four seconds it is worse, because people have goals: doors, friends, coffee machines. On recordings of real people this simple rule was as good as several trained networks of that time [\citeref{scholler2020}]. So robots predict only a short time, and they do it again ten times per second.
+
+\fig[.62]{chart_future.pdf}{Two simple predictions for people. After about three and a half seconds “everybody goes on” is no longer better.}{future}
+
+Too much caution has its own problem. In \figref{freeze} a person comes towards the robot. The circles contain nine of ten possible places after 1, 2 and 3 seconds. After two seconds the circle is wider than the corridor. A robot that avoids every possible place finds no free way, and it stands still. This is called the \term{freezing robot problem} [\citeref{trautman2010}]. Two things help. The robot plans only a short time ahead, and it remembers that people make room too. A robot that slowly moves to one side is understood. How it plans its way around moving people is the topic of \see{C5.3}. And if no detector knows the thing that the robot has to follow? That is the next topic.
+
+\fig[.72]{topic8_corridor.png}{Nine of ten possible places of a person after 1, 2 and 3 seconds, in a corridor 3\,m wide.}{freeze}
+
+% ------------------------------------------------------------------
+\topic{C3.10}{Where did it go?}
+
+\subsection{Another question than “Who is who?”}
+
+In \see{C3.8} a detector searches for all people in every picture. The program assigns its boxes to the people that it knows, and it has to live with missing boxes and with false ones. Now somebody points at \emph{one} thing, once. It can be a trolley, a parcel, a screw. No detector has a name for it. From then on the robot has one small picture of it, and it must not lose it. This is \term{visual tracking}\idx{visual tracking} of a single thing (\tabref{follow}).
+
+\begin{tabbox}{Five kinds of following. They differ in what somebody has to give the program at the start.}{follow}{P{40mm}P{34mm}LP{16mm}}
+\hd{What is followed} & \hd{Given at the start} & \hd{Good for} & \hd{Where}\\\midrule
+Corners and spots & nothing & the movement of the camera & \see{C3.7}\\
+All boxes of a detector & a name: “person” & counting, letting people pass & \see{C3.8}\\
+\textbf{One thing, by its look} & \textbf{one box, once} & \textbf{staying with this one thing} & \textbf{here}\\
+Its mask & a point, a box or words & things that change their shape & \deeper{C3.G21}\\
+Its pose: place and direction & a 3D model or some pictures & putting a plug into a socket & \deeper{C3.G21}\\
+\end{tabbox}
+
+A robot has many uses for it. An arm keeps a cup in the middle of its picture while the hand comes nearer (\see{B2.7}). A gripper waits for one parcel on a moving belt. A drone turns its camera so that a roof stays in the picture. A trolley follows another trolley at two metres.
+
+\subsection{The simplest tracker: four steps}
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Cut out} the thing once, from the first box. This small picture is called a \term{template}.
+\item \textbf{Predict} where the thing should be now. A Kalman filter (\see{C3.3}) knows its place and speed \emph{in the picture}.
+\item \textbf{Compare} the template with every place in a \term{search window}\idx{search window} around the prediction.
+\item \textbf{Move the box} to the best place. This place corrects the filter. Go back to step 2.
+\end{enumerate}
+\figref{steps10} shows steps 3 and 4. Predict and correct are the same two steps as in \see{C3.8}. The search with the template takes the place of the detector and of the puzzle with the names. The window in the figure has $33\times33$ places. The whole picture would have more than 130,000, so the prediction saves most of the work. And it prevents mix-ups: an equal thing at the other end of the room is outside the window. If the filter is unsure, the window gets larger.
+
+\fig[.94]{topic10_steps.png}{Left: every place of the search window (dashed) gets a score. Strong orange means “fits well”, drawn at the middle of the template. Right: the box moves to the best place.}{steps10}
+
+\subsection{Compare two small pictures by hand}
+
+The template is a row of three pixels: 2, 8, 5. The new picture is a row of eight pixels, and the lamp is brighter now: 7, 7, 4, 10, 7, 4, 4, 1. Where is the thing?
+\begin{example}
+\emph{First try:} put the template on each place and add up the differences. At the third place stand 4, 10, 7. The differences are $2+2+2=6$. At the first place stand 7, 7, 4, with the differences $5+1+1=7$. The right place is hardly better. The brighter lamp hides the answer.
+
+\emph{Better:}
+\begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=2pt]
+\item Subtract the average, from the template and from the piece of the picture. The average of the template is 5, so it becomes $-3,3,0$. The third place has the average 7 and also becomes $-3,3,0$. The first place has the average 6 and becomes $1,1,-2$.
+\item Multiply number by number, and add up. Third place: $9+9+0=18$. First place: $-3+3+0=0$.
+\item Divide by the lengths of the two rows. The length is the root of the sum of the squares. Third place: $18/(\sqrt{18}\cdot\sqrt{18})=1$. First place: 0 stays 0.
+\end{enumerate}
+Try the fourth place, 10, 7, 4, yourself. It becomes $3,0,-3$, the sum of the products is $-9$, and the result is $-9/18=-0.5$.
+\end{example}
+The result is a \term{score}\idx{score (of a tracker)} between $-1$ and 1, the \term{normalised correlation}. A score of 1 means the same pattern, also in brighter light, and $-1$ the opposite pattern. A score of 0 means that the two rows do not rise and fall together. The formula and a complete tracker in 22 lines are in \deeper{C3.G21}.
+
+\subsection{Keep the first picture, or renew it?}
+
+\fig[.86]{topic10_views.png}{Three difficulties, 30 simulated films of each kind. The trolley turns and shows other sides. It goes behind two boxes. A trolley that looks the same comes near.}{views}
+
+The trolley does not always look the same (\figref{views}). What should the tracker compare with? (A) Always with the \emph{first} template. (B) With a template that it \emph{renews} in every picture. (C) With an \emph{album}: the first template stays, and a new one is added only when the old ones fit badly. All three follow the size of the box in the same way, so only the template is different. Which of the three stays on the trolley in which row? Write it down.
+
+\fig[.98]{topic10_slide.png}{The template is renewed in every picture. Left: near the start. Right: the end of the film. The box has slid from the trolley to the floor, and the small picture shows the floor. The score is still 0.98.}{slide10}
+
+\figref{slide10} shows what happens to B. In every picture the new template is cut out a little beside the old one, because the trolley turns and because places are whole pixels. Each time a strip of floor comes into the template, and nothing takes it out again. This is \term{drift}, as with the wheels: every step is built on the one before. The score cannot warn, because a picture of the floor fits the floor very well. In our 90 films the program with renewing followed something else 70 times and never noticed it. The dilemma has been known for a long time. Matthews and others described it in 2004, and their answer was to renew the template and to check it again with the first one [\citeref{matthews2004}].
+
+\begin{tabbox}{90 simulated films of 8 seconds, 30 of each kind. The first three columns show the right box: the share of the pictures in which the reported box has an overlap (IoU) of at least 0.5 with the true one, average of 30 films. The last two columns are for all 90 films.}{album}{LP{17mm}P{20mm}P{20mm}P{22mm}P{20mm}}
+ & \hd{It turns} & \hd{Goes behind} & \hd{A double} & \hd{Sure, but wrong} & \hd{Right at the end}\\\midrule
+First template & 18\% & 60\% & 59\% & 8\% & 18 films\\
+Renewed every time & 50\% & 50\% & 49\% & 32\% & 1 film\\
+Album & 44\% & 71\% & 57\% & 19\% & 18 films\\
+\end{tabbox}
+
+\tabref{album} counts only the boxes that a program reports. \textbf{Right box:} we take the pictures in which at least half of the trolley can be seen, without the first one, and count for each film how often the box is right. \textbf{Sure, but wrong:} the share of all pictures in which the program reports a box that is somewhere else (overlap below 0.2). \textbf{Right at the end:} the right box in at least 8 of the last 10 pictures. A loss in the middle of the film is allowed.
+
+There is no winner in all columns. The album has the right box most often when something stands in front. A trolley that turns is hard for all three. The first template is right only at the start: after a quarter turn it had not one right box in 1,649 pictures. It loses the trolley often, but it says so. At the end of the film the first template and the album are right in 18 films each, renewing in one. The settings were chosen with 24 other films.
+
+\subsection{Lost, and knowing it}
+
+There is always a best place in the window, also when the thing is hidden. So the tracker needs a second answer: is the best place good enough? In \figref{lost10} the trolley goes behind the boxes. The score falls below a line at 0.6, and the program says LOST. Now it no longer trusts the best place. It follows the prediction, the filter gets less sure with every picture, and the search window grows. When the score rises above the line again, the trolley is found.
+
+\fig[.98]{topic10_lost.png}{Left: the trolley is behind the boxes. The score is below the line, and the search window (dashed) is large. Right: the trolley comes out and is found again.}{lost10}
+
+What does the robot do while the program says LOST? Decide this before the first drive.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Wait}, for about a second. Drive more slowly, follow the prediction, look in a larger window.
+\item \textbf{Look around.} Move the camera a little to the side, to look past the thing in front.
+\item \textbf{Ask.} Let a detector or a large model search the whole picture, and compare its answer with the first template.
+\item \textbf{Stop and say so.} After a few seconds stand still and call a person.
+\end{enumerate}
+A tracker without a reaction to LOST is not finished. Test it first with recorded pictures, or with a camera that stands still while the motors are switched off, and put a piece of cardboard in front of the thing. Never put a hand near a robot that can move. When the reaction is right, test it in a slow drive, with nobody within reach of the robot.
+
+A double is worse than a gap, because the program does not notice it. With the album our program was sure and wrong in 34\% of the pictures of these films. A second sign helps: a number on the trolley, a marker (\see{C3.6}), or the distance.
+
+\subsection{Detector and tracker together}
+
+A detector is slow, but it starts fresh every time. A tracker is fast and drifts. Together they repair each other [\citeref{kalal2011}]. You know this from the beacons and the wheels in \see{C3.3}.
+
+One detail is easy to forget. The answer of the detector is \emph{old} when it arrives (\figref{time10}). Our pretend detector looks once per second and needs 0.2 seconds. In this time a trolley with 0.5\,m/s moves 10\,cm. So compare the answer with the box of the moment when the picture was taken, and add the way since then. The tracker knows this way. For this, every picture needs a time stamp (\see{A3.6}).
+
+\fig[.70]{topic10_time.png}{The detector answers once per second, and its answer is 0.2 seconds old. The tracker works in all 20 pictures per second.}{time10}
+
+With the detector the share of right boxes rises from 44\% to 97\% for the trolley that turns, and from 71\% to 86\% behind the boxes. With a double it does not help (57\% and 49\%). For the detector both trolleys have the same name, and it hands back the wrong one. Our pretend detector never sees a trolley where none is. A real one does, so it may bring less.
+
+\subsection{How good is a tracker for one thing?}
+
+\begin{tabbox}{Six trackers and the same 90 films. No box: the program says “lost” although at least half of the trolley can be seen. Loss: the reported box is somewhere else for a quarter of a second or longer, while the trolley can be seen. Error: median of the films, measured with the floor as ruler. The time of the last row is the one of the tracker alone, without the detector.}{trackers}{LP{17mm}P{14mm}P{33mm}P{22mm}P{21mm}}
+\hd{Tracker} & \hd{Right box} & \hd{No box} & \hd{Losses / not noticed} & \hd{Error on the floor} & \hd{Time per picture}\\\midrule
+First template & 45\% & 44\% & 21 / 16 & 4\,cm & 1.7\,ms\\
+KCF (OpenCV) & 50\% & 36\% & 11 / 10 & 7\,cm & 0.9\,ms\\
+Album & 57\% & 10\% & 52 / 45 & 6\,cm & 1.8\,ms\\
+VitTrack, a small network & 64\% & 5\% & 51 / 50 & 10\,cm & 2.4\,ms\\
+CSRT (OpenCV) & 47\% & 0\% & 70 / 70 & 11\,cm & 5.5\,ms\\
+Album and detector & 77\% & 2\% & 44 / 43 & 5\,cm & 1.4\,ms\\
+\end{tabbox}
+
+\tabref{trackers} adds three trackers that are ready in OpenCV: KCF [\citeref{henriques2015}] and CSRT [\citeref{lukezic2018}], which are correlation filters, and VitTrack [\citeref{vittrack}], a small network. We used the settings of their makers. Each column gives another order. For a robot the losses that are not noticed matter most, because a tracker that says “lost” can be helped. A loss is noticed if the program says “lost” before its box is back on the trolley. The first template and KCF say “lost” early. They have no box in more than a third of the pictures, and few losses. CSRT always said “found” in our films and has the most losses. When the box sat on something else, the programs hardly ever noticed it. VitTrack is the best one without a detector when the trolley turns, with the right box in 92\% of the pictures.
+
+Which differences are real? All trackers saw the same films. So we count the films in which only one of two trackers was right at the end (exact McNemar test, \see{C2.G19}). Album against album with detector: 5 films only with the first, 40 only with the second, $p<0.0001$. Album against VitTrack: 17 and 21, $p=0.63$. Here we cannot say which one is better.
+
+Do not read the table as a championship. We tested one trolley in one room, in simulated films. Test with films from your own robot, and count the losses that nobody noticed.
+
+\begin{careful}[Following a person]
+Do it only with consent. The person must know that the robot follows and must be able to stop it. The picture and the path are personal data (\see{C3.8}). And the box protects nobody. It can sit on the wrong person or on a cupboard. Keeping the distance to people is the job of a separate, tested safety function (\seel{E3}), and it works without the tracker.
+\end{careful}
+
+\begin{ailink}[State of the art, December 2026]
+Newer programs compare in a better way. \textbf{SiamFC} learned from thousands of films which differences do not matter [\citeref{bertinetto2016}]. \textbf{OSTrack} looks at template and search window together in one transformer [\citeref{ye2022}]. \textbf{SAM~2} [\citeref{ravi2025}] follows a mask (\see{C3.5}). It keeps the last pictures with their masks and compares with all of them: our album, but learned. \textbf{SAM~3} [\citeref{carion2025}] also takes words. \textbf{TAPNext++} follows any chosen points [\citeref{jung2026}], and \textbf{FoundationPose} [\citeref{wen2024}] gives place and direction. The further down this list, the more the program knows about things, and the stronger the computer has to be. Two problems stay hard for all: doubles, and noticing the loss. Speeds and licences are in \deeper{C3.G21}.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{C3.9}{Can you change the past?}
+
+\subsection{A filter jumps, a graph bends}
+
+A robot drives around a block, with its wheels only. After one lap of 26\,m it recognises the place where it started. The wheels say that it is somewhere else, 2.2\,m away. What should it do with this news?
+
+A filter knows only the present. It says “I am over there” and jumps (\figref{bend}, left). The present place is right now. But the path behind it, and every wall that was drawn on the way, stays crooked. A \term{factor graph} has kept all measurements. It asks how the \emph{whole} path must look so that everything fits as well as possible. Then the path bends, each part of it a little (\figref{bend}, right). The average error of the path falls from 1.2\,m to 8\,cm.
+
+\fig[.82]{topic9_bend.png}{The robot recognises its starting place. Left: a filter corrects only the present. Right: a graph spreads the error over the whole path, and the walls on the map (grey points) move along.}{bend}
+
+The news about the start is called a \term{loop closure}. On the last page of a detective story a filter learns who did it and closes the book. A graph goes back and understands why the gardener had wet shoes on page 20.
+
+\subsection{Every measurement is a spring}
+
+How can a program find the best path? Take the smallest example: three places on a line, $x_0$, $x_1$ and $x_2$. The wheels say 1.0\,m from the first to the second and 1.0\,m from the second to the third. A camera says that the third is 2.3\,m from the first. This does not fit together. Something is wrong, but the robot cannot know what.
+
+\fig[.66]{topic9_springs.png}{Three places and three measurements, each of them a spring with its own length. In balance the missing 30\,cm are shared.}{springs}
+
+Imagine that each measurement is a spring with its own length (\figref{springs}). Put them together and let go. They pull until there is balance. How strongly a spring is stretched is the difference between the real and the measured length. Square it and add up:
+\begin{equation}\label{e:C3_2:springs}
+\text{tension}=(\ct{x_1}-1.0)^2+(\ct{x_2}-\ct{x_1}-1.0)^2+(\ct{x_2}-2.3)^2 .
+\end{equation}
+At the start, with $x_1=1.0$ and $x_2=2.0$, the tension is 0.09. The balance is at $x_1=1.1$ and $x_2=2.2$, and there the tension is 0.03. The missing 30\,cm are shared, 10\,cm for each spring. The second place has moved too, although the camera never saw it. The tension cannot become zero, because the measurements contradict each other.
+
+Not all measurements are equally good. An exact one gets a stiff spring, a poor one a soft spring (\figref{stiff}). The stiffness is $1/\sigma^2$, the same weight as for the two sensors at the wall: twice as exact counts four times. If the camera is ten times as exact as the wheels, its spring is 100 times as stiff, the wheels have to give way, and $x_2$ is 2.30\,m. For equal springs a Kalman filter also gives 2.20\,m for the last place. The difference is that the graph corrects $x_1$ as well.
+
+\fig[.66]{topic9_stiff.png}{The same three measurements. From top to bottom the camera is half as exact as the wheels, equally exact, and ten times as exact.}{stiff}
+
+\begin{ailink}[You know this calculation from learning]
+Take the difference between measured and expected, square it, divide by $\sigma^2$, and add up over all measurements. This is a loss function, and we look for the values that make it small. The unknowns are places instead of weights. The problem is much easier than training a network, because near the solution the loss has almost the shape of a bowl. The program calculates where the bottom of the bowl is and jumps there. We let the drive in \figref{bend} go on for a few metres, so that it has 72 places and the robot recognises nine of them. The loss falls from 13,716 to 211, and then to 37. After the third step it does not change any more.
+\end{ailink}
+
+\subsection{Why it is fast: the table is almost empty}
+
+To jump to the bottom of the bowl, the program solves a table of equations with one row and one column for each place. (Each field is in fact a small table of $3\times3$ numbers, for $x$, $y$ and the direction.) For the 72 places this makes $72\cdot72=5{,}184$ fields. But a field has a value only if a measurement connects the two places. The wheels connect each place with its neighbours, and recognised places connect the end of the drive with the start (\figref{table}). Only 232 fields have a value, and more than 95\% are empty. A good program skips the empty fields. This is why a robot can correct a path with thousands of places on a normal computer, even while it drives [\citeref{kaess2012}].
+
+\fig[.36]{topic9_table.png}{The table for 72 places. Teal: neighbours, connected by the wheels. Orange: places that were recognised again. White: empty.}{table}
+
+\subsection{A closed loop repairs the shape, not the size}
+
+A robot drives a square with sides of 2.00\,m. Its wheels report four sides of 2.05\,m and corners that are $1.7^\circ$ too large, so the calculated end point lies 17\,cm beside the start (\figref{square}). Then the camera says: “I am back at the start.” This is one more spring. The graph closes the square, and all corners become right angles.
+
+\fig[.66]{topic9_square.png}{Left: what the wheels say. Right: after the graph has got the spring “back at the start”.}{square}
+
+But the sides are still 2.05\,m long. No measurement contradicts them, because a square of 2.05\,m closes just as well. A constant error of the wheels stays hidden. So calibration (\see{A3.5}) is still necessary, or a second sensor that knows how long a metre is. The program for this square, with the library GTSAM, is in \deeper{C3.G19}.
+
+\subsection{One wrong memory bends the whole map}
+
+The program reports: “I know this place.” But it is another corridor that looks the same. This gives a wrong spring, and usually a stiff one. The graph pulls the path together until the two places almost touch (\figref{wrongloop}). In truth they are 9.6\,m apart, in the wrong result 85\,cm. The average error of the path rises from 10\,cm to 4.6\,m. In a filter a wrong measurement disturbs the present. In a graph it disturbs everything.
+
+\fig[.86]{topic9_wrong_loop.png}{Left: a drive with true loops only. Middle: one wrong connection (dashed) between place 20 and place 52. Right: the same wrong connection, but its spring can give up.}{wrongloop}
+
+The help is a spring that can give up. If it is stretched much too far, it loses its force. This is called a \term{robust loss}. With it the error is 10\,cm again, although the wrong spring is still in the graph. In 200 other drives the result was similar: 13\,cm with true loops, 4.5\,m with one wrong loop, and 13\,cm with springs that give up. The method needs a start that is roughly right. In our 200 drives the path of the wheels was always good enough. This is a small sample, and it says nothing about longer drives. If the first guess is very bad, the right springs are stretched far too, and then they give up instead.
+
+This is the third answer to the same problem, the outlier (\tabref{absurd}). All three need something to compare with: other measurements, or what the robot already knows. A single measurement alone cannot be checked.
+
+\begin{tabbox}{Three ways to handle outliers.}{absurd}{LLP{22mm}P{14mm}}
+\hd{Situation} & \hd{What the program does} & \hd{Name} & \hd{Topic}\\\midrule
+Many candidates at once, perhaps half of them wrong & It lets them vote. The largest group that agrees wins & RANSAC & C3.7\\
+One measurement after the other, in a filter & It compares with the expectation before using it & Gate & C3.3\\
+All measurements together, in a graph & It takes away the force of those that do not fit & Robust loss & C3.9\\
+\end{tabbox}
+
+\subsection{Which one do you take?}
+
+\tabref{which} compares the four methods. They all use the same news, movements and measurements. The first three take it step by step: move and know less, look and usually know more. The graph takes everything at once. And they differ in how they write down the belief.
+
+\begin{tabbox}{Four ways to write down what a robot knows.}{which}{P{27mm}LLLL}
+ & \hd{List of places} & \hd{Kalman filter} & \hd{Particle filter} & \hd{Factor graph}\\\midrule
+\hd{The belief is} & a number for each place & one hill & many guesses & the whole path\\
+\hd{“Here or there”?} & yes & no & yes & no\\
+\hd{Corrects the past?} & no & no & no & yes\\
+\hd{How many unknowns?} & 1 to 3 & dozens & about 3 to 6 & thousands\\
+\hd{Typical job} & small worlds, grid maps (\see{C4.1}) & wheels and gyroscope, following people & finding the place on a map & building a map (\see{C4.2})\\
+\end{tabbox}
+
+A mobile robot in a building often uses three of them. Once, before the work starts, a \emph{factor graph} calculates the map from one drive through the building. After about 25\,cm a \emph{particle filter} finds the place on this map with the laser. It does not drift, but its answer can jump. And 50 times per second a \emph{Kalman filter} combines wheels and gyroscope to the movement of the last moment. It is smooth, but it drifts slowly. In ROS~2 the two answers are kept apart in two transforms, \code{map} to \code{odom} and \code{odom} to \code{base_link} (\see{C1.2}).
+
+\begin{keyidea}
+Moving makes a robot less sure, looking usually makes it more sure. For straight models and noise that forms a bell, a Kalman filter calculates both exactly, if you tell it the right noise numbers. For curves and outliers it is only an approximation. So test its uncertainty.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{how sure are you?}{C3_2_how_sure}
+This is the drive from \figref{beacons}. A robot drives laps for one minute. Four radio beacons stand in the corners, and each tells its distance, wrong by about 10\,cm. You get the complete extended Kalman filter, 40 lines of plain Python. At the start it only counts the turns of the wheels.
+
+\textbf{Guess before you open the world:} with the wheels only, does the ellipse grow or shrink during the minute? Will the robot be inside? Write it down, because the first run starts by itself. Then open \code{worlds/how_sure.wbt} in Webots. (If the simulation is paused, press play.) A control panel opens in your browser. Put it beside the Webots window.
+
+\fig[.62]{exercise.png}{The exercise in Webots, seen from above: experiment 2, with beacons. Teal: the real path. Orange: the estimate. Violet: the 95\% ellipse.}{exercise}
+
+The robot does not steer with the estimate. So all experiments have the same path and can be compared. The noise of the beacons is the same in every run too, and you get the same numbers as we did. At the end you read the average error, the worst error, how often the truth was inside the ellipse, and one word about the uncertainty. “Too sure” means that the truth was inside in less than 85\% of the time. “Too careful” means that an ellipse of half the size would still contain it in more than 95\% of the time. Everything else “fits”. These limits are ours, and one minute gives only a first hint.
+
+\subsection{The control panel}
+
+Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the values, and every finished run becomes a line in a table (\figref{panel}). Under \textbf{Your own values} you can change them yourself. They also stand at the top of \code{controllers/estimate/estimate.py}. If you prefer the program, change them there, save the file and reset the simulation.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, seen from above. Below: the real error, and half of the length of the 95\% ellipse. When the orange curve is above the violet one, the truth is outside of the ellipse.}\label{f:C3_2:panel}\end{figure}
+
+\subsection{The settings and the correction in the program}
+
+You change only the settings at the top of the file. One more setting is not printed here: \code{SEED = 4}. Another number gives other random errors of the beacons.
+\begin{lstlisting}
+USE_BEACONS = False   # False: only the wheels
+WHEEL_NOISE = 0.05    # 5 cm after 1 m
+RANGE_NOISE = 0.10    # metres, one distance
+GATE = 0              # 3 = ignore beyond 3 sigma
+LISTEN_TO = [0, 1, 2, 3]
+REFLECTIONS = False   # True: some distances too long
+
+def update(state, P, beacon, measured):
+    ...
+    surprise = measured - expected
+    if GATE and surprise ** 2 > GATE ** 2 * S:
+        return state, P
+    K = [PH[i] / S for i in range(3)]
+    ...
+\end{lstlisting}
+\code{RANGE_NOISE} does not change the beacons. It changes only what the filter \emph{assumes} about them. You know the function below the settings. \code{S} is the expected squared size of the surprise, and with \code{GATE = 0} the gate does nothing. The gain \code{K} has three numbers, one for $x$, one for $y$ and one for the direction. \code{PH} contains how the errors of $x$, $y$ and the direction hang together with the error of the distance. It comes from the table $P$. So one distance corrects all three. These gains need not lie between 0 and 1: the third one translates metres into radians.
+
+\subsection{Seven experiments}
+
+Write down your prediction for each line of \tabref{exp} before you run it. Experiments 3 to 7 start with the beacons switched on. The panel does this by itself. In the program, set the other values back after each experiment, except in number 7: it needs \code{USE_BEACONS = True}, \code{REFLECTIONS = True} and \code{GATE = 3}. Some of the results were already mentioned in \see{C3.3}. For these, write down \emph{why} they come out like this. Cover \tabref{res} until you have your own results.
+
+\begin{tabbox}{Seven experiments. Predict first.}{exp}{P{38mm}P{42mm}L}
+\hd{Experiment} & \hd{Line in estimate.py} & \hd{Think first}\\\midrule
+1\enspace As delivered & nothing & Does the ellipse grow or shrink?\\
+2\enspace Listen to the beacons & \codet{USE\_BEACONS = True} & Each distance is wrong by 10\,cm. And the place?\\
+3\enspace Too much trust, too little trust & \codet{RANGE\_NOISE = 0.01}, then \codet{1.0} & Which of the two is worse?\\
+4\enspace “My wheels are perfect” & \codet{WHEEL\_NOISE = 0.001} & Does the filter still listen to the beacons?\\
+5\enspace Only one beacon & \codet{LISTEN\_TO = [0]}, \codet{SEED = 4}, \codet{3}, \codet{6} & One distance is a circle. Is that enough?\\
+6\enspace Reflections & \codet{REFLECTIONS = True} & Can the filter live with a few outliers?\\
+7\enspace Reflections and a gate & and \codet{GATE = 3} & What do these two lines change?\\
+\end{tabbox}
+
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a. Average and worst error, and how often the truth was inside the ellipse. The first two seconds are not counted.}{res}{P{39mm}P{13mm}P{13mm}P{15mm}L}
+\hd{Experiment} & \hd{Average} & \hd{Worst} & \hd{Inside} & \hd{What happened}\\\midrule
+1\enspace only wheels & 75\,cm & 172\,cm & 97\% & the ellipse grows with the error\\
+2\enspace\codet{USE\_BEACONS = True} & 5\,cm & 13\,cm & 99\% & many poor distances make a good place\\
+3\enspace\codet{RANGE\_NOISE = 0.01} & 10\,cm & 27\,cm & \ca{3\%} & follows every error\\
+\phantom{3}\enspace\codet{RANGE\_NOISE = 1.0} & 14\,cm & 22\,cm & 100\% & hardly listens\\
+4\enspace\codet{WHEEL\_NOISE = 0.001} & 42\,cm & 76\,cm & \ca{2\%} & almost ignores the beacons\\
+5\enspace\codet{LISTEN\_TO = [0]} & 32\,cm & 103\,cm & 89\% & good for a while, then it drifts\\
+6\enspace\codet{REFLECTIONS = True} & 19\,cm & 80\,cm & \ca{31\%} & outliers pull it away\\
+7\enspace and \codet{GATE = 3} & 5\,cm & 15\,cm & 98\% & two lines repair it\\
+\end{tabbox}
+
+\textbf{Experiment 1.} The filter is wrong by up to 1.7\,m, and its ellipse is large enough to say so. This is a good filter with poor information.
+
+\textbf{Experiment 3.} Both values are wrong by a factor of ten. With 0.01 the filter runs after every error of the beacons, and it reports an uncertainty that is far too small. With 1.0 it hardly listens. Its error is larger, 14 instead of 10\,cm, but its ellipse contains the truth all the time. If a robot had to drive through a door with one of the two, the second one would stop and look. The first one would try.
+
+\textbf{Experiment 4} shows the most dangerous setting. The filter thinks that its wheels are almost perfect. After a short time $P$ is tiny, so $K$ is tiny, and the filter almost ignores the beacons, although they report ten times per second that it is wrong.
+
+\textbf{Experiment 5.} One distance is a circle around the beacon. The wheels say how the robot moved from one circle to the next, and only few places fit to both. This works for a while. The result depends on luck, as \figref{runs} has shown. The panel has three buttons for this experiment. With two other sequences of random errors the average error is 24\,cm (\code{SEED = 3}) and 17\,cm (\code{SEED = 6}).
+
+\textbf{Experiment 7, and one step further.} What if the filter itself starts at the wrong place? Switch the beacons on and add \code{state[0] += 1} before the main loop, and the filter starts one metre beside the robot with a reported uncertainty of $\pm1$\,cm. We tried this with 100 different noise sequences and without reflections. Without the gate the error is below 10\,cm after about 3 seconds. With \code{GATE = 3} the filter refuses the beacons at first, and it needs about 15 seconds. In one of the 100 runs it did not find the robot within the minute. This is the danger of the gate from \see{C3.3}. A program should count the refused measurements. If there are too many, it has to find out why. Here the reason is known, a wrong start, and then a larger $P$ is the right answer. With a broken beacon it would be the wrong one.
+
+\begin{takehome}
+\home{C3.2}{Moving makes less sure, looking usually makes more sure. Multiply, divide by the sum, and never write a zero.}
+\home{C3.3}{A Kalman filter weighs a guess against a measurement. Its answer is only as good as its model and your noise numbers.}
+\home{C3.4}{Many guesses can say “here or there”. Keep a few random ones, in case somebody carries the robot away.}
+\home{C3.8}{A detector finds, a tracker remembers. Predict, assign for all together, correct.}
+\home{C3.10}{One small picture, one search window, one best place. A good tracker also says when it has lost the thing.}
+\home{C3.9}{Every measurement is a spring. A graph corrects the whole path, and one wrong spring can bend it.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A robot takes 400 steps, each wrong by 0.5\,cm at random. How wrong is it at the end? And if every step is 0.5\,cm too long?}{Random: $\sqrt{400}\cdot0.5=10$\,cm. Always too long: $400\cdot0.5=200$\,cm, that is 2\,m.}
+\question{10\% of the places are doors. The sensor finds 90\% of them and also rings at 30\% of the walls. It rings. How likely is a door?}{Of 100 places 9 of the 10 doors ring, and 27 of the 90 walls. So $9/36=25\%$.}
+\question{The wheels say 5.0\,m $\pm$ 30\,cm, a beacon says 5.4\,m $\pm$ 10\,cm. Where is the robot, and how sure is it?}{$K=900/(900+100)=0.9$. The place is $5.0+0.9\cdot0.4=5.36$\,m. The variance is $(1-0.9)\cdot900=90$\,cm², so the width is 9.5\,cm.}
+\question{Your filter is very smooth, but it reacts too late. Which noise number is probably too small?}{The noise of the movement, $Q$. The filter trusts its model too much.}
+\question{Filter A is wrong by 1\,m and reports $\pm$ 2\,m. Filter B is wrong by 10\,cm and reports $\pm$ 1\,cm. Which one is dangerous?}{Filter B. Its error is ten times what it reports. Filter A tells the robot to be careful. Whether the robot may drive with $\pm$ 2\,m depends on the room.}
+\question{Why can a Kalman filter not say: “I stand in front of one of these three doors”?}{It has only one hill, and this answer needs three. A list of places or a crowd of guesses can do it.}
+\question{Your robot is carried to another room and does not find itself again. What do you add to the particle filter?}{A few percent of random guesses in every round, so that one of them can be near the truth.}
+\question{A tracker renews its small picture in every frame. The score is always above 0.9. Is the parcel still in the box?}{The score cannot tell. The box may have slid to the background in many small steps, and the floor fits the floor. Compare with the first small picture, or ask a detector from time to time.}
+\question{A tracker for a parcel says LOST. The best place in the window has a score of 0.3. Should the gripper go there?}{No. There is a best place in every window, also when the parcel is not there. The program follows the prediction and looks in a larger window. If the parcel does not come back, the robot stops and says so.}
+\question{Three places in a row. The wheels say 2.0\,m and 2.0\,m, the camera says 4.6\,m from the first to the third. Equal springs: where are the places?}{The missing 0.6\,m are shared by three springs, 0.2\,m each: 2.2\,m and 4.4\,m.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C3.G11}{The Bayes filter as formulas}
+Here are the two lines that all filters of this chapter calculate, and two models that a real robot needs for them: one for its wheels and one for a laser beam. The notation follows \citeref{thrun2005}.
+
+\subsection{Two lines for all filters}
+Let $x_t$ be the state at time $t$, $u_t$ the movement and $z_t$ the measurement. The belief $\operatorname{bel}(x_t)$ is the probability of the state, given all movements and measurements so far. With a bar it is the belief \emph{before} the measurement. Then
+\begin{align}
+\ct{\overline{\operatorname{bel}}(x_t)}&=\int p(x_t\mid u_t,x_{t-1})\,\operatorname{bel}(x_{t-1})\,dx_{t-1},\label{e:C3_2:predict}\\
+\ca{\operatorname{bel}(x_t)}&=\eta\;\cs{p(z_t\mid x_t)}\;\ct{\overline{\operatorname{bel}}(x_t)} .\label{e:C3_2:correct}
+\end{align}
+\textbf{Predict.} For every new place, add up all old places from which the robot could have come. This is the theorem of total probability. \textbf{Correct.} Multiply by the probability of the measurement at this place. This is Bayes' rule. The number $\eta$ makes the total 1 again. In the program with ten places the integral is a sum over three neighbours, and $\eta$ is the division by the sum.
+
+The methods differ in how they store the belief and how they solve the first line. A histogram filter has one number per cell and adds up cells. A Kalman filter has a middle and a covariance; bells stay bells under straight models, so both lines can be solved on paper. A particle filter has samples and moves each of them at random. A factor graph does not integrate over the old states at all. It keeps them.
+
+Both lines need one assumption: the state $x$ contains everything that matters for the future. It is called the \term{Markov assumption}, and in practice it is often broken. People who are not on the map, a constant error of a sensor, or a painting that fools the door sensor every time make measurements depend on each other. Then the filter becomes too sure. One way out is a larger state: put the constant error into $x$, as with the bias of the gyroscope.
+
+\subsection{A model for the wheels}
+How does a guess move in a particle filter? Split the movement between two moments into three parts: turn by $\delta_1$, drive $d$, turn by $\delta_2$. The wheels report all three. Each guess gets its own random errors (written with a hat):
+\begin{equation}
+\theta'=\theta+\hat\delta_1,\qquad x'=x+\hat d\cos\theta',\qquad y'=y+\hat d\sin\theta',\qquad \theta''=\theta'+\hat\delta_2 .
+\end{equation}
+Sigma of a turn grows with the angle and with the way, sigma of the way grows with both, too:
+\begin{equation}
+\sigma_{\delta_1}=\alpha_1|\delta_1|+\alpha_2 d,\qquad \sigma_{d}=\alpha_3 d+\alpha_4(|\delta_1|+|\delta_2|),\qquad \sigma_{\delta_2}=\alpha_1|\delta_2|+\alpha_2 d .
+\end{equation}
+Four numbers describe the robot. This is a simple form that we use in this course. The book of \citeref{thrun2005} and AMCL add parts of the \emph{variance}, for example $\sigma_{\delta_1}^2=\alpha_1\delta_1^2+\alpha_2d^2$. In the program of AMCL (read in December 2026 [\citeref{nav2_amcl_source}]) \code{alpha1} to \code{alpha4} have this role; \code{alpha5} belongs to robots that can drive sideways. The program also treats a turn near $180^\circ$ as a small one, because the robot then drove backwards. So do not copy the numbers of one program into another one: $\alpha_1=0.2$ means 20\% of the angle in our form and $\sqrt{0.2}=45\%$ in the other one. \figref{motion} shows the same drive for two robots.
+
+\fig[.74]{G11_motion.png}{The same three moves, 400 guesses each. Left: a robot that knows its lengths well and its turns badly. Right: the opposite.}{motion}
+
+To find the numbers, drive a square ten times, measure the end points with a tape and compare them with what the wheels say. In doubt take somewhat larger numbers. A cloud that is too narrow loses the truth, one that is too wide only needs more guesses. How the covariance of the wheels grows in a formula is shown in \see{B1.G4}.
+
+\subsection{A model for one laser beam}
+How does a guess get its weight? The map says: from this guess the wall is $z^*=3$\,m away. How likely is a measured distance $z$? Four things can happen (\figref{beam}):
+\begin{equation}
+\cs{p(z\mid x)}=w_1\,\mathcal N(z;\,z^*,\sigma^2)+w_2\,p_{\text{short}}(z)+w_3\,p_{\text{max}}(z)+\frac{w_4}{z_{\text{max}}} .
+\end{equation}
+The first part is the wall with noise, a bell. The second is somebody who stands in front, so the distance is shorter. The third is “no echo”, and the sensor reports its largest value. The last one stands for everything else.
+
+\fig[.66]{G11_beam.png}{The probability of a measured distance, if the map says that the wall is 3\,m away. Weights 0.70, 0.15, 0.05 and 0.10, $\sigma=10$\,cm.}{beam}
+
+What are the parts 2 to 4 good for? A person stands 1\,m in front of the robot. With the bell alone the density at $z=1$\,m is about $10^{-87}$, and the right guess would be impossible. With the mixture it is 0.08. This is the rule “never write a zero” for a sensor.
+
+For many beams the probabilities are multiplied, in a program as a sum of logarithms. But neighbouring beams hit the same wrong chair, so they are not independent, and 360 of them would make the filter far too sure. Programs use only some beams (AMCL 60 by default in December 2026 [\citeref{nav2_amcl}]) or take the product to a power below 1. The default model of AMCL is simpler. It is called \term{likelihood field}, it takes the end point of the beam and looks up in a prepared table how far the nearest wall is. This is fast and smooth, but it can look through walls. Laser models in more detail are in \see{A3.G6}, and the filter on a real map in \see{C4.G6}.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G12}{Where the Kalman filter comes from}
+This section derives the gain, first for one number and then for matrices, and ends with a program that you can use for any linear problem.
+
+\subsection{Two bells multiplied give a bell}
+The guess is a bell with the middle $\ct a$ and the variance $\ct A$. The sensor gives a bell with the middle $\cs z$ and the variance $\cs R$. Bayes' rule \eqref{e:C3_2:correct} says: multiply. The exponent of a bell is $-\tfrac12(x-\text{middle})^2/\text{variance}$. The factor $-\tfrac12$ is the same everywhere, so we leave it out. Then two parabolas are added,
+\begin{equation}
+\frac{(x-\ct a)^2}{\ct A}+\frac{(x-\cs z)^2}{\cs R}
+=x^2\left(\frac1{\ct A}+\frac1{\cs R}\right)-2x\left(\frac{\ct a}{\ct A}+\frac{\cs z}{\cs R}\right)+\dots
+\end{equation}
+and this is a parabola again. So the product is a bell again, with a middle $\ca m$ and a variance $\ca P$. Without the factor its exponent has the form $x^2/P-2xm/P+\dots$ Compare the factors of $x^2$ and of $x$:
+\begin{equation}
+\frac1{\ca P}=\frac1{\ct A}+\frac1{\cs R},\qquad\qquad
+\ca m=\ct a+\underbrace{\frac{\ct A}{\ct A+\cs R}}_{K}\,(\cs z-\ct a) .
+\end{equation}
+Certainties are added, and the gain appears by itself. For the wall: $1/0.10^2=100$ and $1/0.05^2=400$ make 500, so $P=0.002\,\text{m}^2$, $\sigma=4.5$\,cm and $m=2.096$\,m.
+
+There is a second way to the same result. Look for the $K$ for which the variance of $a+K(z-a)$ is smallest. If the two errors are independent and have the mean zero, this variance is $(1-K)^2A+K^2R$, and its minimum is at $K=A/(A+R)$. This way needs no bells. So under these conditions the Kalman filter is the best \emph{linear} filter for any noise with known variances. If the noise forms bells, it is the best of all. (If the errors are correlated, the term $2K(1-K)$ times their covariance is added, and another $K$ is best.)
+
+\subsection{The same filter with several numbers}
+In books and libraries the numbers are tables (matrices):
+\begin{align}
+\text{predict:}\quad&\ct x\leftarrow Fx,\qquad \ct P\leftarrow FPF\Tr+Q,\\
+\text{correct:}\quad&S=H\ct PH\Tr+\cs R,\quad K=\ct PH\Tr S^{-1},\quad \ca x\leftarrow \ct x+K(\cs z-H\ct x),\quad \ca P\leftarrow(I-KH)\ct P .
+\end{align}
+It is the program with eight lines, line by line. \tabref{letters} translates the letters.
+
+\begin{tabbox}{The letters of the Kalman filter.}{letters}{P{10mm}LP{42mm}P{30mm}}
+\hd{Letter} & \hd{In plain words} & \hd{For the cart} & \hd{Where it comes from}\\\midrule
+$x$ & the state: all unknown numbers & place and speed & the filter\\
+$P$ & squared widths, and how the errors hang together & a table of $2\times2$ & the filter\\
+$F$ & what happens by itself in one step & place grows by speed times time & physics\\
+$H$ & what the sensor would show if $x$ were true & only the place & the kind of sensor\\
+$Q$ & how much the world can surprise the model & somebody pushes the cart & trying (\see{C3.3})\\
+$R$ & how noisy the sensor is & 5\,cm, squared & measuring\\
+\end{tabbox}
+
+$H$ is a small simulator of the sensor. The gain $K$ translates the units of the measurement into the units of the state. For the speed of the cart $K$ has the unit 1/s. If the sensor reports centimetres and the state is in metres, a typical $K$ is 0.01. So “between 0 and 1” holds only if the sensor measures the wanted number itself.
+
+\subsection{Where the formulas for P and K come from}
+The covariance matrix is the average of error times error, $P=E[ee\Tr]$ with $e=x_{\text{true}}-x$, if the errors have the mean zero. Everything else follows from this sentence.
+
+\textbf{Predict.} The true state moves with $Fx_{\text{true}}+w$, where $w$ is random with covariance $Q$. The error becomes $Fe+w$. Error and $w$ are independent, so $E[(Fe+w)(Fe+w)\Tr]=FPF\Tr+Q$.
+
+\textbf{Correct.} The measurement is $z=Hx_{\text{true}}+v$ with noise $v$ of covariance $R$. After the correction the error is $(I-KH)e-Kv$. For \emph{any} $K$ this gives
+\begin{equation}\label{e:C3_2:joseph}
+\ca{P^+}=(I-KH)\,\ct P\,(I-KH)\Tr+K\cs RK\Tr .
+\end{equation}
+
+\textbf{Choose $K$} so that the sum of the squared widths, the trace of $P^+$, is smallest. The derivative is $-2PH\Tr+2K(HPH\Tr+R)$. Set it to zero, and the Kalman gain is
+\begin{equation}
+K=\ct PH\Tr(H\ct PH\Tr+\cs R)^{-1} .
+\end{equation}
+With this $K$, \eqref{e:C3_2:joseph} shortens to $(I-KH)P$. In programs the long version, called Joseph's form, is often better. It is right for every $K$, and it is a sum of two terms that cannot be negative. With the rounding of a computer there is no guarantee, but it is less sensitive than the short form, which can lose its symmetry and its positive widths after many steps. Many programs also make $P$ symmetric after each step, with $P\leftarrow(P+P\Tr)/2$. The derivation needs a linear model and noise with mean zero that is independent from step to step. A constant error breaks the last condition.
+
+\subsection{The program for place and speed}
+This is the filter that found the speed of the cart. For another problem change only the tables.
+\begin{lstlisting}
+import numpy as np
+
+dt, q, r = 0.1, 1.0, 0.05       # s, m/s2, m
+F = np.array([[1, dt], [0, 1]])
+G = np.array([[dt**2 / 2], [dt]])
+Q = G @ G.T * q**2
+H = np.array([[1.0, 0.0]])      # only the place
+R = np.array([[r**2]])
+x, P = np.zeros(2), np.eye(2)
+
+def step(x, P, z):
+    x, P = F @ x, F @ P @ F.T + Q      # predict
+    S = H @ P @ H.T + R
+    K = P @ H.T @ np.linalg.inv(S)
+    x = x + K @ (z - H @ x)            # correct
+    return x, (np.eye(2) - K @ H) @ P
+
+for z in measured:              # list of places
+    x, P = step(x, P, np.array([z]))
+\end{lstlisting}
+\code{G} says how an unknown acceleration changes place and speed within one step, and \code{Q} follows from it. The second number of the state is the speed. No line of the program measures it. It gets its value through $K$, and $K$ gets it from the numbers beside the diagonal of $P$. If the time step \code{dt} changes, and on a real robot it does, calculate \code{F}, \code{G} and \code{Q} again in every step. If a measurement is missing, do only the predict line. For a person in a room use the state $(x,y,v_x,v_y)$ with the same blocks for $x$ and for $y$. This is the filter of \see{C3.8}. More examples with notebooks are in \citeref{labbe2015}.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G13}{The information form}
+There is a second way to write the same filter. It is short when many sensors report at once, and it is the bridge to factor graphs. Take the inverse of the covariance. It is called the \term{information matrix} $Y$, and large numbers in it mean “well known”:
+\begin{equation}
+Y=P^{-1},\qquad y=P^{-1}x .
+\end{equation}
+Now a measurement only \emph{adds} something:
+\begin{equation}
+Y\leftarrow Y+H\Tr\cs R^{-1}H,\qquad y\leftarrow y+H\Tr\cs R^{-1}\cs z .
+\end{equation}
+The order of the measurements does not matter. For the wall: the ultrasonic sensor gives $Y=100$ and $y=100\cdot2.00=200$, the laser adds 400 and $400\cdot2.12=848$. Together $Y=500$ and $y=1048$, so $x=1048/500=2.096$\,m and $\sigma=1/\sqrt{500}=4.5$\,cm. This is the view with the five opinions of \see{C3.3}.
+
+\begin{tabbox}{The two forms of the same filter.}{forms}{P{34mm}LL}
+ & \hd{Kalman filter $(x,P)$} & \hd{Information form $(y,Y)$}\\\midrule
+\hd{Predict} & \ck{easy} & needs an inversion\\
+\hd{Correct} & needs an inversion & \ck{easy: add}\\
+\hd{“I know nothing”} & $P$ very large & \ck{$Y=0$}\\
+\end{tabbox}
+
+As always, the measurements must be independent. If two robots exchange their estimates, their common past is added twice (\see{C3.G16}). Each spring of a factor graph adds exactly such a table to the large table of \figref{table}. If the past is kept, the large table stays almost empty. If old places are removed, it fills up. More on this form is in \citeref{thrun2005}, chapter 3.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G14}{Curved worlds: extended and unscented filter}
+This section gives the formulas behind the exercise, and a method without derivatives that you can use to check an extended filter.
+
+\subsection{The extended filter for a robot with beacons}
+The movement is a curved function $f$ of the state and the command $u$. The guess goes through the true curve. Only the covariance uses the tangent:
+\begin{equation}
+x\leftarrow f(x,u),\qquad P\leftarrow FPF\Tr+Q,\qquad F=\frac{\partial f}{\partial x} .
+\end{equation}
+$F$ is a Jacobian, as in \see{A2.8}. For a robot with the state $(x,y,\theta)$ that drives the distance $d$ and turns, let $\theta_m$ be the direction in the middle of the step, and let the beacon stand at $(b_x,b_y)$ in the distance $r$. Then
+\begin{equation}
+F=\begin{pmatrix}1&0&-d\sin\theta_m\\0&1&d\cos\theta_m\\0&0&1\end{pmatrix},\qquad
+H=\begin{pmatrix}\dfrac{x-b_x}{r}&\dfrac{y-b_y}{r}&0\end{pmatrix} .
+\end{equation}
+The last column of $F$ says that an error of the direction moves the place sideways. The zero in $H$ says that turning on the spot does not change the distance to a beacon. Both tables are in \code{estimate.py}. New tangents are taken in every step.
+
+Two warnings for programs. The difference of two angles must be brought into the range from $-180^\circ$ to $180^\circ$ before the correction: $359^\circ$ minus $1^\circ$ is $-2^\circ$. And a beacon that is very near is dangerous. $H$ changes quickly there, and at the distance zero it divides by zero, so skip such a measurement.
+
+One can also improve the tangent. Take a new one at the corrected place $x_i$ and calculate the \emph{same} correction again, from the predicted state $\ct{\bar x}$ and its covariance $\ct{\bar P}$:
+\begin{equation}
+\ca{x_{i+1}}=\ct{\bar x}+K_i\,\big(\cs z-h(x_i)-H_i(\ct{\bar x}-x_i)\big),\qquad K_i=\ct{\bar P}H_i\Tr(H_i\ct{\bar P}H_i\Tr+\cs R)^{-1} .
+\end{equation}
+$P$ is calculated once, at the end. Do not repeat the usual correction with the new $x$ and the new $P$: this would count one measurement several times. Each round of this \emph{iterated} filter is the same step as in the solver of a factor graph.
+
+\subsection{Test points instead of a tangent}
+The \term{unscented transform}\idx{unscented Kalman filter} [\citeref{julier2004}] needs no derivatives. Choose a few test points that have the same middle and the same covariance as the guess, $2n+1$ points for $n$ unknowns:
+\begin{equation}
+\chi_0=\bar x,\qquad \chi_i=\bar x\pm\sqrt{n+\kappa}\,\big(\sqrt P\,\big)_i,\qquad
+w_0=\frac{\kappa}{n+\kappa},\qquad w_i=\frac1{2(n+\kappa)} .
+\end{equation}
+$(\sqrt P)_i$ is column $i$ of a root of $P$, for example of its Cholesky factor, and $\kappa$ is a free number. Send each point through the true curve. Then calculate the middle and the covariance of the results with the weights $w_i$.
+
+\fig[.68]{G14_unscented.png}{A robot drives 4\,m, its direction is known to $\pm30^\circ$. Left: the tangent. Right: five test points (black) and the ellipse that follows from them.}{unscented}
+
+\figref{unscented} compares both ways for the banana of the main text. The test points give the right middle, 3.49\,m, and their ellipse contains 93\% of the points. The tangent gives 4.00\,m and 47\%. \tabref{ukf} shows that the two methods are equally good as long as the direction is known well. The result is still a single hill. The banana itself is not described.
+
+\begin{tabbox}{Share of the simulated robots inside the calculated 95\% ellipse.}{ukf}{LP{17mm}P{17mm}P{17mm}P{17mm}P{17mm}}
+\hd{Direction known to} & $\pm5^\circ$ & $\pm10^\circ$ & $\pm15^\circ$ & $\pm20^\circ$ & $\pm30^\circ$\\\midrule
+Tangent (extended filter) & 94\% & 88\% & 76\% & 64\% & 47\%\\
+Test points (unscented filter) & 95\% & 94\% & 94\% & 93\% & 93\%\\
+\end{tabbox}
+
+\begin{lstlisting}
+import numpy as np
+
+def unscented(f, x, P, kappa):
+    n = len(x)
+    L = np.linalg.cholesky((n + kappa) * P)
+    X = np.vstack([x, x + L.T, x - L.T])
+    w = np.full(2 * n + 1, 0.5 / (n + kappa))
+    w[0] = kappa / (n + kappa)
+    Y = np.array([f(p) for p in X]).reshape(len(X), -1)
+    m = w @ Y
+    return m, (w[:, None] * (Y - m)).T @ (Y - m)
+
+def place(p):                 # distance, direction
+    return p[0] * np.cos(p[1]), p[0] * np.sin(p[1])
+
+x = np.array([4.0, 0.0])
+P = np.diag([0.10, np.radians(30)]) ** 2
+m, C = unscented(place, x, P, 1.0)
+print(m, np.sqrt(np.diag(C)))   # 3.49 0.00  0.73 1.82
+\end{lstlisting}
+The word \code{reshape} makes \code{Y} a table with one row for each point, also if $f$ returns a single number, as a sensor for one distance does. The sigmas from 400,000 random points are 0.69 and 1.84\,m. If this function and your tangent give very different results, do not trust the tangent. For $n>3$ the usual choice $\kappa=3-n$ is negative, and the covariance can lose its meaning. Libraries therefore use a scaled version with two more numbers. And angles need care: the average of $359^\circ$ and $1^\circ$ is $0^\circ$, not $180^\circ$. Average the sine and the cosine instead.
+
+For a complete \emph{unscented Kalman filter} use the transform twice. \textbf{Predict:} send the test points of $x$ and $P$ through $f$, and add $Q$ to the covariance of the results. This gives $\ct{\bar x}$ and $\ct{\bar P}$. \textbf{Correct:} take new test points $\chi_i$ of the prediction and calculate for each what the sensor would show, $Z_i=h(\chi_i)$. Then
+\begin{align}
+\hat z&=\sum_i w_iZ_i, & S&=\sum_i w_i(Z_i-\hat z)(Z_i-\hat z)\Tr+\cs R, & C&=\sum_i w_i(\chi_i-\ct{\bar x})(Z_i-\hat z)\Tr,\\
+K&=CS^{-1}, & \ca x&=\ct{\bar x}+K(\cs z-\hat z), & \ca P&=\ct{\bar P}-KSK\Tr .
+\end{align}
+$C$ says how the state and the expected measurement are correlated. It takes the place of $PH\Tr$. For straight models the result is the usual Kalman filter.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G15}{Testing a filter: NEES and NIS}
+How do you find out whether $P$ fits to the real errors? The technical word is \textbf{consistency}\idx{consistency (of a filter)}, and there are two standard tests [\citeref{barshalom2001}].
+
+\begin{equation}
+\text{NEES}=(x_{\text{true}}-\ca x)\Tr\,\ca P^{-1}\,(x_{\text{true}}-\ca x),\qquad
+\text{NIS}=\nu\Tr S^{-1}\nu\quad\text{with}\quad \nu=\cs z-H\ct x .
+\end{equation}
+The first one (normalised estimation error squared) needs the truth. It is the squared error, measured in the sigmas of $P$, and its expected value is the number of unknowns $n$. The second one (normalised innovation squared) needs only the measurements. It is the squared surprise, measured in the sigmas of $S$, and its expected value is the number of measured values $m$. If the values are larger than expected, the filter reports too little uncertainty. If they are smaller, it reports too much.
+
+For limits we need more conditions: the errors form bells with the mean zero, the model is right, and the noise is independent from step to step. One single value says little. For $n=2$ a single NEES lies anywhere between 0.10 and 5.99 in 90\% of the cases. So take averages. The sum of $N$ independent values follows a chi-square distribution with $N$ times $n$ (or $m$) degrees of freedom, and this gives limits. For the average NEES of 50 runs with two unknowns the 95\% range is 1.48 to 2.59. For the average NIS of 100 steps with one measured value it is 0.74 to 1.30. The NIS values of one run may be averaged over time, because the surprises of a right filter are independent. The NEES values of one run are connected, so average them over many runs.
+
+\fig[.66]{G15_nees.pdf}{The cart of \see{C3.3}, simulated exactly as the model of the filter assumes. The dotted lines are the 95\% range.}{nees}
+
+\begin{tabbox}{What the tests show for wrong noise numbers (sigmas). 1,000 runs of 100 steps for each row.}{consist}{LP{14mm}P{14mm}P{22mm}P{26mm}}
+\hd{Noise numbers in the filter} & \hd{NEES} & \hd{NIS} & \hd{Error of place} & \hd{Outside NIS range}\\\midrule
+right & 2.0 & 0.99 & 3.4\,cm & 5\%\\
+sensor 3 times too small & 11.0 & 6.75 & 3.8\,cm & 100\%\\
+sensor 3 times too large & 1.1 & 0.20 & 4.6\,cm & 100\%\\
+movement 10 times too small & 85.6 & 4.97 & 9.3\,cm & 99.9\%\\
+movement 10 times too large & 1.2 & 0.55 & 4.4\,cm & 97\%\\
+\end{tabbox}
+
+With the right numbers the curve in \figref{nees} is inside its range in 99 of 100 steps. The table contains good news. NIS needs no truth, and here one run of ten seconds found each of the four wrong settings in 97 to 100\% of the runs. But these mistakes are large. A sigma that is wrong by only 10\% needs many more steps. And 5\% of the runs with the right numbers give a false alarm, as expected. The error alone changes little in most rows, so somebody who tests only the error does not see that the width is wrong.
+
+\begin{lstlisting}
+from scipy.stats import chi2
+
+nis = []
+for z in measured:
+    x, P = F @ x, F @ P @ F.T + Q      # predict
+    v = np.array([z]) - H @ x          # surprise
+    S = H @ P @ H.T + R
+    nis.append(v @ np.linalg.solve(S, v))
+    K = P @ H.T @ np.linalg.inv(S)     # correct
+    x, P = x + K @ v, (np.eye(2) - K @ H) @ P
+
+n, m = len(nis), len(v)
+low, high = chi2.ppf([0.025, 0.975], n * m) / n
+if not low < np.mean(nis) < high:
+    print("P does not fit to the surprises")
+\end{lstlisting}
+\code{F}, \code{H}, \code{Q}, \code{R}, \code{x} and \code{P} are the tables of \see{C3.G12}. If NIS is too large, look for outliers first, then for a constant error, then for noise numbers that are too small. NIS alone cannot tell these cases apart. The surprises should also have the mean zero and no connection from one step to the next. With a gate store the values \emph{before} the gate, and count the ignored measurements too. If only the accepted ones are averaged, the large values are missing: the average is 0.97 instead of 1 for a gate of three sigma, and only 0.77 for two sigma. On a robot use the last 100 values. A robot that repeats the test all the time will have a false alarm now and then, so take wider limits for an alarm. What the robot does then is a decision of the people who build it: drive more slowly, stop, or call somebody.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G16}{Noise numbers in ROS 2}
+This section shows what a zero means in each message, a complete settings file for \code{robot_localization}, and what to do when two sources share a part of their error.
+
+\subsection{What a zero means in each message}
+We read the message definitions in December 2026 [\citeref{ros2_common_interfaces}].
+
+\begin{tabbox}{The field for the noise in five messages.}{zeros}{P{30mm}P{32mm}P{32mm}L}
+\hd{Message} & \hd{How the noise is written} & \hd{All zeros mean} & \hd{Other rule}\\\midrule
+\codet{Imu} & three tables of $3\times3$ & \textbf{unknown} & first number $-1$: this value is not measured\\
+\codet{MagneticField} & one table of $3\times3$ & \textbf{unknown} & \\
+\codet{Range} & one variance & \textbf{unknown} & \\
+\codet{NavSatFix} (satellites) & one table of $3\times3$ & see the extra field & a field says: unknown, approximated or known\\
+\codet{Odometry} & two tables of $6\times6$ & nothing is written & ask the author of the driver\\
+\end{tabbox}
+
+So zero is a perfect sensor in the formula, and in most of these messages it is an agreement: “I do not know”. The receiving program has to translate. The filter node of \code{robot_localization} looks for the $-1$ in an \code{Imu} message and ignores this part. Its description asks for values that are not zero [\citeref{robot_localization_data}]. In the program (December 2026) a variance below $10^{-9}$ is set to $10^{-9}$ in every correction, and a note appears only in the diagnostics, which are switched off by default. The first measurement is copied into the filter as it is, even with a zero. (The description speaks of $10^{-6}$. Here we believe the program.) So an unknown noise is treated as an almost perfect sensor. Fill in measured values.
+
+\subsection{The settings file of the filter node}
+A complete example for a robot with wheels and an inertial sensor:
+\begin{lstlisting}[language={}]
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    two_d_mode: true
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+    odom0: wheel_odometry
+    odom0_config: [false, false, false,  # x y z
+                   false, false, false,  # directions
+                   true,  true,  false,  # vx vy vz
+                   false, false, true,   # turning
+                   false, false, false]  # accelerations
+    imu0: imu/data
+    imu0_config:  [false, false, false,
+                   false, false, false,
+                   false, false, false,
+                   false, false, true,
+                   false, false, false]
+\end{lstlisting}
+Each sensor has 15 switches, in five rows of three. \code{two_d_mode} keeps height, roll and pitch at zero. \code{world_frame: odom} means that this node gives a smooth answer that may drift; the place on the map comes from AMCL. The names \code{odom0} and \code{imu0} are fixed, the topic names after them are yours. The choice of switches follows \citeref{nav2_ekf}. Two sensors for the same direction are possible if both use the same zero and have good noise numbers. If they drift apart, the estimate jumps between the two. Then use the differential mode for the poorer one, and the filter takes only its changes. The noise of the movement is the parameter \code{process_noise_covariance}. Tune it as in \see{C3.3}. Do the first tests on free ground with nobody near the robot, and with one person at the emergency stop. Let the robot stand still: the estimate must stay. Then turn it slowly to the left through $90^\circ$ with the remote control: the estimate must turn by about $+90^\circ$. Do not turn it by hand, because a hand does not belong to a wheel whose motor is switched on.
+
+\subsection{Two sources that share an error}
+Two nodes both use the wheels, and you want to combine their answers. They are not independent. We simulated two estimates with $\pm10$\,cm each, of which 8\,cm are common to both and 6\,cm are their own. The usual formula reports $\pm7.1$\,cm. The real error is 9.0\,cm, and the reported 95\% range contains the truth in only 88\% of the cases.
+
+A careful rule for unknown connections is \term{covariance intersection} [\citeref{julier1997}]:
+\begin{equation}
+\ca P^{-1}=\omega P_a^{-1}+(1-\omega)P_b^{-1},\qquad
+\ca P^{-1}\ca x=\omega P_a^{-1}x_a+(1-\omega)P_b^{-1}x_b .
+\end{equation}
+The number $\omega$ between 0 and 1 is chosen so that the result is as narrow as possible. For our two equal sources the rule gives 10\,cm again. It does not claim any gain, and the truth is inside in 97\% of the cases. It helps when the two sources are good in different directions, one in $x$ and the other in $y$. As long as each source alone reports its uncertainty correctly, the result does so too, whatever the connection is. Robots that exchange their estimates need such a rule. Otherwise the news from robot A comes back through robot B and is counted twice. Still, the best way is to fuse the raw sensors once, in one filter.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G17}{Particle filter: which guesses do the work?}
+Here you get a number that says when to draw a new crowd, a better way to draw, and the reason why many unknowns are costly.
+
+\subsection{The effective number}
+After weighing, a few heavy guesses can carry almost the whole weight. The \textbf{effective number}\idx{effective number (of guesses)} of guesses counts how many equal guesses would be worth the same [\citeref{kong1994}]:
+\begin{equation}
+w_i\propto w_i^{\text{old}}\cdot\cs{p(z\mid x_i)},\qquad\qquad N_{\text{eff}}=\frac1{\sum_i w_i^2} .
+\end{equation}
+If all $N$ weights are equal, it is $N$. If one guess has all the weight, it is 1. The eight guesses on the wheel of \figref{wheel} have $N_{\text{eff}}=5.2$.
+
+Drawing has a cost. It removes different guesses and makes copies. A robot that stands still and draws in every step soon has a crowd of copies of one guess, without any new information. A common rule is to draw only when $N_{\text{eff}}$ falls below half of $N$ [\citeref{arulampalam2002}]. Until then the weights are kept and multiplied. In the drive of \figref{rooms} this made 24 draws in 249 steps (\figref{effective}). At the start they are frequent, because most guesses are at wrong places.
+
+\fig[.66]{G17_effective.pdf}{The effective number for 3,000 guesses. Each time it falls below 1,500 a new crowd is drawn.}{effective}
+
+The number can fool you. If all guesses are at equally wrong places, all weights are equal and $N_{\text{eff}}=N$. It measures how the weight is divided among the guesses, and it says nothing about the truth. To notice a kidnapped robot, watch the average weight before the division by the sum.
+
+\subsection{Drawing with equal distances}
+The wheel with many arms fits into five lines. One random number is enough for the whole crowd.
+\begin{lstlisting}
+import numpy as np
+
+def draw(w, r):                 # weights with sum 1
+    n = len(w)
+    arms = (r.random() + np.arange(n)) / n
+    k = np.searchsorted(np.cumsum(w), arms)
+    return np.minimum(k, n - 1)
+
+r = np.random.default_rng(0)
+x = r.uniform(0, 10, 1000)      # guesses
+w = np.exp(-0.5 * ((x - 4) / 0.5) ** 2)
+w = w / w.sum()                 # weigh
+if 1 / np.sum(w**2) < len(w) / 2:
+    x = x[draw(w, r)]           # draw again
+    w = np.full(len(x), 1 / len(x))
+\end{lstlisting}
+\code{cumsum} puts the fields of the wheel side by side on a line from 0 to 1. The last line of the function protects against rounding, because the sum of the weights can be 0.9999. A guess with the weight $w$ gets $n\,w$ copies, rounded up or down. With equal weights every guess survives. If each new guess were drawn independently, only 63\% of the old ones would. And on the wheel of \figref{wheel} independent drawing loses the heaviest guess in 6\% of the cases, because $0.7^8=0.06$.
+
+\subsection{Why many unknowns are costly}
+An experiment: take 1,000 guesses from a bell, and then one measurement that is five times as exact as the spread of the guesses, for each unknown. How many guesses do the work? \tabref{unknowns} gives the answer.
+
+\begin{tabbox}{Effective number of 1,000 guesses after one measurement (median of 400 cases).}{unknowns}{LP{11mm}P{11mm}P{11mm}P{11mm}P{11mm}P{11mm}P{11mm}P{11mm}}
+\hd{Number of unknowns} & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\\midrule
+Effective number & 222 & 40 & 7.0 & 2.6 & 1.4 & 1.1 & 1.1 & 1.0\\
+\end{tabbox}
+
+The second and the third unknown each divide the number by almost six. To keep it, the crowd must grow by about this factor for every new unknown. With 15 unknowns this is hopeless. In the last columns the number seems to stop falling, but this is only because it cannot fall below 1. And it does not tell you whether the one heavy guess is good. We looked: with one unknown every crowd had a guess within two sigma of the truth, with five unknowns only one crowd in three, with eight almost none. The way out is to use guesses only for the difficult unknowns and a small Kalman filter for the rest. Every guess then carries its own Kalman filters. Early programs for drawing maps worked like this (\see{C4.G9}). 
+
+\subsection{How many guesses for the start?}
+At least one guess must stand near the robot. Say that one random guess in 1,000 falls near enough. Then $N$ guesses miss the robot with the probability $0.999^N$, and to be successful in 95\% of the cases you need
+\begin{equation}
+0.999^N\le0.05\quad\Rightarrow\quad N\ge\frac{\ln 0.05}{\ln 0.999}=2{,}994.2 ,
+\end{equation}
+so 2,995 guesses. In our building 2,000 guesses found the robot in 83\% of the runs and 5,000 in 99\%. The formula is only a lower limit, because a guess near the robot can still get lost in a later draw. In a building ten times as large, one guess in 10,000 is near enough, and the number is ten times as large. How many guesses are needed later, when the robot knows its place roughly, is calculated by KLD-sampling (\see{C4.G10}; \citeref{fox2002}).
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G18}{Tracking: gates, assignment, scores}
+This section makes the tracker of the main text ready for real pictures and gives the scores that you find in papers.
+
+\subsection{A gate that has the shape of the uncertainty}
+A person walks to the right and is not seen for a second. The error of the speed makes the ellipse long in the direction of walking. In \figref{mahalanobis} the sigmas are 60\,cm along the way and 15\,cm across. Detection A is 120\,cm away and possible. Detection B is only 52\,cm away and very unlikely.
+
+\fig[.66]{G18_mahalanobis.png}{The gate for two numbers is an ellipse. The nearer detection lies outside.}{mahalanobis}
+
+So measure the distance in sigmas. The squared \term{Mahalanobis distance} uses the surprise $\nu$ and its expected covariance $S$, exactly as NIS does:
+\begin{equation}
+d^2=\nu\Tr S^{-1}\nu .
+\end{equation}
+For A it is $(1.20/0.60)^2=4.0$, for B $(0.52/0.15)^2=12.0$. The limits come from the chi-square distribution. For 99\% the limit is 6.63 for one number, 9.21 for two and 11.34 for three. For 95\% it is 3.84, 5.99 and 7.81. The rule “three sigma” for one number means $d^2<9$, that is 99.7\%. If a track may also stay without a detection, or if two tracks compete for one detection, add the logarithm of the determinant of $S$ to $d^2$. Without it a track with a large uncertainty would win too often, because every distance is small for it. The logarithms change nothing only if every track gets exactly one detection \emph{and} all detections have the same noise, so that $S$ depends only on the track. If near people are measured better than far ones, $S$ is different for every pair, and the logarithm counts.
+
+\subsection{The assignment for real pictures}
+People appear, disappear and are missed. Then the table of distances is not square, and the function gives as many pairs as fit. Forbidden pairs get a very large cost and are thrown away after the assignment.
+\begin{lstlisting}
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+tracks = np.array([[0.0, 0.0], [2.0, 1.0]])   # predicted
+found  = np.array([[2.1, 1.1], [0.0, 3.0]])   # detected
+GATE = 1.0                                    # metres
+
+d = np.linalg.norm(tracks[:, None] - found, axis=2)
+cost = np.where(d < GATE, d, 1e6)
+pairs = [(int(i), int(j))
+         for i, j in zip(*linear_sum_assignment(cost))
+         if d[i, j] < GATE]
+print(pairs)        # [(1, 0)]: track 1, detection 0
+\end{lstlisting}
+A detection without a track becomes a new candidate. A track without a detection only predicts and counts the missing pictures. SciPy also accepts an infinite cost, but it stops with an error if no complete assignment without it exists. The large number avoids this.
+
+\citeref{zhang2022} improve the loop with a second round. ByteTrack first assigns the boxes with a good score, and then the remaining tracks to the boxes with a low score. A person who is half hidden gets a low score, and this box is still useful. Other methods avoid the hard decision. They use all detections in the gate, weighted by their probability, or they keep several decisions open for a while.
+
+\subsection{One number for a tracker}
+Two scores are common. MOTA counts mistakes per picture [\citeref{bernardin2008}], IDF1 asks whether a person keeps the same number [\citeref{ristani2016}]:
+\begin{align}
+\text{MOTA}&=1-\frac{\text{missed}+\text{ghosts}+\text{exchanges}}{\text{real people}},\\
+\text{IDF1}&=\frac{2\cdot\text{right names}}{\text{real people}+\text{reported people}} .
+\end{align}
+All counts run over all pictures. For IDF1 one looks for the best fixed pairing between people and numbers over the whole recording. A name is right if it belongs to this pairing.
+
+\begin{tabbox}{The trackers of \tabref{tracker} with both scores. Limit between track and person: 50\,cm.}{scores}{LP{32mm}P{22mm}P{22mm}}
+\hd{Method} & \hd{Numbers given} & \hd{MOTA} & \hd{IDF1}\\\midrule
+Nearest old place, no filter & 40 & 0.81 & 0.28\\
+Kalman filter, memory 0.5\,s & 30 & 0.85 & 0.37\\
+Kalman filter, memory 2\,s & 14 & 0.85 & 0.53\\
+Kalman filter, memory 6\,s & 12 & 0.73 & 0.54\\
+\end{tabbox}
+
+The method without a filter exchanges 45 numbers per minute, but among 3,000 person-pictures this hardly changes MOTA. IDF1 shows it clearly. With six seconds of memory MOTA falls because of the ghosts, and IDF1 even rises a little. So the two scores rank the methods differently. HOTA [\citeref{luiten2021}] combines both questions. Report at least two scores, and decide first what a mistake costs in your application. Our numbers belong to a simulated room. Do not compare them with public benchmarks, which use boxes in pictures.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G19}{Factor graphs: names, program, smoothing}
+Here are the names that you find in papers and programs, a complete program, and a method between filter and graph.
+
+\subsection{The drawing}
+In a drawing of a factor graph [\citeref{kschischang2001}; \citeref{dellaert2017}] circles are \emph{variables}, the unknown places. Squares are \emph{factors}, one for each measurement (\figref{names}). A factor touches only the variables in its measurement: the wheels connect two neighbours, a satellite receiver touches one place, a loop connects two distant ones. The start factor holds the whole graph in place. With wheels and loops alone the graph could be shifted and turned without changing any spring, and the equations would have no single solution. The one satellite place in the drawing stops the shifting, but the graph could still turn around this point. Two such places far apart are enough again.
+
+\fig[.70]{G19_names.png}{The usual drawing of a factor graph with five places.}{names}
+
+Behind the drawing stands a product: the probability of all variables is proportional to the product of all factors. If the noise forms bells, minus the logarithm of the product is a sum of squares, and the most probable path has the smallest sum:
+\begin{equation}
+X^*=\arg\min_X\sum_k\big\|h_k(X)-\cs{z_k}\big\|^2_{\Sigma_k},\qquad \|r\|^2_\Sigma=r\Tr\Sigma^{-1}r .
+\end{equation}
+$h_k(X)$ is the expected measurement. This is the tension \eqref{e:C3_2:springs} with a stiffness for each spring. For the solution, take the tangent of all residuals $r$ with the Jacobian $J$ and the stiffness $W=\Sigma^{-1}$, solve
+\begin{equation}
+(J\Tr WJ)\,\Delta=-J\Tr Wr,\qquad X\leftarrow X+\Delta,
+\end{equation}
+and repeat. This is the method of Gauss and Newton. The matrix $J\Tr WJ$ is the almost empty table of \figref{table}. \see{C4.G4} calculates it for a small map, \see{C4.G5} shows how to refuse wrong loops. A filter is a special case of this. If all old variables are removed after each step, the graph gives the Kalman filter.
+
+\subsection{The square with GTSAM}
+GTSAM is a free library for factor graphs [\citeref{gtsam_github}]. This program was run with version 4.3.0.
+\begin{lstlisting}
+import gtsam
+from gtsam import Pose2, BetweenFactorPose2, PriorFactorPose2
+sigmas = gtsam.noiseModel.Diagonal.Sigmas
+wheels = sigmas([0.05, 0.05, 0.05])          # x, y, angle
+camera = sigmas([0.02, 0.02, 0.02])
+graph, guess = gtsam.NonlinearFactorGraph(), gtsam.Values()
+
+graph.add(PriorFactorPose2(0, Pose2(0, 0, 0), camera))   # start
+guess.insert(0, Pose2(0, 0, 0))
+side = Pose2(2.05, 0, 1.60)                  # from the wheels
+for i in range(1, 5):
+    graph.add(BetweenFactorPose2(i - 1, i, side, wheels))
+    guess.insert(i, guess.atPose2(i - 1).compose(side))
+back = BetweenFactorPose2(4, 0, Pose2(0, 0, 0), camera)
+graph.add(back)                              # the camera
+
+solver = gtsam.LevenbergMarquardtOptimizer(graph, guess)
+result = solver.optimize()
+\end{lstlisting}
+Each \code{graph.add} is one spring. Each \code{guess.insert} is one unknown place with a start value. The last argument of a factor is its noise: the sigmas for $x$, $y$ and the angle. \tabref{gtsam} shows the corners before and after. The error of the graph falls from 51.9 to 0.66. The sides stay 2.05\,m long, as in the main text. For the uncertainty of corner 2 ask \code{gtsam.Marginals(graph, result).marginalCovariance(2)}. Its sigmas are 9\,cm, 8\,cm and $2.3^\circ$.
+
+\begin{tabbox}{The corners of the square in metres.}{gtsam}{P{30mm}LLLL}
+\hd{Corner} & 1 & 2 & 3 & 4\\\midrule
+\hd{Wheels} & 2.05, 0.00 & 1.99, 2.05 & $-0.06$, 1.93 & \ca{0.12, $-0.11$}\\
+\hd{Graph} & 2.05, 0.00 & 2.05, 2.05 & 0.00, 2.05 & \ck{0.00, 0.00}\\
+\end{tabbox}
+
+\subsection{Between filter and graph: the smoother}
+A Kalman filter can correct the past too, if you let it run a second time. First run it forwards and store all results. Then go \emph{backwards} and correct each state with what came later. This is the \textbf{smoother}\idx{smoother (of a path)} of \citeref{rauch1965}. With $x_k,P_k$ from the filter and $\ct{\bar x_{k+1}},\ct{\bar P_{k+1}}$ from the next prediction, one step back is
+\begin{equation}
+C=P_kF\Tr\ct{\bar P_{k+1}}^{-1},\qquad \ca{x_k^s}=x_k+C\,(\ca{x_{k+1}^s}-\ct{\bar x_{k+1}}) .
+\end{equation}
+For the cart, in 300 simulated drives, the error of the place falls from 3.4 to 1.7\,cm and the error of the speed from 0.14 to 0.05\,m/s. The filter knows only the past and needs some time at every ramp. The smoother also sees what comes after it. It needs the whole drive, so it is good for recorded data, for example to make a reference for testing a filter. For linear models it gives the same result as a factor graph.
+
+A robot can also wait half a second and give a smoothed answer for this moment. Many systems with a camera and an inertial sensor do this with a small graph of the last pictures. If you want only the present, take a filter. If you want the whole path of a recorded drive, take a smoother or a graph. If the robot recognises places, take a graph, because a loop connects two distant moments, and the way backwards cannot use it.
+
+% ------------------------------------------------------------------
+\deeptopic{C3.G21}{Following one thing: score, filter, methods}
+This section belongs to \see{C3.10}: the score as a formula, a complete tracker, a faster way to compare, the scores that you find in papers, and the methods of December 2026.
+
+\subsection{The score as a formula}
+Let $a_i$ be the pixels of the template and $b_i$ the pixels of the piece of the picture, with the averages $\bar a$ and $\bar b$. The normalised correlation is
+\begin{equation}
+s=\frac{\sum_i(\cs{a_i}-\bar a)(\ca{b_i}-\bar b)}{\sqrt{\sum_i(\cs{a_i}-\bar a)^2\;\sum_i(\ca{b_i}-\bar b)^2}} .
+\end{equation}
+It is the correlation of statistics. A brighter lamp adds a number to all $b_i$, more contrast multiplies them, and neither changes $s$. A turn or another size does. The plain sum of the products $a_ib_i$ is of little use, because a bright wall gives a large number with every template [\citeref{lewis1995}].
+
+The other places of the window say something too. If one place is much better than all others, the answer is clear. The \term{peak to sidelobe ratio} compares the highest score with the average $\mu$ and the standard deviation $\sigma$ of the rest. The rest is everything outside a small square around the peak:
+\begin{equation}
+\text{PSR}=\frac{\ca{g_{\max}}-\mu}{\sigma} .
+\end{equation}
+\fig[.70]{G21_peak.png}{The scores of all places of a window. With the visible trolley there is one dark spot. With the hidden trolley all places are pale.}{peak}
+In \figref{peak} it is 5.5 with the trolley and 2.3 without it. For their own filter Bolme and others report 20 to 60 while all is well, and about 7 as a sign that the thing is hidden or lost [\citeref{bolme2010}]. So a limit belongs to one method and cannot be used for another one.
+
+\subsection{A complete tracker}
+The program needs only NumPy. It makes its own film: a random pattern moves through a room, passes behind a post, and the light grows.
+\begin{lstlisting}
+import numpy as np
+
+def score(a, b):               # 1: the same. Brightness and contrast do not matter
+    a, b = a - a.mean(), b - b.mean()
+    return (a * b).sum() / np.sqrt((a * a).sum() * (b * b).sum())
+
+rng = np.random.default_rng(1)
+room, thing = rng.uniform(0, 80, (40, 90)), rng.uniform(40, 200, (8, 8))
+col, speed, reach = 5, 5, 4    # column of the box, columns per picture, half the window
+for t in range(11):
+    picture = room.copy()
+    picture[10:18, 5 + 6 * t:13 + 6 * t] = thing      # it moves 6 columns per picture
+    picture[:, 36:48] = 60                            # a post stands in front
+    picture = picture * (1 + 0.05 * t) + rng.normal(0, 4, picture.shape)  # light, noise
+    if t == 0:
+        small = picture[10:18, 5:13]                  # cut it out once
+        continue
+    window = range(max(0, col + speed - reach), min(82, col + speed + reach) + 1)
+    s, best = max((score(picture[10:18, c:c + 8], small), c) for c in window)
+    if s > 0.6:
+        speed, col, reach = best - col, best, 4
+    else:
+        col, reach = col + speed, reach + 2           # predict, look further around
+    print(t, "found" if s > 0.6 else "LOST ", "column", col, "score", round(s, 2))
+\end{lstlisting}
+It finds the pattern in pictures 1 to 4 (scores 0.99, 0.99, 0.99, 0.82). In pictures 5 and 6 it prints LOST with a score of 0.27, and from picture 7 on it finds the pattern again. The variable \code{speed} is only the last movement. A Kalman filter would make it smoother and would say how large \code{reach} should be. For real pictures use \code{cv2.matchTemplate} with \code{TM_CCOEFF_NORMED}, which searches in rows and columns.
+
+\begin{tryit}
+Make the post wider: \code{picture[:, 36:60]}. The program still finds the pattern again. Now set the limit to 0.2 in place of 0.6. In picture 7 the program says “found” at column 45. The pattern is at column 47, and it is completely hidden.
+\end{tryit}
+
+\subsection{Why a correlation filter is fast}
+To compare a template of $64\times64$ pixels at $128\times128$ places directly, you need $16{,}384\cdot4{,}096=67$ million products. After the \term{Fourier transform} the comparison at all places is a single product, number by number. A transform needs about $N\log_2N=16{,}384\cdot14=229{,}000$ steps, and two of them are enough: together about half a million steps.
+
+A \term{correlation filter} [\citeref{bolme2010}] uses this and learns at the same time. Small letters are pictures, capital letters their Fourier transforms. $F_k$ is the window of picture $k$ after the transform. The answer that we want for it is $g_k$: a small peak on the thing, zero elsewhere. $G_k=\mathcal F(g_k)$ is this answer after the transform. The transformed filter $H$ that comes closest to these answers is
+\begin{equation}
+\ct{H^*}=\frac{\sum_k G_k\odot F_k^*}{\sum_k F_k\odot F_k^*},\qquad \ca g=\mathcal F^{-1}(F\odot\ct{H^*}) .
+\end{equation}
+The sign $\odot$ is the product number by number, the star turns the sign of the imaginary part, and the division is also done number by number. The answer $g$ has its peak at the new place. With each picture the two sums change a little, by one eighth in the paper. So the filter also learns what does \emph{not} belong to the thing. In 2010 it ran at 669 pictures per second on one processor. KCF [\citeref{henriques2015}] compares with several features at once. In the paper the best version uses the directions of edges, at 172 pictures per second. The KCF of OpenCV, as we used it, takes grey values and colour names. CSRT [\citeref{lukezic2018}] learns which part of the box is really the thing.
+
+The dilemma of the template stays. The filter is renewed in every picture, so it can slide away. In our 90 films CSRT followed something else 70 times and never said so. KCF reports no box when its answer is weak. So this happened only 11 times, but KCF had no box in 36\% of the pictures.
+
+\subsection{How trackers for one thing are scored}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \textbf{Average overlap} (AO): the IoU of the box, averaged over all pictures. \textbf{Success rate} (SR): the share of the pictures with an IoU above 0.5. Both are used in GOT-10k [\citeref{huang2021}], over all pictures of all films in which the thing can be seen. Our “right box” is a relative of the success rate. It takes the pictures in which at least half of the thing can be seen, and it averages the shares of the films, so that every film counts the same.
+\item \textbf{Precision}: the share of the pictures in which the middle of the box is less than 20 pixels from the true middle [\citeref{fan2019}]. It depends on the size of the picture.
+\item \textbf{Long films.} The thing can leave the picture, and then the right answer is no box. Tracking precision asks how well the boxes fit that the program gave. Tracking recall asks how well the thing was found while it could be seen. The number $F$ joins both [\citeref{lukezic2018long}].
+\end{itemize}
+None of them says how many centimetres the robot is wrong, or how long it takes until a loss is noticed. Measure these yourself.
+
+\subsection{Methods and licences, December 2026}
+\begin{tabbox}{Methods for following one thing, checked in December 2026. The network can have another licence than the code.}{methods}{P{36mm}LP{33mm}P{30mm}}
+\hd{Method} & \hd{Idea} & \hd{Speed given by the makers} & \hd{Licence of the code}\\\midrule
+KCF, CSRT in OpenCV [\citeref{opencv}] & correlation filters, a box & hundreds of pictures/s (KCF) & Apache 2.0\\
+VitTrack [\citeref{vittrack}] & a small network, a box with a score & 4\,ms, one thread of an Apple M2 & Apache 2.0\\
+SAM 2.1 [\citeref{sam2_code}] & masks with a memory & 39 to 91 pictures/s, A100 & Apache 2.0 [\citeref{sam21_card}]\\
+DAM4SAM [\citeref{videnovic2025}] & SAM 2 with a memory that keeps doubles apart & – & Apache 2.0\\
+SAM 3 and 3.1 [\citeref{sam3_github}] & words or an example, many things together & – & own licence of Meta\\
+TAPNext++ [\citeref{jung2026}] & any chosen point, also after it was hidden & 191 pictures/s, H100 & Apache 2.0 [\citeref{tapnet_code}]\\
+FoundationPose [\citeref{wen2024}] & place and direction, needs depth and a model or pictures & 32 pictures/s, RTX 3090 & NVIDIA: research only [\citeref{foundationpose_code}]\\
+\end{tabbox}
+Speeds belong to the computer of the paper (\tabref{methods}). An A100 or H100 is a graphics unit for a data centre and does not fit on a small robot. For SAM~3 we found no measured speed for films. Its paper gives 30\,ms for a single picture on an H200, and it says that the time for films grows with the number of things [\citeref{carion2025}]. Point2Pose follows the pose of unknown things with chosen points and a depth camera, without a 3D model [\citeref{lin2026}]. The yearly comparison is the VOT challenge. In 2026 it had four parts: masks, things that change, points, and things described by words [\citeref{votchallenge2026}].
+
+To read next: \citeref{bolme2010}, which is short and clear, then \citeref{matthews2004}, then the paper on SAM~2 [\citeref{ravi2025}].
+
+\begin{sources}
+\source[The book for this chapter]{thrun2005}
+\source[Free, with programs in the browser]{labbe2015}
+\source[Free PDF]{dellaert2017}
+\source[Lectures on filters and maps, free videos]{stachniss_teaching}
+\source{barshalom2001}
+\source{kalman1960}
+\source[How the filter came to the Apollo project]{mcgee1985}
+\source{julier2004}
+\source{julier1997}
+\source{rauch1965}
+\source{gordon1993}
+\source{dellaert1999}
+\source{thrun2001}
+\source{fox2002}
+\source{kong1994}
+\source{arulampalam2002}
+\source{kuhn1955}
+\source{crouse2016}
+\source{bewley2016}
+\source{zhang2022}
+\source{bernardin2008}
+\source{ristani2016}
+\source{luiten2021}
+\source{bolme2010}
+\source{matthews2004}
+\source{lewis1995}
+\source{henriques2015}
+\source{lukezic2018}
+\source{kalal2011}
+\source{bertinetto2016}
+\source{ye2022}
+\source{vittrack}
+\source{ravi2025}
+\source{sam2_code}
+\source{sam21_card}
+\source{videnovic2025}
+\source{carion2025}
+\source{sam3_github}
+\source{jung2026}
+\source{tapnet_code}
+\source{wen2024}
+\source{foundationpose_code}
+\source{lin2026}
+\source{huang2021}
+\source{fan2019}
+\source{lukezic2018long}
+\source{votchallenge2026}
+\source{opencv}
+\source{scholler2020}
+\source{trautman2010}
+\source{kvkk6698}
+\source{eu2016-679}
+\source{kschischang2001}
+\source{kaess2012}
+\source{nav2_ekf}
+\source{nav2_amcl}
+\source{nav2_amcl_source}
+\source{moore2016}
+\source{robot_localization_data}
+\source{ros2_common_interfaces}
+\source{gtsam_github}
+\source{scipy_lsa}
+\item All figures were drawn, simulated or rendered for this course. The people are simulated points, the trolley and its films are simulated too. The numbers of the exercise were measured in Webots R2027a.
+\end{sources}

@@ -1,0 +1,1043 @@
+% Chapter for lecture C4, part 1. The figures are made by source/C4/C4_part1_book_figures.py, the numbers by source/C4/C4_part1_numbers.py.
+\lecture{C4}{part 1}{A map from nothing}{Maps, SLAM, finding the place, keeping a distance}{C4_1}
+A museum buys a guide robot. A visitor says: “Please bring me to the dinosaur.” For us this is one sentence. For the robot it is three questions. \emph{Where am I?} \emph{What does the building look like?} \emph{How do I get there?}
+
+The first question asks for a place and a direction, together called the \term{pose}. The second one asks for a \term{map}. The third one asks for a way that touches nothing, and it is the topic of \seel{C5}. The questions depend on each other. Without a map a robot in a building cannot say where it is. Without knowing where it is, it cannot draw a map. This circle is the reason for the title of this chapter.
+
+\fig[.86]{opening_known.png}{Three problems with the same robot in the same museum. Left: the place is known, and the robot only puts every scan at its place on the paper. Middle: the map is known, and the robot compares its scan with the map until it fits. This is called \emph{localisation}. Right: both are missing. This is SLAM, simultaneous localisation and mapping.}{known}
+
+We stay in one museum for the whole chapter (\figref{museum}). It measures $16\times10$\,m and is a ring of halls around a closed office. The ring is there on purpose: the robot can come back to the place where it started. The south hall and the north hall look almost alike. This is on purpose, too, and it will cause trouble in \see{C4.2} and \see{C4.3}.
+
+\fig[.66]{opening_example.png}{The example of this chapter: a museum with seven exhibits. The thin lines are the beams of the laser scanner of the robot. One round through all halls is 31\,m long.}{museum}
+
+The robot is round, 44\,cm wide, and drives at 0.5\,m/s, about half as fast as you walk. It has two senses. Its \textbf{wheels} count the way, but they turn $1^\circ$ too much on every metre. Its \textbf{laser scanner} measures distances. One measurement is called a \term{beam}, one full turn is a \term{scan}. Here a scan has 90 beams, one every $4^\circ$. A beam reaches 3.5\,m, and its error is about 5\,cm. If nothing is nearer than 3.5\,m, the beam brings no answer. A scan knows nothing about walls or doors. It is a list of 90 distances, seen from the robot (\figref{scan}).
+
+\fig[.74]{opening_scan.png}{Left: what stands in the hall. Right: what the robot receives. Two orange beams go through the door and come back without an answer.}{scan}
+
+Laser and wheels are bad on purpose, so that the mistakes can be seen. A real robot usually has a better laser, and its building is usually more difficult. All numbers of this chapter without a source come from our own simulation of this museum, where the truth is known.
+
+You need multiplication, a few percentages, and once an exponential function. Everything that needs more is in the part “Go deeper” at the end of the chapter. A small mark such as \deeper{C4.G1} shows the way.
+
+\answersbox{
+\ans{C4.1}{What should a map remember?}
+\ans{C4.2}{How do you draw a map while you are lost?}
+\ans{C4.3}{How does the robot find its place on a finished map, and drive?}
+\ans{C4.4}{How close may it come to walls and people?}}
+
+Cameras, 3D lasers, maps that understand words, and the question how good a map is follow in \seel{C4_2}.
+
+% ------------------------------------------------------------------
+\topic{C4.1}{One building, five maps}
+
+A map leaves out almost everything. What it keeps depends on the question that you ask. \figref{five} shows the same museum five times, and \tabref{five} says what each map is good for.
+
+\fig[1]{topic1_five.png}{Five maps of the same museum. The light grey areas in the grid are places behind the exhibits that no beam ever reached.}{five}
+
+\begin{tabbox}{Five kinds of maps.}{five}{P{27mm}P{34mm}LP{36mm}}
+\hd{Map} & \hd{Question} & \hd{What it keeps} & \hd{Good for}\\\midrule
+Grid & Which floor is free? & small squares: wall, free or unknown & driving on a flat floor\\
+Point cloud & What did the beams hit? & every point that a beam hit & measuring, looking\\
+Voxels & Which space is full? & small cubes: full, empty or unknown & flying, moving an arm\\
+Topological map & Which place is next? & places and the ways between them & long trips, many floors\\
+Semantic map & What is it? & things with names & orders in words\\
+\end{tabbox}
+
+\subsection{What one beam says about the squares}
+
+Lay squared paper over the floor. Each square, also called a \emph{cell}, stores one opinion: is there a wall or not? This is an \term{occupancy grid} [\citeref{moravec1985}; \citeref{elfes1989}]. It is the most common map of robots that drive on flat floors.
+
+A beam comes back after 3\,m. What do we learn? It brings two messages (\figref{beam}). \textbf{On the way} nothing stopped it, so these squares are free. \textbf{At the end} something stopped it, so this square is probably a wall. About the squares behind it we learn nothing, because no beam came there. With squares of 5\,cm one beam of 3\,m says “free” 60 times and “wall” once.
+
+\fig[.78]{topic1_beam.png}{One beam and the squares on its way. The numbers are the points that the squares get. They are explained in the text.}{beam}
+
+One beam can be wrong. So the map does not decide after one beam. It asks for every square: \emph{how probable is a wall here?} At the start the answer is 50\%, which means “no idea”. In \figref{cell} you can follow one square. Beams pass through it, and the probability falls: free. A visitor stops in this square, beams end on him, and the probability climbs: wall. He walks on, beams pass again, and the curve falls back. The map can change, but one wrong beam among many is not enough. If several beams of one scan touch the same square, this counts once, and an end counts more than a pass.
+
+\fig[.80]{topic1_grid.png}{Left: the grid that a robot draws while it drives. Black is wall, white is free, grey is unknown. Right: the history of the marked square. It became free, then a wall while a visitor stood in it, then free again.}{cell}
+
+\subsection{Every square collects points}
+
+Behind the curve there is a simple rule. Every square starts with 0 \textbf{points}\index{points (grid map)}. A beam that ends in the square gives $+0.85$ points. A beam that passes through it gives $-0.40$ points. Many points mean “wall”, a negative number means “free”, and 0 means “no idea”. The values are the usual ones of a well known program for robot maps [\citeref{hornung2013}].
+
+Why does a hit count more than a pass? A beam that ends was stopped by something. A beam that passes can miss a thin table leg inside the square.
+
+\begin{example}[A chair comes and goes]
+Three beams end on a chair: $3\cdot0.85=2.55$ points. Somebody takes the chair away, and four beams pass: $2.55-4\cdot0.40=0.95$ points. Three more beams pass: $0.95-1.20=-0.25$. After three more the square has $-1.45$ points. So it needed ten beams until the square was rather sure that the chair is gone.
+\end{example}
+
+Points are practical for the computer, because it only has to add and subtract. For people we translate them into a probability $p$:
+\begin{equation}\label{e:C4_1:sigmoid}
+p=\frac{1}{1+e^{-\ct{L}}},\qquad \ct{L}=\ln\frac{p}{1-p}.
+\end{equation}
+Here $L$ are the points. In mathematics they are called \term{log-odds}. With 2.55 points a wall is 93\% probable, with 0.95 points 72\%, with $-0.25$ points 44\% and with $-1.45$ points 19\% (\figref{points}). Look at the three hits: the first lifts the probability from 50\% to 70\%, the third only from 85\% to 93\%. When the map is unsure, one beam changes a lot. When it is sure, one beam changes little.
+
+\fig[.44]{chart_cell.pdf}{The square with the chair. Three beams end in it, then ten beams pass through it.}{points}
+
+You may know the left formula of \eqref{e:C4_1:sigmoid}. It is the \emph{sigmoid}, the last step of many neural networks. That the points may be \emph{added} follows from the rule of Bayes. The two values 0.85 and 0.40 are a choice. They say how far we trust one beam. \deeper{C4.G1} shows both, and what the calculation silently assumes.
+
+\subsection{Why the points have a limit}
+
+A door was closed while the robot stood in front of it for 10 minutes. With 5 scans per second one square of the door has collected $3{,}000\cdot0.85=2{,}550$ points. Now somebody opens the door. How many beams must pass before the map says “free”? It takes 6,376 beams, or 21 minutes. During this time the robot does not go through the open door.
+
+So programs stop counting at a limit. We use $+4$ and $-4$. A square with 4 points is 98\% sure, and after 11 passing beams, about 2 seconds, it says “free”. A map that is too sure learns very slowly.
+
+\subsection{How large should a square be?}
+
+Small squares show more (\figref{cells}). Large squares swallow doors: every wall can become up to one square thicker on each side of a door. With squares of 40\,cm a door can lose 80\,cm, with squares of 5\,cm it loses at most 10\,cm.
+
+\fig[.80]{topic1_cells.png}{The same corner of the museum with squares of 40, 10 and 5\,cm.}{cells}
+
+But small squares cost memory and time. Half the side means four times as many squares (\tabref{cells}), and every beam has to visit all squares on its way. Squares that are much smaller than the error of the sensor only store noise: a square of 1\,cm looks exact, but our laser has an error of 5\,cm. So choose the largest square that still shows your narrowest door. A common choice in buildings is 5\,cm, and the example files of Nav2, the navigation program of ROS~2, use it, too [\citeref{nav2_params}].
+
+\begin{tabbox}{What small squares cost.}{cells}{P{27mm}P{33mm}P{33mm}L}
+\hd{Side} & \hd{Museum, $16\times10$\,m} & \hd{Hall, $50\times50$\,m} & \hd{A door can lose}\\\midrule
+40\,cm & 1,000 & 15,625 & 80\,cm\\
+10\,cm & 16,000 & 250,000 & 20\,cm\\
+5\,cm & 64,000 & 1 million & 10\,cm\\
+1\,cm & 1.6 million & 25 million & 2\,cm\\
+\end{tabbox}
+
+\subsection{The third dimension: points or cubes}
+
+A robot has its laser at the height of your ankle and a camera on a mast. In front of it stands a table. The laser sees four thin legs with free floor between them. The robot drives on, and the mast hits the table top. For such a robot, and for every drone, a flat map is not enough.
+
+A laser that also looks up and down gives a \term{point cloud}: a long list of all points that a beam hit. It is exact, but it does not know where \emph{nothing} is. Between two points there may be air, or a place where no beam ever came. \textbf{Voxels}\index{voxel} are small cubes (\figref{dino}). They work like the squares, with points up and down, so each cube is full, empty or unknown. Points are for measuring. Cubes are for moving.
+
+\figtwo[.485]{topic1_points.png}{topic1_voxels10.png}{The dinosaur in its corner. Left: a point cloud. Right: voxels of 10\,cm.}{dino}
+
+Half the side of a cube means \emph{eight} times as many cubes. With cubes of 5\,cm our museum, up to a height of 2.6\,m, has 3,328,000 of them. The simulated laser touched 142,001. This is 4\%. The reason: walls and things have surfaces, and a surface fills only a thin layer of the space. When the side is halved, the number of touched cubes grows about four times, not eight. So 3D maps do not store the whole block. They keep a list of the cubes near a surface, or a tree that divides only where something is. \deeper{C4.G2} compares the two.
+
+\subsection{A map like a metro plan}
+
+A metro plan shows stations and lines. The real distances are wrong, and passengers still find their way. A \term{topological map} does the same for a robot. Places are the stations, and every line carries the time that the robot needs (\figref{metro}). From the entrance to the bench there are two ways. Past the vase and the pyramid it takes $11+10+6=27$\,s, past the dinosaur and the rocket $10+11+9+6=36$\,s. A line can carry rules, too: “lift”, “one way”, “only at night”.
+
+\fig[.68]{topic1_metro.png}{The museum as a topological map. The dotted line marks the fast way from the entrance to the bench.}{metro}
+
+Such a map is small, fast to search and easy to read. But it does not know where the walls are. So robots often plan a long way on the topological map and the next metres on the grid.
+
+\subsection{A map that knows words}
+
+“Bring me to the dinosaur.” On the metro plan “Dinosaur” is only the name of a stop. A person wrote it there, and it says nothing about the thing itself. In the grid the dinosaur is a black outline without a name. A \term{semantic map} stores the things together with their names. A camera finds them and gives them names (\see{C3.5}). The robot writes the name, the place and the size into the map (\figref{words}). Things belong to halls, and halls belong to the museum. This tree is called a \term{scene graph}.
+
+\fig[.74]{topic1_words.png}{The robot sees a dinosaur and a painting. Each thing becomes an entry of the map, and the entries hang in a tree. The names and numbers in the picture are an example.}{words}
+
+The difficult part is another question: is this the same dinosaur as five minutes ago, or a second one? If the program decides wrongly, the museum gets two dinosaurs, 40\,cm apart. The topic returns in \see{C4.8}.
+
+\subsection{Which map for which job?}
+
+\begin{tabbox}{Which map for which job?}{jobs}{P{38mm}P{42mm}L}
+\hd{Robot} & \hd{Map} & \hd{Reason}\\\midrule
+Vacuum robot & grid, with names of rooms & flat robot, flat floor; the owner says “kitchen”\\
+Drone in a warehouse & voxels & it must know where nothing is, at every height\\
+Survey of a building site & point cloud & the map itself is the product\\
+Delivery in a hospital & topological map and grid & long ways with lifts, then exact driving\\
+Helper in a home & grid, voxels, semantic map & orders in words, and an arm that needs space\\
+\end{tabbox}
+
+A map is good when it answers the question of \emph{this} robot (\tabref{jobs}). Many robots carry two or three maps on top of each other. And every map is a memory. Ask three things about it: Which question can it answer? How wrong is it? How old is it?
+
+% ------------------------------------------------------------------
+\topic{C4.2}{Lost, and drawing a map}
+
+To draw a map you must know where you are. To know where you are, you need a map. A robot in a new building has neither. Solving both problems at the same time is called \term{SLAM}, simultaneous localisation and mapping.
+
+\subsection{The wheels alone draw a wrong museum}
+
+The first idea: the wheels say where the robot is. This is called \term{odometry} (\see{B1.2}). The robot draws every scan at the place that the wheels report. \figref{wheels} (left) shows the result. Each step has a small error, and every step is built on the one before. So the error grows. This is called \term{drift} (\see{C3.7}). After one round the wheels are wrong by 2.95\,m and $30^\circ$. You can see the mistake in the map without knowing the truth: walls appear twice, and right angles are not right.
+
+\fig[.86]{topic2_wheels.png}{The same drive and the same scans, drawn twice. Left: each scan is drawn where the wheels say. Right: each scan is first fitted to the scan before.}{wheels}
+
+The wheels make two kinds of mistakes. Which one bends the map? \figref{turn} shows a calculation with only one mistake at a time. On the left only the \emph{length} is wrong: each metre is counted as 1.015\,m. The round closes almost perfectly, because what is too long on the way out is also too long on the way back. The largest error is 17\,cm. On the right only the \emph{angle} is wrong, by $1^\circ$ on every metre. At the end the robot is wrong by about 3\,m. A small wrong angle turns the whole way that follows. So a robot must correct its direction first of all.
+
+\fig[.80]{topic2_turn.png}{Two calculated drives. The dotted line is the true way, the orange line is what the robot believes.}{turn}
+
+\subsection{Two scans tell how the robot moved}
+
+The robot takes a scan, drives 80\,cm and takes another one. Both show the same walls, seen from two places. Now the robot shifts and turns the new scan until the walls lie on each other. The movement that this needs is the movement of the robot. This is called \term{scan matching} (\figref{match}).
+
+\figtwo[.485]{topic2_match_guess.png}{topic2_match_done.png}{Scan matching. Left: a first guess that was made wrong on purpose, by 55\,cm and $17^\circ$. Each orange point is connected with the nearest teal point. Right: the result. It is wrong by about 4\,cm and $1.5^\circ$.}{match}
+
+A usual method works in four steps.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Guess.} Start with the movement that the wheels report.
+\item \textbf{Pair.} Connect each new point with the nearest old point.
+\item \textbf{Move.} Shift and turn the scan so that the pairs come closer.
+\item \textbf{Repeat.} Find new pairs, move again, until nothing changes.
+\end{enumerate}
+The method is called \term{ICP}, iterative closest point [\citeref{besl1992}; \citeref{chen1992}]. It needs a good first guess. If the guess is too far away, the points find neighbours on a wrong wall, and the scan snaps into a wrong place. In our museum, with a better laser of 360 beams, a guess that was wrong by 75\,cm still worked in 99 of 100 cases, a guess that was wrong by 1.5\,m only in 22. \deeper{C4.G3} explains the calculation and shows what to do without a good guess.
+
+\begin{tryit}[Two sheets of paper]
+Draw the same corner of a room on two sheets of thin paper and hold them against a window. Slide one over the other until they agree. There is one best place. Now do it again with a single straight line on each sheet. You can slide along the line without noticing it. A robot has the same problem in a long smooth corridor (\see{C4.6}).
+\end{tryit}
+
+\subsection{The error still grows, only more slowly}
+
+With scan matching the museum keeps its shape (\figref{wheels}, right), and the error at the end falls from 2.95\,m to 1.26\,m. (This drive was an unlucky one for the laser: in 200 drives with other noise the middle value was 0.44\,m, and 99 of 100 were better than ours, \see{C4.9}.) Is the problem solved? No. Every matched step is still wrong by about 4\,cm and $0.7^\circ$, and every step is built on the one before. So the second curve in \figref{drift} climbs, too, only later. A better laser makes it climb more slowly. To bring the error back \emph{down}, the robot needs something else: a place that it knows.
+
+\fig[.58]{chart_drift.pdf}{The error of the calculated place on one round.}{drift}
+
+\subsection{“I know this place”}
+
+After one round the robot comes back to the start, and its scan looks like the very first one. The scans tell how the two places lie: the start is only 0.5\,m away. But on the map it is 1.7\,m away. Now the robot knows its error, and it can correct the whole way: every place moves a little (\figref{loop}). Recognising a place and correcting the way is called \term{loop closure}. \citeref{lu1997} described for laser scans how all places can be corrected together.
+
+\fig[.86]{topic2_before_after.png}{Left: before the correction. In the circle the globe and the walls at the start stand there twice. Right: after it there is one globe and one wall.}{loop}
+
+At the end of the round the robot was 1.26\,m away from the place that it believed. Only 2\,cm are left of this error. On the way the error is still there. Its typical size (root mean square) falls from 60\,cm to 16\,cm, not to zero, because the robot got help only at the end and not in the north hall. A practical rule follows: when you make a map, drive several small loops. One large round is worse.
+
+\subsection{Places and springs}
+
+How does the program share the error? Imagine it like this. Every place of the way is a small ring on a table. Every measurement is a \textbf{spring}\index{spring (pose graph)} between two rings. The spring is relaxed when the rings lie as it was measured: so far forward, so far sideways, turned so much. The loop adds one more spring, between the end and the start. It is stretched. Now let go: all springs pull until they are as relaxed as possible (\figref{springs}). A sure measurement is a stiff spring and gives way less. This picture is called a \term{pose graph}.
+
+\figtwo[.485]{topic2_springs_tight.png}{topic2_springs_relaxed.png}{The pose graph of our round: 40 places, 39 springs between neighbours and one spring for the loop (orange). Left: before the correction. Right: relaxed. The tension falls from 2,478 to about 1.}{springs}
+
+In a formula the program looks for the places $x$ with the smallest \emph{tension}:
+\begin{equation}\label{e:C4_1:springs}
+\min_{\ct{x}}\;\sum_{\text{springs}}\ \sum_{\substack{\text{forward,}\\ \text{sideways, angle}}}\left(\frac{\text{difference now}-\cs{\text{measured difference}}}{\text{expected error}}\right)^{2}.
+\end{equation}
+So every spring gives three terms, one for each number that was measured. The walls are not repaired directly. The scans are fixed to the places, so the program draws the map again from the better places. \deeper{C4.G4} shows how a computer relaxes thousands of springs.
+
+\begin{example}[The smallest SLAM]
+A robot drives twice along a straight line. Each time the wheels say 1.1\,m. At the end it sees a sign that stands exactly 2.0\,m from the start. This measurement is very sure. Where was the robot after the first step?
+
+The wheels say $1.1+1.1=2.2$\,m, the sign says 2.0\,m. The sign is a stiff spring, so it wins at the end. The 0.2\,m that are too much are shared by the two equal soft springs, 0.1\,m each. So the robot was at 1.0\,m after the first step. This place moved although the robot had left it long ago. SLAM corrects the past.
+\end{example}
+
+\subsection{One wrong loop ruins the map}
+
+The south hall and the north hall look almost the same. What if the robot takes one for the other? It adds a spring between two places that are 6.4\,m apart. The program believes it completely, and the whole map folds (\figref{wrong}). The typical error grows from 0.16\,m to 2.55\,m. Without any loop it was 0.60\,m. So a \emph{missed} loop leaves the map as it was. A \emph{wrong} loop destroys it.
+
+\fig[.80]{topic2_wrong_loop.png}{Left: only the right loop. Right: the same data and one wrong loop between the two marked places.}{wrong}
+
+How can a program protect itself? In three ways.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Compare exactly.} The two scans must fit in detail. “Roughly similar” is not enough.
+\item \textbf{Ask the other springs.} How large can the drift be by now? If a new spring asks for much more, refuse it. The graph can calculate the error that it expects after a round of 31\,m, and it is about a metre. The right loop asks for 1.1 times the expected error, the wrong one for 60 times.
+\item \textbf{Use springs that can tear.} Above a certain stretch such a spring pulls less and less. A wrong loop then does little harm [\citeref{sunderhauf2012}; \citeref{agarwal2013}].
+\end{enumerate}
+If the robot is not sure, it waits. It drives on, looks again and closes the loop later. \deeper{C4.G5} gives the tests with their limits.
+
+\subsection{Front end and back end}
+
+Most SLAM programs have the same two parts (\tabref{ends}). The \term{front end} looks at the scans, compares them and recognises places. It makes the springs. The \term{back end} sees only places, differences and how sure they are. It relaxes the springs. So the same back end works for a laser, for a camera and for wheels together. Today most programs work with such a graph. \deeper{C4.G9} compares them with two older families.
+
+\begin{tabbox}{The two parts of a SLAM program.}{ends}{P{27mm}LL}
+\hd{} & \hd{Front end} & \hd{Back end}\\\midrule
+Sees & scans and pictures & only places, differences and how sure they are\\
+Works & at every scan & when a loop is found, or now and then\\
+Typical mistake & a wrong pair, a wrong loop & it believes a wrong spring\\
+\end{tabbox}
+
+\begin{ailink}[Relaxing a map and training a network]
+Both start with a guess and make a sum of errors smaller, step by step. A network has millions of unknown weights, our map has 40 places with three numbers each. A network starts with random numbers, a map must start near the solution, from the odometry. A wrong label harms the one, a wrong loop the other. And there is one difference in the aim: a network should work on new data, a map should fit exactly one building. The complete comparison is in \deeper{C4.G4}.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{C4.3}{From the first scan to “go to the dinosaur”}
+
+A building gets its robot. First somebody drives it around, then the robot finds its place every morning, then it drives alone. These are four steps.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Drive and draw.} A person drives the robot through all rooms. The SLAM program draws the map.
+\item \textbf{Save and repair.} The map becomes two files. A person removes ghosts and draws what the laser cannot see.
+\item \textbf{Find the place.} Every morning the robot loads the map, compares its scan with it and finds its place.
+\item \textbf{Drive to a goal.} The robot plans a way, follows it and avoids people. The goal is a point on the map.
+\end{enumerate}
+Steps 1 and 2 happen once, steps 3 and 4 every day. We use ROS~2 and its navigation package \term{Nav2} as the example (\seel{C1}), because they are open and free. The four steps are similar in commercial systems. The commands are:
+\begin{lstlisting}[language=bash]
+# 1  drive and draw. A person drives with a joystick or the keyboard
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false
+# 2  save. This writes museum.pgm and museum.yaml. Then stop program 1
+ros2 run nav2_map_server map_saver_cli -f $HOME/museum
+# 3  the next day: load the map, find the place, get ready to drive
+ros2 launch nav2_bringup bringup_launch.py map:=$HOME/museum.yaml
+# 4  first "2D Pose Estimate": where am I? Then "Nav2 Goal"
+ros2 launch nav2_bringup rviz_launch.py
+\end{lstlisting}
+We compared the names with the source code for ROS~2 Lyrical in December 2026 (slam\_toolbox 2.10 and Nav2 1.5) [\citeref{slam_toolbox_repo}; \citeref{nav2_docs}]. We did not run these commands on a real robot. Names change with every version, so look into the documentation first. The laser and the motors need their own start file. Stop the first program before you start the third. Otherwise two programs send the place of the robot. Command 4 opens RViz, the program with the map on the screen. Click “2D Pose Estimate” first and show where the robot stands and where it looks. When the scan lies on the walls, the robot is ready for a goal.
+
+All programs must use the same clock. The argument \code{use_sim_time:=false} tells the first program to use the real one. For Nav2 this is already the default. In a simulation it is the other way round: leave the argument out in command 1, and add \code{use_sim_time:=true} to the commands 3 and 4. RViz has a clock setting of its own, and it does not take it from Nav2.
+
+\begin{careful}[From step 3 on the robot can move by itself]
+One click on the map is enough, and the motors start. Make the first test with the wheels off the floor. Nobody is within reach of the robot during a test, also later when it stands on the floor. Keep a hand at the emergency stop in addition. It replaces no other protection.
+\end{careful}
+
+\subsection{How to drive when you make a map}
+
+Many bad maps come from the drive, not from the program.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \textbf{Turn slowly.} One turn of the laser takes 0.1\,s. If the robot turns at $60^\circ$ per second, the scan is bent by $6^\circ$. At a distance of 5\,m this is half a metre.
+\item \textbf{Close small loops.} Come back to a known place early and often. Then the drift stays small.
+\item \textbf{Give the laser corners.} In a long smooth corridor put some boxes on the floor while you map.
+\item \textbf{Come when it is empty.} People who stand still become walls.
+\item \textbf{Draw glass and stairs.} The laser does not see them. A drawn line is no protection at stairs. They also need a sensor that looks down and stops the motors.
+\end{itemize}
+Then check the map. Measure one long distance in the building with a tape and compare. Look for double walls and for corners that are not right angles.
+
+\subsection{The map is a picture and a text file}
+
+The saved map is a grey picture (\figref{mapfile}). Black is wall, white is free. Grey means: not enough evidence yet. No beam came there, or too few. You can open it in a paint program and repair it: remove the ghost of a visitor, or draw a line in front of a glass wall. The small text file says how large a pixel is and where the lower left corner of the picture lies.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.50\linewidth}\includegraphics[width=\linewidth]{topic3_mapfile.png}\end{minipage}\hspace{4mm}%
+\begin{minipage}[c]{.44\linewidth}
+\begin{lstlisting}[language={}]
+image: museum.pgm
+mode: trinary
+resolution: 0.05
+origin: [-0.5, -0.5, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+\end{lstlisting}
+\end{minipage}
+\caption{The two files of a map. The picture was made by the exercise of this chapter and has $180\times140$ pixels. The orange square is the pixel of the example in the text.}\label{f:C4_1:mapfile}\end{figure}
+
+Where in the building is a pixel? Take the one in column 100 and row 40, counted from below. Pixels are counted from 0, and we want the middle of the pixel, so we add a half:
+\[ x=-0.5+100.5\cdot0.05=4.53\,\text{m},\qquad y=-0.5+40.5\cdot0.05=1.53\,\text{m}. \]
+Picture programs count the rows from the \emph{top}. There the same pixel is in row $139-40=99$. If you forget this, the museum stands on its head.
+
+\begin{careful}[The grey must stay grey]
+The two last lines of the text file are limits for the darkness of a pixel, from 0 (white) to 1 (black). They say how Nav2 reads the picture. They are not limits for the points of \see{C4.1}: which square becomes white, grey or black was decided before, by the program that wrote the picture. Our exercise writes white below $-0.6$ points and black above 0.6. So a square that only one beam has passed ($-0.40$) stays grey. The grey has the value 205, and its darkness is $(255-205)/255=0.1961$. With \code{free_thresh: 0.196} it is just above the limit and stays unknown. Many old examples have 0.25. Then Nav2 reads all grey pixels as free floor, and the robot may plan a way through rooms that no beam has ever reached. The map saver of Nav2 writes 0.196 today [\citeref{nav2_mapserver}].
+\end{careful}
+
+\subsection{Next morning: where am I on this map?}
+
+The robot is switched on. It has the map, but it does not know where it stands. Finding out is called \term{localisation}. A usual method is the \term{particle filter} from \see{C3.4} [\citeref{dellaert1999}]. In Nav2 its name is \term{AMCL}.
+
+The robot makes 1,200 guesses, spread over the whole building. Each guess is a place and a direction. Then it repeats three steps: \emph{move} every guess as the wheels say, \emph{weigh} it with the laser, and \emph{draw} a new crowd from the good ones. \figref{run} shows what happens in one drive. After one metre two clouds are left, one around the robot and one on the other side of the museum. For a while the wrong cloud is even the larger one. After six metres only one cloud remains, and it is the right one.
+
+\figtwo[.485]{topic3_run_two.png}{topic3_run_one.png}{Guesses (orange) on the finished map. Left: after 2.4\,m the scan fits at two places. Right: at the end of the drive all guesses are around the robot.}{run}
+
+\textbf{Weigh.} The robot lays its scan on the map at the place of the guess and looks: how far do the beams end from the next wall? \figref{weigh} shows this for three guesses. Guess A lies 1\,cm beside the true place. Its beams end 3.8\,cm from the next wall on average. This is not zero, because the laser has an error of its own. (A distance above 80\,cm counts as 80\,cm in this average.) Guess C is in the wrong hall and does not fit at all. Guess B is the interesting one. It is the \emph{twin place} on the other side of the museum, and its scan fits almost as well as A. One scan cannot tell them apart.
+
+\fig[.84]{topic3_weigh.png}{The same scan at three guesses. The weights add up to 1.}{weigh}
+
+\textbf{Draw again.} Now each guess has a weight, and the robot draws as many new guesses as before. A guess with a large weight is drawn several times. A guess with a small weight is usually not drawn at all (\figref{draw}). After that all of them count the same. The knowledge is no longer in the weights but in the crowd. Then every copy moves a little differently, so that they spread again. But remember: what is not drawn is gone. If there is no guess left near the right place, the filter cannot invent one.
+
+\fig[.68]{topic3_draw.png}{Ten guesses with ten weights, and the crowd after drawing again. Guess C with the weight 0.28 was drawn three times.}{draw}
+
+The formula for the weights and the program for the drawing are in \deeper{C4.G6}.
+
+\subsection{Sure and wrong}
+
+How often does this work? We let the robot start 200 times at a random place and drive 18\,m (\tabref{sure}). For this test we drew an exact map: from the true places, with 720 beams without an error. The robot has its normal laser. So the errors of a SLAM map are not part of the test. With 1,200 guesses it finds the right place in 110 of the 200 drives, or 55\%. In 88 drives the guesses are close together at a \emph{wrong} place. The robot is sure, and it is wrong. In 50 of these 88 drives it is at the twin place.
+
+\begin{tabbox}{Localisation in our simulation. The numbers are drives, 200 in each line. A robot is “sure” if half of its guesses lie within 50\,cm of their middle. “Right” means: sure, and this middle is less than 50\,cm from the true place. In the last line somebody entered the start with a typical error of 50\,cm in each direction and $15^\circ$.}{sure}{LP{28mm}P{32mm}P{28mm}}
+\hd{Guesses} & \hd{Right place} & \hd{Sure and wrong} & \hd{Not decided}\\\midrule
+300 & 63 & 129 & 8\\
+1,200 & \textbf{110} & \textbf{88} & 2\\
+5,000 & 174 & 26 & 0\\
+20,000 & 198 & 2 & 0\\
+300, start known & \textbf{200} & 0 & 0\\
+\end{tabbox}
+
+A small cloud means that the guesses agree with each other. It does not mean that they are right. The score of a neural network has the same problem (\see{C3.5}). Look at the last line of the table. If the robot knows roughly where it starts, 300 guesses are enough. So tell the robot where it starts. That is worth more than thousands of guesses. This is why service robots like to begin their day at the charging station. These numbers belong to our small program in a museum that is almost symmetric. They say nothing about the quality of AMCL.
+
+\subsection{Two places that look alike}
+
+Turned by half a turn, the south hall is the north hall (\figref{twins}). Only the statue and the vase differ. In the scans of the figure 65 beams have an answer, and only 10 of them differ by more than 5\,cm. If the robot stands still and takes more scans, this small hint grows slowly, and the right guesses may be lost before it is large enough. What helps?
+
+\fig[.80]{topic3_twins.png}{Left: two places on the map. Right: what the laser sees there, drawn from the view of the robot.}{twins}
+
+One idea: a thing that exists only once. Let the robot also have a camera that recognises the dinosaur when it is closer than 4\,m, at most $45^\circ$ to the side, and not hidden. We tried it with 1,200 guesses, an unknown start and drives of 33\,m. The result is disappointing (\tabref{twins}): 115 right drives instead of 110. Why? We looked at the moment when the robot sees the dinosaur for the first time. In 85 of the 200 drives there was no guess left within 1\,m of the robot. Then no guess can profit from the dinosaur. The second idea repairs this: in every step 5\% of the guesses are thrown at random places. With these \term{fresh guesses} the right place was empty in only 9 drives. They alone bring 183 right drives, both ideas together 191.
+
+\begin{tabbox}{What helps against the twin place? 1,200 guesses, start unknown, 200 drives of 33\,m per line, own simulation.}{twins}{LP{40mm}}
+\hd{Help} & \hd{Right place}\\\midrule
+none & 110 of 200\\
+the camera sees the dinosaur & 115 of 200\\
+5\% fresh random guesses in every step & 183 of 200\\
+both & 191 of 200\\
+\end{tabbox}
+
+Should the robot make a detour to the dinosaur first, to be sure, or drive straight to its goal? Being sure costs time. Being wrong can cost more. Such questions are the topic of lecture C8, “Deciding under uncertainty”.
+
+\subsection{Somebody carries the robot away}
+
+The robot knows its place. Then a cleaner lifts it and puts it down on the other side. The wheels notice nothing. This is the \term{kidnapped robot} (\see{C3.4}). Without fresh guesses the crowd stays together at a wrong place, and the robot does not find its place again: 0 of 200 drives. With 5\% fresh guesses in every step one of them fits after a few metres, and the crowd moves over (\figref{carried}). This worked in 162 of 200 drives, and half of these needed at most 4.5\,m. In 32 of the other 38 the robot settled at the twin place. \deeper{C4.G10} shows how a program can throw fresh guesses only when they are needed.
+
+\fig[.84]{topic3_carried.png}{A robot was carried from the south hall to the north hall and drove on, round to the south hall again. Left: without fresh guesses the crowd is always in the wrong hall. Right: with 5\% fresh guesses it has found the robot again.}{carried}
+
+AMCL can throw fresh guesses, but this is switched off by default [\citeref{nav2_amcl}]. So a robot that was carried away usually needs a person who tells it the place.
+
+\subsection{Smooth or right? Keep both answers}
+
+Now the robot has two answers to “where am I?”. The \textbf{wheels} are smooth and never jump, but they drift. In \figref{tf} they are wrong by 2.8\,m after 26\,m. The \textbf{map} is right: in this drive the corrected place is never wrong by more than 4\,cm. But at every correction it jumps by a few centimetres. Jumps are bad for the steering, because the wheels would jerk each time. So the robot keeps both answers. It steers with the smooth one and plans with the right one.
+
+\fig[.80]{topic3_tf.png}{One drive, two answers. Orange: only the wheels. Teal: corrected with the map. Right: the error of both answers along the way.}{tf}
+
+ROS~2 stores the two answers as a chain of two arrows between frames (\see{A2.1}, \figref{arrows}). The arrow from \code{odom} to the robot comes from the wheels. It is smooth. The arrow from \code{map} to \code{odom} is the correction. The localisation changes it from time to time, and it may jump. The names are fixed in a standard document [\citeref{rep105}]. In the figure the wheels say (6.0, 2.0) and the correction is $(-0.8,\,0.6)$, so the robot is at $(5.2,\,2.6)$ on the map. If the correction also turns, adding is not enough. \deeper{C4.G7} calculates such a case.
+
+\fig[.66]{topic3_arrows.png}{Two arrows lead from the corner of the map to the robot. One square is 1\,m.}{arrows}
+
+Only one program may own each arrow. If a SLAM program and AMCL run at the same time, both send the arrow from \code{map} to \code{odom}, and the robot flickers between two places.
+
+\subsection{Preview: the programs that drive}
+
+This is a first look at Nav2 [\citeref{macenski2020}]. You need only one sentence for each program today (\tabref{nav}). How they work is explained in the topics in the last column.
+
+\begin{tabbox}{The programs of Nav2 in one line each.}{nav}{P{36mm}LP{36mm}}
+\hd{Program} & \hd{Its job} & \hd{Explained in}\\\midrule
+Conductor (BT navigator) & decides who works next, and what to do when something fails & \see{C6.2}\\
+Planner & searches a way to the goal through the whole building & \see{C5.1}, \see{C5.2}\\
+Controller & calculates speed and turning, 20 times per second & \see{B1.7}, \see{C5.3}\\
+Helpers (behaviors) & free a robot that is stuck: wait, turn, drive back a little & \see{C6.2}\\
+Costmap & a number for every square: how unpleasant is this place? & \see{C4.4}\\
+Localisation (AMCL) & the guesses of the last pages & this section\\
+\end{tabbox}
+The planner, the controller and the helpers read the costmap. AMCL does not: it compares the scan with the saved map.
+
+You do not have to write a planner to use one. A few lines of Python send the robot to the dinosaur:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+import rclpy
+from nav2_simple_commander.robot_navigator import BasicNavigator
+
+PLACES = {"dinosaur": (2.4, 6.6, 3.14),      # x, y, direction
+          "rocket":   (13.4, 7.9, 0.53)}
+
+rclpy.init()
+nav = BasicNavigator()
+nav.setInitialPose(make_pose(2.6, 1.9, 0.0))  # the first guess
+nav.waitUntilNav2Active()
+nav.goToPose(make_pose(*PLACES["dinosaur"]))
+
+while not nav.isTaskComplete():
+    if stop_pressed():
+        nav.cancelTask()
+print(nav.getResult())
+\end{lstlisting}
+\end{minipage}\par
+\noindent\code{make_pose} and \code{stop_pressed} are two functions of your own. \code{stop_pressed} depends on your robot: it can read a key or a button. \code{make_pose} fills a message with the place and the direction. ROS~2 wants the direction as a quaternion (\see{A2.7}). For a robot on a flat floor two of its four numbers are enough:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+import math
+from geometry_msgs.msg import PoseStamped
+
+def make_pose(x, y, yaw):
+    """x, y in metres on the map, yaw in radians, 0 = along x"""
+    p = PoseStamped()
+    p.header.frame_id = "map"
+    p.header.stamp = nav.get_clock().now().to_msg()
+    p.pose.position.x, p.pose.position.y = x, y
+    p.pose.orientation.z = math.sin(yaw / 2)
+    p.pose.orientation.w = math.cos(yaw / 2)
+    return p
+\end{lstlisting}
+\end{minipage}\par
+\noindent While the robot drives, the loop can do other things: watch the battery, say “excuse me”, stop. A language model could choose a name from the list, but it should not send wheel speeds. \code{goToPose} waits until Nav2 has accepted or refused the goal. Then it returns, while the robot drives. During this wait the loop with \code{stop_pressed} does not run yet. If the goal was refused, \code{goToPose} returns \code{None}, and a real program should check this. The program moves a real robot, so nobody is within reach of it during a test. The emergency stop is an additional measure and replaces no other protection. Such a program was run with Nav2 1.5.2 in the small simulator that comes with Nav2, with another map, and reached its goal. It was not run on a real robot.
+
+\subsection{The robot does not drive: five clues}
+
+If something goes wrong, look at the picture first. The program RViz shows map, scan and costmap on top of each other. Many problems can be seen at one glance (\tabref{clues}). Change numbers only after that.
+
+\begin{tabbox}{Five clues.}{clues}{P{48mm}LL}
+\hd{What you see on the screen} & \hd{Usual reason} & \hd{What to do}\\\midrule
+The walls turn together with the robot & the turning is missing in \codet{odom}, or RViz follows the robot & check the fixed frame of RViz and the wheels\\
+Walls appear twice & no loop was closed & map again, with small loops\\
+The scan does not lie on the walls & sure and wrong & tell the robot where it is\\
+“No valid path” through an open door & robot entered too large, or a ghost in the door & check the radius, delete the ghost\\
+“Extrapolation into the future” & two clocks do not agree & synchronise the clocks (\see{A3.6})\\
+\end{tabbox}
+
+\subsection{A map gets old}
+
+On Monday the museum moves the statue, on Tuesday it builds a new wall. Sort things by the time that they stay, and you know where they belong. A visitor stays for \textbf{seconds}. He belongs only in the map of costs around the robot (\see{C4.4}). A chair or a cleaning trolley stays for \textbf{hours} and belongs in a layer that forgets by itself. An exhibit or a shelf stays for \textbf{months}. It belongs in the saved map, and when it moves, somebody makes a new map. Walls and stairs stay for \textbf{years}.
+
+Could the robot change its map alone, every day? There is a trap. A robot that is a little lost writes its own error into the map. The next day it finds its place on the wrong map, and the error grows. A simple rule helps: the map is changed only in a special drive, and a person checks it.
+
+% ------------------------------------------------------------------
+\topic{C4.4}{A landscape of danger}
+
+Wall or free is not enough. A robot must also know which places are uncomfortable, and what has just walked into its way.
+
+\subsection{Four sheets become one number}
+
+The robot collects what it knows on transparent sheets, called \textbf{layers}\index{layer (costmap)} (\figref{layers}). The first sheet is the saved map with walls and exhibits. The second one is what the laser sees now: visitors, a trolley. The third one is a soft \emph{safety distance} around all of that. The fourth one holds painted rules, for example “keep out”. Then every square gets one number. Usually the larger one wins. The result is the \term{costmap} [\citeref{lu2014}]. The planner reads nothing else. It does not know the words wall, visitor or dinosaur. So a new sensor or a new rule is only one more sheet.
+
+\fig[.66]{topic4_layers.png}{The four layers of a costmap. The two orange spots in the second sheet from below are a visitor and a trolley. They are not in the saved map.}{layers}
+
+In Nav2 the number lies between 0 and 255 (\tabref{costs}). The value 253 needs a second look. The square itself is empty floor. But if the \emph{middle} of the robot stood here, its body would touch a wall. Because of this value the planner can treat the robot as one point. The body is already in the numbers. The idea returns in \see{C5.1}.
+
+\begin{tabbox}{What the number of a square says in Nav2 \textup{[}\citeref{nav2_docs}\textup{]}.}{costs}{P{22mm}P{30mm}L}
+\hd{Number} & \hd{Name} & \hd{What it means}\\\midrule
+0 & free & nothing is near\\
+1 to 252 & uncomfortable & allowed, but the planner avoids it if another way is not much longer\\
+253 & touching & if the middle of the robot is here, its body touches a wall\\
+254 & occupied & here is the wall itself, or a visitor\\
+255 & unknown & not enough evidence: grey on the map\\
+\end{tabbox}
+
+\subsection{The danger fades with the distance}
+
+Our robot has a radius of 22\,cm. Up to this distance from a wall its middle is forbidden. Beyond that the cost falls, first fast, then slowly, and at 70\,cm it stops (\figref{slope}). Farther away every place is equally good. So the robot prefers the middle of a corridor, but it still goes through a narrow door if there is no other way. A hard rule “stay 50\,cm away” would close a door of 80\,cm for ever.
+
+\fig[.58]{chart_cost.pdf}{The cost of a square for two scaling factors. The robot has a radius of 22\,cm, the slope ends at 70\,cm.}{slope}
+
+Two settings make the slope. The \term{inflation radius} says how far it reaches. The \emph{scaling factor} $k$ says how fast it falls:
+\begin{equation}\label{e:C4_1:cost}
+\text{cost}(d)=252\;e^{-\ct{k}\,(d-\ca{r})}.
+\end{equation}
+Here $d$ is the distance from the wall and $r$ the radius of the robot, both in metres, so $k$ has the unit 1 per metre [\citeref{nav2_inflation}].
+
+\begin{example}[A square 50 cm from the wall]
+With $r=0.22$\,m and $k=3$ the cost is $252\,e^{-3\cdot0.28}=108.8$. Nav2 stores whole numbers and cuts off the decimals, so the square gets 108. With $k=10$ it is $252\,e^{-2.8}=15.3$, stored as 15.
+\end{example}
+
+Careful with the second number. “Scaling factor larger” sounds like more distance. It is the opposite: a larger $k$ makes the slope steeper, and the robot drives \emph{closer} to the wall. The example file of Nav2 has 0.70\,m and 3. If you write nothing, the program takes 0.55\,m and 10 [\citeref{nav2_params}; \citeref{nav2_inflation}]. Which of the two robots drives closer to the wall?
+
+\subsection{The same robot, described in three ways}
+
+\figref{door} shows what happens if somebody enters a wrong radius. The real robot has 22\,cm. On the left the file says 5\,cm and there is no soft distance. The planner sends the middle of the robot past the door post at 7\,cm, and the body hits the wall. In the middle the entry is right, and there is a slope up to 70\,cm. The path goes through the middle of the door, about 40\,cm from both sides. It is 6.50\,m long, 32\,cm longer than the first one. On the right the file says 45\,cm. The door is 80\,cm wide, so there are only 40\,cm on each side of its middle. The program finds no path, although the real robot would fit easily.
+
+\fig[.86]{topic4_doors.png}{The same rooms, the same start (black) and the same goal (orange). Only the entered numbers differ.}{door}
+
+The radius of the robot is a \emph{fact}. Measure it, with everything that sticks out. The soft distance is a \emph{decision}: wide in a hospital, narrow in a store room. Ask the people who work there.
+
+\subsection{A long robot in a narrow door}
+
+A delivery robot is 90\,cm long and 60\,cm wide. Described by a circle it needs 108\,cm, because half of its diagonal is $\sqrt{0.45^2+0.30^2}=0.54$\,m. A door of 80\,cm seems impossible. Described by its real outline, the \term{footprint}, it fits, but only if it drives straight (\figref{foot}). Turned by more than about $14^\circ$ it touches. So for a long robot the program must check the place \emph{and} the direction, and this costs more time. A round robot can turn in every corner. This is one reason why many vacuum robots are round. The outline can also change: a raised arm, a bag that hangs on the robot, a trailer.
+
+\fig[.78]{topic4_foot.png}{A robot of $90\times60$\,cm in a door of 80\,cm.}{foot}
+
+\subsection{A visitor leaves a wall of ghosts}
+
+A visitor walks through the hall, and the laser marks every square where it sees him. If the program only \emph{marks}, a wall stands in the hall after ten seconds, and nothing is there (\figref{ghosts}, left). So the program must also \textbf{clear}\index{clearing (costmap)}: a beam that passes through a marked square deletes the mark. It is the idea of \see{C4.1} with a very short memory. But only a beam that passes can delete. Behind the visitor no beam arrives, and there the marks stay until the robot looks again.
+
+\fig[.84]{topic4_person.png}{A visitor has walked through the hall. Left: marking only. Right: marking and clearing.}{ghosts}
+
+A costmap can be wrong in two ways. A \textbf{ghost}\index{ghost (costmap)} means: the map says “something”, but nothing is there. It costs time, because the robot stops or goes around. A \textbf{hole}\index{hole (costmap)} means: the map says “free”, but something is there, for example a glass door or a table top above the plane of the laser. It can cost a glass door or a leg. So in doubt the program keeps the mark. This is why robots sometimes stop in front of nothing.
+
+\begin{ailink}[Precision or recall?]
+For obstacles recall is the important value: miss nothing, even if some alarms are false. For a loop closure it was precision: better miss a loop than believe a wrong one. Which mistake is expensive decides where you set the limit (\see{C3.5}).
+\end{ailink}
+
+A costmap is a normal program, and it can fail. The bumper and the safety laser that stop the motors directly must not depend on it (lecture E3).
+
+\subsection{Two maps, two rhythms}
+
+A robot has two costmaps (\tabref{two}). In a car you do the same: the navigation app thinks about the route, and you think about the next car. Both maps need the sheet of the laser. Imagine a door that is open on the saved map and closed today. The local map sees it, and the robot stops. If the global map does not see it, the planner sends the robot to the closed door again and again, until the program gives up.
+
+\begin{tabbox}{Two costmaps. Sizes and rates are from the example file of Nav2 \textup{[}\citeref{nav2_params}\textup{]}.}{two}{P{30mm}LL}
+\hd{} & \hd{Global costmap} & \hd{Local costmap}\\\midrule
+Shows & the whole building & $3\times3$\,m around the robot\\
+Question & Through which halls? & What do I do in the next two seconds?\\
+Reader & planner & controller\\
+Calculated again & once per second & 5 times per second\\
+Frame & \codet{map}: right, may jump & \codet{odom}: smooth, drifts\\
+\end{tabbox}
+
+\subsection{Preview: try many short motions}
+
+The path is planned, but a visitor stands on it. What does the controller do? In our simulation it tries 65 motions, ten times per second: a little faster or slower, a little more left or right (\figref{motions}). For each one it calculates where the robot would be in the next 2.5\,s. Motions that hit something are thrown away. The best of the others is driven for 0.1\,s, then everything starts again. This is the \term{dynamic window approach} [\citeref{fox1997}]. Our program is a simple form of it. “Best” means here: forward to the goal, near the planned path, away from obstacles. Other methods are a topic of \see{C5.3}. You cross a full station hall in the same way: you look a few steps ahead.
+
+\fig[.62]{topic4_motions.png}{A robot drives between two visitors (violet). Each thin line is a motion that it could drive, the green one was chosen.}{motions}
+
+\subsection{Rules that are painted on the map}
+
+Some rules are not walls: keep away from the dinosaur, drive slowly in the crowded hall. Somebody paints them on a second picture that lies over the map (\figref{rules}), and the robot reads it like a layer [\citeref{nav2_keepout}]. In Nav2 a “keep out” changes the costs. A speed limit is not a cost: it goes directly to the controller. So a person who knows the building can change the rules without a line of code. In a hospital this could be the head of the ward.
+
+\fig[.66]{topic4_rules.png}{Painted rules on the map of the museum.}{rules}
+
+\begin{careful}[Painted lines are no protection]
+A robot that is lost does not know where the line is. A zone also depends on a file and on software, and each of them can fail. Stairs need a sensor that stops the motors directly, or a real barrier.
+\end{careful}
+
+\subsection{From the problem to the setting}
+
+\tabref{tune} connects what you see with the names in the parameter file of Nav2. Change one number at a time, drive the same route, write down the result. Start in simulation, then use an empty hall, then colleagues, then visitors.
+
+\begin{tabbox}{From the problem to the setting.}{tune}{P{44mm}P{40mm}L}
+\hd{Problem} & \hd{Reason} & \hd{Look at}\\\midrule
+Scratches the door frames & the robot is entered too small & \codet{robot\_radius} or \codet{footprint}\\
+“No valid path” through an open door & entered too large, or a ghost & \codet{robot\_radius}, then the ghost\\
+Drives too close to walls and people & the slope is short or steep & \codet{inflation\_radius} larger, \codet{cost\_scaling\_factor} smaller\\
+Avoids something that has gone & the mark was never cleared & \codet{raytrace\_max\_range} larger than \codet{obstacle\_max\_range}\\
+Hits a table top & the laser looks under it & a second sensor, a layer with cubes\\
+\end{tabbox}
+
+The soft distance alone never closes a door, because its cost stays below 253. Only the body, a ghost or squares that are too coarse can close it. \deeper{C4.G8} gives the details.
+
+\begin{keyidea}
+A map is a memory of measurements. The robot corrects it when it recognises a place, and it must be able to forget.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{the museum at night}{C4_1_museum_at_night}
+A guard robot drives one round through a small, empty museum of $8\times6$\,m and draws the map (\figref{night}). At the start it comes back, says “I know this place”, and the map is pulled into shape. The whole SLAM program is short plain Python. You switch the abilities of the robot off, one by one, and see what each of them is good for.
+
+\textbf{Guess first,} because the first run starts by itself. One round is 16\,m long. The wheels count 2\% too much and turn $1.2^\circ$ per metre to one side. In this run the laser corrects them, and the robot recognises its start. How large is the error of the calculated place at the end of the round: smaller than 10\,cm, 10 to 50\,cm, or larger than 50\,cm? Write it down. Then open \code{worlds/museum_at_night.wbt} in Webots, and press play if the simulation is paused. A control panel opens in your browser. Put it beside the Webots window.
+
+\fig[.66]{night.png}{The exercise in Webots. At the top left: the map of the robot and the way that it has calculated.}{night}
+
+Some things are simplified. The robot is moved along a fixed path and avoids nothing, so all experiments can be compared. The errors of the wheels are added by the program. Closing the loop gives every step the same part of the error. Real springs would do better.
+
+\subsection{The control panel}
+
+For every other run open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the values, and every finished run becomes a line in a table (\figref{panel}). Under \textbf{Your own values} you can change them yourself. They also stand at the top of \code{controllers/night_guard/night_guard.py}. If you prefer the program, change them there, save the file and reset the simulation.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}
+\caption{A part of the control panel: the experiments, the first one is open.}\label{f:C4_1:panel}\end{figure}
+
+\subsection{You know this program already}
+
+The first lines are the main loop, the function is the memory of one square:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+motion = guard.wheels()        # first guess
+if MATCH and scans:
+    motion = match(scan, scans[-1], motion)
+pose = compose(pose, motion)
+
+def update(value, beam_ends_here):
+    if beam_ends_here:
+        value = value + HIT    # 0.85
+    else:
+        value = value - MISS   # 0.40
+    return max(-4.0, min(4.0, value))
+\end{lstlisting}
+\end{minipage}\par\noindent \code{wheels} gives the first guess. \code{match} lays the scan on the scan before. \code{compose} hangs the new step onto the last place (\see{A2.1}). \code{update} gives and takes points, with the limit 4. When the robot is near its start again, the new scan is matched with the first one, and \code{share_the_error} corrects all places. So \code{match} is a small front end, \code{share_the_error} a very small back end. The lines are a little shortened.
+
+\subsection{Six experiments}
+
+Write down your prediction for each line of \tabref{exp} before you run it. The panel sets everything that an experiment needs. In the program, set the constants back before the next experiment. Cover \tabref{res} until you have your own results.
+
+\begin{tabbox}{Six experiments. Predict first.}{exp}{P{36mm}P{56mm}L}
+\hd{Experiment} & \hd{Line in night\_guard.py} & \hd{Think first}\\\midrule
+1\enspace As delivered & nothing & How large is the error at the end?\\
+2\enspace Without the loop & \codet{CLOSE\_LOOP = False} & Where in the map do you see the difference?\\
+3\enspace Only the wheels & \codet{CLOSE\_LOOP = False}, \codet{MATCH = False} & Where does the map go wrong first?\\
+4\enspace Wheels and loop & \codet{MATCH = False} & Can the loop alone save the map?\\
+5\enspace A visitor & \codet{VISITOR = True}, then also \codet{MISS = 0.05} & When does a ghost stay in the map?\\
+6\enspace Other squares & \codet{MISS = 1.5}, later only \codet{CELL = 0.20} & What gets thin? What gets thick?\\
+\end{tabbox}
+
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a. A wall square is “wrong” if its middle is more than 13.5\,cm away from every real wall or thing (24\,cm for squares of 20\,cm).}{res}{P{40mm}P{28mm}P{26mm}L}
+\hd{Experiment} & \hd{Error at the end} & \hd{Wrong wall squares} & \hd{What happened}\\\midrule
+1\enspace As delivered & 3\,cm, $0.4^\circ$ & none & small steps, one repair\\
+2\enspace Without the loop & 18\,cm, $2^\circ$ & 3\% & looks right, but is not\\
+3\enspace Only the wheels & 98\,cm, $19^\circ$ & 44\% & every metre turns the map more\\
+4\enspace Wheels and loop & 51\,cm, $2^\circ$ & 44\% & the loop cannot save bad steps\\
+5\enspace Visitor, \codet{MISS = 0.05} & 1\,cm, $0.2^\circ$ & 11\% & ghosts; with \codet{MISS = 0.40} hardly any\\
+6\enspace \codet{MISS = 1.5} & 3\,cm, $0.4^\circ$ & none & thin walls: 952 of 1,528 squares left\\
+\end{tabbox}
+
+\textbf{Experiment 2} is the dangerous one. A map that is wrong by 18\,cm looks right. A door of 80\,cm leaves a robot of 50\,cm only 15\,cm on each side. With an error of 18\,cm it could touch the frame, if more than 15\,cm of the error point to the side. (We measured the end of the round, not a door.) The size of the error depends on luck: with ten other values of \code{SEED} it was between 1 and 39\,cm.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Experiment~3 in the control panel: a round with the wheels alone. Teal is the real way, orange the calculated one. At the end the map of the robot appears on the real walls: black squares are right, amber ones are wrong.}\label{f:C4_1:panelrun}\end{figure}
+
+\textbf{Experiments 3 and 4.} The wheels turn a little too far in every metre, so the map turns more and more (\figref{panelrun}). The loop alone does not repair it. The first guess for the loop is 74\,cm wrong, so the scan snaps into a wrong position. The curve in the control panel shows this value just before it jumps. And even a perfect end does not repair the scans in the middle. In 2 of 10 rounds with other random numbers the scan found the right place by luck, and the map was good. A program that needs such luck is not enough. So the order is: good steps first, then the loop.
+
+\textbf{Experiment 5.} With 0.40 the passing beams delete the visitor. With 0.05 they are too weak, and 11\% of the wall squares are wrong. Without the visitor the same setting gives almost no wrong squares (4 of 2,134). So almost all of the 11\% come from the visitor. Most are ghosts at places that he has left, a few lie where he stands at the end.
+
+\textbf{Experiment 6.} With 1.5 one passing beam takes away more than one hit gives. Beams that pass close to a wall delete some of its squares, most of all at the door posts, which the laser sees at a flat angle. The walls get thinner and get small holes. Of 1,528 wall squares 952 are left. The table counts only squares that are wrong, so it does not show the holes. With squares of 20\,cm the map needs 2\,kB instead of 25\,kB, and the door posts get thick.
+
+\begin{takehome}
+\home{C4.1}{A map keeps only what one question needs. A grid counts points for every square: wall, free, or not known yet.}
+\home{C4.2}{Every step adds a small error. A place that the robot recognises shares the error over the whole way.}
+\home{C4.3}{On a finished map the robot guesses, weighs and draws again. It can be sure and wrong, so tell it where it starts.}
+\home{C4.4}{A costmap turns walls, visitors and rules into one number per square. Forbidden near the wall, uncomfortable beside it.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A hall of $80\times40$\,m gets squares of 5\,cm. How many squares are that?}{$80/0.05=1{,}600$ and $40/0.05=800$. Together 1,280,000 squares.}
+\question{A square starts with 0 points. Two beams end in it, then five beams pass ($+0.85$ and $-0.40$). How many points does it have? Wall or free?}{$2\cdot0.85-5\cdot0.40=-0.30$ points. This is 43\% for a wall. Rather free, but not sure. In the map file of the exercise it stays grey, because white needs less than $-0.6$ points.}
+\question{A robot drives twice, and each time the wheels say 3.3\,m. A very exact sign says that it is 6.0\,m from the start. Where was it after the first step?}{The wheels say 6.6\,m, 0.6\,m too much. Each step takes half: $3.3-0.3=3.0$\,m.}
+\question{Why is a wrong loop worse than a missed loop?}{A missed loop leaves the old drift. A wrong one pulls two different places together and bends the whole map.}
+\question{A robot turns at $90^\circ$ per second, its laser needs 0.1\,s for one turn. How large is the shift that this makes at a distance of 4\,m?}{The scan is bent by $9^\circ=0.157$\,rad. At 4\,m this is $4\cdot0.157=0.63$\,m.}
+\question{All guesses of a robot lie within 10\,cm. Is it at the right place?}{Not necessarily. The guesses only agree with each other. They can agree on the twin place.}
+\question{A robot has a radius of 30\,cm, $k=5$ and an inflation radius of 70\,cm. Which cost has a square that is 50\,cm from the wall?}{$252\,e^{-5\cdot0.20}=252\cdot0.368=92.7$. Nav2 cuts off the decimals and stores 92.}
+\question{The robot says “no valid path”, but the door is open. Name two reasons.}{For example: the robot is entered too large, a ghost stands in the door, the squares are too large, the robot is lost, or the door was closed when the map was made.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C4.G1}{The grid map as a filter}
+Adding points is the rule of Bayes in another form. This section derives it, names its four assumptions, and compares it with the counting of slam\_toolbox. The method is from \citeref{elfes1989}; a full treatment is in \citeref{thrun2005}, chapter 9.
+
+\subsection{Why adding is right}
+Take one square. Let $m$ mean “wall” and $\bar m$ “no wall”. The scans are $z_1,\dots,z_t$. If the scans are independent of each other when $m$ is known, the rule of Bayes gives
+\[
+p(m\mid z_{1:t})=\frac{p(m\mid z_t)\,p(z_t)\,p(m\mid z_{1:t-1})}{p(m)\,p(z_t\mid z_{1:t-1})} .
+\]
+Write the same line for $\bar m$ and divide the two. All factors without $m$ cancel. The logarithm turns the products into sums:
+\begin{equation}\label{e:C4_1:bayes}
+\underbrace{\ln\frac{p(m\mid z_{1:t})}{1-p(m\mid z_{1:t})}}_{\ct{L_t}}
+=\ct{L_{t-1}}+\underbrace{\ln\frac{p(m\mid z_t)}{1-p(m\mid z_t)}}_{\ca{\text{points of this scan}}}
+-\underbrace{\ln\frac{p(m)}{1-p(m)}}_{\text{start}} .
+\end{equation}
+Without knowledge at the start $p(m)=0.5$, and the last term is 0. If only 10\% of the squares are walls, begin with $\ln(0.1/0.9)=-2.2$ points. The points for a hit and for a pass stay the same: they compare how well the scan fits to “wall” and to “no wall”, and this does not depend on the start.
+
+$p(m\mid z_t)$ is called the \term{inverse sensor model}: from the measurement back to the world. The rule of Bayes does not give its values. They describe the sensor, and we chose them. A hit with 0.85 points says that this scan alone, without other knowledge, makes a wall 70\% probable, because $\ln(0.70/0.30)=0.85$. A pass says 40\%, because $\ln(0.40/0.60)=-0.41$, which is usually rounded to $-0.40$. A finer model gives fewer points to beams that end far away.
+
+\subsection{Four assumptions, and where they break}
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{The squares do not know each other.} In reality walls are long. A beam that ends somewhere says “one of the squares near the end is a wall”, but the program gives the points to one square. So walls that are seen at a flat angle get holes. Experiment 6 of this chapter shows it. \citeref{thrun2003} avoids it by explaining a whole scan at once, which costs more time.
+\item \textbf{The world stands still.} The filter has no step “move” for the squares. A door that opens is treated as many wrong measurements. The limit of the points is the practical repair.
+\item \textbf{The pose is known.} If it is wrong by more than one square, walls become thick or double. This is why SLAM corrects the poses first and draws the map at the end.
+\item \textbf{Every scan is new information.} A robot that stands still for a minute counts the same information 300 times and becomes too sure. Many programs therefore add a scan only after a movement.
+\end{enumerate}
+If a map looks strange, ask first which of the four is not true.
+
+\subsection{Counting instead of adding}
+slam\_toolbox does not add points. It keeps the scans, and when it draws the map it counts for every square the beams that ended there (hits) and the beams that passed. In a simple form, with the value of its parameter file [\citeref{slam_toolbox_repo}], a square is a wall if
+\begin{equation}
+\frac{\ca{\text{hits}}}{\text{hits}+\text{passes}}>0.1 .
+\end{equation}
+(The program itself adds a beam that ends once to the hits and twice to the passes, so it tests hits$\,/\,($passes$\,+\,2\,$hits$)$. For the example below this gives 14\% instead of 17\%, with the same result.)
+
+The two rules treat a visitor differently. Suppose that he stands on a square for 20\,s of a drive of 120\,s, and that all 600 scans reach this square. Then 100 of 600 beams end on him. This is 17\%, so counting says \emph{wall}. With points and a limit of 4, eleven passing beams are enough to delete him, if he was there before the end of the drive. Points forget the past, so they follow changes and are good for driving. Counting remembers everything. It does not depend on the order of the scans, and the map can be drawn again after every correction of the poses. This is good for a saved map, and it is one reason to map at night.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G2}{Storing space}
+Large parts of a map look the same, above all in three dimensions. Two data structures use this.
+
+\subsection{A tree of squares}
+Take the whole square. If everything in it is the same (all free, all wall, all unknown), store one value. If not, divide it into four and repeat. This is a \term{quadtree} (\figref{tree}). We put the map of the museum into a block of $512\times512$ squares. The tree needs 7,234 leaves instead of 262,144 values. 4,920 of these leaves have the smallest size; they lie along the walls. Reading one square takes at most 9 steps, because $512=2^9$. In a block it takes one.
+
+\fig[.66]{G2_tree.png}{The map of the museum as a tree. Fine near the walls, coarse where nothing changes.}{tree}
+
+In three dimensions a cube is divided into eight. This is an \term{octree}. OctoMap [\citeref{hornung2013}] is a well known library for robots. It stores the points of the main text in every leaf. Its limits are others, $-2$ and $+3.5$ by default; the 4 of the main text is our own choice. A limit has a second use here: without it neighbours would almost never have exactly the same value, and nothing could be joined.
+
+\subsection{Block, hash table or tree}
+\tabref{store} compares the possibilities for our museum with cubes of 5\,cm. A \term{hash table} stores small blocks of $8\times8\times8$ cubes, and only those that contain something. The key is calculated from the number of the block. The map can grow in all directions, and reading takes two steps. This is common in programs that build dense 3D maps on a graphics card [\citeref{niessner2013}].
+
+\begin{tabbox}{Three ways to store the museum with cubes of 5\,cm. Own simulation, only touched cubes are stored. A node of a tree also needs memory for its links, so the numbers are not bytes.}{store}{P{34mm}P{30mm}LP{32mm}}
+\hd{} & \hd{One block} & \hd{Hash table of small blocks} & \hd{Tree}\\\midrule
+Stored & 3,328,000 values & 1.1 million values in 2,242 blocks & 192,267 nodes\\
+Read one cube & 1 step & 2 steps & up to 9 steps\\
+Can grow & no & in all directions & by a new root\\
+Empty space & costs as much as walls & costs nothing, if no beam passed & joined to large cubes\\
+Good for & small, flat maps & fast 3D maps on a graphics card & large maps in little memory\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G3}{Scan matching}
+This section gives the measure, the calculation and the limits of scan matching, and a method that works without a good first guess.
+
+\subsection{Point to line}
+The laser never hits the same point of a wall twice. If each point is pulled to its nearest neighbour, the scan is also pulled \emph{along} the wall, to a wrong place (\figref{line}). So one measures only the distance \emph{across} the wall. Let $p_i$ be a point of the new scan, $q_i$ its partner and $n_i$ the direction that stands on the wall at $q_i$. We look for the movement $T$ (turn $R$, shift $t$):
+\begin{equation}\label{e:C4_1:p2l}
+\min_{\ct T}\ \sum_i\Bigl(\ca{n_i}\Tr\bigl(\ct T p_i-q_i\bigr)\Bigr)^2 .
+\end{equation}
+\citeref{chen1992} proposed this for surfaces. \citeref{censi2008} worked it out for flat scans, with a closed solution for fixed partners. Near the solution it needs fewer repetitions than point to point. We use a small step of least squares instead, which is easy to program. The direction $n_i$ comes from the old scan: take the five nearest neighbours of $q_i$; the direction of their smallest spread is $n_i$.
+
+\fig[.72]{G3_line.png}{Left: point to point pulls the scan back along the wall. Right: point to line allows it to slide.}{line}
+
+\subsection{One step of the calculation}
+Let $e_i=n_i\Tr(Rp_i+t-q_i)$ be the distance of a point from the line of its partner. When the movement changes by $\Delta=(\Delta x,\Delta y,\Delta\theta)$, $e_i$ changes by $J_i\Delta$ with
+\begin{equation}
+J_i=\bigl(n_i\Tr\quad n_i\Tr S\,(Rp_i)\bigr),\qquad S=\begin{pmatrix}0&-1\\1&0\end{pmatrix}.
+\end{equation}
+Three equations with three unknowns give the step:
+\begin{equation}
+\Bigl(\sum_i w_iJ_i\Tr J_i\Bigr)\ct\Delta=-\sum_i w_iJ_i\Tr e_i .
+\end{equation}
+Then search new pairs and repeat. The weight $w_i=1/(1+(e_i/c)^2)$ with $c=5$\,cm is small for pairs that do not fit, so a visitor who walked away has little influence.
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+import numpy as np
+
+def step(moved, turned, q, n, c=0.05):
+    """moved = R p + t, turned = R p, all N x 2"""
+    e = ((moved - q) * n).sum(1)
+    side = np.stack([-turned[:, 1], turned[:, 0]], 1)
+    J = np.column_stack([n, (n * side).sum(1)])
+    w = 1 / (1 + (e / c) ** 2)
+    A = (J * w[:, None]).T @ J
+    b = (J * w[:, None]).T @ e
+    return np.linalg.solve(A, -b)       # dx, dy, dtheta
+\end{lstlisting}
+\end{minipage}\par\noindent The matrix $\sum J_i\Tr J_i$ also tells how sure the result is. In the simplest case the covariance of the movement is its inverse, times the variance $\sigma_e^2$ of the errors $e_i$. This needs right partners, independent errors $e_i$ of equal size, and a matrix that has an inverse. The errors are not exactly equal: only the part of a laser error along $n_i$ reaches $e_i$, so a beam at $60^\circ$ to $n_i$ brings a quarter of the variance, and the scan before has errors, too. If the covariance $\Sigma$ of all $e_i$ is known and the pairs are weighted with it, the result is $(J\Tr\Sigma^{-1}J)^{-1}$. Real errors are usually larger. In a long smooth corridor all $n_i$ are parallel, one eigenvalue is almost zero, and the inverse is useless or does not exist: the movement along the corridor is unknown (\see{C4.6}). So look at the eigenvalues first. The pose graph needs exactly this information.
+
+\subsection{How good must the first guess be?}
+We took 200 pairs of scans from the museum, half a metre apart, with a good laser (360 beams, 6\,m, error 2\,cm), and made the first guess wrong on purpose. \figref{basin} shows how often the result was right, that is within 10\,cm and $2^\circ$. A shift is harmless up to 75\,cm. The angle is more critical: at $20^\circ$ the result was right in 96\% of the cases, at $30^\circ$ only in 52\%. In a normal step of our robot the wheels are wrong by about 1\,cm and $1^\circ$, far inside this region. A loop after a long way may be outside.
+
+\figtwo[.44]{chart_basin_m.pdf}{chart_basin_deg.pdf}{Right results of point-to-line matching. Left: the first guess was shifted in a random direction. Right: it was turned. 200 pairs of scans per point, own simulation.}{basin}
+
+The region of guesses that lead to the right answer is called the \term{basin of convergence}. Its size depends on the building. Between narrow shelves it is about half the distance between two shelves. Beyond that the scan snaps to the next shelf.
+
+\subsection{Search instead of slide}
+If there is no good guess, try all poses in an area and keep the best. For each pose look up how far the beams end from the next wall; a table made beforehand gives this in one step (\deeper{C4.G6}). In \figref{search} we tried $61\times61$ places with 31 angles, 115,351 poses. The method is called \term{correlative scan matching} [\citeref{olson2009}]. To be fast, programs first use a coarse table in which every large square holds the \emph{best} value of the small ones. If a large square is already worse than the best pose found so far, everything in it can be skipped, and the best pose is still found for certain. \citeref{hess2016} use this idea, \emph{branch and bound}, to search several metres around. slam\_toolbox does it more simply: it looks for a loop in a square of $8\times8$\,m with steps of 10\,cm, and then more finely around the best place.
+
+\fig[.68]{G3_search.png}{The typical distance between scan and walls for all places in a square of $3\times3$\,m, each with its best angle. A round spot means that the place is clear. A stripe means that it is unknown along the stripe.}{search}
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G4}{The pose graph as least squares}
+The springs of the main text are a problem of non-linear least squares. A tutorial with all derivations is \citeref{grisetti2010}.
+
+\subsection{The error of one spring}
+Pose $i$ has the place $t_i$ and the angle $\theta_i$, with the rotation matrix $R_i$. The measurement says that $j$ lies at $t_{ij}$, seen from $i$, and is turned by $\theta_{ij}$. The error of this spring and the sum to minimise are
+\begin{equation}\label{e:C4_1:graph}
+e_{ij}=\begin{pmatrix}R_i\Tr(\cs{t_j}-\cs{t_i})-\ca{t_{ij}}\\ \cs{\theta_j}-\cs{\theta_i}-\ca{\theta_{ij}}\end{pmatrix},\qquad
+\min_x\sum_{(i,j)}e_{ij}\Tr\,\ct{\Omega_{ij}}\,e_{ij}.
+\end{equation}
+$\Omega$ is the inverse of the covariance of the measurement, the stiffness of the spring. An expected error of 5\,cm gives $1/0.05^2=400$. In our example every step has $\Omega=\mathrm{diag}(400,400,1111)$, that is 5\,cm, 5\,cm and $1.7^\circ$. For the loop the expected errors are half as large, so $\Omega$ is four times as large. The \emph{stretch} of a spring is $\sqrt{e\Tr\Omega e}$. After relaxing, the largest one of our 40 springs is 0.29. If the wrong loop of the main text is put into this map, its stretch is 328. The difference of the angles must be wrapped to $-180^\circ\dots180^\circ$. Without this a spring between $179^\circ$ and $-179^\circ$ sees an error of $358^\circ$ and tears the map apart.
+
+\subsection{Relaxing all springs at once}
+Near the present guess the error is almost linear, $e(x+\Delta x)\approx e+J\Delta x$. Put this into the sum, and its minimum is the solution of one linear system:
+\begin{equation}
+\underbrace{\Bigl(\sum J\Tr\Omega J\Bigr)}_{H}\Delta x=-\underbrace{\sum J\Tr\Omega\,e}_{b},\qquad x\leftarrow x+\Delta x .
+\end{equation}
+This is the method of Gauss and Newton. Because of the angles it has to be repeated. In our example the sum of the squared stretches is 2,478 at the start, 1.40 after the first step and 1.28 after the second. Then it does not change any more.
+
+Springs know only differences. If all places are moved and turned together, no spring notices it. So $H$ has three eigenvalues that are zero, and one place must be fixed, usually the first. And the method finds only the valley in which it starts. If the start is very bad, above all in the angles, the map can stay folded.
+
+\subsection{Most of the matrix is empty}
+$H$ has a block of $3\times3$ numbers for every pair of places, but a block is filled only if a spring connects the two (\figref{matrix}). Our 40 places give $40+2\cdot39+2=120$ filled blocks of 1,600. Each new place adds only a few. A full matrix for 10,000 places would need $30{,}000^2\cdot8$ bytes, about 7\,GB. The filled blocks need a few megabytes. Libraries such as g2o [\citeref{kummerle2011}] and the solver of \citeref{konolige2010} use this. While they solve the system, some zeros become numbers. How many depends on the order of the places, and the libraries choose a good one automatically.
+
+\fig[.60]{G4_matrix.png}{The matrix $H$ of our example. Every small square is a block of $3\times3$ numbers. The loop fills two corners.}{matrix}
+
+The \emph{inverse} of $H$ is full, because the uncertainty of every place depends on all others. An extended Kalman filter carries such a full matrix, for its pose and all landmarks, all the time. This is one reason why graphs replaced it (\deeper{C4.G9}).
+
+\subsection{Relaxing a map and training a network}
+\begin{tabbox}{Two large sums that become small.}{train}{P{34mm}LL}
+\hd{} & \hd{Training a network} & \hd{Relaxing a map}\\\midrule
+Unknown & weights & places of the robot\\
+Data & examples, often with labels & measured differences between places\\
+What becomes small & sum of errors (loss) & sum of squared stretches\\
+A step uses & the first derivative, for a part of the data & an estimate of the second derivative, for all the data\\
+Start & random numbers & the odometry; a bad start folds the map\\
+One wrong example & wrong label & wrong loop\\
+\end{tabbox}
+Why does a network not use the second derivative, too? For a million weights the matrix would have $10^{12}$ numbers, and it is not empty. The aim is also different. A network should work on new data, a map should fit exactly one building.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G5}{Finding and refusing loops}
+A loop closure passes three stages: a search for candidates, a test, and a loss that limits the damage if the test was wrong.
+
+\subsection{Where the candidates come from}
+The simplest way: compare the new scan with all places inside a search radius, if the way between them is long enough. The radius must be as large as the possible drift. slam\_toolbox looks 3\,m around. It compares the scan with a chain of at least 10 neighbouring scans, because one scan contains few details. The match must have a value above 0.35 and a small variance in a coarse test, and at least 0.45 in a fine one [\citeref{slam_toolbox_repo}]. After a long way the drift can be larger than the radius, and then the loop is missed. A description of the place that does not need the position helps (\see{C4.5}).
+
+How large can the drift be? The graph can answer this. In our example the expected error of the last place relative to the first is about 0.7\,m in one direction and 1.3\,m in the other (one standard deviation). The real error was 1.26\,m.
+
+\subsection{The chi-square test}
+Compare the new measurement with the prediction of the graph:
+\begin{equation}
+\ca{\chi^2}=e\Tr\bigl(\ct{J P J\Tr}+\Omega^{-1}\bigr)^{-1}e .
+\end{equation}
+$P$ is the covariance of the two places, a part of $H^{-1}$, and $\Omega^{-1}$ that of the measurement. If the errors are independent and bell-shaped, $\chi^2$ of three numbers stays below 7.8 in 95\% and below 11.3 in 99\% of the cases. Real errors are not exactly like this, so check the limit with recorded drives. \tabref{chi} shows our two loops. The right one passes, although the robot was wrong by 1.26\,m, because the graph expects a drift of this size. The square roots of 1.3 and 3,638 are the numbers 1.1 and 60 of the main text.
+
+\begin{tabbox}{The test for two loops, with the limit 7.8. Own simulation.}{chi}{LP{22mm}P{24mm}}
+\hd{Loop} & \hd{$\chi^2$} & \hd{Result}\\\midrule
+Right loop, after 31\,m of drift & 1.3 & accept\\
+South hall taken for north hall & 3,638 & refuse\\
+The same, after the right loop was added & 4,634 & refuse\\
+\end{tabbox}
+
+The test has a weak point. After a long way $P$ is large, and wrong loops pass, too, for example between two equal corridors that lie 3\,m apart. So never use it alone. One can also compare several new loops with each other: right loops usually agree, wrong ones usually do not [\citeref{mangelson2018}].
+
+\subsection{Springs that can tear}
+If a wrong loop has passed all tests, a \term{robust loss} limits the damage. The program multiplies each loop with a weight $w$ that falls when its stretch $s$ grows:
+\begin{equation}
+\text{Huber:}\quad w=\min\Bigl(1,\frac1{\ca s}\Bigr),\qquad\qquad \text{Cauchy:}\quad w=\frac{1}{1+\ca s^2} .
+\end{equation}
+With Huber the pull of a long spring stays constant, so a wrong loop still bends the map. With Cauchy the pull falls again. We gave our graph the right loop and one wrong loop (\figref{robust}). With squares the typical error is 2.55\,m, with Huber 0.68\,m, with Cauchy 0.16\,m, as good as without the wrong loop. The wrong loop ends with a weight of about 0.00001, the right one with 0.99.
+
+\fig[.80]{G5_robust.png}{The same data with one right and one wrong loop, solved with three kinds of springs.}{robust}
+
+A robust loss cannot decide alone which loop is right. It needs enough good springs, and a loss whose pull falls again has several valleys. A related method, dynamic covariance scaling [\citeref{agarwal2013}], refused \emph{both} loops in our test when it started from the odometry (0.60\,m), and found the right map when it started from a good one. \citeref{sunderhauf2012} give each loop a switch that the program can turn off. In slam\_toolbox the loss is a parameter, and by default there is none.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G6}{The particle filter on a map}
+The main text describes three steps: move, weigh, draw again. This section adds the formula, the weights, the trust in the beams and the drawing. \deeper{C4.G10} continues with the number of guesses.
+
+\subsection{The three steps as a formula}
+A particle filter is a Bayes filter that stores its probability as a crowd of samples [\citeref{dellaert1999}]. With the pose $x$, the scans $z$ and the movements $u$:
+\begin{equation}
+p(x_t\mid z_{1:t},u_{1:t})\ \propto\ \ca{p(z_t\mid x_t)}\int \ct{p(x_t\mid x_{t-1},u_t)}\;p(x_{t-1}\mid z_{1:t-1},u_{1:t-1})\,dx_{t-1} .
+\end{equation}
+\emph{Move}: every guess draws its next pose from the motion model. This replaces the integral. \emph{Weigh}: multiply with the probability of the scan. \emph{Draw again}: turn the weights back into a crowd. The Kalman filter (\see{C3.3}) calculates the same formula with a single bell curve, so it cannot hold two places at the same time.
+
+The motion model must be wide enough. If the true movement lies outside the crowd, no weight can bring it back. In our program every guess gets a random error of 3\,cm, 3\,cm and $2.3^\circ$ for a step of 30\,cm. The wheels are really wrong by about 0.5\,cm and $0.3^\circ$ per step. AMCL has four numbers, \code{alpha1} to \code{alpha4}, for the errors of the wheels, and \code{alpha5} for robots that can also drive sideways.
+
+\subsection{A weight from a table}
+Calculate once for every square of the map how far the next wall is. This table is called the \term{likelihood field} (\figref{field}). For a guess, put the end of each beam $b$ on the map, read the distance $d_b$ from the table and add the squares:
+\begin{equation}\label{e:C4_1:weight}
+w\ \propto\ \exp\Bigl(-\frac{\ct a}{2}\sum_b\frac{\min(\ca{d_b},\,0.8)^2}{0.2^2}\Bigr)\qquad\text{(metres)} .
+\end{equation}
+The width of 0.2\,m is larger than the error of the laser, because the map has errors, too. Distances above 0.8\,m count as 0.8\,m, so a visitor in front of a wall cannot spoil a good guess completely. A guess inside a wall gets almost no weight. The number $a$ is explained below. The model ignores that a beam cannot go through walls. The alternative, comparing the measured with the expected length of each beam, is slower and reacts very strongly to small changes of the pose.
+
+\fig[.60]{G6_field.png}{The distance to the next wall for every place of the museum. Dark is near a wall, white is 80\,cm or more. The orange points are the ends of the beams at the true pose. On average they are 2.9\,cm from a wall.}{field}
+
+\subsection{Ninety beams are not ninety witnesses}
+If all beams were independent, their probabilities would be multiplied, that is $a=1$. But neighbouring beams hit the same wall, and one error of the map disturbs all of them. In \figref{weigh} guess A is a little better than guess B. With $a=1$ its weight is 23 times as large, and after two or three such scans B has disappeared, although one scan proves nothing. With $a=0.1$ the ratio is 1.4. \tabref{trust} shows the effect. AMCL uses only about 60 beams, every $n$-th one. (Of our 90 beams it would use all.) And it does not multiply the probabilities: the weight is 1 plus the sum of their cubes. Neither remedy follows from the rule of Bayes. Both make the filter less sure than the simple formula says.
+
+\begin{tabbox}{How much one beam counts. 5,000 guesses, unknown start, 200 drives per line, own simulation. “Way”: median distance until the calculated place stays within 50\,cm of the true one, only for the drives that end right.}{trust}{P{40mm}LL}
+\hd{One beam counts as} & \hd{Right place} & \hd{Way}\\\midrule
+$a=0.05$ beam & 95\% & 0.6\,m\\
+$a=0.1$ beam (main text) & 87\% & 0.3\,m\\
+$a=0.3$ beam & 74\% & less than 0.3\,m\\
+$a=1$ beam & 60\% & less than 0.3\,m\\
+\end{tabbox}
+
+\subsection{When to draw, and how}
+The effective number of guesses is
+\begin{equation}
+N_{\text{eff}}=\frac{1}{\sum_i w_i^2}\qquad\text{with }\sum_i w_i=1 .
+\end{equation}
+It is $N$ if all weights are equal, and 1 if one guess has all the weight. For the ten weights of \figref{draw} it is 5.3. Every drawing loses variety. So many programs draw only when $N_{\text{eff}}$ is small, for example below 60\% of $N$, and multiply the old weights with the new ones until then. Our program draws in every step, as AMCL does by default. In our museum both ways found the right place equally often. The drawing uses one random number for all guesses and walks along the sum of the weights with equal steps:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+import numpy as np
+
+def draw_again(guesses, w, rng):
+    """guesses: N x 3, w: N weights"""
+    n = len(w)
+    steps = (rng.random() + np.arange(n)) / n
+    total = np.cumsum(w) / np.sum(w)
+    i = np.searchsorted(total, steps, side="right")
+    return guesses[np.minimum(i, n - 1)]
+\end{lstlisting}
+\end{minipage}\par\noindent A guess with the weight 0.28 gets two or three copies of ten. If each copy were drawn independently, it would get none in 4\% of the cases ($0.72^{10}$). The last line protects against a rounding error in the sum. After the drawing all weights are equal again.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G7}{Frames and parameters}
+What does the localisation send out, and which settings of slam\_toolbox and AMCL matter most?
+
+\subsection{A correction that also turns}
+The wheels say that the robot is at (6.0, 2.0) with the angle $0^\circ$. The laser finds (6.0, 2.5) with $10^\circ$ on the map (\figref{turned}). Subtracting gives a correction of (0, 0.5). This is wrong. The frame \code{odom} is turned against \code{map}, so the long arrow from \code{odom} to the robot is turned, too. The right correction is a product:
+\begin{equation}
+T_{\text{map}\to\text{odom}}=T_{\text{map}\to\text{robot}}\;T_{\text{odom}\to\text{robot}}^{-1} .
+\end{equation}
+By hand: turned by $10^\circ$ the arrow (6.0, 2.0) becomes $(6.0\cos10^\circ-2.0\sin10^\circ,\ 6.0\sin10^\circ+2.0\cos10^\circ)=(5.56,\,3.01)$. The robot is at (6.0, 2.5), so the origin of \code{odom} is at $(6.0-5.56,\ 2.5-3.01)=(0.44,\,-0.51)$. The farther the robot is from its start, the larger is the mistake of subtracting.
+
+\fig[.62]{G7_turned.png}{The frame \codet{odom} is shifted and turned against \codet{map}. One square is 1\,m.}{turned}
+
+The laser is a little older than now. The localisation must use the odometry at the time of the scan, not the newest one.
+
+\subsection{Settings that matter}
+\begin{tabbox}{slam\_toolbox 2.10: values of the parameter file for mapping, December 2026 \textup{[}\citeref{slam_toolbox_repo}; \citeref{macenski2021}\textup{]}.}{slamset}{P{58mm}P{26mm}L}
+\hd{Name} & \hd{Value} & \hd{What it decides}\\\midrule
+\codet{minimum\_travel\_distance}, \codet{…\_heading} & 0.5\,m, 0.5\,rad & when a new place is added to the graph\\
+\codet{resolution} & 0.05\,m & side of a square\\
+\codet{max\_laser\_range} & 20\,m & how far beams are drawn; enter the range of \emph{your} laser\\
+\codet{loop\_search\_maximum\_distance} & 3\,m & how large a drift can be repaired\\
+\codet{occupancy\_threshold} & 0.1 & share of hits that makes a wall\\
+\codet{map\_update\_interval} & 5\,s & how often the picture of the map is new\\
+\end{tabbox}
+\begin{tabbox}{AMCL: default values, December 2026 \textup{[}\citeref{nav2_amcl}\textup{]}.}{amclset}{P{58mm}P{26mm}L}
+\hd{Name} & \hd{Default} & \hd{Change it when}\\\midrule
+\codet{min\_particles}, \codet{max\_particles} & 500, 2000 & the start is unknown: more. Better: give the start\\
+\codet{update\_min\_d}, \codet{update\_min\_a} & 0.25\,m, 0.2\,rad & the robot drives slowly in narrow rooms: smaller\\
+\codet{alpha1} to \codet{alpha4} & 0.2 & the wheels slip: larger\\
+\codet{max\_beams} & 60 & rarely; more beams make the filter too sure\\
+\codet{sigma\_hit} & 0.2\,m & the map is old or coarse: larger\\
+\codet{recovery\_alpha\_slow}, \codet{…\_fast} & 0.0, 0.0 & the robot is pushed or carried: 0.001, 0.1\\
+\end{tabbox}
+AMCL tests the 0.25\,m along $x$ and along $y$ of \code{odom} one by one, not along the way. Record one drive with \code{ros2 bag}. Then every setting can be tried with the same data. Besides the picture, slam\_toolbox can save its graph with all scans. Only with this file can the map be continued later. A simple test for AMCL: put the robot at a known place, enter the pose wrong by half a metre on purpose, drive 3\,m and look whether it corrects itself.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G8}{Costmaps in detail}
+How does a program calculate the costs of a million squares, how does it treat a robot that is not round, and why does the order of the layers matter?
+
+\subsection{The soft distance, calculated fast}
+Every square needs its distance to the next wall. Searching for it square by square would take far too long. The \term{distance transform} of \citeref{felzenszwalb2012} needs two passes, first over all columns, then over all rows, because the squared distance is a sum of a vertical and a horizontal part. Its time grows only with the number of squares. For a map of $2{,}000\times2{,}000$ squares and an inflation radius of 2\,m the documentation of Nav2 reports 48.9\,ms on one core and 9.1\,ms with 16 cores [\citeref{nav2_inflation}]. After that one look into a table gives the cost: 253 inside the radius $r$, $252\,e^{-k(d-r)}$ outside, and 0 beyond the inflation radius. Here $r$ is the radius of the inner circle of the outline (see the next section). Nav2 makes the outline larger by 1\,cm (\code{footprint_padding}), so an entry of 0.22\,m gives $r=0.226$\,m, and the square of the example gets 110 instead of 108. Our numbers use exactly 0.22\,m.
+
+At the edge of the slope the cost jumps to 0. With 0.70\,m and $k=3$ it jumps from 59, with 0.55\,m and $k=10$ from 9. The tuning guide recommends a slope that covers the whole width of a corridor [\citeref{nav2_tuning}]. In a corridor of 2\,m a radius of 1\,m does this. Then the cost is smallest in the middle, and the robot drives there. With a small radius the middle is a flat valley, and the path can run along its edge.
+
+\subsection{Two circles for a long robot}
+Testing the outline of a long robot at every place and angle is expensive. Two circles around its turning point save most of the work (\figref{circles}). A wall inside the \emph{inner} circle (0.30\,m for our delivery robot) always touches the body, so the cost is 253 and no further test is needed. A wall outside the \emph{outer} circle (0.54\,m) can never touch. Only between the two it depends on the angle, and only there the outline is laid on the map. For this the slope must reach at least to the outer circle. Otherwise the planner cannot see from the cost alone that a place is safe. If the wheels are not in the middle of the robot, both circles are measured from the turning point. In the literature they are called the inscribed and the circumscribed circle.
+
+\fig[.74]{G8_circles.png}{Left: inner circle, a wall inside is always a hit. Right: outer circle, a wall between the circles depends on the angle.}{circles}
+
+\subsection{The order of the layers}
+Layers are applied in the order of a list in the parameter file, and each one changes the result of those before it (\tabref{order}).
+
+\begin{tabbox}{The order of the layers in Nav2.}{order}{P{36mm}P{48mm}L}
+\hd{Layer} & \hd{What it does} & \hd{If it is missing or at the wrong place}\\\midrule
+1\enspace Static & writes the saved map & the planner does not know the building\\
+2\enspace Obstacle, or voxel for 3D & marks and clears with the sensors & visitors are invisible\\
+3\enspace Inflation & soft border around everything before it & if it stands before 2, visitors get no border\\
+4\enspace Filters & painted zones: keep out, speed & rules must be written into the map\\
+\end{tabbox}
+
+The local costmap of the example file has no saved map, only the voxel layer, the inflation and the keep-out filter [\citeref{nav2_params}]. Walls are in it only if the sensors have seen them lately. The voxel layer keeps a small column of cubes above every square. A beam at ankle height then clears only cubes at ankle height, and a table top that a depth camera saw stays in the map.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G9}{Three families of SLAM programs}
+Three ideas have been used for SLAM, for many years side by side. All of them are still in use somewhere.
+
+\begin{tabbox}{Three families.}{families}{P{32mm}LLL}
+\hd{} & \hd{Kalman filter} & \hd{Particles with maps} & \hd{Graph}\\\midrule
+Remembers & present pose, landmarks & many paths, each with its own map & all places and springs\\
+Can correct the past & no & only by choosing another particle & yes\\
+Cost of a new scan & grows with landmarks$^2$ & grows with the number of particles & small, more at a loop\\
+Weak point & large maps & long loops: all particles share one past & a wrong loop\\
+Example & early SLAM with landmarks & GMapping & slam\_toolbox, Cartographer\\
+\end{tabbox}
+
+\textbf{Kalman filter.} One large bell curve describes the present pose of the robot and all landmarks [\citeref{dissanayake2001}]. Every measurement changes the full covariance matrix. Old poses are thrown away, so an early mistake in the linearisation cannot be repaired.
+
+\textbf{Particles.} In GMapping [\citeref{grisetti2007}] every particle carries its own path and its own map. A particle that closes the loop well survives. In a large building all particles descend from the same few ancestors after some time, and at a loop there is no other past to choose.
+
+\textbf{Graph.} The past stays correctable, and the matrix is almost empty. Karto and slam\_toolbox belong here, Cartographer [\citeref{hess2016}], and many of the camera systems of \seel{C4_2}.
+
+Most programs that draw a map use graphs today. Filters are still a good choice for the fast fusion of wheels and inertial sensors (\see{C3.3}), and particles for finding the place on a finished map (\see{C4.3}). Factor graphs, incremental solvers and the smoothing over a short window are topics of \seel{C4_2}.
+
+% ------------------------------------------------------------------
+\deeptopic{C4.G10}{Enough and fresh guesses}
+Two questions about the crowd of the particle filter (\deeper{C4.G6}): how large must it be, and how does a program notice that it is at the wrong place?
+
+\subsection{How many guesses?}
+Divide the building into boxes of place and angle, and count the number $k$ of boxes in which there is at least one guess. \citeref{fox2002} shows that about
+\begin{equation}
+N=\frac{k-1}{2\varepsilon}\left(1-\frac{2}{9(k-1)}+\sqrt{\frac{2}{9(k-1)}}\;z_{1-\delta}\right)^{3}
+\end{equation}
+guesses describe the distribution with an error of at most $\varepsilon$ with the probability $1-\delta$. This is an approximation for a distribution over boxes and for many guesses, and it needs $k>1$. With $\varepsilon=0.05$ and 99\% ($z=2.326$) this gives 217 guesses for 10 boxes, 750 for 50 and 1,347 for 100. AMCL uses it between 500 and 2,000 guesses. Careful with its parameter \code{pf_z}: the program puts it directly into the formula as $z$. The default 0.99 does not mean 99\% there but about 84\%, and 100 boxes then need 1,129 guesses. So a filter can use few guesses when it knows its place and many when it does not.
+
+The formula does not say how many guesses the \emph{first} search needs. There at least one guess must lie near the true pose. With boxes of $10\times10$\,cm and $5^\circ$ our museum has $160\cdot100\cdot72=1{,}152{,}000$ boxes. The weights reach farther than one box, so 5,000 guesses were enough in 87\% of the drives, and 20,000 in 99\%. A hall of $50\times50$\,m has about 16 times the area. There, give the robot a first guess or a marker, or search with the method of \deeper{C4.G3}.
+
+\subsection{Fresh guesses only when needed}
+Throwing 5\% random guesses in every step also disturbs a quiet drive. \citeref{thrun2001} describe random guesses as a cure for the carried robot. The rule that AMCL uses is explained in \citeref{thrun2005}: watch the mean weight $\bar w$ of all guesses before scaling, and keep a slow and a fast average of it:
+\begin{lstlisting}
+slow += 0.001 * (w_mean - slow)
+fast += 0.1   * (w_mean - fast)
+share = max(0.0, 1.0 - fast / slow)     # share of random guesses
+\end{lstlisting}
+If the fast average falls below the slow one, something has changed. The two rates are \code{recovery_alpha_slow} and \code{recovery_alpha_fast}. Their default is 0, which means no fresh guesses; the documentation suggests 0.001 and 0.1 [\citeref{nav2_amcl}]. We measured only the simple rule with 5\%. Fresh guesses help after a kidnapping. They do not remove the symmetry of a building: of the 38 failures 32 ended at the twin place.
+
+\begin{sources}
+\source[The standard book. Chapters 4, 8 and 9]{thrun2005}
+\source[The best first text on pose graphs]{grisetti2010}
+\source[Free videos]{stachniss2013}
+\source[Free videos]{stachniss_teaching}
+\source{moravec1985}
+\source{elfes1989}
+\source{thrun2003}
+\source{hornung2013}
+\source{niessner2013}
+\source{besl1992}
+\source{chen1992}
+\source{censi2008}
+\source{olson2009}
+\source{lu1997}
+\source{konolige2010}
+\source{kummerle2011}
+\source{sunderhauf2012}
+\source{agarwal2013}
+\source{mangelson2018}
+\source{dissanayake2001}
+\source{grisetti2007}
+\source{hess2016}
+\source{macenski2021}
+\source{slam_toolbox_repo}
+\source{dellaert1999}
+\source{thrun2001}
+\source{fox2002}
+\source{nav2_amcl}
+\source{rep105}
+\source{macenski2020}
+\source{lu2014}
+\source{fox1997}
+\source{felzenszwalb2012}
+\source{nav2_docs}
+\source{nav2_params}
+\source{nav2_mapserver}
+\source{nav2_inflation}
+\source{nav2_tuning}
+\source{nav2_keepout}
+\end{sources}

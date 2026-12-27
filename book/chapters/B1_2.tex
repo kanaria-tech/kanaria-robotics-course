@@ -1,0 +1,984 @@
+% Chapter for lecture B1, part 2. Model: B1_1. Figures: source/B1/B1_part2_book_figures.py
+\lecture{B1}{part 2}{Legs, wings and fins}{Walking, flying, swimming, floating in space, grasping}{B1_2}
+A wheel needs a floor that somebody has built. Most of the world has no such floor. It has stairs, forests and rivers, air above and deep water below, and the inside of a pipe. This chapter visits the bodies that go there.
+
+For each of them we ask the same two questions. \textbf{What keeps it up? How does it steer?} \figref{five} shows the first answers. A leg pushes on the ground, a propeller throws air down, a boat pushes water aside, a submarine weighs nothing in the water, and a spacecraft falls around the Earth without ever hitting it. The second answers are less obvious. A walking robot steers with the place of its next foot, a drone steers by leaning, and a satellite can turn with a wheel inside its own body.
+
+\fig[.92]{opening_five.png}{Five bodies and what keeps them up. Orange and green arrows push up, violet arrows show the weight. The spacecraft has only its weight, and its speed to the side (yellow).}{five}
+
+You need school geometry, the odometry of \seel{B1_1}, and the P controller of \see{A2.5}. The drone gets the most space, because you will tune its autopilot at the end. The equations behind the chapter are in the items B1.G11 to B1.G21, for readers who want them.
+
+\answersbox{
+\ans{B1.3}{How do legs walk?}
+\ans{B1.4}{How does it stay up, and how does it steer in the air?}
+\ans{B1.5}{Mud, waves, deep water, space: what changes there?}
+\ans{B1.6}{What can an arm do that can also move?}
+\ans{B1.8}{What else can a body be?}}
+
+\subsection{What does one metre cost?}
+
+A car, a drone and a robot dog have very different sizes. To compare them, take the energy $E$ of a journey and divide it by the weight $m\,g$ of the machine and by the distance $d$:
+\begin{equation}
+\text{cost of transport}=\frac{\ca{E}}{m\,g\,\cs{d}} .
+\end{equation}
+The \term{cost of transport} has no unit. A value of 1 means: with the same energy you could lift the machine straight up by the same distance. An electric car on a road needs 0.03, a person who walks 0.2, and Honda's humanoid ASIMO needed 3.2 (\figref{cost}).
+
+\fig[.62]{chart_cost.pdf}{Energy divided by weight and distance. Spot and the small drone: estimated from data sheets [\citeref{spot_datasheet}, \citeref{dji_mini5}]. Person and ASIMO: \citeref{collins2005}. The car is an example with typical values: 15\,kWh for 100\,km and 1.8 tonnes.}{cost}
+
+\begin{example}[The cost of a robot dog, from its data sheet]
+Spot has a battery of 564\,Wh, weighs 32.7\,kg with it, walks at most 1.6\,m/s and works for about 90 minutes [\citeref{spot_datasheet}]. At full speed this would be 8,640\,m. The energy is $564\cdot3600=2.03$ million joules, and $2.03\cdot10^6/(32.7\cdot9.81\cdot8640)=0.73$. This is an estimate from three lines of a data sheet and not a measurement.
+\end{example}
+
+A leg has to carry the weight and also swing itself. A drone needs power even when it stands still in the air. So all the bodies of this chapter need more energy than a wheel on a road. They are useful where a wheel cannot go.
+
+% ------------------------------------------------------------------
+\topic{B1.3}{How do legs walk?}
+
+\subsection{A leg uses only a few places of the ground}
+
+A wheel touches the ground everywhere along its way, and one wide gap stops it. A leg touches the ground only at a few places, and the robot can choose them (\figref{ground}). This is the reason for legs: stairs, rubble, forest, every place without a road.
+
+\fig[.66]{topic3_ground.png}{Above: a wheel needs all of the ground and gets stuck in the gap. Below: the green marks show the few places that the feet of the robot have used.}{ground}
+
+This freedom has a cost. A small robot on wheels needs two motors, a robot dog twelve, a humanoid 23 or more. When a wheeled robot stands, its motors can rest; the motors of a robot with bent legs hold its weight all the time. If the electricity fails on a flat floor, the wheeled robot rolls to a stop, and the walking one falls. And it must keep its balance, many times per second. So first ask whether the ground can be changed. A ramp is cheaper than legs.
+
+\begin{careful}[A legged robot without power falls]
+This also happens when somebody presses the emergency stop. So nobody stands under a legged robot or beside it, and it sits down before it is switched off. Before you touch it: robot down on a support, power disconnected, checked. An emergency stop is not enough.
+\end{careful}
+
+\subsection{Where may the weight be?}
+
+Put a rubber band around everything that touches the ground. The area inside is the \term{support area}, in textbooks also called the support polygon (\figref{support}). The \term{centre of mass} is the point at which the whole weight seems to act. As long as a robot stands or moves slowly, this point must be above the support area, or the robot tips over. It is the tipping rule of \see{A5.1}.
+
+\fig[.66]{topic3_support.png}{Support areas from above. Four feet with small tips give a large area. Two soles give the area around both. With a large sole a robot can even stand on one foot.}{support}
+
+\begin{tryit}[Your own support area]
+Stand with one shoulder and one foot against a wall and try to lift the other foot. It does not work. To lift it, your body would first have to move over the standing foot, and the wall is in the way.
+\end{tryit}
+
+\subsection{The safe way: always three feet}
+
+When a robot dog lifts one leg, the other three form a triangle. Before a leg may move, the body shifts until the centre of mass is above the triangle of the three that will stay (\figref{static}). Lift, put down, shift, next leg. This is \term{static walking}. The robot can stop at any moment and stays standing. It is safe and slow. A robot with two legs can walk like this, too, if its soles are large: it shifts its weight over one foot before it lifts the other. Insects have six legs, and many of them stand on three while the other three swing.
+
+\fig[.70]{topic3_static.png}{Static walking, seen from above. The orange foot is in the air. The centre of mass (black and white disc) stays at least 4.5\,cm inside the green triangle.}{static}
+
+\subsection{The fast way: fall, and catch yourself}
+
+Now walk a few steps in slow motion, as slowly as you can. You begin to wobble. At normal speed you do not. Why should the slow way be harder?
+
+Think of a broom that you balance on your hand. It falls to one side, and you move your hand under it. Walking is similar. While the body is still behind the standing foot, it slows down. As soon as it has passed the foot, it falls forwards, faster and faster. Then the next foot lands, and the game starts again (\figref{dynamic}). This is \term{dynamic walking}. Stop it in the middle of a step, and the walker falls. At normal speed each of these falls lasts about half a second. In slow motion you must balance on one small foot for seconds, and that is hard.
+
+\fig[.72]{topic3_dynamic.png}{Dynamic walking, calculated for a body at a height of 0.9\,m with steps of 55\,cm. Its speed changes between 1.0 and 1.3\,m/s. Marks on the ground: the last places of the feet.}{dynamic}
+
+The calculation behind the figure uses a very simple model: the whole mass in one point at a constant height, on a leg without mass. It is called the \term{linear inverted pendulum}. A mass on a spring is pulled back to its place. This mass is pushed \emph{away} from the foot, and the farther it is from the foot, the stronger the push. \deeper{B1.G11} has the equation and its solution.
+
+\subsection{Where must the next foot land?}
+
+Somebody pushes you from behind. You take one step, and you stand again. If the step is too short, the body goes over the foot and falls forwards. If it is too long, the body does not reach the foot and falls back. At one place between them it comes to rest above the foot (\figref{capture}). This place is the \term{capture point} [\citeref{pratt2006}].
+
+\fig[.72]{topic3_capture.png}{Three answers to the same push. The body moves at 0.5\,m/s when the foot lands. Only the step of 15\,cm brings it to rest above the foot.}{capture}
+
+For a body at the place $x$ with the speed $v$ and the height $h$, the foot must be at
+\begin{equation}
+\ca{p}=x+\cs{v}\sqrt{\frac{h}{g}} .
+\label{b12:cap}
+\end{equation}
+The root is a time. For a height of 0.9\,m it is $\sqrt{0.9/9.81}=0.30$\,s, and $0.5\cdot0.30=0.15$\,m is the middle step of the figure. After a stronger push, at 1.1\,m/s, the foot belongs 33\,cm in front of the body. A small robot has a shorter time. With $h=0.3$\,m it is 0.17\,s, so small robots must react faster.
+
+It is a mistake to wait. The body goes on falling, and the right place moves away from it (\figref{step}, left). If the foot lands 0.3 seconds later, the step must already be 41\,cm long. If the legs are too short for the right place, the robot needs two or three steps.
+
+A robot that wants to \emph{continue} puts its foot a little before the capture point, so that the body goes on over it. To go back, it puts the foot beyond this point. So the place of the next foot decides where a walking robot goes.
+
+\figtwo{chart_step.pdf}{chart_run.pdf}{Left: the length of the step that stops a push to 0.5\,m/s, measured from the old foot, if the robot waits. Body at 0.9\,m. Right: the speed at which running begins, for a Froude number of 0.5.}{step}
+
+\subsection{Walk, trot, gallop}
+
+Four legs can move in many orders, and each order is called a \term{gait} (\figref{gaits}). In the slow walk of the figure three feet stand and one moves. In a trot two diagonal legs move together. In a gallop there are moments when all four feet are in the air. Read the bars in the figure like music: a gait is a rhythm. Robot dogs mostly trot. The two diagonal legs balance each other, so the body hardly tilts, and one and the same gait works from standing to fairly fast. \deeper{B1.G13} writes such regular gaits with two numbers for each leg.
+
+\fig[.74]{topic3_gaits.png}{Three gaits. A coloured bar means that this foot stands. The black line is the present moment. The patterns are typical examples.}{gaits}
+
+Walk faster and faster, and at some speed you begin to run, although you could still walk. In a walk the body swings over the foot in an arc, and gravity must hold it on this arc. The faster it moves, the less gravity can do so. The ratio of the two is the \term{Froude number} $v^2/(g\,\ell)$ with the length $\ell$ of the leg. People change to running when it is about 0.5. When a part of their weight is taken away, they change at a lower speed, and down to 40\% of the weight the number stays between 0.45 and 0.56 [\citeref{kram1997}]. Animals of very different size also change their gait at similar values [\citeref{alexander1989}]. With 0.5 the speed is $v=\sqrt{0.5\,g\,\ell}$: 2.1\,m/s for a leg of 90\,cm, and 1.2\,m/s for legs of 30\,cm, the size of a robot dog (\figref{step}, right). For the robot this is only an estimate, because it does not have to move like an animal. This is why a child runs beside its walking parents.
+
+\subsection{Three ways to make a robot walk}
+
+\textbf{Plan it.} From the 1970s on, engineers calculated every movement in advance, so that the ground always pushed inside the sole [\citeref{vukobratovic2004}]. This is exact on a flat floor. A pencil on the floor is already a problem.
+
+\textbf{Look ahead.} The robot calculates the next one or two steps with a simple model of itself, again and again. An early example is a humanoid of 2003 [\citeref{kajita2003}]. The four-legged Cheetah 3 calculates in this way, many times per second, how hard each foot should push, and a separate rule, close to the capture point, says where the foot lands [\citeref{dicarlo2018}]. It is the idea of MPPI from \see{B1.7}, with feet instead of wheels. Such a robot reacts to pushes. It needs a good model.
+
+\textbf{Learn it.} Since about 2018 there have been four-legged robots that learned to walk in simulation [\citeref{tan2018}, \citeref{hwangbo2019}]. The engineer only says what is good and what is bad. The result is a small neural network that copes with stones, grass and stairs, and it is hard to say why it works. The later ways have not replaced the earlier ones. Many robots of today mix them, for example a learned program for the legs and a planned one for the arms. \deeper{B1.G12} shows how one can prove that a gait is stable, with a walker that needs no motor at all.
+
+The third way became practical when simulators learned to run thousands of robots at once on one graphics card (\figref{many}). A robot that walks forwards gets points, and a robot that falls starts again. In one well-known study 4,096 copies needed less than 4 minutes for flat ground, and 20 minutes for uneven ground and stairs [\citeref{rudin2022}]. In these 20 minutes each copy lived about 12 simulated minutes. Together this is 34 days of practice. Every copy was a little different: another weight, another friction, pushes from the side. A program that walks with all of them has a better chance to walk with the real robot, too (\see{C2.3}). There is no guarantee.
+
+\fig[.58]{topic3_many.png}{Many copies of one robot learn at the same time. The orange ones have fallen and start again. This picture is an illustration with 116 copies.}{many}
+
+\begin{ailink}[What does a walking network see?]
+The basic walking program has no camera. It works like you in a dark room. A typical list of its inputs has 45 numbers. Thirty are measured: how fast the body turns (3), where down is (3), the angles of the joints (12) and their speeds (12). Three are the order from outside, speed and turn. Twelve are its own last answer. (The robots of the study above climb stairs. They also got the heights of the ground around them.) A network with layers of 512, 256 and 128 neurons has 189,324 numbers to learn, which is tiny compared with a language model. About 50 times per second it answers with 12 numbers, a wanted \emph{angle} for each joint. Below it a P controller with damping turns these angles into torques. So under the neural network you find the controller of \see{A2.5} again. How the training works is the topic of \see{D2.2}.
+\end{ailink}
+
+\subsection{Humanoids: the shape of our world}
+
+Why build a robot like a person? Doors, stairs, tools and shelves are made for our bodies. A second reason is data: a robot with our shape can learn from films of people. The disadvantages are many motors, a short battery time and the danger of falling, for the robot and for the people beside it. An example is the Unitree G1. Its maker states a height of 1.32\,m, a weight of about 35\,kg, 23 to 43 joints with motors, about two hours with one battery, and a price from 13,500 US dollars (December 2026) [\citeref{g1_page}]. On a flat factory floor an arm on wheels is cheaper, and it does not have to balance. (It can tip, too, with a heavy load far out or on a slope: \see{A5.1}.) Which jobs need a humanoid is an open question. How a robot moves legs, body and arms at the same time is the subject of lecture B4.
+
+\begin{careful}[Five questions for every robot video]
+Is it one take, without cuts? Is it shown at real speed? Who controls the robot, a program or a person with a remote control? How many attempts were needed? Who prepared the scene? A film shows what is possible on a good day. A product must work on every day.
+\end{careful}
+
+% ------------------------------------------------------------------
+\topic{B1.4}{How does it stay up?}
+
+A \term{quadrotor} is a drone with four propellers. It has no rudder, no wing and no brake. Everything it does, it does with four motor speeds, and a computer corrects them hundreds of times per second. Switch the computer off for one second, and the drone falls. Its motors could go on turning, but without corrections it tips over, like the broom on your hand.
+
+\subsection{Throwing air down}
+
+A propeller pushes air down, and the air pushes back. If this push is as large as the weight, the drone \textbf{hovers}\index{hovering}: it stays at one height. The push can be made in two ways, with much air slowly or with little air fast (\figref{air}). Push is the mass of air per second times its speed: $1.1\,\text{kg/s}\cdot8.9\,\text{m/s}=9.8$\,N for the large propellers, and $0.55\cdot17.8=9.8$\,N for the small ones. Both carry one kilogram. But the energy of the moving air grows with the \emph{square} of its speed. Twice the speed for the same push costs twice the power. So slow air is better, and drones for heavy loads have large propellers.
+
+\fig[.66]{topic4_air.png}{Two drones of 1\,kg hover. The one with propellers of 25\,cm moves twice as much air with half the speed, and needs half the power.}{air}
+
+With $A$ for the area of all propellers together and $\rho$ for the density of the air, the smallest possible power is
+\begin{equation}
+P=\sqrt{\frac{(m\,g)^3}{2\,\rho\,\ca{A}}} .
+\label{b12:pow}
+\end{equation}
+For one kilogram on four propellers of 10 inches (25.4\,cm) and with $\rho=1.225$\,kg/m³ this is 44\,W, on four of 5 inches (12.7\,cm) 87\,W. Real propellers, motors and electronics need about twice as much, small ones more. Weight counts with the power 1.5. Twice the mass needs 2.8 times the power. \deeper{B1.G17} derives the formula and uses it for a helicopter on Mars.
+
+\subsection{Up, forwards, to the side}
+
+Our propellers have the numbers 1 front left, 2 front right, 3 rear left, 4 rear right. If all four run faster, the drone climbs. If the rear two run faster, the nose goes down, and the drone flies forwards (\figref{orders}). If the left two run faster, it leans to the right and flies to the right.
+
+\fig[.66]{topic4_orders.png}{Seen from above, front is up. Propellers 3 and 4 push more than when hovering (dotted line), 1 and 2 less. The nose goes down. The differences are drawn larger than in a real flight.}{orders}
+
+\begin{careful}[Try drone motors only without propellers]
+Other autopilots use other numbers, and a wrong order is a common reason for a crash at the first start. So look which motor reacts, and which way it turns, but \emph{without} propellers. A propeller can start when nobody expects it, and it cuts. Before you put the propellers on or touch the drone, disconnect the battery and check it. Switching off with the remote control is not enough.
+\end{careful}
+
+There is no order “forwards” without leaning. A body in the air can move in six ways, three directions and three rotations, and there are only four motors. Such a machine is \term{underactuated}. The car of the last chapter had the same kind of limit: it cannot move sideways.
+
+\subsection{Turning on the spot}
+
+Hold a cordless screwdriver without a bit loosely by its handle while it starts slowly, and the handle turns against the motor. In the same way each propeller turns the air, and the air turns the drone the other way. So two propellers turn to the left (1 and 4) and two to the right (2 and 3), and while the drone hovers, the four effects cancel out. To turn to the left, 2 and 3 run faster and 1 and 4 slower (\figref{yaw}). The lift stays the same. “Left” means counter-clockwise, seen from above, the positive direction of this course.
+
+\fig[.66]{topic4_yaw.png}{Propellers 2 and 3 run faster. The air pushes the body against each propeller, and the sum turns it to the left.}{yaw}
+
+This effect is weak, because it uses only the resistance of the air against the blades. In the drone of our exercise the same change of the pushes gives eight times more torque for leaning than for turning.
+
+\subsection{The mixer: from four wishes to four motors}
+
+The controller has four wishes: lift, leaning to the side, leaning forwards, turning. The \term{mixer} makes one order for each motor out of them. Every wish has a plus or a minus at each propeller (\tabref{mixer}). Each row for leaning or turning adds up to zero, so the wishes do not disturb each other. A motor needs a speed and not a force. The push grows with the square of the propeller speed, $f=k\,\Omega^2$, so the last step is $\Omega=\sqrt{f/k}$. To hover, each propeller of our drone gives 1.23\,N at 2,865 turns per minute.
+
+\begin{tabbox}{The mixer with numbers for our drone of 0.5\,kg. It leans to the right and turns left at the same time. All values are pushes in newtons.}{mixer}{P{44mm}P{22mm}P{22mm}P{22mm}L}
+\hd{Push of propeller} & \hd{1 front left} & \hd{2 front right} & \hd{3 rear left} & \hd{4 rear right}\\\midrule
+Lift: hover & 1.23 & 1.23 & 1.23 & 1.23\\
+Lean to the right & $+0.40$ & $-0.40$ & $+0.40$ & $-0.40$\\
+Turn left & $-0.10$ & $+0.10$ & $+0.10$ & $-0.10$\\
+\textbf{Order} & \textbf{1.53} & \textbf{0.93} & \textbf{1.73} & \textbf{0.73}\\
+\end{tabbox}
+
+A propeller cannot pull downwards, and it has a largest push. What if the sum does not fit? In the last chapter both wheels were slowed down by the same factor. Here the wishes have different importance. A drone that turns too slowly is a small problem. A drone that cannot control its leaning falls. So a good mixer gives up turning first. \deeper{B1.G14} has the matrix of the mixer and such a program.
+
+\subsection{To go there, lean}
+
+The propellers pull along the axis of the drone. To fly to the right, the whole machine leans to the right, and a part of the pull goes sideways (\figref{lean}). Upwards the pull must still carry the weight, $F\cos\theta=m\,g$. To the side it speeds the drone up, $F\sin\theta=m\,a$. Divide the second by the first:
+\begin{equation}
+a=g\,\tan\ca{\theta} .
+\label{b12:tilt}
+\end{equation}
+An angle of $15^\circ$ gives $9.81\cdot\tan15^\circ=2.6$\,m/s². A car with this acceleration reaches 100\,km/h in about 11 seconds. The mass is not in the formula: a heavy and a light drone at the same angle speed up equally. To keep its height, the drone must pull with $1/\cos\theta$ times its weight. This is 1.04 at $15^\circ$ and 2 at $60^\circ$. \deeper{B1.G16} goes from any path in space to the tilt and the four motors.
+
+\fig[.66]{topic4_lean.png}{The two parts of the pull at an angle of $15^\circ$.}{lean}
+
+To stop, the drone must lean \emph{back}, before it has arrived (\figref{brake}). Also a drone that stands still in the wind leans: it flies against the wind with the same speed. The stronger the wind, the more it leans. In the exercise you will calculate with wind.
+
+\fig[.70]{topic4_brake.png}{The drone flies to the right. Its goal, the green ring, is 3.2\,m away from the start. It leaned to the right first, and now it leans back to brake, before it has arrived.}{brake}
+
+\begin{careful}[A heavy battery below does not keep a drone upright]
+Many people believe it. But the pull of the propellers turns together with the body, and it always goes through the same point of the drone. So there is no torque that turns it back. Under water this is different, as we will see.
+\end{careful}
+
+\subsection{Four loops, one inside the other}
+
+The tilt controls the speed, and the motors control the tilt. This gives a chain of four controllers (\tabref{loops}). Each one compares what it wants with what a sensor says, multiplies the difference by a gain, and gives the result to the next one as an order. This is \term{cascaded control}. You know it from the motor in \see{A2.6}, and open autopilots such as PX4 have the same structure [\citeref{px4_controllers}]. The lift takes a shorter way: the speed loop for up and down gives its order directly to the mixer.
+
+\begin{tabbox}{One order travels through the loops of our drone. It hovers, and the new goal is 1\,m to the right.}{loops}{P{19mm}P{34mm}P{27mm}P{19mm}L}
+\hd{Loop} & \hd{Sensor, how often} & \hd{What is missing} & \hd{Gain} & \hd{Order to the next loop}\\\midrule
+Position & satellites, camera; 50/s & 1\,m to the right & 1.2 & fly at 1.2\,m/s\\
+Speed & the same, inertial sensor; 50/s & 1.2\,m/s & 2.5 & speed up with 3.0\,m/s², so lean $17.5^\circ$\\
+Angle & inertial sensor; 250/s & $17.5^\circ$ & 8 & turn at $140^\circ$ per second\\
+Rate & gyroscope; 250/s & $140^\circ$ per second & 25 & torque of 0.21\,N\,m, with the inertia\\
+Mixer & 250/s & torque of 0.21\,N\,m & & left 1.67\,N each, right 0.78\,N each\\
+\end{tabbox}
+
+Follow the numbers once with a pencil. One metre times 1.2 is 1.2\,m/s. This speed is missing completely, so the second loop orders $1.2\cdot2.5=3.0$\,m/s². Divided by $g$ this is 0.306, which the program takes as the angle in radians: $17.5^\circ$. (Equation~\eqref{b12:tilt} would give $17.0^\circ$. For small angles the tangent and the angle are nearly equal.) The third loop orders $17.5^\circ\cdot8=140^\circ$ per second, which is 2.45\,rad/s. The fourth loop turns this into an angular acceleration, $2.45\cdot25=61$\,rad/s². The torque for it is the moment of inertia times this number, $0.0035\,\text{kg\,m}^2\cdot61=0.21$\,N\,m. The mixer divides it among four propellers with a lever arm of 0.12\,m each: $0.214/(4\cdot0.12)=0.45$\,N. So the left two push with $1.23+0.45$ and the right two with $1.23-0.45$\,N. Four milliseconds later the two inner loops calculate again, and the two outer ones after 20 milliseconds. By then the drone has begun to turn, and the last order is already smaller.
+
+Four small loops are easier than one large one. Each can be tested alone, from the inside to the outside: rate, angle, speed, position. Each can have its own limit. In the exercise each of the two angles is at most $28.6^\circ$, so the drone leans by at most $39.6^\circ$ towards a corner. And one rule holds for the chain: \textbf{each loop must be clearly faster than the loop around it.} Otherwise the outer loop gives new orders before the old ones are carried out, and everything swings.
+
+\subsection{Why the inner loops must hurry}
+
+\figref{rate} shows the same drone with the same order. Only the number of corrections per second is different. With 250 it leans over and back. With 25 it begins to tremble. With 10 it has turned over 1.35 seconds after the order: its axis is more than $75^\circ$ away from the vertical. Between two corrections it goes on turning for 100 milliseconds without a new look. So it turns too far, the next correction comes too late again, and the swings grow. It is the late position of the last chapter again, only much faster. For this drone the limit lies at about 14 corrections per second. \deeper{B1.G15} calculates it with a simplified model.
+
+\fig[.58]{chart_rate.pdf}{Three simulated drones get the order to fly one metre to the side. The curves show the lean in the direction of the goal. With 10 corrections per second the drone turns over.}{rate}
+
+A real autopilot stays far away from the limit. The rate loop of PX4 runs 400 times per second as delivered, and up to 2,000 can be chosen [\citeref{px4_parameters}]. For this reason a drone usually has two computers. The \term{flight controller} is a small microcontroller. It has the gyroscope, the four loops and the mixer. It does nothing else, so it can keep its timing. The \term{companion computer} runs Linux and ROS~2. It has the camera, the map and the neural networks, and it only gives orders such as “fly there”, over a cable, in a fixed form (messages of MAVLink or ROS~2). It may be late from time to time. If its program crashes, the flight controller goes on flying. What it does then must be set before the flight: hold the position, land, or give the control back to the pilot. Holding a position needs satellites or a camera of its own. Two open programs for the flight controller are PX4 and ArduPilot. Both run with a simulator on a laptop, without any hardware [\citeref{px4_hitl}, \citeref{ardupilot_sitl}].
+
+Some decisions are made before the first flight. Take a drone over a free field as an example. If the radio is silent, it climbs to a safe height, flies home on a way without houses, and lands. If there are no satellites, it does not know where home is, so it holds its height and comes down slowly. If the battery is at 20\%, it flies home. If the companion computer is silent, it stops and waits for the pilot. Such a rule is called a \term{failsafe}. Another drone or another place needs other answers, and the pilot must choose them. Every robot needs a list like this.
+
+\subsection{A larger battery? Only up to a point}
+
+To fly longer, take a larger battery. But the battery must be carried, and carrying needs power. \figref{battery} shows the result for a drone that weighs 0.8\,kg without its battery, with four propellers of 25.4\,cm, 200\,Wh per kilogram of battery, and half of the power lost in propellers and motors. With 0.4\,kg of battery it flies 42 minutes, with 0.8\,kg 54, with 1.6\,kg 59. This is the top. With 2.4\,kg it is only 58. At the top the battery weighs twice as much as all the rest, for every drone in this model (\deeper{B1.G17}). Real drones stay far to the left of it. The last minutes would cost a second battery, stronger motors, and a machine that is more dangerous when it falls.
+
+\fig[.58]{chart_battery.pdf}{Flight time of a hovering drone, calculated with equation~\eqref{b12:pow}.}{battery}
+
+\subsection{What if one propeller stops?}
+
+A car with a flat tyre stops at the side of the road. In our simulation we stop one propeller of a hovering quadrotor. One corner has no lift, the opposite corner still pushes up, and after 0.31 seconds the drone is tilted by $75^\circ$ (\figref{failure}).
+
+\fig[.62]{topic4_failure.png}{Two drones hovered at the same height. Left: all four propellers turn. Right: 0.3 seconds after propeller 1 has stopped.}{failure}
+
+More propellers help, but count carefully. With eight, the other seven can take over. With six it depends on their arrangement: in the common one the drone loses the full control and must give up turning [\citeref{du2015}]. In research even a quadrotor has been saved. It gives up turning, spins, and is steered with the propellers that are left [\citeref{mueller2014}]. Normal drones cannot do this. So never fly above people, and keep the space below the drone free. Also when somebody switches it off in the air, it falls.
+
+\subsection{Propellers, wings, or both}
+
+A drone that is carried by several propellers is a \term{multirotor}. Its propellers must work every second. A plane with a \term{fixed wing} is carried by its wing as long as it moves, and its motor only pushes against the drag, a small part of the weight. So it flies much farther with the same battery. But it cannot stop in the air, and it needs a runway, a catapult or a net. A \term{VTOL} machine (vertical take-off and landing) starts like a drone and flies like a plane (\figref{wings}). It needs only a few square metres for the start, and its difficult moment is the change in the air. So ask two questions: must it stand still in the air, and how far must it fly?
+
+\fig[.80]{topic4_wings.png}{Three ways to fly. Orange: the force that carries the machine. Blue: the air.}{wings}
+
+\subsection{The rules in Türkiye}
+
+Before your first flight outside, read the rules. In Türkiye they are in the instruction SHT-İHA of the civil aviation authority SHGM [\citeref{shgm_sht_iha}]. It knows three classes of pilots. P0 is for amateurs, from the age of 10: by day, within sight, at most 120\,m high and 3,000\,m away. P1 is for commercial flights with the same limits of height and distance, from 18; with suitable equipment it also allows flights at night. P2 is for flights beyond sight, autonomous flights and flights above people, from 18, with a health certificate, and only within the organisation of a licensed operator. An autonomous flight also needs an authorisation of the authority. A finished course is not enough to fly: the pilot must apply for the operational licence, and the user must be registered.
+
+Then look at the place. The authority publishes a map with zones. In a green zone no permission is needed, as long as you keep its conditions. Every other area counts as restricted. If the radio link breaks, a drone must be able to fly by itself to a place chosen before the flight without passing over inhabited places, or to end its flight. A drone that must be registered sends its identity and its position while it flies. Registration and applications will go through the platform İHATTYS; until the authority announces its start, the old procedures are used, too. The old certificates İHA-0 to İHA-3 stay valid if the training for the new licence is finished by 31 July 2027.
+
+Is a small drone a toy? The instruction exempts a toy from the licence and the registration only if two conditions are true together: it is built so that it cannot leave a cylinder with a radius of 10\,m and a height of 20\,m, \emph{and} its mass and its technical features are not above those of the smallest class, M0. A small mass alone is not enough. And there is a trap: the software keeps every ordinary drone inside a cylinder of the same size until the registration of its user is verified. Such a drone is not a toy, and the exemption is not for it.
+
+Flights only inside closed rooms are not covered by the instruction, so a hall is a good place to begin, with a net between the drone and the people.
+
+This is what we read there in December 2026. It is no legal advice, and rules change. The original text decides.
+
+% ------------------------------------------------------------------
+\topic{B1.5}{Mud, waves, deep water, space}
+
+\subsection{Tracks: a road that the robot brings along}
+
+Snowshoes carry you over soft snow. Your weight is the same, but it presses on more area. A track does the same. It lays a road down in front of the robot and picks it up behind. What counts is the pressure, the weight divided by the area that touches the ground. A robot of 50\,kg on four wheels, each touching 20\,cm², presses with $490\,\text{N}/80\,\text{cm}^2=6.1$\,N on every square centimetre. A person of 75\,kg on one foot makes 3.7, a car about 25. The same robot on two tracks of 60 by 10\,cm presses with 0.4\,N, 15 times less than on wheels. So robots for ruins, fields and bomb disposal often have tracks. They also cross gaps and climb steps.
+
+Every curve costs something. A track cannot be steered. To turn, one side runs faster than the other, as with two wheels. But a track is long, and its front and its rear must slide sideways over the ground (\figref{tracks}). The farther from the middle, the faster they scrape. This wears the track, tears the grass, needs energy, and makes the odometry wrong, because a part of the turn is lost by slipping. So take the distance from the tracks and the direction from the gyroscope. \deeper{B1.G6} has numbers for this.
+
+\fig[.66]{topic5_tracks.png}{Two robots turn on the spot. Red: speed at which the parts of the track slide over the ground. The two wheels on the right only roll.}{tracks}
+
+\begin{tryit}[An eraser as a track]
+Put a long eraser flat on the desk and turn it about its middle. Then turn it standing on its small side. You feel why long tracks do not like curves.
+\end{tryit}
+
+\subsection{What holds a boat up?}
+
+A boat pushes water aside, and the water pushes back upwards. This force is the \term{buoyancy}. It is as large as the weight of the water that was pushed aside, which is the law of Archimedes. Put a box into the boat. It sinks in a little more, pushes more water aside, and floats again (\figref{float}). One litre of fresh water weighs one kilogram, so a boat of 60\,kg always pushes 60 litres aside, whatever its shape. No motor is needed. A steel ship floats because it is hollow: together with the air inside it pushes aside as much water as it weighs, long before it is under water.
+
+\fig[.66]{topic5_float.png}{A boat of 20\,kg carries two boxes of 20\,kg each. It has sunk in until the pushed water weighs 60\,kg.}{float}
+
+\subsection{A boat does not go where it points}
+
+A car drives where its nose points. A boat does not, because current and wind carry it to the side. So it has two directions: the \term{heading}, where the nose points, and the \term{course}, where it really goes. For a drone in the wind it is the same.
+
+The left boat in \figref{river} always points at the goal. It is carried away and arrives in a long curve, at the end almost straight against the current. The right boat aims against the current from the beginning, and its course is a straight line.
+
+\fig[.66]{topic5_river.png}{Two boats with a speed of 1.0\,m/s cross a river that is 3\,m wide and flows with 0.6\,m/s. The one that always points at the goal needs 4.69\,s, the other one 3.75\,s.}{river}
+
+How far must it aim? Draw the two speeds one after the other, first the boat through the water, then the current (\figref{aim}). The part of the first arrow that points upstream must be as long as the current:
+\begin{equation}
+\sin\ca{\alpha}=\frac{\ct{\text{current}}}{\cs{\text{speed of the boat}}}=\frac{0.6}{1.0},\qquad \ca{\alpha}=37^\circ .
+\end{equation}
+What is left for the crossing is $\cos37^\circ=0.8$ of the speed, so 3 metres take $3/0.8=3.75$ seconds. If the current is as fast as the boat or faster, no angle helps. Pilots know the same angle from landing in a side wind.
+
+\fig[.58]{topic5_aim.png}{The speed through the water (teal) and the current (violet) add up to a course straight across (green).}{aim}
+
+And how does the robot know the current? It needs two velocities, each with size and direction. Satellites give the velocity over the ground. The second one is the velocity through the water. The current is the first minus the second. The \emph{difference} between two sensors is a third measurement. A speed sensor or the speed of the propellers gives only the speed forwards. Together with the compass this is enough only if the sensor is calibrated and the boat does not slide sideways through the water. In a curve or in side wind it does, and then the boat must measure both parts, forwards and to the side.
+
+\subsection{Under water: weigh nothing}
+
+A submarine is completely under water, so the water that it pushes aside is always its own volume. A robot of 12\,kg with a volume of 12 litres weighs nothing there. It stays at its depth without a motor, while a drone needs all its power for the same task. With 11.8 litres it sinks, with 12.2 it rises. In a pool one adds or removes small pieces of metal until it stays. Sea water is about 2.5\% denser, so the same robot is pushed up in the sea with the weight of 0.3\,kg, and it needs more metal. Many underwater robots are made a little too light on purpose. If everything fails, they come up.
+
+\subsection{Standing upright without a motor}
+
+Weight pulls down at the centre of mass. Buoyancy pushes up at the middle of the volume. Put the floats at the top and the battery at the bottom. If the robot tilts, the two forces turn it back (\figref{upright}). If you build it the other way round, the smallest push turns it over. For 12\,kg with the two points 6\,cm apart, a tilt of $30^\circ$ gives a torque of $12\cdot9.81\cdot0.06\cdot\sin30^\circ=3.5$\,N\,m. A boat can even be stable with its weight \emph{above} the buoyancy; \deeper{B1.G18} explains when. The body does a job that would otherwise need a sensor, a program and energy. This idea will come back in \see{B1.8}.
+
+\fig[.66]{topic5_upright.png}{Two underwater robots some seconds after the same push. With floats above and the battery below (left) the robot has come back by itself. The other one has turned over: its flag points down.}{upright}
+
+\subsection{Six propellers, every direction}
+
+A robot that weighs nothing can use its propellers only for moving. The one in \figref{thrusters} does not have to lean. Four propellers lie flat at its corners, turned by $45^\circ$, and two more push up and down. For “forwards” all four push forwards, and the parts to the side cancel out. For “to the left” two push forwards and two backwards. For turning, one side pushes forwards and the other side backwards. You know the pattern from the mecanum wheels of \see{B1.1}.
+
+\fig[.66]{topic5_thrusters.png}{An underwater robot from above moves to the left. The bars show the orders to the propellers.}{thrusters}
+
+\subsection{What is missing down there}
+
+Sea water conducts electricity and swallows radio waves, for WLAN within centimetres. So there is no satellite position, no remote control and no internet [\citeref{paull2014}]. Sound travels far, at about 1,500 metres per second, but it carries only some hundred to some thousand bits per second. A question over one kilometre and its answer take $2{,}000/1{,}500=1.3$ seconds. A photo of 200\,kB would take more than five minutes. There are no wheels that count, so the odometer of a submarine sends sound to the sea floor and measures its speed from the echo. From time to time the robot comes up, reads its position from the satellites, and dives again. A camera sees some metres, in muddy harbour water 30 centimetres. For a computer scientist this is a hard test of autonomy: the robot must decide alone.
+
+The pressure is the other difficulty. The air above us presses with about 1\,bar, and under water every 10 metres add one more (\figref{pressure}). A window with a diameter of 10\,cm has an area of 78.5\,cm². At a depth of 100 metres it carries 7,700\,N more than the air inside pushes back, the weight of about 800\,kg. So the electronics sit in thick round housings, because a round wall carries the pressure evenly. Motors and cables are often filled with oil: then the pressure inside and outside is equal, and the wall can be thin.
+
+\fig[.66]{topic5_pressure.png}{Pressure under water. The window on the right is as large as a saucer.}{pressure}
+
+\subsection{With a cable, without a cable, without a propeller}
+
+A robot with a cable is called \term{ROV}, remotely operated vehicle. A person steers it from the ship, and the cable brings energy and live pictures. It is good for looking closely and for repairs, for example at a crack in a dam. A robot without a cable, an \term{AUV} or autonomous underwater vehicle, follows a planned path alone for hours or days and comes back with a map.
+
+The third kind is an AUV, too, but it moves without a propeller. The \term{glider} pumps some oil out of its hull or back into it (\figref{glider}). Oil outside means more volume, and it rises. Oil inside means less volume, and it sinks. Its wings turn both into a way forwards, like a paper plane. The pump works only at the turning points. To steer, the glider moves its battery: when the battery moves to the front, the nose goes down. A current model travels with 0.4\,m/s on average, dives to 1,000 metres, and stays at sea for more than 18 months with one set of batteries, says its maker [\citeref{slocum_sentinel}]. It can do this because it is slow: the drag in water grows with the square of the speed, so half the speed needs a quarter of the energy for each metre. This design was described in 2001 [\citeref{webb2001}]. The model of today also carries small propellers for special cases. Gliding also works in the air. A robot plane has learned to find rising warm air, as birds do [\citeref{reddy2018}].
+
+\fig[.70]{topic5_glider.png}{A glider on its way down. The violet arrow is the small difference between weight and buoyancy.}{glider}
+
+\subsection{In space it falls, and misses the Earth}
+
+A space station flies at a height of about 400\,km. Many people think that there is no gravity up there. But the distance to the centre of the Earth has grown only from 6,371 to 6,771\,km, and $(6371/6771)^2=0.89$. The Earth pulls with 89\% of the force on the ground.
+
+So the station falls, all the time. But it also moves sideways, with 7.7 kilometres per second. While it falls, the round Earth curves away below it. Newton explained this with a very high tower (\figref{orbit}). Throw a ball from it, and it lands. Throw it faster, and it lands farther away. Throw it fast enough, and it falls all the way around the Earth. One round at 400\,km takes 92 minutes. The robot, the astronaut and the screwdriver inside the station all fall in the same way, so they float beside each other.
+
+\fig[.66]{topic5_orbit.png}{Three throws from a very high tower, without air. The paths are calculated. The tower is drawn much higher than a space station flies.}{orbit}
+
+For a robot this means: nothing holds it in its place, and nothing stops it. There is no floor and no air to push against, so it must push against something that it brings along (\figref{space}). It can throw gas away, and it moves the other way. When the gas stops, the robot glides on, and to stop it needs gas in the other direction. One day the gas is used up. For turning there is a way that needs only electricity. A \term{reaction wheel} is a wheel inside the body. When the wheel turns to the right, the body turns to the left. When the wheel stops, the body stops, too.
+
+\fig[.66]{topic5_space.png}{Two ways to move without anything to push against. Left: gas flows to the left, the robot begins to move to the right. Right: a wheel inside turns to the right and the body to the left.}{space}
+
+\begin{tryit}[A reaction wheel on an office chair]
+Sit on a swivel chair, lift your feet from the floor, and swing both arms quickly to one side. The chair turns to the other side. When the arms stop, the chair stops.
+\end{tryit}
+
+Astrobee, a robot cube that flies \emph{inside} the space station, has air around it and moves with fans [\citeref{astrobee_page}, \citeref{bualat2015}]. An arm on a satellite has a special problem: when the arm moves, the satellite moves the other way. \deeper{B1.G19} calculates both effects. On the Moon and on Mars the ground is back, and the rovers roll with the rules of \seel{B1_1}.
+
+% ------------------------------------------------------------------
+\topic{B1.6}{An arm that can move}
+
+An arm on a table waits until the work comes to it. An arm on a moving body goes to the work. Such a robot is called a \term{mobile manipulator}, and it is the body for homes, shops, hospitals and laboratories. \figref{bodies} shows four of them. Stretch is a pole with a telescopic arm, light and gentle, with few motors. TIAGo has a base, a body that can be raised, and an arm with seven joints. Spot with an arm climbs stairs and opens doors. The humanoid G1 has two arms and must keep its balance. The more a body can do, the more it costs, and the harder it is to control. In a home most things stand on tables and shelves, so a pole with a telescopic arm already solves many tasks.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=46mm]{s34_a.png}\hspace{9mm}\includegraphics[height=44mm]{s34_b.jpg}\hspace{9mm}\includegraphics[height=34mm]{s34_c.jpg}\hspace{9mm}\includegraphics[height=46mm]{s34_d.png}
+\caption{Four bodies that can go and grasp: a pole with a telescopic arm (Stretch 3), a base with an arm (TIAGo), a dog with an arm (Spot) and a humanoid (G1). They are not drawn to the same scale. Robot models: \citeref{menagerie}.}\label{f:B1_2:bodies}\end{figure}
+
+\subsection{More joints than the task needs}
+
+A cup in the room has three coordinates and three angles. To bring it to any place in any direction, a hand in general needs six independent movements. A mobile manipulator has more. TIAGo has 2 movements of the base, 1 of the body that can be raised, and 7 of the arm, together 10 [\citeref{tiago_page}]. So the same place of the hand can be reached with many postures (\figref{hand}). This is \term{redundancy}: more independent movements than the task needs. It depends on the task. A camera that only has to look at one point needs fewer than six. In \see{A2.3} it was the elbow of an arm with seven joints, and here it is the whole robot. The program can choose the best posture: away from obstacles, or with a bent arm that can still move in every direction. You do the same when you carry a full cup down the stairs.
+
+\fig[.66]{topic6_hand.png}{The base rolls forwards and back by 25\,cm, and the hand stays at the same place. The pale robots show two other postures. This picture is flat: the place of the hand has two coordinates, and base and arm have three movements for it.}{hand}
+
+Most robots use this freedom only in part. They park first and move the arm then. The movement is slow, with a stop, but two small problems are easier than one large one, and the two programs exist already. Doors and drawers do not allow it. Try to open a door without moving your feet: the handle moves on a circle, and your arm is soon too short. Here base and arm must move together, in one calculation. Lecture B4 shows how.
+
+\subsection{The hand gets the errors of the base}
+
+The navigation says “arrived”. This means: within some centimetres and degrees. For driving this is very good, and for grasping it is not. The arm makes the error of the angle larger (\figref{errors}).
+
+\fig[.66]{topic6_errors.png}{A robot stops sixty times at the same place. The points of the base (teal) spread by 2\,cm. The points of its hand (orange) spread more. The green circle has a radius of 7\,cm.}{errors}
+
+\begin{example}[Two errors, added]
+The base stops with an error of 2\,cm and $2^\circ$. At the end of an arm of 80\,cm, two degrees become $0.8\,\text{m}\cdot2\cdot\pi/180=2.8$\,cm. These are \emph{typical} errors, in the language of statistics standard deviations: about two thirds of all attempts lie within them, one third outside. If both errors always had the same direction, the sum would be 4.8\,cm. If they are independent (one tells you nothing about the other), add their squares and take the root: $\sqrt{2.0^2+2.8^2}=3.4$\,cm. We look only at the error to the side, and we assume a normal distribution around the right place. If the grasp allows an error of 1.5\,cm, the hand gets this close in only 34\% of the attempts. \deeper{B1.G20} does this calculation for every posture of the arm.
+\end{example}
+
+The rule with the squares needs independent errors. If the base always stops too far to the left \emph{and} always turned to the left, for example because of a wrong wheel, add the errors directly.
+
+A better map does not help much. \textbf{Look again when you are near.} A camera on the hand sees the cup relative to the hand, and the errors of the way there no longer matter. If this second look has an error of 0.5\,cm, the hand comes within 1.5\,cm in 99.7\% of the attempts. People do the same: you walk roughly to the table and then look at the cup. Steering a hand by its camera is called visual servoing (\see{B2.7}).
+
+\subsection{“Bring me a glass of water”}
+
+For a person this is one task. For a robot it is a chain of about twelve steps: understand the wish, know where the kitchen is, drive there, open the door, find a clean glass, grasp it without breaking it, find the tap, turn it on, notice when the glass is full, carry it without spilling, find the person, hand it over safely. Every step can go wrong, and then the whole task fails. Say that each step works in 95\% of the cases \emph{in which all steps before it have worked}. Then the chain works in only $0.95^{12}=54\%$. Almost half of the glasses are lost. With 99\% per step it is 89\%, with 99.9\% it is 98.8\%.
+
+There is a second way. Let the robot notice the failure and try again. With one more try a step fails only if both tries fail. If the second try is as good as the first one, this happens in $0.05^2=0.0025$ of the cases. Then each step works in 99.75\% of the cases, and the chain in 97\%. This assumes that the robot notices every failure, that a failure does no damage, and that the second try is really a new one. A broken glass cannot be tried again. A new look with the camera may find the handle that the first look has missed, but a wrong model of the glass is still wrong at the second try. Still, a robot that notices its failures is better than one that is only a little more exact, and much of a robot program is about this question: what happens if the step fails?
+
+% ------------------------------------------------------------------
+\topic{B1.8}{What else can a body be?}
+
+No bones, no wheels, no fixed shape: many of these robots live in laboratories. But some of their ideas already pack fruit and look into the human body. They have one idea in common, which you know from the floats of the underwater robot. A good body takes work away from the program.
+
+\subsection{Soft arms: one number instead of ten joints}
+
+Take a rubber tube with two chambers and pump air into the left one. The left side becomes longer, and the tube bends to the right (\figref{soft}). It has no joints. How can a program describe its shape? If it bends evenly, it is a piece of a circle, and one number is enough: the \term{curvature}, which is 1 divided by the radius. It is the same number as in the pure pursuit of \see{B1.7}. A curvature of 5 per metre is a circle with a radius of 20\,cm. An arm of 40\,cm covers $5\cdot0.4=2$\,rad of it, so its tip points $115^\circ$ away from the start. \deeper{B1.G21} calculates where the tip is, for one piece and for several in a row.
+
+\fig[.68]{topic8_soft.png}{A soft arm of 40\,cm. The pressure in the left chamber bends it to the right.}{soft}
+
+A \term{soft robot} is light and gentle [\citeref{rus2015}]. It is also weak, it sags under a load, and rubber gets old. For exact work a robot still needs stiff links. A soft arm is useful where a stiff one would hurt: an endoscope, moved by cables, is a well-known example.
+
+\subsection{The same command, three shapes}
+
+How does a hard gripper grasp a pear? A camera finds the shape, a program plans the contact points, and the fingers must meet them. A soft gripper gets one command: pressure on. The fingers bend until something is in the way, and then they lie down around it (\figref{gripper}). The program does not know the shape of the pear. The rubber follows it. Such grippers pack fruit and other food today [\citeref{shintake2018}]. The robot does not know exactly where the pear is in the hand, however. To place a part precisely, or to screw it in, a hard gripper is better.
+
+\fig[.66]{topic8_gripper.png}{A ball, a turned box and a pear. All three grippers got the same command. The fingers are simulated.}{gripper}
+
+You can build another soft gripper at home: a balloon filled with coffee powder. Press it onto an object, suck the air out with a syringe, and it becomes hard and holds the object [\citeref{brown2010}].
+
+\subsection{How can something move without legs?}
+
+A snake makes waves with its body. Why does it move forwards? Its belly slides easily forwards and badly to the side, like a skate on ice. Every bend of the body pushes against the ground, and the snake moves. \figref{snake} compares two simulated snakes with the same waves. For the upper one the resistance to the side is 10 times larger than along the body. After 9 seconds it has moved by 2.3 body lengths. For the lower one the resistance is the same in all directions, and its centre has not moved at all. Real snakes have scales for this purpose. On a cloth that is rough enough for the scales the friction was 0.11 forwards, 0.14 backwards and 0.20 to the side. On smooth fibreboard it was nearly the same in all directions, and there the snakes did not get forwards [\citeref{hu2009}].
+
+\fig[.70]{topic8_snake.png}{The same waves for 9 seconds. Above: 10 times more resistance to the side. Below: the same resistance everywhere.}{snake}
+
+You know this rule from the wheel: rolling yes, sideways no. Many snake robots have small wheels under the belly [\citeref{hirose2004}]. They fit into narrow and long places. They are slow and have many motors.
+
+\subsection{Robots made of robots}
+
+What if a robot is made of many equal small ones? Each cube has its own motor, battery and computer, and can hold on to its neighbours. In \figref{modules} six of them come to a gap. Some become a bridge, and the others roll over it. Such a robot is called a \term{modular robot}. The dream is a box of cubes that builds the robot that is needed today. In reality each cube is weak, and the connections are difficult. The M-Blocks have solved the movement in an interesting way [\citeref{romanishin2013}]. Inside each cube a wheel turns fast and is braked suddenly, and the cube jumps around its edge, where magnets catch it. It is the reaction wheel of the space robot, used on the floor.
+
+\fig[.62]{topic8_modules.png}{Six equal cubes cross a gap.}{modules}
+
+\subsection{Copy the idea, not the animal}
+
+The first planes that carried people had fixed wings. The wing of a bird does two jobs, it carries and it pushes. Machines separate them into wing and motor. So of every animal ask which idea does the work, and which part is only the shape. A gecko holds on to a wall with very many tiny contacts [\citeref{autumn2002}]. Pads made after this idea have carried a person up a glass wall [\citeref{hawkes2015}], and they do not look like a foot with five toes. In a salamander a rhythm in the spinal cord drives walking and swimming. A robot with the same rhythm program walks and swims, too [\citeref{ijspeert2007}]. An ant is not clever alone, and swarms of simple robots are the subject of lecture E1. Animals have no wheels, no steel and no batteries that can be changed. Nature shows what is possible. It does not show what is best for a machine.
+
+\subsection{Ten times smaller: another world}
+
+An ant falls from a table and walks on. A person would not. The laws of nature are the same, but the sizes of the forces change. Make a cube ten times smaller. Its surface becomes 100 times smaller, its weight 1,000 times (\figref{cubes}). For each gram there is ten times more surface, so everything that acts on the surface becomes important: air, friction, sticking, the skin of water.
+
+\fig[.66]{topic8_cubes.png}{Three cubes of water. The smaller the cube, the more surface for each gram.}{cubes}
+
+For a robot of one millimetre this changes everything. A battery that is ten times smaller stores 1,000 times less energy, so the energy usually comes from outside, with magnets, light or sound. Gears stick, because a grain of dust is as large as a tooth, so one uses a single piece that bends. Water feels as thick as honey. A swimmer of this size stops at once when it no longer moves [\citeref{purcell1977}], so it swims like a screw. Tiny magnetic screws are studied for medicine, for example to bring a drug to one place [\citeref{nelson2010}]. In use today is a larger relative: a capsule with a camera, about 2.5\,cm long, that patients swallow [\citeref{iddan2000}]. It has no motor and drifts along with the food. And the computer? There is hardly any space for it, so most tiny robots are steered from outside. In 2025 researchers showed swimming robots of a fraction of a millimetre, as large as a single-celled animal, that carry a computer, a memory and sensors [\citeref{lassiter2025}].
+
+\subsection{Which body for which job?}
+
+Try it on six jobs before you read on. The dust in an office, every night. A collapsed house, dark and narrow. 200,000 olive trees that must be counted and checked. A crack in a dam, 40 metres below the surface. The table after dinner. And 80 gauges in a refinery with steel stairs, to be read every day. Ask three questions, in this order: What is the ground like? How far and how long? How heavy is the load?
+
+Our answers. For the dust two driven wheels, cheap and easy to steer. In the collapsed house tracks or a snake, with a cable, because radio does not go through rubble well. Above the olive trees a plane with a camera, and a multirotor for a closer look at single trees; think of the rules. In front of the dam an ROV, which must hold its place in the current. For the table an arm on a base, and this is the hardest job of the six, as the glass of water has shown. For the gauges a robot dog, because of the stairs. Or 80 fixed cameras: some jobs need no robot.
+
+\begin{keyidea}
+The body decides which problems the software has. So look first at the ground, then at the distance, then at the load, and choose the body that makes the most difficult of them easy.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{your first flight}{B1_2_first_flight}
+You tune the autopilot of a drone of half a kilogram. It takes off, visits three corners of a square of two by two metres, and comes back to the middle. Every four seconds it gets a new goal. Later come wind and a parcel that the program does not know about. The first flight starts by itself, so write down your guess before you open the world: how far must the drone lean to fly to the next corner, $5^\circ$, $20^\circ$ or $45^\circ$? Then open \code{worlds/first_flight.wbt} in Webots. A control panel opens in your browser. Put it beside the Webots window. The board above the floor shows the flight from above, and how far the drone leans (\figref{flight}). After 20 seconds the console prints a table. For each goal it shows how far the drone flew past it, the distance at the end of the four seconds, the time after which it stayed within 10\,cm of the goal, and the largest tilt. The tilt is the angle between the axis of the drone and the vertical. “Crash” means that it was larger than $75^\circ$, or that the drone was lower than 6\,cm later than two seconds after the start. After a good flight the simulation holds the drone in the air, so that you can see where it hangs. A real drone would have to land.
+
+\fig[.50]{exercise.png}{The exercise in Webots at the end of experiment 1. Left on the board: the flight from above. Right: how far the outer loops want the drone to lean (grey), and how far it leans (orange).}{flight}
+
+\subsection{The control panel}
+
+Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the numbers, the drone appears on the map, and every finished flight becomes a line in a table (\figref{panel12}). Under \textbf{Your own values} you can change all numbers yourself. They also stand at the top of \code{controllers/fly/fly.py}. If you prefer the program, change them there, save the file and reset the simulation.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_first.png}\hspace{8mm}\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the first flight, with the map and the lean to the side. The nose of the drone points to the right of the map, so its left side is at the top. Above 0 it leans to its right.}\label{f:B1_2:panel12}\end{figure}
+
+\subsection{The program}
+
+All four loops are in the file \code{controllers/fly/fly.py}. For one direction, and shortened, they look like this:
+
+\Needspace{11\baselineskip}
+\begin{lstlisting}[language=Python]
+speed = KP_POSITION * (goal - position)
+error = speed - measured_speed
+memory = clip(memory + error / 50, 2.0)    # at most 2 m
+push  = KP_SPEED * error + KI_SPEED * memory
+angle = push / 9.81
+rate  = KP_ANGLE * (angle - measured_angle)
+turn  = KP_RATE * (rate - measured_rate)
+motors(lift, turn)                     # the mixer
+\end{lstlisting}
+
+You have met every line in \tabref{loops}. New is the third one. It adds up the error of the speed, 50 times per second. With \codet{KI\_SPEED} it becomes the I part of \see{A2.5}. The memory has a limit of 2\,m, otherwise it would grow for ever while something holds the drone. So the I part can add at most 2\,m times \codet{KI\_SPEED}. The numbers of \tabref{numbers12} stand at the top of the file.
+
+\begin{tabbox}{The numbers at the top of fly.py.}{numbers12}{P{36mm}P{30mm}L}
+\hd{In fly.py} & \hd{Start value} & \hd{What it is}\\\midrule
+\codet{KP\_POSITION} & 1.2 per second & gain of the position loop\\
+\codet{KP\_SPEED} & 2.5 per second & gain of the speed loop\\
+\codet{KI\_SPEED} & 0.0 per s² & I part of the speed loop, for lasting errors\\
+\codet{KP\_ANGLE} & 8 per second & gain of the angle loop\\
+\codet{KP\_RATE} & 25 per second & gain of the rate loop\\
+\codet{INNER\_RATE} & 250 per second & how often the angle and the rate loop run\\
+\codet{WIND} & 0.0\,m/s & speed of the wind\\
+\codet{LOAD} & 0.0\,kg & mass of a parcel on the drone\\
+\codet{MOTOR\_OFF} & None & seconds until the front left motor stops, None: never\\
+\codet{PATH} & \codet{"corners"} & way of the goal: the corners of a square, or \codet{"circle"}\\
+\end{tabbox}
+
+\subsection{Six experiments}
+
+The numbers in \tabref{exp12} are the numbers in the panel. In the program, change what the table says, save the file and reset the simulation. Everything else stays as delivered. Write down your prediction before each run; number 1 runs as soon as the world is open. Cover the table of results until you have finished.
+
+\begin{tabbox}{Six experiments with the first flight.}{exp12}{P{36mm}P{50mm}L}
+\hd{Experiment} & \hd{Change in fly.py} & \hd{Write down first}\\\midrule
+1\enspace As delivered & nothing & How far must it lean?\\
+2\enspace A stronger position loop & \codet{KP\_POSITION = 4.0} & More gain: does it arrive earlier?\\
+3\enspace Slow corrections & \codet{INNER\_RATE = 10} & Ten corrections per second. Enough?\\
+4\enspace A weaker angle loop & \codet{KP\_ANGLE = 2.0} & The outer loops are unchanged. Does it matter?\\
+5\enspace Wind & \codet{WIND = 5.0}, then also \codet{KI\_SPEED = 2.0} & Where does it hang in the wind?\\
+6\enspace A parcel of 100\,g & \codet{LOAD = 0.1}, then also \codet{KI\_SPEED = 2.0} & How far does it sink?\\
+\end{tabbox}
+
+\Needspace{12\baselineskip}
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a, the largest value of all goals or the range. Small differences on your computer are normal.}{res12}{P{40mm}P{34mm}P{44mm}L}
+\hd{Experiment} & \hd{Flies past the goal} & \hd{Beside the goal at the end} & \hd{Largest tilt}\\\midrule
+1\enspace As delivered & 2\,cm & at most 0.5\,cm & $22^\circ$\\
+2\enspace \codet{KP\_POSITION = 4.0} & 35\,cm & up to 7\,cm & $28^\circ$\\
+3\enspace \codet{INNER\_RATE = 10} & \ca{crash} after 6.5\,s & & \\
+4\enspace \codet{KP\_ANGLE = 2.0} & 35\,cm & up to 24\,cm & $15^\circ$\\
+5\enspace Wind & 41\,cm (blown) & 40\,cm & $25^\circ$\\
+\hphantom{5\enspace}and with the I part & 9\,cm & 3 to 6\,cm & $30^\circ$\\
+6\enspace Parcel & 2\,cm & 65\,cm too low & $22^\circ$\\
+\hphantom{6\enspace}and with the I part & 10\,cm & 3 to 8\,cm & $25^\circ$\\
+\end{tabbox}
+
+In experiment 2 the position loop has become as fast as the speed loop inside it. It gives new orders before the old ones are carried out, and the drone flies past its goal. It does not arrive earlier: it needs up to 3.3 seconds to stay within 10\,cm of the goal, and 2.1 seconds in number 1. In number 4 the outer loops are the same as in number 1, but a slow inner loop spoils their work. In number 3 nothing happens for the first four seconds, because the drone only climbs and does not have to lean. At 4.0 seconds comes the first goal to the side, and 2.5 seconds later the drone has turned over. (In \figref{rate} it took 1.35 seconds after the order. That is another simulation and a simpler flight: one metre in one direction. Here the first corner is one metre to the left and one metre forwards.) Numbers 2 and 4 break the same rule from two sides: each loop must be clearly faster than the loop around it.
+
+\subsection{Calculate the wind before you fly}
+
+In experiment 5 the wind pushes with $0.12\cdot5=0.6$\,N. For half a kilogram this is 1.2\,m/s². The two outer loops push back. One metre of error gives an order of 1.2\,m/s. The drone does not move, so all of this speed is missing, and the second loop orders $1.2\cdot2.5=3$\,m/s². The drone comes to rest where both are equal:
+\begin{equation}
+\ca{e}=\frac{0.12\cdot5\,/\,0.5}{K_{\text{position}}\,K_{\text{speed}}}=\frac{1.2}{1.2\cdot2.5}=0.40\,\text{m} .
+\end{equation}
+This is what Webots shows. While the drone hangs there, it leans by $7^\circ$ against the wind. The parcel pulls with $0.1\cdot9.81=0.98$\,N. The program does not know that the drone is heavier now. For every metre of error it still pushes with $0.5\cdot3=1.5$\,N. So the drone hangs $0.98/1.5=0.65$\,m too low.
+
+It is the arm of \see{A2.5} again, which hangs a little too low. A P controller needs an error to push. Larger gains make this error smaller, and experiment 2 shows where that ends. The I part adds up the error and can remove it. It needs some seconds for this, and the four seconds between two goals are not quite enough. And it must be allowed to add enough. The parcel needs $0.98/0.5=1.96$\,m/s². With \codet{KI\_SPEED = 2.0} the I part can add 4\,m/s². With 0.5 it can add only 1.0, and in Webots the drone stayed 32\,cm too low.
+
+The panel has three more experiments: one motor stops, the slowest inner loop that still flies, and a goal that moves on a circle. With 14 corrections per second our drone did not crash in the 20 seconds, but it leaned by up to $58^\circ$. This is no proof that 14 is enough.
+
+\begin{takehome}
+\home{B1.3}{Walking is falling and catching yourself. The place of the next foot decides where the robot goes.}
+\home{B1.4}{A drone moves by leaning. Four loops keep it in the air, and the inner ones must never be late.}
+\home{B1.5}{In water a body can weigh nothing and stand upright by itself. In space it needs something to push away.}
+\home{B1.6}{The hand gets the errors of the base. Drive near, then look again.}
+\home{B1.8}{A good body saves software. Copy the idea of nature, not its shape.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A robot dog is pushed and moves at 0.8\,m/s. Its body is 60\,cm above the ground. How long must its step be?}{$\sqrt{h/g}=\sqrt{0.6/9.81}=0.247$\,s, and $0.8\cdot0.247=0.20$\,m in front of the body.}
+\question{A robot has legs of 25\,cm. At which speed does running begin? Use a Froude number of 0.5.}{$v=\sqrt{0.5\cdot9.81\cdot0.25}=1.1$\,m/s.}
+\question{A drone leans $20^\circ$ to the left. How strongly does it speed up, and where to?}{$a=9.81\cdot\tan20^\circ=3.6$\,m/s², to the left, because its propellers pull along its axis.}
+\question{You double the mass of a drone and keep the propellers. How much more power does it need to hover?}{The power grows with the mass to the power of 1.5: $2^{1.5}=2.8$ times as much.}
+\question{In which order do you test the four loops of a drone, and why?}{From the inside to the outside: rate, angle, speed, position. Each loop needs the one inside it. The first tests (which motor turns, and which way) are done without propellers.}
+\question{An underwater robot of 20\,kg should stay at its depth and stand upright, without motors. What do you do?}{In fresh water its volume must be 20 litres. The floats belong at the top and the battery at the bottom.}
+\question{A boat makes 1.0\,m/s, the current from the side 0.5\,m/s. Where must it aim to go straight across?}{$\sin\alpha=0.5/1.0$, so $\alpha=30^\circ$ against the current. It crosses with $\cos30^\circ=0.87$\,m/s.}
+\question{The base stops with an error of $1^\circ$. The hand is 90\,cm away. How large is the error there, and what helps?}{$0.9\,\text{m}\cdot\pi/180=1.6$\,cm to the side. Look again with a camera on the hand.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{B1.G11}{The falling pendulum and the capture point}
+This section gives you the balance of a walking robot in equations: where the ground may push, which step stops a fall, and how step follows step.
+
+\subsection{The equation and its solution}
+Put the whole mass into one point at $x$ with the constant height $h$, on legs without mass. The ground pushes at the point $p$. Its force must go through $p$ and through the mass, otherwise it would turn the body, so $F_x/F_z=(x-p)/h$. The constant height needs $F_z=m\,g$. With $F_x=m\,\ddot x$ this gives the linear inverted pendulum [\citeref{kajita2001}] and its solution:
+\begin{equation}
+\ddot x=\frac{g}{h}\,(x-\ca{p}),\qquad
+x(t)-p=(x_0-p)\cosh\omega t+\frac{v_0}{\omega}\sinh\omega t,\qquad \omega=\sqrt{\frac gh} .
+\label{b12:lip}
+\end{equation}
+For $h=0.9$\,m is $\omega=3.30$ per second, and the growing part of the solution, $e^{\omega t}$, becomes 2.7 times as large every 0.30 seconds. A body that starts at rest beside the foot also has the shrinking part, and its distance grows by $\cosh(0.30\,\omega)=1.5$ in the first 0.30 seconds. The constant height makes the equation linear, and then the directions $x$ and $y$ do not influence each other. A stiff leg would move the mass on an arc. The bent knees of many humanoids come from this assumption.
+
+\subsection{Where the ground may push}
+The ground pushes at many points of the sole. Their mean, weighted by the force, is the \term{centre of pressure}. For flat feet it is the same as the \term{zero moment point}, a name that Vukobratovi\'c introduced [\citeref{vukobratovic2004}]. The ground can only push and never pull, so $p$ cannot leave the support area. When it reaches the edge, the foot begins to tip. This condition is necessary, and it is not enough. The friction must also be large enough, or the foot slips or turns about the vertical axis. All conditions of one flat foot together are its contact wrench cone [\citeref{caron2015}].
+
+Equation~\eqref{b12:lip} says what follows from this (\figref{pressure2}). At rest $p$ lies under the body. To speed up to the right, $p$ must lie to the left of it. If $p$ can be at most $d$ away from the body, the acceleration is at most $g\,d/h$. This is the exact form of the rule in the main part: “the centre of mass above the support area” holds only without acceleration. With the body above the ankle and a sole that ends 10\,cm in front of it, the limit is 1.09\,m/s² (this needs a friction coefficient of at least 0.11), and a push of up to $\omega\cdot0.10=0.33$\,m/s can be stopped without a step.
+
+\fig[.66]{G11_pressure.png}{The point $p$ where the ground pushes. Without acceleration (left) it lies under the body. For an acceleration to the right it must lie to the left.}{pressure2}
+
+On stairs, or with a hand on a rail, there is no single flat ground. Then one uses the friction cones of all contacts [\citeref{wieber2016}]. Lecture B4 continues there.
+
+\subsection{Control only what falls}
+Combine position and speed into the \term{capture point} $\xi$. The equation of second order splits into two of first order:
+\begin{equation}
+\ct{\xi}=x+\frac{\cs{v}}{\omega},\qquad \dot{\ct{\xi}}=\omega\,(\ct{\xi}-\ca{p}),\qquad \dot x=-\omega\,(x-\ct{\xi}) .
+\label{b12:dcm}
+\end{equation}
+$\xi$ runs away from $p$, and $x$ follows $\xi$. If the ground pushes exactly at $\xi$, then $\xi$ stands still, and the body comes to rest above it. This is equation~\eqref{b12:cap}. So the robot must control only the part that falls; the other part returns alone. In three dimensions $\xi$ is known as the divergent component of motion [\citeref{englsberger2015}].
+
+If one step is not enough, take several. Let $r$ be the length of the sole in front of the ankle, $\ell$ the longest step and $T$ the time of a step. The largest distance $d_N$ between $\xi$ and the ankle that can be stopped with $N$ steps follows from the last step backwards [\citeref{koolen2012}]: $d_0=r$ and $d_N=r+(\ell+d_{N-1}-r)\,e^{-\omega T}$. \tabref{steps} shows the result. The second step still helps, more steps hardly. Faster steps help more: with 0.3 instead of 0.4 seconds a single step stops 1.19\,m/s.
+
+\begin{tabbox}{Largest speed that can be stopped, with the body above the ankle. Own calculation with $h=0.9$\,m, $r=0.10$\,m, $\ell=0.70$\,m, $T=0.4$\,s.}{steps}{P{40mm}P{16mm}P{16mm}P{16mm}P{16mm}L}
+\hd{Number of steps} & \hd{0} & \hd{1} & \hd{2} & \hd{3} & \hd{as many as needed}\\\midrule
+Speed in m/s & 0.33 & 0.95 & 1.11 & 1.16 & 1.17\\
+\end{tabbox}
+
+\subsection{A whole walk from one rule}
+To keep walking, put each foot a fixed distance $b$ behind the capture point:
+\begin{equation}
+\ca{p}=\ct{\xi}-b,\qquad b=\frac{S}{e^{\omega T}-1} .
+\label{b12:rule}
+\end{equation}
+$S$ is the wanted length of the steps. During a step the distance between $\xi$ and the foot grows from $b$ to $b\,e^{\omega T}$, and the next foot is again $b$ behind $\xi$, so the step length is $b\,e^{\omega T}-b=S$. For $S=0.55$\,m and $T=0.5$\,s this gives $b=13$\,cm.
+
+In \figref{walk12} a push adds 0.4\,m/s in the third step. The rule answers with one long step of 83\,cm, and after that the falling part has its old value again. The other part, $x-v/\omega-p$, shrinks to 19\% while one foot stands, and grows again when the next foot is put in front. What shrinks to 19\% from step to step is its \emph{difference} from the steady walk. So after about three steps the walk is normal again. A robot that puts its foot always 27.5\,cm in front of the body, as in the undisturbed walk, does not look at its speed. It becomes faster and faster. If a step of 83\,cm is not possible, the robot can shorten the time $T$ or divide the correction among several steps.
+
+\fig[.58]{G11_walk.pdf}{A walk with the linear inverted pendulum. Both robots get the same push.}{walk12}
+
+\deeptopic{B1.G12}{Walking as a hybrid system}
+This section gives you the language in which walking is proved to be stable.
+
+\subsection{Between the steps it swings, at each step it jumps}
+While one foot stands, the body moves as an ordinary differential equation. When the other foot lands, the speeds jump and the positions do not. Such a system is called \term{hybrid} [\citeref{grizzle2014}]:
+\begin{equation}
+\dot x=\cs{f(x)}+\cs{g(x)}\,\ct{u}\quad\text{for }x\notin\mathcal S,\qquad x^+=\ca{\Delta}(x^-)\quad\text{for }x^-\in\mathcal S .
+\end{equation}
+Here $x$ holds all angles and speeds, $u$ the torques of the motors, and $\mathcal S$ all states in which the swinging foot touches the ground. The impact map $\Delta$ follows from the balance of momentum if the foot neither bounces nor slips. It also exchanges the names of the legs, so that the same equations hold again. A steady walk is a closed orbit through both parts.
+
+\subsection{The simplest walker: a wheel without a rim}
+Take a wheel and remove its rim. On a gentle slope it walks from spoke to spoke (\figref{rimless}), and each spoke is a pendulum on its head [\citeref{mcgeer1990}]. Let $2\alpha$ be the angle between two spokes, $\ell$ their length, and the whole mass be in the centre. At an impact the angular momentum about the \emph{new} contact point does not change. Before the impact it is $m\,\ell^2\,\Omega^-\cos2\alpha$, after it $m\,\ell^2\,\Omega^+$, so
+\begin{equation}
+\ca{\Omega^+}=\cos(2\alpha)\;\cs{\Omega^-} .
+\end{equation}
+With 12 spokes the factor is 0.866, and a quarter of the energy is lost in every step. With 24 spokes it would be 7\%. Many small steps lose less than a few large ones.
+
+\fig[.66]{G12_wheel.png}{A rimless wheel on a slope of $4^\circ$, spokes of 1\,m. It starts too slowly. After each impact its speed comes closer to that of the steady gait.}{rimless}
+
+\subsection{The return map decides about stability}
+Look only once per step, just after the impact. Between two impacts the centre sinks by $2\ell\sin\alpha\sin\gamma$ on a slope with the angle $\gamma$, which adds energy. Together with the loss this gives the \term{return map}, also called Poincar\'e map:
+\begin{equation}
+\ca{\Omega_{k+1}^2}=\cos^2(2\alpha)\left(\cs{\Omega_k^2}+\frac{4g}{\ell}\,\sin\alpha\,\sin\gamma\right) .
+\end{equation}
+In the square of the speed it is a straight line (\figref{map}). Where the line crosses the diagonal, the next step equals the last one. The gait is stable, because the slope of the line, 0.75, is smaller than 1: every step removes a quarter of the deviation. On $4^\circ$ the steady speed after the impact is 1.46\,rad/s. The lines of the figure begin where the wheel just gets over its next spoke, at $\Omega_k^2=2g\,(1-\cos(\alpha-\gamma))/\ell$. A slower wheel falls back and comes to rest on two spokes. Below a slope of $1.08^\circ$ there is no steady gait at all.
+
+\fig[.52]{G12_map.pdf}{The return map of the rimless wheel for two slopes. The grey line means “the same as before”.}{map}
+
+For a real robot the state after an impact has many numbers, and the slope becomes a matrix. The gait is stable if all its eigenvalues are smaller than 1 in size. One finds the matrix by simulating one step from states close to the orbit.
+
+\subsection{Three ways to give a robot a stable gait}
+\textbf{Virtual constraints.} The motors force all joints to follow functions of one angle $\theta$, for example that of the standing leg: $y=h_0(q)-h_d(\theta(q))\to0$. The method is made for robots that walk in a plane and have one joint without a motor, for example the point of the foot, and $\theta$ must grow during the whole step. The motors hold $y=0$ and $\dot y=0$. If the functions are chosen so that the impact does not destroy this rule, the robot moves like a system with one angle, and a map with one number decides about its stability [\citeref{westervelt2003}]. \textbf{Energy shaping.} The motors change the potential energy so that a flat floor feels like a slope, and the passive gait also exists there [\citeref{spong2005}]. Small motors in place of the slope also gave the walkers that need as little energy as a person [\citeref{collins2005}]. \textbf{Optimise or learn.} A search or a neural network finds the gait (\deeper{C7.G10}, \see{D2.2}). Then there is usually no proof, and one tests with many pushes.
+
+\deeptopic{B1.G13}{Gaits and the Froude number}
+This section gives you a way to write every gait as a short row of numbers, and to compare robots of different size.
+
+\subsection{Two numbers for each leg}
+The \term{duty factor} $\beta=T_{\text{ground}}/T_{\text{cycle}}$ is the part of the cycle in which the foot stands. The \term{phase} says when the foot lands, as a part of the cycle, counted from the left hind foot (\figref{phases}). With two legs and $\beta>0.5$ both feet stand together for a moment, as in a walk. With $\beta<0.5$ there is a time in the air, as in a run. But $\beta$ describes only the contact and not the forces: in “grounded running” people bounce as in a run with $\beta=0.51$ [\citeref{bonnaerens2019}]. If left and right do the same half a cycle apart, two numbers describe the whole gait of a four-legged animal, the duty factor and the phase between hind and front foot of one side. Hildebrand drew the gaits of horses into this plane [\citeref{hildebrand1965}]. In a robot program the same numbers are the gait scheduler: a clock from 0 to 1, and for each leg a phase and a duty factor.
+
+\fig[.66]{G13_phases.png}{Which foot stands when. The bars show typical examples: walk with phases 0, 0.25, 0.5, 0.75, trot with 0, 0.5, 0.5, 0.}{phases}
+
+\subsection{The same gait at another size}
+On its arc over the foot the body needs the force $m\,v^2/\ell$, and only gravity can give it:
+\begin{equation}
+\frac{m\,\cs{v}^2/\ell}{m\,g}=\frac{\cs{v}^2}{g\,\ell}=\text{Fr} .
+\end{equation}
+Measure lengths in leg lengths and times in $\sqrt{\ell/g}$, and $g$ disappears from the equations of motion. Everything without a unit, such as angles, duty factor and cost of transport, can then depend only on the shape and on $\text{Fr}$. This is \term{dynamic similarity} [\citeref{alexander1989}]. So compare a small and a large robot at the same Froude number and not at the same speed. The rule ignores springs in the legs and the resistance of the air.
+
+With $\text{Fr}=0.5$ running begins at 2.1\,m/s for a person, at 1.2\,m/s for a robot dog with legs of 30\,cm, and at 0.85\,m/s for a person on the Moon. But is the number still 0.5 there? In experiments with reduced weight it was 0.45 with the full weight, 0.56 at 50\% and 40\%, 0.83 at 20\% and 1.13 at 10\% [\citeref{kram1997}]. On the Moon the weight is 17\%. So the similarity no longer holds there, and 0.85\,m/s is probably too low. With 0.83 it would be 1.1\,m/s. At $\text{Fr}=1$ a stiff leg would lose the ground.
+
+\deeptopic{B1.G14}{The equations of a quadrotor}
+This section gives you the complete equations of a quadrotor, with signs that fit the exercise.
+
+\subsection{Frames and signs}
+The body frame has $x$ forwards, $y$ to the left and $z$ up (\figref{frames}). Rotations follow the right-hand rule. A positive roll about $x$ leans to the right, a positive pitch about $y$ puts the nose \emph{down}, and a positive yaw about $z$ turns left. Papers and autopilots from aviation often use $y$ to the right and $z$ down, and then pitch and yaw have the other sign. The numbers of the propellers are a choice, too. Write all of this down once before you copy a formula. The drone of the exercise has $m=0.5$\,kg, $\ell=0.12$\,m, and the moments of inertia 0.0035, 0.0035 and 0.006\,kg\,m².
+
+\fig[.66]{G14_frames.png}{Body frame and propellers. Each propeller sits $\ell$ in front of or behind the middle and $\ell$ to the side. Propellers 1 and 4 turn to the left.}{frames}
+
+\subsection{Force and torque}
+The propellers give one force $F$ along the third axis of the body and a torque $\boldsymbol\tau$. With the rotation matrix $R$ from the body to the world, the wind $\mathbf w$ and a drag of $c_w$ newtons for each m/s [\citeref{mahony2012}]:
+\begin{align}
+m\,\ddot{\mathbf p}&=\ca{F}\,R\,\mathbf e_z-m\,g\,\mathbf e_z-c_w\,(\dot{\mathbf p}-\mathbf w),\label{b12:trans}\\
+\dot R&=R\,[\boldsymbol\omega]_\times,\qquad J\,\dot{\boldsymbol\omega}=\ct{\boldsymbol\tau}-\boldsymbol\omega\times J\boldsymbol\omega .\label{b12:rot}
+\end{align}
+$\boldsymbol\omega$ is the turning rate in the body frame, as the gyroscope measures it. Six freedoms, four inputs: the position can be reached only through the orientation. So the equations have the form of a cascade, from torque to rotation to the direction of the force to the position. Left out are the angular momentum of the propellers, the bending of their blades, and the air near the ground.
+
+\subsection{Control allocation}
+A propeller with the push $f_i$ also gives a torque $c\,f_i$ about its own axis. In our drone $c=0.0147$\,m. Put everything into one matrix:
+\begin{equation}
+\begin{bmatrix}\ca{F}\\\ct{\tau_x}\\\ct{\tau_y}\\\ct{\tau_z}\end{bmatrix}=
+\begin{bmatrix}1&1&1&1\\\ell&-\ell&\ell&-\ell\\-\ell&-\ell&\ell&\ell\\-c&c&c&-c\end{bmatrix}
+\begin{bmatrix}f_1\\f_2\\f_3\\f_4\end{bmatrix},\qquad
+f_i=\frac14\left(\ca{F}\pm\frac{\ct{\tau_x}}{\ell}\pm\frac{\ct{\tau_y}}{\ell}\pm\frac{\ct{\tau_z}}{c}\right) .
+\label{b12:alloc}
+\end{equation}
+The signs in the second formula are those of the column of the propeller. The last row has a minus for 1 and 4: they turn left, so the air pushes the body to the right. The matrix has full rank, so every wish has exactly one answer. The ratio $\ell/c=8.2$ is the reason why leaning is so much stronger than turning. With more than four propellers there are many answers, and one takes for example that with the smallest forces, or solves a small optimisation with limits [\citeref{johansen2013}]. Full rank is not enough, however, because a propeller can only push. The matrix of the common six-propeller drone still has rank 4 after a failure, and the drone cannot hover with full control [\citeref{du2015}].
+
+\subsection{When a motor reaches its limit}
+The inverse does not know that a propeller gives only between 0 and $f_{\max}$. \code{mix} keeps an order of importance: first leaning, then lift, then turning. It moves the lift up or down until the leaning part fits between the limits. What is left over is for turning.
+
+\Needspace{18\baselineskip}
+\begin{lstlisting}[language=Python]
+L, C = 0.12, 0.0147
+S = np.array([[ 1, -1,  1, -1],    # roll
+              [-1, -1,  1,  1],    # pitch
+              [-1,  1,  1, -1]])   # yaw
+
+def mix(F, tx, ty, tz, fmax=5.0):
+    lean = np.array([tx, ty]) @ S[:2] / (4 * L)
+    lean *= min(1, fmax / max(np.ptp(lean), 1e-9))
+    lift = np.clip(F / 4, -lean.min(), fmax - lean.max())
+    f = lift + lean
+    yaw = tz / (4 * C) * S[2]
+    room = np.where(yaw > 0, fmax - f, f)
+    k = min(1, np.min(room / np.maximum(abs(yaw), 1e-9)))
+    return f + k * yaw
+\end{lstlisting}
+
+Compare it with the mixer of the exercise, which cuts each motor alone. The drone hovers with $F=4.9$\,N and gets a strong wish to lean, $\tau_x=0.9$\,N\,m, and to turn, $\tau_z=0.05$\,N\,m. \code{mix} gives 3.75, 0, 3.75 and 0\,N. The leaning torque is complete, the lift rises to 7.5\,N, and the turning gets nothing. Cutting gives 2.25, 0.20, 3.95 and 0\,N. Then the leaning torque is only 0.72\,N\,m, and a pitch torque of 0.18\,N\,m appears that was not ordered. On the ground the lift must not be raised in this way, or the drone jumps.
+
+\deeptopic{B1.G15}{Attitude control, and how fast it must be}
+This section gives you the limits of the inner loops: how large the gains may be, how often they must run, and how to compare two orientations.
+
+\subsection{Two loops and a motor that needs time}
+Take one axis. The angle loop orders a turning rate, the rate loop orders an acceleration, and the motor follows with the time constant $T$:
+\begin{equation}
+\ddot\theta_{\text{order}}=K_R\bigl(\ca{K_A}(\theta^*-\theta)-\dot\theta\bigr),\qquad T\,\dddot\theta=\ddot\theta_{\text{order}}-\ddot\theta .
+\label{b12:loop}
+\end{equation}
+If the program ran without a break, the characteristic polynomial would be $Ts^3+s^2+K_R\,s+K_RK_A$. The test of Routh gives $K_R>T\,K_RK_A$, so the loop is stable for $K_A\,T<1$. With $K_A=8$ per second and $T=25$\,ms the product is 0.2, far from the limit. Without the lag of the motor the polynomial is $s^2+K_Rs+K_RK_A$, and for $K_R\ge4K_A$ nothing swings. This is one reason for the rule that an inner loop should be some times faster than the outer one.
+
+\subsection{The time between two corrections}
+A program corrects only from time to time, and between two corrections the order stays constant. Let $\mathbf z=(\theta,\dot\theta,\ddot\theta)$. After the time $h$ the state follows from the matrix exponential, $\mathbf z_{k+1}=A_h\mathbf z_k+B_hu_k$ with $u_k=-K\mathbf z_k$ and $K=(K_RK_A,K_R,0)$. The loop is stable if every eigenvalue of $A_h-B_hK$ is smaller than 1 in size.
+
+\fig[.58]{G15_rate.pdf}{The largest eigenvalue for the drone of the exercise, against the number of corrections per second.}{eig}
+
+The curve in \figref{eig} crosses 1 at 13.6 corrections per second. With 10 the eigenvalue is 1.14, and a disturbance grows by the factor $1.14^{10}\approx3.6$ in every second. This fits the experiments: 10 crash, 25 survive. The model is linear, and its motor changes the \emph{force} without steps. The program of the exercise changes the \emph{speed} of the motor every 4\,ms and squares it, and it can only correct after whole steps: 14 per second becomes $250/18=13.9$. So its limit is close to 13.6 and not exactly there. The limit moves with the other numbers. A motor with 50\,ms raises it to 23, a rate gain of 50 to 28. The calculation does not contain the time that the program needs, delays of the sensor, and the limits of the motors. So take at least ten times the calculated rate. (Above 35 per second the curve rises again. This does not make the loop slower, because there are more intervals in each second: $0.85^{25}=0.017$ is left after one second with 25 corrections, $0.954^{250}=0.00001$ with 250.)
+
+\subsection{The error between two orientations}
+Up to about $30^\circ$ one may subtract roll and pitch. In a flip or a fast curve this fails, because the three angles depend on each other, and at a pitch of $90^\circ$ one freedom is lost. It is better to compare the rotation matrices, the real one $R$ and the wanted one $R_d$ [\citeref{lee2010}]:
+\begin{equation}
+\ca{\mathbf e_R}=\tfrac12\bigl(R_d\Tr R-R\Tr R_d\bigr)^{\vee},\qquad
+\ct{\boldsymbol\tau}=-k_R\,\ca{\mathbf e_R}-k_\omega\,\mathbf e_\omega+\boldsymbol\omega\times J\boldsymbol\omega .
+\end{equation}
+The sign $\vee$ takes the three numbers out of a skew-symmetric matrix, and $\mathbf e_\omega$ is the error of the turning rate. $\mathbf e_R$ points along the axis of the error, and the drone turns against it: this is the minus sign. For example, $R_d=1$ and a drone that has turned by $+10^\circ$ about $z$ give $\mathbf e_R=(0,0,\sin10^\circ)$, and the torque about $z$ is negative. The law holds for a wanted orientation that stands still, with $\mathbf e_\omega=\boldsymbol\omega$. For a moving one $\mathbf e_\omega=\boldsymbol\omega-R\Tr R_d\,\boldsymbol\omega_d$, and the torque gets a feedforward part [\citeref{lee2010}]. The length of $\mathbf e_R$ is the sine of the angle, so at $180^\circ$ it is zero, although the drone hangs on its head. Quaternions need only four numbers, but $q$ and $-q$ are the same orientation, and a program that forgets this turns the long way round. \see{A2.G2} has the logarithm of a rotation, \see{A2.G8} the quaternions.
+
+\subsection{First the tilt, then the direction}
+The tilt decides where the drone flies and whether it falls. The direction of the nose hardly matters. And turning is slow: the same change of the pushes gives 41\,rad/s² of leaning and 2.9\,rad/s² of turning. So split the error [\citeref{brescianini2020}]. First turn the pull axis $z$ to the wanted one, on the shortest way, with a large gain. What is left is a turn about $z$, with a small gain. The autopilot PX4 also gives yaw a lower weight [\citeref{px4_controllers}].
+
+\Needspace{15\baselineskip}
+\begin{lstlisting}[language=Python]
+def rates(R, Rd, k_tilt=8.0, k_yaw=2.0):
+    z, zd = R[:, 2], Rd[:, 2]
+    axis = np.cross(z, zd)
+    s, c = np.linalg.norm(axis), z @ zd
+    if s > 1e-9:
+        tilt = axis / s * np.arctan2(s, c)
+    else:                                # same or opposite
+        tilt = R[:, 0] * (0 if c > 0 else np.pi)
+    rest = (rotvec(tilt) @ R).T @ Rd
+    turn = np.arctan2(rest[1, 0], rest[0, 0])
+    return k_tilt * R.T @ tilt + np.array([0, 0, k_yaw * turn])
+\end{lstlisting}
+
+\code{rotvec(v)} is the rotation matrix about the axis $v$ by the angle $|v|$, for example \code{Rotation.from_rotvec(v).as_matrix()} from SciPy. The result is the wanted turning rate in the body frame, the order for the rate loop. Because the program uses the angle and not its sine, it also works when the drone hangs on its head. We tested it with 400 random pairs of orientations: the error went to zero from every start.
+
+\deeptopic{B1.G16}{From a path to four motors}
+This section gives you the way from a wanted path $\mathbf p(t)$ to tilt, turning rate and the four motors, without a search.
+
+\subsection{Four curves determine everything}
+Choose the position $\mathbf p(t)$ and $\psi(t)$, the level direction for the nose. All other quantities follow by derivatives. Such a system is called \term{differentially flat} [\citeref{mellinger2011}]. Without drag equation~\eqref{b12:trans} gives
+\begin{equation}
+\mathbf t=\ca{\ddot{\mathbf p}}+g\,\mathbf e_z,\qquad F=m\,|\mathbf t|,\qquad R\,\mathbf e_z=\frac{\mathbf t}{|\mathbf t|} .
+\label{b12:flat}
+\end{equation}
+The second derivative of the path determines lift and tilt. For an acceleration $a$ to the side this is $\tan\theta=a/g$, equation~\eqref{b12:tilt}. The third derivative (jerk) determines the turning rate, the fourth (snap) the torque. So the path must be smooth up to the fourth derivative. A corner that is flown without stopping would need an infinite torque. The formula fails at $\mathbf t=0$, the free fall, where the propellers stand still.
+
+The way to the motors has five steps. First the axes of the body, with $\mathbf z_B=\mathbf t/|\mathbf t|$ and the level direction $\mathbf x_C=(\cos\psi,\sin\psi,0)$:
+\begin{equation}
+\mathbf y_B=\frac{\mathbf z_B\times\mathbf x_C}{|\mathbf z_B\times\mathbf x_C|},\qquad \mathbf x_B=\mathbf y_B\times\mathbf z_B,\qquad R=[\,\mathbf x_B\;\mathbf y_B\;\mathbf z_B\,] .
+\end{equation}
+The nose $\mathbf x_B$ is the projection of $\mathbf x_C$ onto the plane of the propellers. Seen from above it points along $\psi$ if the drone is level, or if it leans only forwards or only to the side. Otherwise there is a difference: with $\mathbf z_B=(0.5,\,0.5,\,0.71)$ and $\psi=0$ the nose points to $-18^\circ$. The formula fails if the drone leans so far that $\mathbf z_B$ is parallel to $\mathbf x_C$. Second, the turning rate, which needs the jerk and $\dot\psi$. Third, its derivative, which also needs the snap and $\ddot\psi$. Fourth, the torque:
+\begin{equation}
+\boldsymbol\omega=\bigl(R\Tr\dot R\bigr)^{\vee},\qquad \boldsymbol\tau=J\,\dot{\boldsymbol\omega}+\boldsymbol\omega\times J\boldsymbol\omega .
+\end{equation}
+Fifth, the inverse matrix of \deeper{B1.G14} gives the four forces from $F$ and $\boldsymbol\tau$. If one of them is negative or larger than a propeller can give, the path is too fast.
+
+\subsection{How fast may a path be?}
+The part of the jerk at right angles to the pull axis $\mathbf z_B$ gives two of the three turning rates:
+\begin{equation}
+\mathbf h=\frac mF\Bigl(\ca{\dddot{\mathbf p}}-(\mathbf z_B\cdot\ca{\dddot{\mathbf p}})\,\mathbf z_B\Bigr),\qquad \omega_x=-\mathbf h\cdot\mathbf y_B,\qquad \omega_y=\mathbf h\cdot\mathbf x_B .
+\end{equation}
+The third one, $\omega_z$, comes from $R\Tr\dot R$. It is not $\dot\psi$: also with a constant $\psi$ a leaning drone that changes its lean must turn about $\mathbf z_B$.
+With this you can check a path before the flight: is there enough lift, is the tilt allowed, can the motors turn the drone fast enough? \tabref{circle} does it for a circle. There the jerk grows with the third power of the speed, and at low speed the turning rate does almost the same. If a path is too fast, fly it slower by the factor $k$ in time. Its shape stays the same, and speed, acceleration, jerk and snap are divided by $k$, $k^2$, $k^3$ and $k^4$.
+
+\begin{tabbox}{A circle with a radius of 1\,m at constant height. Own calculation.}{circle}{LP{26mm}P{26mm}P{26mm}}
+\hd{Speed} & \hd{1\,m/s} & \hd{2\,m/s} & \hd{3\,m/s}\\\midrule
+Acceleration & 1.0\,m/s² & 4.0\,m/s² & 9.0\,m/s²\\
+Tilt & $6^\circ$ & $22^\circ$ & $43^\circ$\\
+Pull divided by weight & 1.01 & 1.08 & 1.36\\
+Turning rate of the pull axis & $6^\circ$/s & $43^\circ$/s & $116^\circ$/s\\
+One round & 6.3\,s & 3.1\,s & 2.1\,s\\
+\end{tabbox}
+
+\subsection{Tell each loop what comes}
+A cascade of P controllers follows a moving goal only with a lag, because it needs an error to give an order. But the path is known. So give the speed loop the wanted speed, and the angle loop the wanted acceleration as well. This is \term{feedforward} (\see{A2.6}). On a circle at 1\,m/s our simulated drone is on average 86\,cm away from its goal with the position alone, 31\,cm with the speed added, and 4\,cm with both (\figref{circle16}). The loops then only correct small errors.
+
+\fig[.74]{G16_circle.png}{Three flights around a circle of 1\,m radius at 1\,m/s, with the gains and limits of the exercise. The numbers are mean distances during the last six of 19 seconds. Dotted: the wanted path. The black ring is the goal at this moment.}{circle16}
+
+And where does a smooth path come from? One common way takes polynomials through the given points and makes the integral of the squared snap as small as possible. The result needs calm motors, and it is a quadratic program that is solved in milliseconds [\citeref{mellinger2011}]. Racing drones fly at the limit of their motors. In 2023 a learned controller won races against human champions [\citeref{kaufmann2023}].
+
+\deeptopic{B1.G17}{Power in the air}
+This section gives you the smallest possible power for hovering, the best battery, and the best speed.
+
+\subsection{Momentum theory}
+The propeller is a thin disc with the area $A$. The air passes it with the speed $v$, and far below it moves with $w$ (\figref{tube}). In each second the mass $\rho Av$ gets the speed $w$, so the push is $F=\rho Av\,w$. The disc does the work $F\,v$, and the air carries away $\tfrac12\rho Av\,w^2$. Both must be equal, so $w=2v$, and
+\begin{equation}
+F=\rho Av\cdot2v,\qquad \cs{v}=\sqrt{\frac{F}{2\rho A}},\qquad P=F\,\cs{v}=\sqrt{\frac{F^3}{2\rho A}} .
+\end{equation}
+With $F=m\,g$ this is equation~\eqref{b12:pow}. For 1\,kg and $A=0.203$\,m² (four propellers of 25.4\,cm) is $v=4.4$\,m/s and $P=44$\,W. The theory assumes an even push over the disc and no friction of the blades.
+
+\fig[.66]{G17_tube.png}{The air that flows through a propeller. Below it moves twice as fast as at the disc, so the tube has half the area there.}{tube}
+
+\subsection{Mars, and the best battery}
+The helicopter Ingenuity weighs 1.8\,kg and has two rotors on one axis, each 1.2\,m in diameter with two blades [\citeref{nasa_ingenuity}]. On Mars gravity is 3.71\,m/s², and the air has 0.015 to 0.02\,kg/m³. The ideal power is then 94 to 81\,W, about twice the 45\,W that the same rotor would need on Earth. NASA gives about 350\,W on average in flight. The difference has several causes: the friction of the blades, whose tips move at more than half the speed of sound there, two rotors that disturb each other, motors and electronics, wind and manoeuvres.
+
+For the best battery write the flight time as energy divided by power, with the battery mass $b$ and all the rest $m$:
+\begin{equation}
+t\sim\frac{\ca{b}}{(m+\ca{b})^{3/2}},\qquad \frac{dt}{db}=0\;\Rightarrow\;m+b=\tfrac32\,b\;\Rightarrow\;\ca{b}=2m .
+\end{equation}
+Propellers and losses do not change this result, as long as they stay the same. The top is flat: with $b=m$ the drone already reaches 92\% of the best time.
+
+\subsection{Flying forwards needs less than hovering}
+A drone that moves meets more fresh air in each second, so it must push each kilogram of air less. With the speed $V$ of the flight, the tilt $\theta$ and the friction power of the blades [\citeref{mahony2012}]:
+\begin{equation}
+\cs{v_i}=\frac{F}{2\rho A\,|\mathbf V+\mathbf v_i|},\qquad P=F\,(\cs{v_i}+V\sin\theta)+P_{\text{blades}} .
+\end{equation}
+$v_i$ stands on both sides, so a program iterates. The propellers must carry the weight and pull against the drag $D=\tfrac12\rho\,S\,V^2$ of the body with the drag area $S$, so $F=\sqrt{(mg)^2+D^2}$ and $\tan\theta=D/(mg)$. The friction of the blades grows with the speed. We assume $P_{\text{blades}}=P_0\,(1+4.65\,V^2/U^2)$ with the speed $U$ of the blade tips. \figref{forward} shows an example. The least power is at 8.3\,m/s, the speed for a long time in the air. The least energy for each metre, 6.1\,J, is at 13.3\,m/s, the speed for a long way. In the curve this is the point where a line from zero touches it.
+
+\fig[.58]{G17_forward.pdf}{Power for the air, calculated for a drone of 1.2\,kg with four propellers of 25.4\,cm, a drag area of 0.02\,m², $P_0=25$\,W and $U=60$\,m/s. These values are assumptions, not data of a product.}{forward}
+
+\deeptopic{B1.G18}{Forces on a vehicle in water}
+This section gives you the forces on boats, submarines and gliders, and the numbers that decide whether they stay upright.
+
+\subsection{The equation of motion}
+In the form of Fossen, the standard for ships and underwater vehicles [\citeref{fossen2021}]:
+\begin{equation}
+(M_{\text{body}}+\ca{M_A})\,\dot{\boldsymbol\nu}+C(\boldsymbol\nu)\,\boldsymbol\nu+\ct{D(\boldsymbol\nu)\,\boldsymbol\nu}+\cs{\mathbf g(\boldsymbol\eta)}=\boldsymbol\tau .
+\end{equation}
+$\boldsymbol\nu$ holds three speeds and three turning rates in the frame of the body, $\boldsymbol\eta$ position and orientation. The form is that of an arm in \see{A2.G11}: inertia, Coriolis terms, drag, weight, and on the right the propellers and rudders. Two things are new. A body that speeds up must also speed up the water around it. This is the \term{added mass} $M_A$. A sphere carries half of the mass of the pushed water with it, so our robot of 12\,kg would feel like 18\,kg as a sphere. For a long body the added mass is small forwards and large to the side. The second new part is $\mathbf g(\boldsymbol\eta)$, weight and buoyancy together. In a current that is the same everywhere and at all times, write $\boldsymbol\nu$ relative to the water. The drag stands on the left side with a plus; as a force on the body it is $-D(\boldsymbol\nu)\,\boldsymbol\nu$, against the motion.
+
+\subsection{Drag: slow is cheap}
+In fast flow the size of the drag is $F=\tfrac12\,\rho\,C\,A\,v^2$ with the cross-section $A$ and a number $C$ for the shape. For $A=0.05$\,m² and $C=0.8$, an open frame, it is 5\,N at 0.5\,m/s, 20\,N at 1\,m/s and 80\,N at 2\,m/s. The power, force times speed, is 2.5, 20 and 160\,W, and the energy for one kilometre 5, 20 and 80\,kJ. Half the speed needs a quarter of the energy for the same way. This has a limit, because the electronics need the power $P_0$ all the time. The energy for each metre is $P_0/v+kv^2$ with $k=\tfrac12\rho CA$, and it is smallest at $v^3=P_0/(2k)$. In our example this is 0.79\,m/s for 20\,W and 0.37\,m/s for 2\,W.
+
+\subsection{When does a boat stay upright?}
+Under water the middle of the volume, $B$, must be above the centre of mass $G$. A boat may have $G$ above $B$ and still be stable. When it tilts, the pushed water moves to the lower side, and $B$ moves with it (\figref{ship}). For small tilts the buoyancy always passes through one point on the axis of the boat, the \term{metacentre} $M$. The boat is stable if $M$ lies above $G$. For a box of the width $W$ and the draught $D$, with the keel $K$ as zero:
+\begin{equation}
+GM=\underbrace{KB}_{D/2}+\underbrace{BM}_{W^2/(12D)}-KG,\qquad \tau=-m\,g\,GM\,\sin\varphi .
+\end{equation}
+The moment $\tau$ is counted in the direction of the tilt $\varphi$. If $M$ is above $G$, $GM$ is positive, and the moment acts against the tilt. If $M$ is below $G$, it makes the tilt larger, and the boat does not stay upright.
+
+\fig[.66]{G18_ship.png}{A box, 30\,cm wide and 10\,cm deep in the water. Tilted by $12^\circ$, the buoyancy (green) and the weight (black) turn it back.}{ship}
+
+In the figure $KB=0.05$\,m, $BM=0.075$\,m and $KG=0.10$\,m, so $GM$ is 0.025\,m. $BM$ grows with the square of the width. With half the width it is only 0.019\,m. Then $GM=0.05+0.019-0.10=-0.031$\,m, and the box does not stay upright. How far it goes then, to a new angle or completely over, does not follow from this formula. For that one calculates the moment at large angles. A mast with a camera on a small robot boat therefore needs a check. Two hulls far apart make $BM$ very large, and this is why many robot boats have two.
+
+\subsection{The angle of a glider}
+At constant speed three forces cancel out: weight minus buoyancy, lift and drag (\figref{glide18}). So the angle $\gamma$ of the way depends only on the ratio of drag and lift, and the speed on the pump:
+\begin{equation}
+\tan\ca{\gamma}=\frac{\text{drag}}{\text{lift}},\qquad v^2=\frac{2\,(m-\rho V)\,g\cos\gamma}{\rho\,S\,C_L} .
+\end{equation}
+$V$ is the volume, $S$ the area of the wings and $C_L$ their lift coefficient. With $\gamma=26^\circ$ the lift is about twice the drag. One dive to 1,000\,m and back moves the glider 4.1\,km forwards and takes 3.3 hours at 0.35\,m/s forwards. A flatter way would be possible with better wings, but the glider measures temperature and salt on its way down and up, and a steep way gives more such profiles [\citeref{rudnick2004}].
+
+\fig[.62]{G18_glide.png}{Forces on a glider on its way down.}{glide18}
+
+\deeptopic{B1.G19}{Floating in space}
+This section gives you the two effects that make robots in space different: every inner movement moves the base, and the order of the movements matters.
+
+\subsection{A wheel that turns the body}
+Without a torque from outside the angular momentum stays the same. If it is zero at the beginning, a body with the moment of inertia $I_b$ and a wheel with $I_w$, which turns with $\Omega$ relative to the body, fulfil
+\begin{equation}
+I_b\,\ct{\omega}+I_w\,(\ct{\omega}+\ca{\Omega})=0\quad\Rightarrow\quad\ct{\omega}=-\frac{I_w}{I_b+I_w}\,\ca{\Omega} .
+\end{equation}
+A cube of 10\,kg with edges of 30\,cm has $I_b=0.15$\,kg\,m². A solid wheel of 0.2\,kg with a radius of 4\,cm has 0.00016\,kg\,m². So the wheel makes about 940 turns for one turn of the cube. At 3,000 turns per minute the cube turns by $19^\circ$ per second, and $90^\circ$ take 4.7 seconds. Three wheels on three axes turn the body in every direction. A small steady torque from outside, for example from sunlight, makes a wheel faster and faster. At its limit it must be braked while gas jets hold the body.
+
+\subsection{An arm that turns its own base}
+When an arm on a satellite moves, the satellite moves, too, and only the common centre of mass stays where it is. Let $H_b$ be the inertia of the whole system about the base and $H_m$ the coupling between arm and base. With zero momentum the speed of the hand is [\citeref{umetani1989}]
+\begin{equation}
+H_b\,\ct{\boldsymbol\nu_b}+H_m\,\ca{\dot{\mathbf q}}=0\quad\Rightarrow\quad\mathbf v_{\text{hand}}=\bigl(J_m-J_bH_b^{-1}H_m\bigr)\,\ca{\dot{\mathbf q}} .
+\end{equation}
+$J_m$ is the Jacobian of the arm on a fixed base (\see{A2.G9}), and $J_b$ says how the base moves the hand. The matrix in brackets is the \term{generalised Jacobian}. It can lose rank at places where the arm on a fixed base has no problem.
+
+The angle of the base depends on the \emph{way} of the arm and not only on its end. In \figref{arm19} the two joints go once around a loop and return to their start. The base swings by up to $58^\circ$ and ends $12^\circ$ away from its old direction. So a robot can turn itself by moving its arm in loops, without gas and without a wheel. It is the same kind of effect as the parking car in \deeper{B1.G2}. If the base must stay, jets can hold it while the arm works, but this needs gas [\citeref{dubowsky1993}].
+
+\fig[.66]{G19_arm.png}{A satellite of 20\,kg with an arm of 7\,kg in the middle of the loop. The curve shows the angle of the base up to this moment.}{arm19}
+
+\deeptopic{B1.G20}{From base error to hand error}
+This section gives you the error of the hand for every posture, and the chance that a grasp succeeds.
+
+\subsection{The error is an ellipse}
+Let $P$ be the covariance of the base (position and direction), $\ell$ the distance from the base to the hand, and $\varphi$ the direction from one to the other. Then
+\begin{equation}
+P_{\text{hand}}=J\,P\,J\Tr,\qquad J=\begin{bmatrix}1&0&-\ell\sin\varphi\\0&1&\ell\cos\varphi\end{bmatrix} .
+\end{equation}
+For 2\,cm, 2\,cm and $2^\circ$ at $\ell=0.8$\,m the standard deviations are 2.0\,cm along the arm and 3.4\,cm across, because the error of the angle acts only across (\figref{ellipse}). So choose the direction from which the hand comes: the short axis of the ellipse should point along the direction in which the gripper allows least. If the navigation gives a full covariance (\deeper{B1.G4}), put it in for $P$.
+
+\fig[.66]{G20_ellipse.png}{500 random attempts. The hand spreads more across the arm than along it. The ellipses are one and two standard deviations.}{ellipse}
+
+\subsection{The chance of a hit}
+If the gripper allows an error of $\pm a$ across the arm, and the error has a normal distribution around zero with the standard deviation $\sigma$, then
+\begin{equation}
+\Pr(|e|<a)=\operatorname{erf}\!\left(\frac{a}{\sqrt2\,\ca{\sigma}}\right) .
+\end{equation}
+For $a=1.5$\,cm the chance is 34\% with the error of the base above, 62\% if both errors are halved, and 99.7\% with a camera on the hand and $\sigma=0.5$\,cm. A gripper that opens wider helps in the same way, because only the ratio $a/\sigma$ counts. Real errors have more large values than the normal distribution, for example from a wrong map or a person in front of the laser. So measure the success rate itself, and with enough attempts. Twenty successes in 20 attempts only show, with a one-sided confidence of 95\%, that the rate is above 86\% ($0.05^{1/20}=0.86$).
+
+\deeptopic{B1.G21}{Soft arms, snakes and tiny swimmers}
+This section gives you the geometry of soft arms, the reason why snakes move, and the number that rules swimming.
+
+\subsection{Constant curvature}
+One piece with the length $\ell$ and the curvature $\kappa$ is an arc. The arm starts upwards along $y$, and a positive curvature bends it to the right, towards $x$. Position and direction of its tip are
+\begin{equation}
+T(\ca{\kappa},\ell)=\begin{bmatrix}\cos\ca{\kappa}\ell&\sin\ca{\kappa}\ell&(1-\cos\ca{\kappa}\ell)/\ca{\kappa}\\-\sin\ca{\kappa}\ell&\cos\ca{\kappa}\ell&\sin(\ca{\kappa}\ell)/\ca{\kappa}\\0&0&1\end{bmatrix} .
+\end{equation}
+For $\kappa=5$ per metre and $\ell=0.4$\,m the tip is at $x=28$\,cm, $y=18$\,cm. For several pieces multiply the matrices, as with the links in \see{A2.G3} (\figref{pieces}). In three dimensions each piece has a second number, the plane in which it bends [\citeref{webster2010}]. A program needs a special case for $\kappa\to0$, where the formula divides by zero: the tip is then at $(\kappa\ell^2/2,\ \ell)$. The model fails when gravity or a contact bends the arm unevenly. Then use more pieces, or a rod model.
+
+\fig[.66]{G21_pieces.png}{Left: one piece of 40\,cm with $\kappa=5$ per metre. Right: three pieces with the curvatures 3, $-4$ and 6 per metre.}{pieces}
+
+\subsection{Why a snake needs unequal friction}
+Split the speed of each piece into a part along the body, $\mathbf t$, and a part across, $\mathbf n$ (\figref{segment}). In our model the ground resists with forces proportional to these speeds, with the factors $c_t$ and $c_n$. The snake is slow, so all forces and all torques add up to zero:
+\begin{equation}
+\mathbf f=-c_t(\mathbf v\cdot\mathbf t)\,\mathbf t-\ca{c_n}(\mathbf v\cdot\mathbf n)\,\mathbf n,\qquad \int\mathbf f\,ds=0,\qquad \int\mathbf r\times\mathbf f\,ds=0 .
+\end{equation}
+These are three equations for the three unknown speeds of the whole body, at every moment. If $c_n=c_t=c$, the first integral is $-c\int\mathbf v\,ds=-c\,L\,\mathbf v_{\text{centre}}$, with $L$ for the length of the body. It must be zero, so the centre cannot move, whatever the body does. With $c_n=10\,c_t$ our wave moves the snake by 2.3 body lengths in 9 seconds. Dry friction does not grow with the speed, and there the proof does not hold. \citeref{hu2009} used this kind of friction for real snakes, and also saw that snakes lift the curves of the body to put more weight on the good places. Wheels under the belly make $c_n$ very large and turn the friction into the condition of \deeper{B1.G1}.
+
+\fig[.62]{G21_segment.png}{One piece of a snake robot from above. The friction acts more against the movement across than against the movement along the body, so it does not point exactly against the speed.}{segment}
+
+\subsection{The Reynolds number}
+$\text{Re}=v\,\ell/\nu$ compares the inertia of the water with its viscosity; $\nu$ is about $10^{-6}$\,m²/s. For a person who swims it is about 2 million, for a small fish 3,000, for a magnetic screw of 0.3\,mm that moves 1\,mm/s about 0.3, and for a bacterium 0.0001. These are orders of magnitude. At large values a swimmer glides on after a stroke. At very small values it stops at once, as if in honey. Then the equations of the flow contain no time, and only the shape of the stroke counts, not its speed. A stroke that is the same forwards and backwards leads nowhere. This is the \term{scallop theorem} [\citeref{purcell1977}]: a scallop that opens slowly and closes fast would only move to and fro. The ways out are a screw, a wave along a thread, or two hinges that move in a cycle. For the thread it is again the unequal friction of the snake that makes it move.
+
+\begin{sources}
+\source{pratt2006}
+\source{collins2005}
+\source{kram1997}
+\source{alexander1989}
+\source{vukobratovic2004}
+\source{kajita2003}
+\source{dicarlo2018}
+\source{tan2018}
+\source{hwangbo2019}
+\source{rudin2022}
+\source{spot_datasheet}
+\source{g1_page}
+\source{dji_mini5}
+\source{px4_controllers}
+\source{px4_parameters}
+\source{px4_hitl}
+\source{ardupilot_sitl}
+\source{du2015}
+\source{mueller2014}
+\source{shgm_sht_iha}
+\source{nasa_ingenuity}
+\source{paull2014}
+\source{slocum_sentinel}
+\source{webb2001}
+\source{reddy2018}
+\source{astrobee_page}
+\source{bualat2015}
+\source{tiago_page}
+\source{menagerie}
+\source{rus2015}
+\source{shintake2018}
+\source{brown2010}
+\source{hu2009}
+\source{hirose2004}
+\source{romanishin2013}
+\source{autumn2002}
+\source{hawkes2015}
+\source{ijspeert2007}
+\source{purcell1977}
+\source{nelson2010}
+\source{iddan2000}
+\source{lassiter2025}
+\source{kajita2001}
+\source{wieber2016}
+\source{caron2015}
+\source{englsberger2015}
+\source{koolen2012}
+\source{grizzle2014}
+\source{mcgeer1990}
+\source{westervelt2003}
+\source{spong2005}
+\source{hildebrand1965}
+\source{bonnaerens2019}
+\source{mahony2012}
+\source{johansen2013}
+\source{lee2010}
+\source{brescianini2020}
+\source{mellinger2011}
+\source{kaufmann2023}
+\source{fossen2021}
+\source{rudnick2004}
+\source{umetani1989}
+\source{dubowsky1993}
+\source{webster2010}
+\source[To read next: walking and flying, with programs. Free online]{tedrake_underactuated}
+\source[To read next: how animals move]{alexander2002}
+\source[To read next: a small book about simple bodies]{braitenberg1984}
+\end{sources}

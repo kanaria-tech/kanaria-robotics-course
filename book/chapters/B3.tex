@@ -1,0 +1,906 @@
+% Chapter for lecture B3 (single deck). The figures are made by source/B3/B3_book_figures.py.
+\lecture{B3}{}{What can the hand feel?}{Touch and contact: sticking, slipping, pushing, jamming, and finding a hole}{B3}
+It is dark, and you stand in front of your door. You see neither the key nor the lock. After a few seconds the key is in. How did you do it? Try it now with a pen and its cap: close your eyes and put the cap on. Do it twice, and the second time watch your own hand. In the last centimetre it becomes slow and soft. The cap touches beside the pen. Then it moves sideways until something gives way, turns a little until it is straight, and slides on.
+
+At no moment did you know the place of the pen to a tenth of a millimetre. You did not need to. The pen told your fingers where it was (\figref{feelings}): hard and smooth means “beside it”, a push from one side means “at the edge”, and a sudden “nothing below” means “found”.
+
+\fig[.70]{three_feelings.png}{Three places, three feelings. In the dark a hand can tell them apart.}{feelings}
+
+Why should a robot do the same, if it has a good camera? Because the camera is not good enough at the end. In \see{B2.4} the camera of the arm reported places with an error of about 3\,mm. The slot for a key is narrower than that. And in the last centimetre the fingers of the robot stand between the camera and the lock. The rest has to come from the place where two things touch.
+
+This chapter is about this place, the contact. How an arm presses gently on a wall was the topic of \seel{B2_2}, and where to hold a thing the one of \seel{D1_2}. Now we ask what happens at the contact itself, how a hand notices it, and what a program can do with it.
+
+\answersbox{
+\ans{B3.1}{What changes when two things touch?}
+\ans{B3.2}{Which way does it turn when I push?}
+\ans{B3.3}{How does a hand notice that something slips?}
+\ans{B3.4}{Why does it get stuck?}
+\ans{B3.5}{How do you find a hole that you cannot see?}
+\ans{B3.6}{When do you let go and try again?}}
+
+One example goes through the whole chapter (\figref{scene}). Instead of a key the robot has a round \term{pin} of 20\,mm, and instead of the lock a block with a hole of 20.6\,mm, 30\,mm deep. The difference of the two diameters, 0.6\,mm, is called the \term{play}. If the pin stands exactly in the middle, it has 0.3\,mm of room on each side. A camera has reported the place of the hole. On average it is right, but it is typically 2\,mm wrong to the right or left, and 2\,mm to the front or back (a bell curve with this standard deviation, \see{A3.3}). The hand is soft, like the soft arm of \see{B2.3}: sideways it behaves like a spring of 5{,}000\,N/m. Downwards it presses with 10\,N, the weight of one litre of water.
+
+\fig[.66]{scene.jpg}{The example of this chapter, from the exercise in Webots. The front half of the block is cut away, so that the hole is visible. The orange lines on the pin show 10, 20 and 30\,mm.}{scene}
+
+Before you read on, write down a guess. The hand puts the pin down where the camera says, and presses. It does this 20 times with 20 different errors of the camera. How many pins go in?
+
+You need school mathematics, with sine and tangent. Everything harder is in the part “Go deeper” at the end. Unless something else is written, all numbers come from our own calculations and simulations, most of them repeated with many random cases.
+
+% ------------------------------------------------------------------
+\topic{B3.1}{What changes when two things touch?}
+
+\subsection{The block pushes back}
+
+In free air the hand goes where the motors send it. As soon as the pin stands on the block, one direction is closed (\figref{free}). However hard the hand presses, the pin does not go down any more. The block pushes back, with as much force as the hand gives. This push at a right angle to the surface is called the \term{normal force}. “Normal” means “at a right angle” here, as in geometry.
+
+\fig[.72]{free_or_touch.png}{Left: nothing pushes back. Right: the block pushes up, and friction works against the movement to the side.}{free}
+
+Sideways the pin can still move, but friction works against it. So a contact takes one freedom away from the hand and gives it something new. In the closed direction there is now a force that can be measured. Before the touch the interesting number was a place. After the touch it is a force.
+
+The block can only push. It never pulls the pin down or holds it back. So the normal force is zero or positive, and it is positive only while the gap is zero. This sounds too simple to be worth a sentence, but it is what makes contact hard to calculate: the rules change from one moment to the next. \deeper{B3.G2} writes it as a formula, the one that simulators use.
+
+\subsection{Four things that a contact can do}
+
+Take a pen and the table. Press the pen down and pull gently: it \term{sticks}. Pull harder: it \term{slides}. Lay it down and push it: it \term{rolls}. Lift it: it \term{separates} from the table. A contact has only these four states (\figref{states4}). When something rolls, the two surfaces do not slide at the place of contact, so rolling is a kind of sticking in which the contact wanders. A car needs exactly this. When its wheel locks and slides, the driver can no longer steer (\see{A5.5}).
+
+\fig[.66]{four_states.png}{The four states of a contact.}{states4}
+
+Everything a hand does with a thing is a chain of these states: touch, stick, slide, stick, separate. A robot that uses its hands has to notice each change. A block with two corners on the table has a state for each corner, and not all combinations are possible; \deeper{B3.G1} counts them.
+
+\subsection{Inside the cone it sticks}
+
+A light pin stands on the block, and the friction between them is 0.3. You push from above, but not quite straight: $8^\circ$, $15^\circ$ or $25^\circ$ away from the vertical line. Which pins stay where they are? And what changes in the third case if you push twice as hard?
+
+Split the push into two parts. The part $N$ goes into the surface, the part $F_{\text{side}}$ goes along it. Friction can hold a part of the first one:
+\begin{equation}
+\ca{F_{\text{side}}}\le\mu\,\cs{N}.
+\end{equation}
+For $25^\circ$ and a push of 10\,N, $10\cdot\sin25^\circ=4.2$\,N go sideways and $10\cdot\cos25^\circ=9.1$\,N go down. Friction holds up to $0.3\cdot9.1=2.7$\,N. This is less than 4.2\,N, and the pin slides. For $15^\circ$ the numbers are 2.6\,N and 2.9\,N, and it stays. Twice the push doubles all numbers, so the answer does not change. Only the direction decides. This is true as long as the weight of the pin does not matter. A heavy block is pressed down by its own weight as well, and a gentle push at $25^\circ$ does not move it.
+
+All directions in which friction can hold form a cone around the vertical line. You know this \term{friction cone} from \see{D1.2}. Its half angle is the angle whose tangent is the friction: $11^\circ$ for 0.2, $17^\circ$ for 0.3, $27^\circ$ for 0.5 (\figref{cone}). There it told us where to put two fingers. Here it will tell what happens to a pin on a block, to a box that is pushed, and to a drawer. No other drawing in this chapter is used as often.
+
+\fig[.70]{cone.png}{Friction 0.3. The push at $25^\circ$ is outside the cone, and the pin slides, however hard we push.}{cone}
+
+\subsection{A soft hand stays behind its plan}
+
+In \see{B2.3} the soft hand had a great advantage. Its force is stiffness times error, so a small mistake in the plan makes only a small force. The same formula has another side. Suppose that the program moves the goal of the hand sideways while the pin is pressed on the block. The hand follows like something that is pulled by a spring. But the pin does not start until the spring pulls as hard as the friction holds, and then it follows at a distance (\figref{soft}). We call this distance the \term{lag}:
+\begin{equation}
+\ca{\ell}=\frac{\mu\,N}{\ct{k}}.
+\end{equation}
+In the exercise the friction is 0.31 on average. With a normal force of 10\,N the friction force is 3.1\,N. A spring of $\ct{k}=5{,}000$\,N/m gives 5\,N for each millimetre, so it needs 0.6\,mm for this, one of 500\,N/m needs 6.2\,mm. A hand that searches for a hole of a few millimetres and is always 6\,mm behind searches at the wrong places.
+
+\fig[.66]{soft_hand.png}{The orange point is the plan of the program. The soft hand must first stretch its spring.}{soft}
+
+The lag has a direction: the pin is always behind. So when the plan turns round, the pin first stands still, until the spring is stretched to the other side. That costs twice the lag. And if the plan runs on a circle, the pin runs on a smaller one (\deeper{B3.G4}).
+
+\subsection{Stick, jump, stick, jump}
+
+To start a slide takes a little more force than to keep it going. Together with a soft spring this small difference has a loud effect. Put a rubber band around a book and pull it slowly over the table. The book waits, breaks loose, jumps ahead and stops again, although your hand moves smoothly. This is called \term{stick-slip}. You hear it in squeaking chalk, in creaking doors and in a violin.
+
+\figref{stickslip} is a calculation with a block of 1\,kg, a friction of 0.40 at rest and 0.25 in motion, and a spring as soft as a rubber band, 60\,N/m. The end of the spring moves with 20\,mm/s. The spring stretches until it pulls with 3.9\,N. Then the block runs, overshoots, and stops when the spring pulls with only 1\,N. Each jump is 58\,mm long, and the next one comes 2.9\,s later. A stiffer spring makes the jumps smaller, and \deeper{B3.G3} has the formula. For a robot this means: slow and soft in contact can become jerky, although every command was smooth.
+
+\fig[.66]{stick_slip.png}{The end of the spring moves evenly. The block waits and jumps.}{stickslip}
+
+\subsection{Move until you feel something}
+
+How does the hand get to the block in the first place? A program could say: go to a height of 200\,mm. If the block is 1\,mm higher than in the drawing, a stiff arm presses with a large force. If it is 1\,mm lower, the hand stops in the air and does not know it. The better command has another end: go down with 20\,mm/s \emph{until} the block pushes back with more than 3\,N. This is a \term{guarded move}: a force watches over the movement (\figref{touchchart}).
+
+\fig[.60]{first_touch.png}{A guarded move in the exercise. The height falls evenly. At the touch there is a short peak, and then the block carries the 10\,N of the hand.}{touchchart}
+
+Two things can go wrong. If the limit is too low, for example 0.2\,N, noise stops the hand in free air. If it is too high, the hand notices the touch late. And every guarded move needs a second end, such as “or until 10\,mm below the expected place”. Without it a missing block sends the hand down for ever. The exercise uses a rule of this kind. Its touch counts when the force is above half of the later pressing force, here 5\,N, and the pin has nearly stopped, so that the short peak alone is not enough. It has two other ends: 2\,mm below the bottom of the hole, and five seconds. Then the function reports “no touch”, and the program stops and says so. A program that forgets to ask \emph{which} end came first goes on without a block.
+
+The hand must also be slow when the touch comes. In \see{B2.3} the largest force of a first touch was
+\begin{equation}
+\ca{F}=v\,\sqrt{m\,\ct{k}},
+\end{equation}
+with the speed $v$, the mass $m=5$\,kg that has to be stopped, and the stiffness of the contact $\ct{k}=50{,}000$\,N/m. At 0.02\,m/s this gives 10\,N, at 0.1\,m/s 50\,N, and at 0.5\,m/s 250\,N, the weight of a sack of 25\,kg. The program cannot save the situation after the touch. In this calculation the largest force comes 16\,ms after the touch, a quarter of a swing. Measuring and reacting take about 20\,ms. So a robot goes fast to a place a few millimetres above the block and slowly from there. How hard a robot may touch a \emph{person} is another question, with other numbers. It belongs to \see{E3.1}.
+
+\subsection{A touch is a measurement}
+
+The arm knows where its hand is. If the hand touches, the surface must be at this place too. So each touch is a measurement, and a good one. A light arm of 20{,}000\,N/m bends by 0.15\,mm until the force reaches 3\,N, and during the 20\,ms of delay the hand moves on by 0.4\,mm. Together this is an error of about 0.5\,mm; the camera had 3 (\figref{ruler}). With a slower movement it becomes even smaller (\deeper{B3.G5}). Machine tools measure their workpieces with a touching ball, and many 3D printers touch their bed before they print.
+
+\fig[.66]{ruler.png}{The camera sees all directions roughly. One touch measures one direction well and says nothing about the others.}{ruler}
+
+The weak side of a touch: it measures one direction only. A finger from above tells the height of the block and nothing about left or right. To find a flat box on a table one needs three touches (\figref{three}). Two on the same side give the line of this side, and with it the angle. The third one on the next side gives the place. That fits with the count of the unknowns: two for the place, one for the angle (\see{A2.3}). The box must not move when it is touched, and one must know which side the finger has met. A camera can tell that, even with an error of 3\,mm.
+
+\fig[.60]{three_touches.png}{Three touches give the place and the angle of a box whose size is known.}{three}
+
+\begin{tryit}[Three touches with closed eyes]
+Put a book on the table, not parallel to the edge. Let a friend close the eyes, touch the book at three points with one finger, and then show you all four corners. What goes wrong if the book is light?
+\end{tryit}
+
+\subsection{From touch to touch}
+
+Lift a full bottle very slowly and say aloud what you feel: I touch, I grip, it leaves the table. Then put it down with closed eyes. You notice that the bottom of the bottle meets the table, although no finger is there. \citeref{johansson2009} describe how people handle things as a chain of such small steps. Each step ends with an event at a contact, and the skin reports it. The brain compares the report with what it expected. If a bottle that looks full is empty, it leaves the table too early, and your arm flies up. The event came at the wrong moment, and that is information too.
+
+A robot program can have the same structure (\figref{events}). \citeref{romano2011} wrote one for a gripper with pressure sensors in its fingertips, after the example of these measurements on people. It goes through the steps close, load, lift and hold, replace, unload and open, and events that the fingers feel drive the changes between the steps. Not every change can come from a feeling. That a thing shall be put down now is a decision, and a robot gets it as a command from the program above. Such a program is a state machine, as in \see{B2.4}. The important point is what stands on its arrows. Not “after 1.2 seconds”, which is right for one block and wrong for the next, but an \term{event}: something begins, ends or changes at a contact. And each step has a limit, a time, a way or a force. If the limit comes before the event, something has gone wrong.
+
+\fig[.70]{events.png}{A person and a robot work from event to event. The events of the lower row are the topics of this chapter.}{events}
+
+\begin{keyidea}
+Do not program \emph{when} the next step begins. Program what the hand should feel before it begins.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\topic{B3.2}{Which way does it turn when I push?}
+
+\subsection{Moving things without holding them}
+
+A coin lies on a smooth table. No finger fits under it. What do you do? Most people put a finger on it, slide it to the edge and take it there (\figref{edge}). The hand alone could not do it. The table and its edge helped. Robots with two plain fingers use the same idea. They push a thing against a wall, let it hang so that it turns, or tip it over an edge. The research name is \term{extrinsic dexterity}, skill that comes from outside the hand. \citeref{dafle2014} showed twelve such actions with simple grippers in more than 1{,}200 trials.
+
+\fig[.60]{key_to_edge.png}{A flat key cannot be gripped on the table. At the edge it can.}{edge}
+
+Robots also push when a thing is too large or too heavy to be lifted, or when pushing is faster. But a pushed thing does not only move ahead. It also turns. Can a robot say in advance which way?
+
+\subsection{The side is easy}
+
+Look from above at a wooden block, 120\,mm long and 80\,mm wide. A finger pushes it straight ahead, once 20\,mm to the right of its middle, once 10\,mm to the left, and once in the middle. “Middle” means the point under which its weight is balanced. The answer agrees with what your hands know (\figref{whichway}). A push on the right turns the block to the left, a push on the left turns it to the right. The half that is pushed runs ahead, and the other half stays behind, because the friction of the table holds it.
+
+\fig[.70]{which_way.png}{The block turns away from the push. Left and right are meant in the direction of the push. Calculated for one block and a push of 60\,mm.}{whichway}
+
+A push exactly through the middle is like a pencil that stands on its tip. The smallest error to one side starts a turn, and the turn moves the finger farther from the middle. Pulling is the calm direction: a trailer that is pulled comes into line, a trailer that is pushed swings out.
+
+If the finger pushes at an angle, the case is less clear. The finger can slip along the side of the block, or stick to it. Matthew Mason found a rule for this [\citeref{mason1986}]. Draw three lines through the contact: the two edges of the friction cone of the finger, and the direction in which the finger moves. Each line passes the middle on the left or on the right. That is a vote, and two of three votes win (\figref{votes}). If most lines pass on the right of the middle, the block turns to the left.
+
+\fig[.70]{votes.png}{Three lines vote. Two pass on the right side of the middle, so the block turns to the left, although the finger moves to the left of the middle.}{votes}
+
+The rule does not ask for the weight of the block or for the friction of the table. It asks for the middle, the contact and the friction of the finger. We tried it with 4{,}000 random pushes of blocks that rest on random points, and it was right in all 4{,}000. Why it has to be right is shown in \deeper{B3.G8}.
+
+\subsection{The angle is hidden}
+
+Now three blocks that look the same (\figref{samepush}). Each gets the same push, 20\,mm beside the middle and 70\,mm far. They end at $77^\circ$, $33^\circ$ and $36^\circ$. The difference lies where nobody can see it. A table is never perfectly flat, and a block neither. The block rests on a few spots, and we do not know which. If it presses near its middle, the friction has a short lever and the block turns easily. If it presses at its corners, it is hard to turn. Mason's textbook uses a dinner plate as an example: it can stand on its ring or on any three bumps of it [\citeref{mason2001}].
+
+\fig[.70]{same_push.png}{The same push, 70\,mm. The grey spots show where the weight rests. From above they are not visible.}{samepush}
+
+How large is the spread? We let the computer choose 300 different pressures and pushed each block by 60\,mm, 20\,mm beside the middle (\figref{pushes}). It turned to the left every time. The angle was anything from $20^\circ$ to $71^\circ$, and half of the results lay above $40^\circ$. In measurements on a real robot even the same push at the same spot did not always end at the same place [\citeref{yu2016}].
+
+\fig[.64]{chart_pushes.pdf}{300 blocks with different hidden pressures, each pushed by 60\,mm. The side is certain, the angle is not. Own calculation.}{pushes}
+
+What can a program do with this? It can use what is certain, and it can correct the rest: push a little, look, push again. This is feedback, the idea of \see{A2.5}. If the pressure is known roughly, there is a formula for the first estimate (\deeper{B3.G7}). It rests on a beautiful picture of everything that friction can give to a flat thing, the limit surface (\deeper{B3.G6}).
+
+\subsection{Pushes that do not need to know it}
+
+The better way is to choose a push for which the hidden pressure is not important. Push with \emph{two} fingers, one on each side of the middle (\figref{twofingers}). If the block begins to turn, it presses harder on one of the fingers, and this finger turns it back. One finger, 12\,mm beside the middle, turned our block by $51^\circ$ after 80\,mm. With two fingers it stayed at $0^\circ$. A flat hand, a snow shovel and the blade of a bulldozer do the same. Such a push is called a \term{stable push}. \citeref{lynch1996} calculated for which movements the thing stays at the pusher. It then drives like a car, ahead and in curves that must not be too tight (\deeper{B3.G9}). Backwards it does not work, because fingers can only push.
+
+\fig[.66]{two_fingers.png}{The same block after 80\,mm. Two contacts keep it straight.}{twofingers}
+
+The second way is a wall. Three blocks lie at different angles, each with a long side roughly towards the wall. The robot does not know the angles. It pushes each block against the wall, and at the end all three lie flat (\figref{wall}). No camera was needed, and no sensor. You do it when you knock a stack of paper on the table. \citeref{erdmann1988} let a tray tilt several times, so that a thing in it slid from wall to wall and ended in a known corner, whatever its first place was. A program found the right sequence of tilts. One push against one wall does not tell everything. A block that is turned by $70^\circ$ ends with its short side at the wall, and the place along the wall stays open. A second wall or a look with the camera has to tell the rest.
+
+\fig[.56]{wall.png}{Above: three blocks at unknown angles. Below: after the push against the wall. Drawing of the idea.}{wall}
+
+There is a thought behind this that is worth keeping. A movement in free air leaves an uncertainty as it is. A contact can make it smaller. So a good program sometimes goes on purpose to a place where it touches something. The pin in the hole does the same: once it is in, the walls tell exactly where the hole is.
+
+\subsection{Closing the fingers is a push, too}
+
+A cup stands 16\,mm beside the middle of an open gripper (\figref{closing}). The fingers close. One of them touches first and pushes the cup, until the other one arrives from the other side. At the end the cup stands in the middle. So a grip may begin with an error. There are two conditions. The open fingers must first come down on both sides of the cup. Here the cup has 40\,mm and the opening 84\,mm, which leaves 22\,mm on each side. The cup of \see{D1.2} has 80\,mm and the opening there 85\,mm. With 2.5\,mm on each side, an error of 7\,mm puts a finger on the rim before the closing begins. And the cup must slide without falling over. A door handle does not slide. There the first finger pushes with the full stiffness of the arm, and the arm has to be soft.
+
+\fig[.60]{closing_fingers.png}{Two cups, 16\,mm and 13\,mm beside the middle, before the fingers close. Afterwards both stand in the middle.}{closing}
+
+\begin{tabbox}{What a robot can know about a push.}{push}{P{34mm}LL}
+\hd{Question} & \hd{Answer} & \hd{What it takes}\\\midrule
+To which side does it turn? & certain: three votes & the middle, the contact, the friction and the direction of the finger\\
+By how much? & uncertain: 20 to $71^\circ$ in our example & the pressure below, which is hidden\\
+One finger, a long way & push a little, look, push again & a camera\\
+Two fingers & the thing follows the hand, in wide curves & a finger on each side of the middle\\
+Against a wall & it ends flat at the wall & a wall, and room to slide\\
+\end{tabbox}
+
+Newer programs plan such pushes themselves. They look for contacts instead of avoiding them (\deeper{B3.G22}).
+
+% ------------------------------------------------------------------
+\topic{B3.3}{How does a hand notice that something slips?}
+
+\subsection{The block turns the pin in the hand}
+
+So far we have assumed that the hand holds its pin firmly. Now look at what the block does to it (\figref{lever}). During the search the block pushes sideways at the tip, 50\,mm below the fingers. That is a lever. While the pin only slides over the block, the side force in the exercise is about 3\,N. When the pin drops into the hole or gets caught at its rim, there is a short and larger push. Take 15\,N as an example. It twists the pin with $15\cdot0.05=0.75$\,Nm, the 3\,N with 0.15\,Nm. How much can two fingers hold? In \see{D1.2} two flat pads of 12\,mm by 30\,mm with 15\,N of grip held 0.13\,Nm against turning. So the pin turns between the fingers, and a program that knows only the place of the hand does not notice it.
+
+\fig[.62]{turning_force.png}{A small force at the tip has a long lever.}{lever}
+
+What helps? Holding the pin lower is not enough here. With a lever of 10\,mm the same force still makes 0.15\,Nm, and pads that already carry a side force have less left against turning (\deeper{D1.G13}). So hold it lower \emph{and} grip much harder, use a third finger, or pads with a groove. Or \emph{feel} that something turns or slides. Slipping can also be useful. \deeper{B3.G21} rolls a pencil between two fingers on purpose.
+
+\subsection{The edge gives way first}
+
+A soft round pad presses on a glass plate. You push it sideways, harder and harder, until it slides. Where does it slide first: in the middle, at the edge, or everywhere at the same moment? Try it with a fingertip on the glass of your phone, and look at the skin from the side.
+
+It begins at the edge. A round pad presses hard in the middle and gently at its rim, and where it presses gently, friction can hold only little. So a ring at the edge slides while the middle still sticks. This is called \term{incipient slip}, slip that is beginning (\figref{ring}). A formula for round elastic pads gives numbers. At half of the largest side force, 63\% of the area still sticks. At 90\% of it, only 22\% does. During all this time the thing in the hand has not moved, apart from the small stretching of the pad.
+
+\fig[.66]{edge_first.png}{The pad seen through the glass, at 75\% of the side force that friction can hold.}{ring}
+
+That is good news for a robot. Between “safe” and “falls” there is a warning. People use it: nerves in the skin report slips of small spots before the whole finger slides [\citeref{johansson1987}]. A fingertip is not a perfect ball, but the order is the same. The formula and its conditions are in \deeper{B3.G10}.
+
+\subsection{Falling is fast}
+
+How much time is there? Something that falls freely is 2\,mm lower after 20\,ms, 27\,mm after 74\,ms, and 196\,mm after 200\,ms. The number in the middle is a human one: when a thing slipped a little between the fingers of people, their grip became stronger after 74\,ms on average [\citeref{johansson1987}]. This is faster than any decision. A robot can be faster still, but its measurement, its filter and its motor need time, too. In \see{A4.7} a delay of 20\,ms was already enough to lose some things. So a hand that reacts when the thing is falling is late. It has to react to the beginning.
+
+\subsection{Three signs}
+
+There are three ways to notice this beginning (\figref{signs}).
+
+\textbf{It trembles.} At the edge small parts of the skin catch and jump back: stick-slip, but tiny and hundreds of times per second. An acceleration sensor on the inside of a rubber skin can feel it [\citeref{howe1989}]. The weak point is that the motors of the hand tremble as well.
+
+\textbf{The pattern moves.} In \see{A3.7} a small camera looked at a soft pad from behind. Print dots on the inside of the pad. If the thing sticks, all dots move with it. If the edge slips, the outer dots stay behind those in the middle. \citeref{yuan2015} could see the beginning of a slip in this way before the whole pad was sliding.
+
+\textbf{The side force is high.} Divide the side force by the grip force. With 2.4\,N to the side and 10\,N of grip the result is 0.24. If the friction is 0.3, this is 80\% of what it can hold. The weak point is the friction itself: it is different for each thing, and water or dust change it.
+
+\fig[.72]{three_signs.png}{Three signs of a slip that is beginning.}{signs}
+
+You can hear a slip, see it, or calculate it, and good hands use more than one sign. \citeref{chen2018} compare many designs.
+
+How well does it work? \citeref{dong2017} let a gripper with an improved camera pad lift 37 everyday things, while people watched whether something slipped. In 116 cases something slipped, and the pad noticed 84\% of them. In 147 cases the grip was good, and the pad reported no slip in 79\% of them. The rest were false alarms. 52 further cases lay between good and bad. Both answers were accepted there, and they are not in these numbers. So about one slip in six was missed, and about one good grip in five caused an alarm. Which mistake is worse? For a glass it is the missed slip. For a robot that packs a thousand boxes a day it may be the false alarm.
+
+\subsection{Too many alarms, or too few}
+
+The two mistakes belong together. A signal of a finger is never zero; it has noise, like every sensor (\see{A3.3}). \figref{alarms} shows such a signal, made by a computer, with 100 values per second. We measure it in units of its own noise. A limit of 3 units is crossed by the noise alone in 0.13\% of the values. That does not sound like much, but at 100 values per second it is a false alarm every 7 seconds. With a limit of 5 units a false alarm comes once in ten hours. But a slip that lifts the signal by 5 units is then above the limit in only half of the values. A long slip is found with one of the next values, and a short one can be missed.
+
+\fig[.66]{alarms.png}{The slip begins at 17\,s. The low limit finds it, and gives a false alarm before.}{alarms}
+
+There is a cheap way out: take the low limit, but ask three times. Only three values in a row above 3 units count as a slip. The noise almost never does this, once in 47 days on average, and 93\% of the slips are found with their first three values. The price is 20\,ms of waiting, from the first value to the third. All this is calculated for noise with a bell curve, and only if the noise of one value has nothing to do with the next one. The vibration of a motor lasts longer than three values, and then the calculation fails. \deeper{B3.G11} shows how to choose the limit.
+
+\subsection{What to do when it slips}
+
+Pressing harder is the fastest answer, and \see{A4.7} built a reflex from it. It is not always the right one (\tabref{slip}). A strawberry needs an upper limit. If the thing slips because the arm speeds up, moving more slowly helps more, since friction has to carry both the weight and the acceleration.
+
+\begin{tabbox}{Five answers to a slip.}{slip}{P{38mm}LL}
+\hd{Answer} & \hd{Good for} & \hd{Careful}\\\midrule
+Press harder & a small, sudden slip & needs an upper limit: soft things break\\
+Move more slowly & a slip while speeding up or turning & does not help if the weight alone is too much\\
+Support it from below & heavy and tall things & needs a second hand or a table\\
+Put it down, grip again & a bad first grip & costs seconds\\
+Let it slip on purpose & changing the grip & only with a good slip sensor\\
+\end{tabbox}
+
+People press only a little more than they need. In the experiments of \citeref{johansson1984} the grip force and the lifting force rose together, and the grip stayed a little above what the friction required. For a slippery surface it was higher, and this adaptation began about 0.1\,s after the first touch. When the skin of the fingers was made numb, the balance was lost. A small reserve is less tiring, breaks fewer things, and leaves a light touch that feels more. For a thing of 0.5\,kg with a friction of 0.5 each of two fingers needs 4.9\,N. With 30\% more, as an example of a reserve, it is 6.4\,N. With soap, at 0.2, the same numbers are 12.3 and 15.9\,N.
+
+\subsection{Some things you learn only by moving}
+
+Hold a closed bag and find out what is in it. Your hand strokes, presses, lifts, and follows the edges. Psychologists found that people choose the movement that fits the question (\tabref{explore}, the first two columns after the results of Lederman and Klatzky, as listed by \citeref{carey2020}). For a robot each line is a small program.
+
+\begin{tabbox}{Questions that need a movement.}{explore}{P{38mm}P{46mm}L}
+\hd{What you want to know} & \hd{What a hand does} & \hd{What a robot can do}\\\midrule
+How rough is it? & strokes over it & slide a finger, measure the trembling\\
+How hard is it? & presses & press, compare force and movement\\
+How heavy is it? & lifts it without support & lift by 1\,cm, read the force\\
+What shape has it? & follows the edge & slide along with a small, constant force\\
+Is it warm? & rests on it & touch with a temperature sensor\\
+\end{tabbox}
+
+Is there a hole below the pin? That is such a question, and the movement that answers it comes in \see{B3.5}. First we look at what happens in the hole.
+
+% ------------------------------------------------------------------
+\topic{B3.4}{Why does it get stuck?}
+
+\subsection{The drawer}
+
+A wide drawer has two knobs. You pull at the right one, 200\,mm beside the middle. The friction at the guides is 0.3. When 300\,mm of the drawer are still inside, it moves. When only 100\,mm are inside, it sticks, and pulling harder does not help (\figref{drawerq}). Why?
+
+\fig[.62]{drawer_question.png}{Two drawers, seen from above. A moves, B sticks.}{drawerq}
+
+The pull at one side turns the drawer a little, and it touches the guides at two places (\figref{drawer}). Each place presses against the drawer, and each one has friction. Here is the calculation. The pull $F$ at the distance $a$ twists the drawer with $F\,a$. The two contacts are the length $\ca{L}$ apart, the part of the drawer that is still inside. They have to answer this twist, so each presses with $F\,a/\ca{L}$. The friction of both together can hold up to $2\,\mu\,F\,a/\ca{L}$. The drawer sticks if this is more than the pull $F$. Now $F$ stands on both sides and disappears:
+\begin{equation}
+\ca{L}<2\,\mu\,a .
+\end{equation}
+
+\fig[.66]{drawer_forces.png}{Two contacts hold the drawer. With 0.3 and 200\,mm the limit is 120\,mm.}{drawer}
+
+With our numbers the limit is $2\cdot0.3\cdot200=120$\,mm. A has 300\,mm inside, B has 100. The formula also tells what helps. Pull in the middle, and $a$ is zero. Reduce the friction with wax or rollers. Or make the guides longer. More force is not in the formula. A carpenter uses the effect on purpose: the sliding arm of a clamp is loaded on one side and holds by itself.
+
+\subsection{The crooked pin}
+
+Our pin has the same problem if it sits crooked in the hand. Take $4^\circ$; on a length of 70\,mm this is only 5\,mm. The pin enters the hole and slides along \emph{one} wall. About 10\,mm deep its other side meets the rim, and now it has \emph{two} contacts, one on each side, like the drawer (\figref{two}). In our simulation with a stiff hand 186 of 200 pins got stuck at about this depth, although the hole is 30\,mm deep. The other 14 did not find the hole.
+
+\fig[.66]{two_contacts.png}{One contact guides the pin. Two can hold it.}{two}
+
+Why 10\,mm? A pin that leans by $4^\circ$ wanders sideways by 0.7\,mm for each 10\,mm of depth. After a little less than 10\,mm the play of 0.6\,mm is used up. In short,
+\begin{equation}
+\text{depth}\approx\frac{\cs{\text{play}}}{\tan(\text{tilt})},\qquad \frac{\cs{0.6\,\text{mm}}}{\tan4^\circ}=8.6\,\text{mm},
+\end{equation}
+and the rounded edge of the tip adds about one millimetre. \figref{depth} compares the exact formula (\deeper{B3.G12}) with the simulation. With $1^\circ$ the pin reaches the bottom before it can touch twice. So there is no measured point at $1^\circ$, and the line there belongs to a deeper hole. The points of the simulation lie a little deeper than the line, because its round hole is built from 24 flat walls.
+
+\fig[.62]{chart_depth.pdf}{The more crooked the pin, the sooner it touches both walls. Play 0.6\,mm, hole 30\,mm deep.}{depth}
+
+Turned round, the same formula is a measurement: the depth at which a pin stops tells how crooked it is. And it tells how straight a hand has to be. To reach the bottom of a hole of 30\,mm, a pin with 0.6\,mm of play may lean by $1.1^\circ$. With 0.1\,mm of play, a loose fit between parts of a machine, it is $0.2^\circ$. No gripper holds every part to a fifth of a degree. So the hand must be able to give way. To compare how well robots do such jobs, there are public test boards with holes, screws and plugs of different play [\citeref{kimble2020}].
+
+\subsection{Jammed or wedged}
+
+In everyday language both are “stuck”. For a program there are two cases, because the answers are different (\figref{jamwedge}).
+
+A pin is \term{jammed} if the push points in the wrong direction. The friction at the two contacts balances this push, but not every push. From another side the pin moves on. The drawer is such a case: pull at both knobs equally, and it opens. The other knob alone does not solve it, because the pull is again 200\,mm beside the middle. \deeper{B3.G13} shows a diagram of all pushes that work.
+
+A pin can be \term{wedged} if the line between its two contacts lies inside both friction cones. Then the contacts can press exactly at each other, and the forces can stay even if the hand lets go. A door stop is a wedge: you push it under the door, go away, and it still holds. For a wedged pin no push helps, from no side. It must be pulled back. This needs a large tilt or a high friction. Our pins with up to $6^\circ$ lie below this limit, so they jam (\deeper{B3.G14}). Both cases were analysed by \citeref{whitney1982} for the assembly of machines.
+
+\fig[.68]{jammed_or_wedged.png}{Left: friction balances this push, but another direction helps. Right: the two contacts press at each other. Only pulling back helps.}{jamwedge}
+
+\subsection{Pressing harder does not help}
+
+We tried it in the simulation, with pins that sit $4^\circ$ crooked in a stiff hand (\tabref{force}). Four times the force led to the same depth. Only the hand and the walls had to carry more. In a workshop parts then bend or scratch, and with enough force the pin goes in and the hole is damaged. A good program has a limit for this. If the pin does not get deeper for 0.7\,s, the program calls it stuck and changes something else.
+
+\begin{tabbox}{Pins $4^\circ$ crooked, stiff hand. Mean of ten sets of 20 pins in Webots. The missing pins did not find the hole.}{force}{LP{36mm}P{36mm}}
+ & \hd{pressing with 10\,N} & \hd{pressing with 40\,N}\\\midrule
+Pins at the bottom, of 20 & 0 & 0\\
+Stuck & 18.6 & 17.1\\
+Depth where they stop & 10\,mm & 10\,mm\\
+Largest side force in a set & 22\,N & 38\,N\\
+\end{tabbox}
+
+\subsection{Let it turn about its tip}
+
+A crooked pin in the hole touches twice: its tip at one wall, and its side at the rim. The push of the rim can turn the pin straight, if the hand lets it turn. So the wrist should be soft against turning. The point about which such a wrist turns is called the \term{compliance centre}. Where should it be?
+
+Take a pen, hold it loosely at its upper end, and push its tip against the edge of the table. It swings away. Now hold it near its tip and push the upper end: it turns about the tip. You do the second thing with a key, with loose fingers close to the lock.
+
+If the compliance centre lies high up in the hand, the tip has to move sideways while the pin turns, and the walls do not allow it. If it lies at the tip, the tip stays where it is, and the pin turns on the spot (\figref{softpoint}). The push of the wall at the tip then goes through the compliance centre. It has no lever and turns nothing. The push of the rim has a lever. With 10\,N at 10\,mm above the tip it makes 0.10\,Nm, and our soft wrist gives way by $2.9^\circ$ for it (\deeper{B3.G15}).
+
+\fig[.64]{soft_point.png}{The violet dot is the compliance centre, the point about which the wrist turns. The tilt is drawn twice as large as in the exercise.}{softpoint}
+
+\figref{wrists} shows three wrists after their first pins, all $4^\circ$ crooked. The stiff wrist put in none of 200 pins: 186 got stuck at about 10\,mm, and 14 did not find the hole. The soft wrist that turns at the hand, 100\,mm above the tip, put in none either, and it was worse: 13 of 20 pins did not even find the hole. When the block pushes at its tip, this pin swings away like a pendulum, and the tip becomes much softer than we wanted, 192\,N/m instead of 5{,}000 (\deeper{B3.G15}). The wrist that turns at the tip put in 18.6 of 20, as many as with straight pins.
+
+\fig[.98]{three_wrists.jpg}{The same crooked pin in three wrists. Left: stiff, stuck 10\,mm deep. Middle: soft, turns at the hand. Right: soft, turns at the tip; the pin is in.}{wrists}
+
+A passive wrist of rubber and metal that puts its compliance centre far in front of itself, at the tip of the tool, is a \term{remote centre compliance}, RCC for short. It has no motor and no program, and it has been known since the 1970s [\citeref{whitney2004}]. An arm with torque control can do the same by software.
+
+\tabref{helps} lists what else helps. Most of it is decided when a part is designed. A sloped edge of a millimetre costs little and saves many failures.
+
+\begin{tabbox}{What helps when things jam.}{helps}{P{42mm}LP{38mm}}
+\hd{What} & \hd{Why it helps} & \hd{Example}\\\midrule
+A slope or rounding at the edge & the pin slides in although it is beside the hole & plug, key\\
+A wrist that turns about the tip & the rim makes the pin straight & a loose hand near the lock\\
+Push in line with the hole & the push does not turn the pin, so it jams less & both hands pull the drawer\\
+Less friction & the contacts hold less & wax, oil, rollers\\
+Go back a little, wiggle & one contact opens & a tight lid\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{B3.5}{How do you find a hole that you cannot see?}
+
+\subsection{Without a search}
+
+Now the question from the beginning. The hand goes to the place that the camera reports, presses down with 10\,N, and does not search. How many of 20 pins go in?
+
+\figref{dots} shows 200 places that the camera could report. The hole is in the middle. We will see in a moment that the pin drops in if it stands less than about 1\,mm beside the middle. That happens in 12 of 100 cases, in 2 to 3 of 20 pins. In the simulation it was 3.2 of 20 as the mean of ten sets, 2.7 as the mean of 100 sets, and in single sets anything from 0 to 8. Whoever makes one test with 20 pins learns little. A better camera helps, but not enough: with an error of 1\,mm 39\% of the pins go in, with 0.5\,mm 86\%.
+
+\fig[.66]{dots.png}{Each dot is a place that the camera could report. The green circle has a radius of 1\,mm. If the place lies inside it, the pin drops in. The border is not sharp.}{dots}
+
+Why 1\,mm, if the room on each side is only 0.3\,mm? The edge of the pin is rounded, with a radius of 1\,mm. If the pin stands a little beside the hole, the rim of the hole touches the rounding, and there the surface is a slope (\figref{rounded}). It is the friction cone once more. On a steep slope the pin slides into the hole, on a gentle one friction holds it. The border is the angle of the cone, here $17^\circ$. We call the largest distance at which the pin still slides in the \term{capture radius}. For our pin it is about 1\,mm (\deeper{B3.G16}). This is the result of a simple model, a round pin that stands still. In the simulator the border is not sharp, because the pin arrives with some speed. In 100 sets without a search 250 of the 2{,}000 reported places lay inside 1.0\,mm, and 270 pins went in, at least one of them from 1.10\,mm. This is a small change with a large effect: a circle with a radius of 1.0\,mm has 11 times the area of one with 0.3\,mm. Plugs, keys and screws have such a slope at their tip.
+
+\fig[.66]{rounded_edge.png}{Left: 0.8\,mm beside the middle, the rim touches a slope of $30^\circ$. Right: 1.2\,mm, only $6^\circ$.}{rounded}
+
+\subsection{Search on a spiral, and keep pressing}
+
+The pin stands on the block and feels the same hard surface in all directions. Where should it go? The hole is most likely near the reported place, so begin there, and move outwards on a \term{spiral}. Sideways the hand follows this plan like a spring. Downwards the program does not order a place, it orders a force, and the depth may change by itself. That is the idea of \see{B2.3}, with one order for the free directions and another one for the closed direction. When the pin comes over the hole, the pressing force pushes it down. The hand notices that the depth grows. When the pin is 2\,mm deep, the search is over.
+
+\fig[.66]{spiral.png}{A search in our small model. The hole is 4.4\,mm away and is found after 2.35\,s.}{spiral}
+
+The hand does not see the hole. It feels that the floor is missing. Our spiral has 1.5\,mm between its lines, a speed of 20\,mm/s, and it ends 5\,mm from the start. Its whole length is 52\,mm, or 2.6\,s, but most searches are much shorter, because most holes are near the start. The result: 18.6 of 20 pins, not 3.2. \citeref{chhatpar2001} compared several patterns on a real robot, among them one with a tilted pin.
+
+The plan ends 5\,mm from the reported place, and the middle of 4 of 100 holes lies farther away. That is 0.9 of 20 pins on average. A few of them are still found, because the pin drops in up to about 1\,mm beside the middle: 14 of 155 in our small model. The others that are missed are passed by. To see why, we change one number after the other.
+
+\subsection{Lines, speed and force}
+
+\textbf{The distance of the lines.} The target is a circle of about 1\,mm radius, so lines 2\,mm apart should find everything. Think of a lawn mower. In the simulation some holes are lost already at 2\,mm (\figref{search}, left), because a moving pin has less time to drop, and because it lags behind its plan. Narrow lines find more and take longer: 3.7\,s for each pin at 0.5\,mm, 2.5\,s at 1.5\,mm. There is no best value without a price for time and a price for a failure.
+
+\fig[.92]{chart_search.pdf}{One value is changed, the others stay as delivered. Lines: mean of ten sets of 20 pins. Shaded: from the worst to the best set. Own simulation in Webots.}{search}
+
+\textbf{The speed.} The target is 2\,mm wide. If the pin crosses its middle at 20\,mm/s, it is over it for 100\,ms, at 60\,mm/s for 33\,ms. A line beside the middle has less. In this time the pressing force must push the pin down so far that the rim holds it. The hand has a mass of 4.6\,kg in this direction, and only 10\,N push it. Its acceleration is 2.2\,m/s², less than a quarter of the one of a falling stone. So the pin sinks by 6.0\,mm, 1.0\,mm, or at 120\,mm/s by 0.3\,mm (\figref{over}). Then the other rim lifts it out again, and the search goes on as if nothing had been there. A golf ball that is hit too hard rolls over the hole for the same reason.
+
+\fig[.66]{over_the_hole.png}{How far the pin sinks while it is over the hole.}{over}
+
+Three times the speed shortens the time for each pin from 2.5 to 1.9\,s, and seven of 20 pins are lost. Most of the time is needed for going there, coming down and lifting, and these do not get faster. The largest side force in a set of 20 pins grows from 18 to 39\,N. (Read these force numbers with care. The program takes the mean over 20\,ms and keeps the largest value of each set, and we give the mean of ten sets. In the worst set the slow spiral had 28\,N, and a peak that is shorter than 20\,ms can be much higher.) When the pin begins to drop, the hole holds it, but the plan runs on until the pin is 2\,mm deep. A fast plan gets farther ahead in this time and stretches the spring more, and the wall has to stop the whole hand. So a search has a speed limit, and it comes from the mass of the hand (\deeper{B3.G18}). A light fingertip could search faster. \deeper{B3.G17} calculates how long a search takes on average.
+
+\textbf{The force.} Is it better to press gently or hard? With 2\,N almost no pin goes in, although most of them come to the hole. In the record of one set 2 pins went in, and 17 others sank by 0.3 to 1.4\,mm and hung there. The plan ran on, and the sideways spring pressed them against the rim with up to 40\,N. Friction at the rim is then stronger than 2\,N. With 50\,N friction holds the pin back by 3\,mm, the search ends before the pin has reached the outer places, and 14 of 20 go in. Between 10 and 20\,N it works well. A curve with a hill in the middle is typical when one thing both helps and hinders. The grip in \see{A4.7} had the same shape: too weak drops the thing, too strong breaks it.
+
+\subsection{Not too soft and not too stiff}
+
+\figref{stiff} changes the stiffness of the hand to the side. With a soft hand of 500\,N/m the spring has to stretch by 5 to 7\,mm before the pin slides. (With the mean friction it is 6.2\,mm. In the simulator it depends on the direction, \deeper{B3.G4}.) But the plan ends at 5\,mm. So the pin begins to slide only at the very end of the search, or not at all: 5 of 20. A stiff hand of 20{,}000\,N/m follows well. But in most sets one pin gets caught at the rim while the plan goes on by some millimetres, and then the side force becomes large: 74\,N as the mean of ten sets, not 18, and 137\,N in the worst set.
+
+A program that uses its feeling earlier avoids this. We changed one line of the exercise: as soon as the pin begins to sink, by 0.2\,mm, the plan runs with a tenth of its speed. The pin then has time to drop. The stiff hand now puts 19.1 of 20 pins in, not 17.4. The largest side force falls from 74 to 14\,N as the mean of ten sets. This is no limit: the worst set had 18\,N, and in an earlier series one set had 30\,N. With only 3\,N of pressing it is 15.8 pins, not 13.0. At 60\,mm/s it helps little (12.9, not 11.6), because there the pin flies over the hole. You can build this into the exercise yourself.
+
+\fig[.80]{chart_stiffness.pdf}{The same search with six hands. Mean of ten sets of 20 pins.}{stiff}
+
+In \see{B2.3} the soft hand was the safe one. That is still true, but it is only one side. For this task the hand must be stiff enough to follow the plan and soft enough for a pin that gets caught. In our case 2{,}000 to 5{,}000\,N/m work well. A good arm changes its stiffness during the job: stiffer to the side while it searches, softer when the walls lead the pin.
+
+\begin{careful}[What the lag in the exercise consists of]
+In the exercise the pin is farther behind its plan than friction alone explains, about 1.6\,mm at 20\,mm/s and not 0.6\,mm. The program also brakes every movement of the hand, so that it does not swing, and this brake holds the pin back as well. We checked with a second program that this does not change the story. Without the lag of the brake, the soft hand loses as many pins as before. The fast search at 60\,mm/s loses \emph{more}, because the pin then really moves at this speed.
+\end{careful}
+
+\subsection{Read the curve}
+
+\figref{story} is the record of one pin, and it is all that the hand knows: the depth, and the push of the block upwards and sideways. Cover the coloured bar and try to tell the story.
+
+\fig[.70]{story.png}{One pin of the simulation, the eighth of the first set. The hole was 4.7\,mm away from the reported place.}{story}
+
+At 0.7\,s the block begins to push back with 10\,N: the pin has touched it. For the next 2.3 seconds the depth does not change. The block pushes sideways with about 3\,N, and this is friction. So the hand has measured the friction without any extra work: about $3/10=0.3$. (Exactly, this ratio is 0.315 for this pin. Our friction of 0.31 has another definition, \see{B3.G24}: it counts only the part that points against the movement, and for this pin that part is 0.28.) At 3.0\,s the upward force disappears and the depth grows: the hole. The wall gives a short push to the side. At 30\,mm there is a peak, and that is the bottom.
+
+A jammed pin has another curve. The depth grows to 10\,mm and stays there, and the force comes back. A program that reads the curve can tell success from failure. “The movement is finished” does not mean that the pin is in. “30\,mm deep, and a force at the end” is a good sign that it is, and the exercise tests both. With a torque sensor at the wrist a hand can even feel in which direction the hole lies (\deeper{B3.G19}).
+
+\subsection{Eyes and touch together}
+
+Camera and touch are good at different things (\tabref{both}). The camera brings the hand near the hole, and touch does the last millimetres. Each sense begins where the other one ends.
+
+\begin{tabbox}{Two senses for one job.}{both}{P{20mm}LL}
+ & \hd{Camera} & \hd{Touch}\\\midrule
+Range & metres & only at the contact\\
+Exact to & about 2 to 3\,mm in our examples & about 0.5\,mm, one direction at a time\\
+Fails when & the hand hides the place, or things shine & nothing is touched, or the thing moves away\\
+Tells & what is there, and roughly where & force, friction, slip, depth\\
+\end{tabbox}
+
+\begin{ailink}[A network that uses both]
+Our program follows fixed rules. \citeref{lee2019touch} trained a network to put pegs of five shapes into holes with about 2\,mm of play. It received pictures, the forces at the wrist, and the place and speed of the hand. In their simulation with a square peg it succeeded in nearly 80\% of the tries, and versions without pictures or without force stayed below 5\%. On a real robot they trained it again for each of three shapes and reached 71 to 92\%. The program for one shape put two new shapes in with 62\%. These numbers cannot be compared with ours: the pegs, the play and the robot were different, and our round pins have it easier. How such learning works is a topic of \seel{D2_1}. More facts are in \deeper{B3.G23}.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{B3.6}{When do you let go and try again?}
+
+\subsection{Every failure needs its own answer}
+
+The key does not go in. You could push harder, try again, look at the key, or ask the neighbour. Which one is right depends on what went wrong, and the hand has already felt it (\tabref{failures}). Each line of the table compares what the hand expected to feel with what it felt.
+
+\begin{tabbox}{From a feeling to an answer.}{failures}{P{44mm}P{42mm}L}
+\hd{What the hand feels} & \hd{What has happened} & \hd{What to do}\\\midrule
+No touch at the expected height & the block is missing or lower & stop, look again\\
+The search is over, still on top & the hole is farther away, or was passed over & go up, look again, search farther\\
+The depth stops before 30\,mm & probably jammed & back a little, let it turn about its tip, push again\\
+The pin turns or trembles & probably slip & put it down, grip again\\
+The force is above its limit & something is in the way & stop at once, back off, ask\\
+\end{tabbox}
+
+“Do the same again” is not in the table. And “probably” means that one sign can have several causes: a pin that stops too early can also stand on dirt. A good program makes a second test before it believes its first idea. It pulls back by a millimetre, pushes again, and looks whether the pin stops at the same depth.
+
+\subsection{First take the force away}
+
+A soft hand that pushes sideways is a stretched spring. With 10\,N and 5{,}000\,N/m it is stretched by 2\,mm. If the fingers open now, the hand jumps by this distance, and it can knock the pin over or break it (\figref{release}). So the order is: force to zero, open, wait, go up. How does a program take the force away? It sets the goal of the spring to the place where the hand is now. Then the error is zero, and so is the force. The same order holds when a robot hands over a book: it opens its fingers when the other person carries the weight (\see{E2.2}). After a jam, too: first stop pushing, then pull back gently. Our exercise never pulls harder than 8\,N while the pin is in the hole. If the pin is not out after three seconds, the program stops, holds the hand at its place with little force, and prints a message. A real robot must call somebody then.
+
+\fig[.60]{release.png}{Left: the fingers open while the hand still pushes to the right, and it jumps. Right: first the force goes to zero.}{release}
+
+\subsection{Trying again helps if something changes}
+
+Suppose that the camera is worse, typically 4\,mm wrong. The spiral of 5\,mm now finds only 10.3 of 20 holes. What helps more: to look again after a failed search, or to search farther (\tabref{again})?
+
+\begin{tabbox}{A bad camera, 4\,mm. Mean of ten sets of 20 pins in Webots.}{again}{LP{34mm}P{34mm}}
+\hd{Plan} & \hd{Pins in, of 20} & \hd{Time for each pin}\\\midrule
+One search up to 5\,mm & 10.3 & 3.1\,s\\
+Up to three looks, a new picture for each search & 17.9 & 5.1\,s\\
+One search up to 10\,mm & \ck{19.1} & 4.9\,s\\
+\end{tabbox}
+
+Both help, because both change something. But the two plans are not equal: the long search may last 10.5\,s, the three looks together 7.9\,s. So we also tried one search up to 8.5\,mm, whose longest way is nearly the same as that of three searches up to 5\,mm (151 and 157\,mm). It brought in 17.5 of 20 pins in 4.6\,s for each. That is about as many as with three looks, and half a second sooner. So the way up and down costs time, and the longer search of 10\,mm finds the additional pins. A new look is better if the first picture was wrong for a reason that has gone, for example a shadow. The same picture and the same search again would not help at all. If the hole is 7\,mm away, it is still 7\,mm away in the second try. The rule that two tries of 85\% make 98\% (\see{B2.4}) needs tries that are really new.
+
+The gripper with the camera pads from \see{B3.3} shows a good second try [\citeref{dong2017}]. It gripped a thing very gently and lifted. When the pad reported a slip, it put the thing down and gripped again at the same place. It closed until the signal of the pad was 1.2 times as strong as the time before, and so on, until the thing stayed in the hand. In 88 of 99 experiments with 33 things it succeeded, after 2.3 tries on average and 6 at most. It needed no table of weights and no table of friction values. At the sixth try the limit of the signal is 2.5 times as high as at the start. The grip is stronger then, but the article gives no force in newtons. For a raw egg such a program also needs an upper limit.
+
+\subsection{When to stop}
+
+Suppose that 95 of 100 blocks have a hole at all. The others were drilled wrongly or lie upside down. If there is a hole, a search finds it with 80\%. Count with 1{,}000 blocks. 950 have a hole, 50 have none. The first search finds 760 and fails at 190 that have a hole and at all 50 that have none. So after one failure the chance that there is a hole is $190/240=79\%$. After the second failure it is $38/88=43\%$, after the third 13\% (\figref{belief}). Each failure is a piece of news: perhaps the job is impossible.
+
+\fig[.56]{chart_belief.pdf}{Own example: 95\% of the blocks have a hole, a search finds it with 80\%.}{belief}
+
+A better search makes this news stronger. Whoever finds nearly every hole may stop after one failure. \deeper{B3.G20} has the formula. In a program the limit is written down before the start: three tries, 10 seconds, 5\,mm. Then the robot puts the pin away, says what it has felt, and goes on or calls a person.
+
+\figref{states} puts the chapter into one picture. Along the top runs the good way, below are the ways back. Each arrow carries an event that the hand feels, or a limit. Count the limits: 5\,mm for the search, 0.7\,s without progress, 8\,N for pulling back, three tries, and a largest force in every state. The program of the exercise has the first three. It also stops if the hand feels no block, or if the pin does not come out. But it does not watch a largest force or the whole time, and it does not try again after a jam. A program for a real arm needs all of them and more. A program without limits works in the demonstration and fails on the first real day.
+
+\fig[.94]{states.png}{The whole program as a state machine.}{states}
+
+% ------------------------------------------------------------------
+\simulation{find the hole}{B3_find_the_hole}
+A hand tries 20 times to put a pin into a hole (\figref{exercise}). Each time the camera has a new error. As delivered the hand does not search. You switch the spiral on, change its lines, its speed, the force and the stiffness. Then you tilt the pin, and at the end you write your own search pattern. The program is only for the simulation, not for a real robot. Nothing is collected and nothing is graded.
+
+\textbf{Guess first,} because the first run starts by itself. The hand presses each pin at the place that the camera reported and does not search. The camera is typically 2\,mm wrong in each direction, and a pin drops in if the middle of the hole is not more than about 1\,mm away. How many of the 20 pins go in? Write it down. Then open \code{worlds/find_the_hole.wbt} in Webots, and press play if the simulation is paused. The control panel opens in your browser.
+
+\fig[.92]{exercise.jpg}{Left: the exercise in Webots. The teal ring is the place that the camera reported. Right: the map of the panel shows the way of the tip from above, here for a spiral with lines of 1.2\,mm. Its middle is the reported place, and each circle is a hole. Filled: the pin is in. Empty: not found.}{exercise}
+
+The search itself is one short function and a loop:
+\begin{lstlisting}
+def spiral(way):
+    """Where should the pin be after about this way (mm)?"""
+    angle = sqrt(4 * pi * way / LINE_DISTANCE)
+    radius = LINE_DISTANCE * angle / (2 * pi)
+    return radius * cos(angle), radius * sin(angle)
+
+while hand.depth < 2 and way < end:         # 2 mm deep: found
+    way = min(way + SPEED * hand.dt, end)   # the plan moves on
+    x, y = spiral(way)                      # where to go
+    hand.press(x, y, PRESS)                 # go there, keep pressing
+\end{lstlisting}
+\code{way} is about the length of the planned path so far. After a full circle the spiral is one line distance farther outside. The square root keeps the speed nearly even, because the length of a spiral grows with the square of its angle. Only in the first millimetre the plan is faster. Test it by hand: 52.4\,mm and lines of 1.5\,mm give an angle of 20.9 in radians and a radius of 5.0\,mm, the end of the search. The exact length of this spiral is 52.9\,mm. The pin itself follows behind the plan.
+
+For your own search write the function \code{my_pattern(way)} and choose “My own” in the panel. There \code{way} grows from 0 to \code{MY_WAY}, 60\,mm. Return the place of the pin in millimetres, seen from the place that the camera reported. Begin near 0, 0, because the pin starts there, and do not jump.
+
+\subsection{Nine experiments}
+
+Write down your prediction before you press Run. Experiments 3 to 8 all start from the spiral of experiment 2, and only the listed values change. The buttons of the panel set all eleven values, so they do this by themselves. If you have little time, take 1, 2, 4 and 7. You can also change the values at the top of \code{controllers/find_hole/find_hole.py}, save the file and reset the simulation. Then put the other values back between two experiments.
+
+\begin{tabbox}{Nine experiments. Predict first.}{exp}{P{40mm}P{56mm}L}
+\hd{Experiment} & \hd{What changes} & \hd{Think first}\\\midrule
+1, 2\enspace Camera, then spiral & no search, then \codet{PATTERN = "spiral"} & How many of 20 pins go in?\\
+3\enspace Lines & \codet{LINE\_DISTANCE = 0.5}, then \codet{3.0} & What do narrow lines cost?\\
+4\enspace In a hurry & \codet{SPEED = 60} & The same, only sooner?\\
+5\enspace Force & \codet{PRESS = 3}, then \codet{50} & Is more better?\\
+6\enspace Stiffness & \codet{STIFFNESS = 500}, then \codet{20000} & Soft or stiff?\\
+7\enspace The crooked pin & \codet{TILT = 4.0} and three values of \codet{WRIST} & Which wrist gets it in?\\
+8\enspace A bad camera & \codet{CAMERA\_ERROR = 4.0}, then \codet{RADIUS = 10.0} or \codet{LOOKS = 3} & Search farther, or look again?\\
+9\enspace The race & your own values or your own pattern & At least 19 of 20 pins, in the shortest time\\
+\end{tabbox}
+
+\textbf{Rules of the race.} The task stays the same for everybody: a camera error of 2\,mm, a straight pin, the stiff wrist and one look. You choose the search and its lines, speed, force, stiffness and radius. What counts is the mean of ten sets of camera errors: at least 19 of 20 pins, and then the shortest time for a pin. Find your values with the sets 1 to 10. Then test them once with the sets 11 to 20. These sets had no influence on your choice, so they show what your values are worth.
+
+\subsection{What we measured}
+
+\begin{tabbox}{Our results in Webots R2027a, December 2026: mean of ten sets of 20 pins, in brackets the worst and the best set. The time is that of a whole cycle, with lifting. The force: largest value of a set (mean over 20\,ms), then the mean of the ten sets. Single sets reach more.}{runs}{P{52mm}P{34mm}P{24mm}L}
+\hd{Experiment} & \hd{Pins in, of 20} & \hd{Time for a pin} & \hd{Largest side force}\\\midrule
+1\enspace No search & 3.2 (0 to 8) & 1.5\,s & 5\,N\\
+2\enspace Spiral & \ck{18.6} (17 to 20) & 2.5\,s & 18\,N\\
+3\enspace Lines 0.5\,mm / 3\,mm & 19.5 / 11.5 & 3.7 / 2.1\,s & 21 / 15\,N\\
+4\enspace 60\,mm/s & 11.6 (7 to 16) & 1.9\,s & 39\,N\\
+5\enspace 3\,N / 50\,N & 13.0 / 14.1 & 3.3 / 2.9\,s & 35 / 21\,N\\
+6\enspace 500 / 20{,}000\,N/m & 5.0 / 17.4 & 3.2 / 2.5\,s & 4 / 74\,N\\
+7\enspace $4^\circ$, stiff / turns at the hand / at the tip & 0 / 0 / \ck{18.6} & 2.6 / 3.0 / 2.6\,s & 22 / 9 / 22\,N\\
+8\enspace Camera 4\,mm: 5\,mm / 10\,mm / three looks & 10.3 / 19.1 / 17.9 & 3.1 / 4.9 / 5.1\,s & 16 / 17 / 19\,N\\
+\end{tabbox}
+
+\textbf{One set proves little.} Without a search the best of ten sets had 8 pins in and the worst none. So test your values with several sets of camera errors. In the panel the number of the set is one of the values. The same number always gives the same first look at each of the 20 pins, whatever the other values are.
+
+\textbf{Why is the side force large at 3\,N?} The pin sinks slowly. Meanwhile the plan runs on, the sideways spring presses the pin against the wall of the hole, and the friction there carries a part of the small pressing force. Some pins hang at the rim in this way until the plan comes back.
+
+\textbf{Our best values in the race} were lines of 1.5\,mm, 40\,mm/s, 30\,N, 20{,}000\,N/m and a search up to 6\,mm: 19.4 pins (19 or 20 in each of ten sets) in 2.01\,s for a pin. But the largest side force was 69\,N as the mean of the sets and 99\,N in the worst one. A calmer plan has lines of 1.5\,mm, 30\,mm/s, 20\,N, 10{,}000\,N/m and also 6\,mm: 19.7 pins in 2.21\,s, with 36\,N and 73\,N in the worst set. With the sets 11 to 20, which had no influence on the choice, the fast plan put 19.5 pins in (1.91\,s) and the calm one 19.7 (2.14\,s). The largest force in these sets was 118 and 81\,N. We tried only eight combinations, and you will probably find a better one. None of them is good for a real robot. What would you have to measure and to limit before you write such a program for one?
+
+\subsection{What the simulation leaves out}
+
+The pin of the exercise cannot turn in the fingers. We assumed fingers with a groove; two flat pads would let it turn at 0.13\,Nm. The hand is a mass on springs, and an arm has joints, friction and more delay. The force has no noise. It is calculated from the forces of the motors and the movement of the hand, as a mean over 20\,ms. In free air it shows 0.01 to 0.02\,N on average, and up to 2.5\,N for a moment when the hand starts suddenly. Pin and block are hard and clean, and every block has its hole.
+
+We also asked which results come from physics and which from the simulator. We changed the time step, the softness of the contact, the shape and the friction, and we wrote a second program without Webots. The large differences stay: no search is worst, then the soft hand, then the fast search, and the spiral is best. The numbers change, and most of all those of the soft hand (\deeper{B3.G24}). So trust the large differences, and do not carry the numbers to another robot.
+
+\begin{careful}[Not for a real robot]
+The program of the exercise is made only for the simulation. Do not copy it to a real arm. The pressing force that you choose is no limit for the other forces: in our worst run the side force reached 137\,N. The program does not check its sensors, it does not know whether a person is near, and nobody has tested it for safety. A program for a real arm needs at least a limit for each force and speed, checked sensors, a safe state after every error, and a study of the dangers by people who know the machine (\see{E3.1}). It also needs an emergency stop, but this is an additional measure and replaces none of the others. During a test nobody is within reach of the arm.
+\end{careful}
+
+\begin{takehome}
+\home{B3.1}{A contact sticks, slides, rolls or separates. Inside the friction cone it sticks.}
+\home{B3.2}{When you push, you can know the side to which it turns. You cannot know the angle. Two fingers or a wall make this unimportant.}
+\home{B3.3}{Slip begins at the edge of the pad. A good hand reacts to this beginning.}
+\home{B3.4}{Two contacts can hold a pin fast. More force does not help. A wrist that turns about the tip does.}
+\home{B3.5}{Search on a spiral, press all the time, and feel when the depth grows.}
+\home{B3.6}{Trying again helps only if something changes. Decide before the start when to stop.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{You push on a light pin at $20^\circ$ from the vertical line. The friction is 0.3, and its weight does not matter. Does it stick or slide? What changes if you push twice as hard?}{It slides: the cone of 0.3 ends at $17^\circ$. At $20^\circ$ the side force is 0.36 of the pressing force. Pushing harder changes nothing. A heavy block is different: its weight presses as well, and a gentle push at $20^\circ$ does not move it.}
+\question{A hand of 2{,}000\,N/m presses with 10\,N. The friction is 0.3. How far does the pin stay behind the plan before it slides?}{$0.3\cdot10=3$\,N, and $3/2{,}000=0.0015$\,m $=1.5$\,mm.}
+\question{You push a book straight ahead with one finger, 3\,cm to the left of its middle. To which side does it turn? Can you say by how much?}{To the right, seen in the direction of the push. The direction of the finger and one edge of the friction cone pass on the left of the middle, and two votes of three are enough. The angle depends on the hidden pressure below the book, so no.}
+\question{Your robot has no camera. How can it bring a box into a known place and angle?}{Push it with two fingers against a wall, and then along the wall into a corner. You must know roughly how it is turned, so that the right side meets the wall. The contacts take the rest of the uncertainty away. The robot only has to push far enough.}
+\question{Why does a slip sensor look at the edge of the pad and not at the middle?}{At the edge the pad presses least, so it slides there first. At half of the largest side force 37\% of the area slides already. The middle holds until the end.}
+\question{A pin has a play of 0.4\,mm and leans by $3^\circ$. At about which depth does it touch both walls?}{$0.4/\tan3^\circ=0.4/0.052=7.6$\,mm. A rounded edge makes it a little more.}
+\question{Your search finds 12 of 20 holes at 60\,mm/s and 19 of 20 at 20\,mm/s. Name a reason.}{The pin is over the hole for 33\,ms and not for 100\,ms. It does not drop far enough, and the other rim lifts it out.}
+\question{A robot has tried three times to put a plug in, without success. What should be different in the fourth try, or should there be none?}{Something has to change: another picture, another grip, a wider search. With the numbers of \see{B3.6} the chance that the job is possible has fallen to 13\%. If nothing can change, stop and ask a person.}
+\end{checkyourself}
+
+% ------------------------------------------------------------------
+\godeeper
+
+\deeptopic{B3.G1}{All states of a contact, counted}
+This item shows why planning through contact is hard: the number of combinations grows quickly. In the plane, each contact point is in one of four states. It sticks, slides to the left, slides to the right, or separates. A block with two corners has $4\times4=16$ combinations. But the block is rigid. While both corners stay on the floor, one cannot slide to the left and the other to the right, and one cannot stick while the other slides. We tried all combinations of moving up, down, left and right and of turning, and noted what the two corners do. \textbf{10} of the 16 combinations are possible (\figref{modes}).
+
+\fig[.66]{G1_modes.png}{The 10 possible states of a block with two corners.}{modes}
+
+A corner cannot roll. For a round thing, rolling counts as sticking here, because nothing slides at the contact. In the literature such a combination is called a \term{contact mode}. Four contact points give $4^4=256$ combinations before one takes away the impossible ones, and in space sliding has all directions of a plane, not only two. A planner that tries every order of modes for ten steps would have $10^{10}$ sequences for our simple block. \deeper{B3.G22} shows how newer methods avoid this.
+
+\deeptopic{B3.G2}{A contact in formulas: one of the two is zero}
+With two lines of mathematics you can write “touching or not touching” without an “if”. Let $\cs{g}$ be the gap between two surfaces and $\ca{N}$ the normal force. Neither is negative, and at least one of them is zero:
+\begin{equation}
+\cs{g}\ge0,\qquad \ca{N}\ge0,\qquad \cs{g}\,\ca{N}=0 .
+\end{equation}
+This is a \term{complementarity condition}. A gap means no force, and a force means no gap. Both can be zero at the same time, when two things touch without pressing. Friction has the same form. In the plane, with the friction force $\ca{F_t}$ and the sliding velocity $v_t$, both with a sign, and the speed $\cs{s}=|v_t|$,
+\begin{equation}
+|\ca{F_t}|\le\mu N,\qquad \cs{s}=|v_t|,\qquad \cs{s}\,(\mu N-|\ca{F_t}|)=0 .
+\end{equation}
+Below the limit the bracket is positive, so $s$ must be zero: it sticks. If it slides, the friction is at its limit, and it points against the movement: $F_t=-\mu N\,\mathrm{sign}(v_t)$. In space the friction force has a direction in the tangent plane, and $|F_t|\le\mu N$ becomes the cone.
+
+Many simulators solve these conditions in each step, after \citeref{stewart1996} and \citeref{anitescu1997}. \see{C2.G2} explains how, and \see{C2.G3} shows what happens when the cone is replaced by a square. Real material gives way a little. Then $N$ grows with a very small overlap, and the corner in the condition becomes round. Webots and MuJoCo both do this, each in its own way. For an optimiser the corner is the difficulty: the gradient says nothing about a contact that does not exist yet.
+
+\deeptopic{B3.G3}{How far does a sticking thing jump?}
+With this formula you can predict the jumps of \see{B3.1} and see how to avoid them. A block of the mass $m$ is pulled by a spring $K$ whose end moves with the speed $v$. The friction is $\mu_s$ at rest and $\mu_k$ in motion. The slip starts when the spring is stretched by $x_1=\mu_s\,m\,g/K$. While it slides, the block swings about the stretch $x_0=\mu_k\,m\,g/K$, and it comes to rest on the other side of this swing, at $2x_0-x_1$. So the stretch has fallen by $2(\mu_s-\mu_k)\,m\,g/K$. During the time $T$ of the slip the end of the spring moves on. Together the jump is
+\begin{equation}
+\ca{\Delta x}=\frac{2\,(\mu_s-\mu_k)\,m\,g}{K}+v\,T,\qquad T=\frac{2}{\omega}\left(\pi-\arctan\frac{a\,\omega}{v}\right),
+\end{equation}
+with $a=(\mu_s-\mu_k)\,m\,g/K$ and $\omega=\sqrt{K/m}$. For a slow pull $T$ is half a swing, $\pi/\omega$, and for a fast one it comes near a whole swing. For 1\,kg, 60\,N/m, 20\,mm/s, 0.40 and 0.25 it is 0.43\,s, and the jump is $49+9=58$\,mm. The step-by-step calculation of \figref{jumps} gives the same, and one jump every 2.9\,s.
+
+\fig[.66]{G3_stick_slip.png}{Force of the spring, and way of the block. Own calculation.}{jumps}
+
+The jumps become small with a stiff spring or with two friction values that are nearly equal. A faster pull shortens the waiting. The formula leaves out that friction at rest grows with the waiting time, and this is why real stick-slip disappears above a certain speed. It also leaves out damping, and this can change everything. Take the hand of the exercise, with 5\,kg, 5{,}000\,N/m, 10\,N, and a difference of 0.05 between the two friction values as an example. The formula gives jumps of 4\,mm. We calculated the same hand step by step with its damping. After the start the pin never stops again, so there are no jumps.
+
+\deeptopic{B3.G4}{The dragged pin runs on a smaller circle}
+Size and direction of the lag are known, so a program can correct it. A thing that is dragged by a string always moves along the string; its path is called a tractrix. Our spring pulls with the force $\mu N$, so the distance between the goal and the pin is always $\ct{\ell}=\mu N/k$, and the pin moves along the line of the spring. If the goal runs on a circle with the radius $r$, this line touches the smaller circle of the pin, with a right angle at the pin. Then Pythagoras gives
+\begin{equation}
+\ca{r_{\text{tip}}}=\sqrt{r^2-\ct{\ell}^2}.
+\end{equation}
+
+\fig[.62]{G4_smaller_circle.png}{Goal and pin on a circle of 5\,mm. Left: 5{,}000\,N/m. Right: 1{,}000\,N/m.}{circle}
+
+For $r=5$\,mm and $\ell=0.6$\,mm the pin runs on 4.96\,mm. With 1{,}000\,N/m the lag is 3.1\,mm, and the pin runs on 3.92\,mm (\figref{circle}). A step-by-step calculation gives the same two numbers. The circle is the end state. At the start of a spiral the pin waits in the middle until the goal is $\ell$ away, and then it follows from the inside to the outside. If the goal never gets that far, the pin stays where it is. In Webots, whose friction depends on the direction (\deeper{B3.G24}), a hand of 500\,N/m starts to move the pin at 4.8\,mm along an axis and at 6.8\,mm on a diagonal. The 6.2\,mm of \see{B3.1} are the value for the mean friction. So a soft hand loses the \emph{outer} part of its search. In our small model a hand of 1{,}000\,N/m found all holes up to 1\,mm from the start, 91\% between 1 and 2\,mm, 49\% between 2 and 3\,mm, 3\% between 3 and 4\,mm, and none farther out. With 5{,}000\,N/m it was 100\% up to 4\,mm and 74\% between 4 and 5\,mm.
+
+In the exercise the brake of the hand adds to the lag. At 5{,}000\,N/m and 20\,mm/s the pin is 1.6\,mm behind and reaches a radius of 4.7\,mm. With a brake that works only against differences from the plan, it would be 0.6\,mm and 4.9\,mm. To correct the lag, let the goal run ahead by $\ell$ in the direction of the movement. For this the program needs the friction, and it measures it on the way: side force divided by pressing force.
+
+\deeptopic{B3.G5}{How exact is a touch?}
+You can plan the error of a touch from two terms. The arm bends until the limit of the force, $F_s$, is reached, and it moves on during the delay $t_d$ of the program:
+\begin{equation}
+\ca{e}=\frac{F_s}{\ct{k}}+v\,t_d .
+\end{equation}
+\tabref{touch} has the numbers for 3\,N, 20{,}000\,N/m and 20\,ms. A slow touch is exact, but a very slow one brings nothing more, because the bending stays. Both terms always have the same sign. So they can be measured once and subtracted, and only their spread remains.
+
+\begin{tabbox}{Error of a touch, for a light arm. Own calculation.}{touch}{LP{26mm}P{26mm}P{26mm}}
+\hd{Speed} & \hd{Bending} & \hd{Delay} & \hd{Sum}\\\midrule
+5\,mm/s & 0.15\,mm & 0.10\,mm & 0.25\,mm\\
+20\,mm/s & 0.15\,mm & 0.40\,mm & 0.55\,mm\\
+100\,mm/s & 0.15\,mm & 2.00\,mm & 2.15\,mm\\
+\end{tabbox}
+
+The limit cannot be as low as one likes. A tool of 1\,kg that is braked with 1\,m/s² shows a force of 1\,N, although it touches nothing. Many machines therefore touch twice: fast, a little back, and again slowly. That has the time of the fast touch and nearly the error of the slow one. Not included here are the errors of the arm itself, the radius of the fingertip, and a surface that gives way.
+
+\deeptopic{B3.G6}{The limit surface: all that friction can give}
+One drawing can hold everything that the table can do to a flat thing. The thing is held against a side force and against a turning moment, but not against both in full. Think of a book on a table: if you push it hard enough to be just at the limit, the smallest twist makes it turn. All pairs of force and moment at which it begins to slide form a closed surface, the \term{limit surface} [\citeref{goyal1991}].
+
+\fig[.66]{G6_limit_curves.png}{Limit curves for three pressures below the same block of $120\times80$\,mm, and ellipses beside them. Own calculation.}{limit}
+
+\figref{limit} shows a quarter of it for three pressures. If the block rests on four points near its corners, it can hold a moment 68\,mm times the largest force, with even pressure 39\,mm, and near the middle only 10\,mm. We call this length $\bar r$. An ellipse follows each curve. Its distance from the curve is at most 3 to 5\% of the radius:
+\begin{equation}
+\left(\frac{\ca{F}}{\mu N}\right)^{2}+\left(\frac{\ct{M}}{\bar r\,\mu N}\right)^{2}\le1 .
+\end{equation}
+Force and moment are here those of the push on the block, about its middle; the friction of the table has the opposite sign. Two properties hold for every pressure. The surface has no dents (it is convex), and the direction in which the thing moves is at a right angle to it. A block on a few points has a limit surface with corners, and at a corner several directions are possible. This second property is why the surface is so useful: from the force one can read the movement, and the other way round. \citeref{howe1996} tested the ellipse for soft fingers, and \see{D1.G13} uses it for the twist of a grip. \citeref{zhou2016} fit a more general surface to measured pushes. The weak point is always the same. The true pressure is unknown, so $\bar r$ has to be measured by a few pushes.
+
+\deeptopic{B3.G7}{How fast does a pushed block turn?}
+This item gives a first estimate of the angle, and shows how rough it is. Take the ellipse of \see{B3.G6}, and a finger that does not slide and pushes at a right angle to the side. It touches the block at the distance $x$ beside the middle, on a side that lies $y$ in front of it. The movement is at a right angle to the ellipse, and the block has the speed $v$ of the finger at the contact. Together this gives the turning
+\begin{equation}
+\frac{\ca{\omega}}{v}=\frac{x}{\bar r^2+x^2+y^2}.
+\end{equation}
+For $x=10$\,mm, $y=40$\,mm and $\bar r=38.7$\,mm it is $10/3{,}198=0.0031$ in radians, or $0.18^\circ$ for each millimetre of the push.
+
+\begin{tabbox}{Turning for each millimetre of push. Own calculation.}{turn}{LP{34mm}P{34mm}}
+\hd{Push beside the middle} & \hd{5\,mm} & \hd{10\,mm}\\\midrule
+Formula & $0.09^\circ$ & $0.18^\circ$\\
+Even pressure, calculated & $0.13^\circ$ & $0.25^\circ$\\
+500 random pressures & 0.09 to $0.18^\circ$ & 0.16 to $0.34^\circ$\\
+\end{tabbox}
+
+Why does the calculation with the same even pressure give more (\tabref{turn})? The ellipse lies close to the true curve, but its slope differs more than its place, and the slope decides the movement. So the formula is good for planning a short push. After that the robot has to look again. Why is pushing unstable? A finger that sticks keeps its $x$. But when the block has turned a little, the push comes at an angle. For a velocity $(v_x,v_y)$, measured along the sides of the block, the same calculation gives $\omega=(x\,v_y+y\,v_x)/(\bar r^2+x^2+y^2)$. The turn makes $v_x$ larger, and $v_x$ makes the turn faster.
+
+\deeptopic{B3.G8}{Why the votes are right}
+Three steps show why the hidden pressure does not matter for the side.
+
+\textbf{The line of the force decides.} The block moves slowly, so the push and the friction of the table balance each other, and so do their moments about the middle. If the block slides straight, the friction has no moment about the middle. If it also turns, every point gets an additional speed, and the friction there changes against this additional speed. So the friction always brakes a turn and never drives it, whatever the pressure is. Only the push can drive the turn. If its line passes the middle on the right, the block turns to the left. \figref{votesproof} shows the smallest case, a block that rests on two points only.
+
+\fig[.64]{G8_two_points.png}{The block rests on A and B only. The friction there has to balance a push that passes the middle on the right side.}{votesproof}
+
+\textbf{The finger can push only along lines inside its cone.} If both edges of the cone pass on the same side of the middle, so does the force, and two votes decide. 
+
+\textbf{If the edges disagree, the direction of the push decides.} Suppose first that the finger sticks. Then the point of contact moves with the finger. The friction of the table must have no moment about the contact, because the finger cannot give one there. The argument of the first step, now used about the contact, says that the block turns to the side given by the direction of the push. Now suppose that the finger slides. Then its force lies on one edge of the cone, for example the right one. The contact point of the block moves in a direction that also passes on the right. The finger slides to the right along the side of the block, so its own direction lies even farther to the right. The right edge and the push agree, and they win 2 to 1. In our 4{,}000 random pushes the edges disagreed 1{,}013 times, and in 136 of these cases the finger slid. The rule was right each time. \citeref{mason1986} proved it first.
+
+The conditions: a slow movement, the same friction everywhere on the table, and one contact. If the table is rougher on one side, the point that counts is no longer below the centre of mass.
+
+\deeptopic{B3.G9}{How tight a curve can two fingers push?}
+How far can a block be steered before it leaves the fingers? Each finger can give only forces inside its friction cone. If the block shall turn about a certain point, the friction of the table asks for a certain force and moment. If the two cones together can give them, the block stays. We tested this for our block, two fingers 80\,mm apart, a friction of 0.3 at the fingers, and 400 random pressures (\figref{curves}). The turning point lies on the line through the two fingers. 200\,mm beside their middle it worked with all 400. At 150\,mm it worked with 90\%, at 120\,mm with 9\%, and at 100\,mm with fewer than 1\%. A turning point beside the centre of mass is easier: at 120\,mm it worked with 400 of 400.
+
+\fig[.58]{chart_G9.pdf}{The tighter the curve, the fewer blocks stay at both fingers. Own calculation after the idea of Lynch and Mason.}{curves}
+
+400 random pressures are a sample and no proof. A robot that has to be right for every pressure uses only wide curves. \citeref{lynch1996} show how to find such curves from the shape alone. The pushed block then drives like a car, which also has a smallest turning circle (\see{B1.1}), and a planner for cars can plan the push. More distance between the fingers and more friction at the fingers allow tighter curves.
+
+\deeptopic{B3.G10}{The slipping ring in a formula}
+With this formula you can calculate how much warning a soft pad gives. For a ball that is pressed on a plate, the pressure is largest in the middle and falls to zero at the edge. The theory of Cattaneo and Mindlin gives the part of the contact that still sticks under a side force $\ca{F_t}$ [\citeref{popov2017}]:
+\begin{equation}
+\frac{\cs{A_{\text{stick}}}}{A}=\left(1-\frac{\ca{F_t}}{\mu N}\right)^{2/3}.
+\end{equation}
+At 25, 50, 75 and 90\% of the limit this is 83, 63, 40 and 22\% of the area (\figref{rings}).
+
+\fig[.72]{G10_rings.png}{The sticking part of a round pad for five side forces.}{rings}
+
+While the ring grows, the pad moves sideways a little, by the share $1-(1-F_t/(\mu N))^{2/3}$ of the way that it has made when it lets go. At half of the limit this is 37\%, at 90\% it is 78\%. So the last tenth of the force brings more than a fifth of the movement, and a sensor should give its alarm before. A rule for a grip could be: keep the sticking part above 40\%. Then the side force stays below 75\% of the limit, and nobody has to know $\mu$.
+
+The formula assumes an elastic pad, small deformations, one friction value and a round contact. A flat pad has its largest pressure at the edge, and rubber creeps. For a real pad the ring is measured, not calculated.
+
+\deeptopic{B3.G11}{Choosing the limit of an alarm}
+Two numbers decide about the limit: how rare false alarms must be, and how small a slip has to be found. Let $f$ be the number of values per second, $p$ the chance that the noise alone lies above the limit, and $n$ the number of values in a row that the rule asks for. For rare alarms the mean time between two of them is about
+\begin{equation}
+\ca{T}=\frac{1}{f\,p^{\,n}} .
+\end{equation}
+For noise with a bell curve and its standard deviation $\sigma$, a limit of $3\,\sigma$ has $p=0.00135$. At 100 values per second one value is above it every 7.4\,s, and three in a row are above it every $1/(100\cdot0.00135^3)$ seconds, or 47 days (\tabref{alarm}).
+
+\begin{tabbox}{Four rules at 100 values per second. The slip lifts the signal by $5\,\sigma$; “at once” means with the first value, or with the first three. Own calculation for independent values with a bell curve.}{alarm}{LP{36mm}P{40mm}}
+\hd{Rule} & \hd{False alarm} & \hd{Slip found at once}\\\midrule
+above $3\,\sigma$, once & every 7.4\,s & 97.7\%\\
+above $4\,\sigma$, once & every 5 minutes & 84.1\%\\
+above $5\,\sigma$, once & every 10 hours & 50\%\\
+above $3\,\sigma$, three in a row & every 47 days & 93.3\%\\
+\end{tabbox}
+
+A smaller slip of $3\,\sigma$ is found by the last rule in only 12\% of the first three values. For it, a mean over more values is better, since the noise of a mean of $n$ values falls with $\sqrt n$. The classical method for a small change that begins suddenly is the cumulative sum, CUSUM. And real noise is not independent from one value to the next. First take away what the motors cause, with a filter for their frequency. Then choose the limit from a record in which nothing slips.
+
+\deeptopic{B3.G12}{The exact depth of the second contact}
+Here you calculate where a crooked pin with a rounded tip meets the second wall. Let $r=10$\,mm and $R=10.3$\,mm be the radii of pin and hole, $\rho=1$\,mm the rounding, and $\theta$ the tilt. The pin leans to the right. The rounding of its tip touches the left wall, and this fixes the place $x$ of the middle of the tip, measured from the axis of the hole. The right side of the pin passes through the rim on the right, and this gives the depth $d$:
+\begin{equation}
+x=-R+\rho+(r-\rho)\cos\theta-\rho\sin\theta,\qquad
+\ca{d}=\frac{(R-x)\cos\theta-r}{\sin\theta}.
+\end{equation}
+For $4^\circ$ it is 9.5\,mm. The short formula, play divided by $\tan\theta$, gives 8.6\,mm, because it leaves out the rounding.
+
+\begin{tabbox}{Depth of the second contact.}{depths}{LP{24mm}P{24mm}P{24mm}}
+\hd{Tilt} & $2^\circ$ & $4^\circ$ & $6^\circ$\\\midrule
+Formula, play 0.60\,mm & 18.2\,mm & 9.5\,mm & 6.6\,mm\\
+Webots & 20.1\,mm & 10.2\,mm & 7.1\,mm\\
+Formula, play 0.66\,mm & 19.9\,mm & 10.4\,mm & 7.2\,mm\\
+\end{tabbox}
+
+The simulator stops the pin a little deeper (\tabref{depths}). Its hole consists of 24 flat walls and the pin of 16 rods, and in most directions this leaves a little more room. With a play of 0.66\,mm the formula gives the measured depths within 0.2\,mm. Used the other way round, the formula turns a stuck pin into a measuring tool: $\tan\theta$ is about the play divided by $d-1$\,mm.
+
+\deeptopic{B3.G13}{The jamming diagram}
+This diagram shows at one glance which pushes bring a pin in and which ones jam it. Whitney described a push by two numbers. The side force $\ca{F_x}$ and the moment $\ct{M}$ about the tip are both divided by the force $F_z$ along the pin, and the moment also by the radius $r$ [\citeref{whitney1982}]. Each push is then a point (\figref{jamdiagram}). Inside the green field the pin moves.
+
+\fig[.66]{G13_jamming.png}{The field of the pushes that work, for a pin 15\,mm deep and a friction of 0.31. Drawn after Whitney with our own numbers.}{jamdiagram}
+
+The two vertical borders are $F_x/F_z=\pm1/\mu$: there the pin rubs along one wall. The two sloping borders belong to two contacts:
+\begin{equation}
+\frac{\ct{M}}{r\,F_z}=\pm\lambda-\mu\,(1+\lambda)\,\frac{\ca{F_x}}{F_z},\qquad \lambda=\frac{l}{2\,r\,\mu}.
+\end{equation}
+Here $l$ is the depth. For $l=15$\,mm, $r=10$\,mm and $\mu=0.31$, $\lambda=2.42$. The field grows with $\lambda$, so a deep pin hardly ever jams. But the diagram has a condition: the pin must not be able to wedge (\deeper{B3.G14}). This is safe if $\lambda>1$, for our pin at a depth of more than $2r\mu=6.2$\,mm. In a smaller depth the two contacts can press at each other, and then the walls can hold the pin against every push, also against one from the green field. The drawer is the case without a side force. Its moment is $M=F\,a$, and it jams if $a/r>\lambda$, which is $l<2\,\mu\,a$, the formula of \see{B3.4}. The diagram holds for slow movements, rigid parts and small tilts. We tested it in another way: for 1{,}353 pushes we asked whether the walls can hold the push in balance, with contacts at the rim and at the tip. At depths of 6.3, 8, 10, 15 and 25\,mm the answer agreed with the diagram every time. At 3, 5 and 6\,mm the walls can hold all 1{,}353 pushes, although 97, 161 and 193 of them lie in the green field. Whitney's lecture notes with the analysis are free to read [\citeref{whitney2004}].
+
+\deeptopic{B3.G14}{Wedged: when no direction helps}
+From the tilt you can tell whether a pin can wedge at all. It can wedge if the line between its two contacts lies inside both friction cones. Then the contacts can press at each other without help from outside. At the second contact the depth is about $l\approx c\,D/\theta$, with the play as a share of the diameter $D$ of the hole, $c=(D-d)/D$. The line between the contacts has the slope $l/D$, and it lies in both cones if $l/D<\mu$. So, for small tilts and with $\theta$ in radians, the pin can wedge if
+\begin{equation}
+\ca{\theta}>\frac{c}{\mu}.
+\end{equation}
+
+\begin{tabbox}{Smallest tilt at which a pin of 20\,mm can wedge. Own calculation after Whitney.}{wedge}{LP{34mm}P{34mm}}
+\hd{Friction} & \hd{Play 0.6\,mm} & \hd{Play 0.1\,mm}\\\midrule
+0.1 & $16.7^\circ$ & $2.9^\circ$\\
+0.24, the walls of our exercise & $7.0^\circ$ & $1.2^\circ$\\
+0.5 & $3.3^\circ$ & $0.6^\circ$\\
+\end{tabbox}
+
+More play makes wedging rarer, more friction makes it easier (\tabref{wedge}). In our simulator the friction along the pin is 0.24, so the pins with $6^\circ$ lie below the border. With the mean value of 0.31 the border is $5.4^\circ$, and they would lie above it. The friction is never known exactly, so a careful planner takes the largest value that is possible. The formula says when wedging is possible. Whether the walls really squeeze the pin depends on how it was pushed in. In the simulation the pins with $6^\circ$ came out again with a pull of 8\,N at most. That fits, but it proves little, because a wedged pin also comes out if one pulls hard enough. A better test: take the push away, and look whether the walls still press. A robot can do two things against wedging: enter with a small tilt, so that the second contact comes late, and never push hard while the pin is not deep.
+
+\deeptopic{B3.G15}{The compliance centre}
+How soft does a tip become when the wrist can turn? A side force $F$ at the tip moves the hand by $F/\ct{k}$. If the wrist can turn about a point $h$ above the tip, with the stiffness $\cs{\kappa}$ against turning, the tip also swings, by $F\,h^2/\cs{\kappa}$. The two ways add up:
+\begin{equation}
+\frac{1}{\ca{k_{\text{tip}}}}=\frac{1}{\ct{k}}+\frac{h^2}{\cs{\kappa}} .
+\end{equation}
+For our soft wrist, $\ct{k}=5{,}000$\,N/m, $\cs{\kappa}=2$\,Nm/rad and $h=0.10$\,m, the sum is $0.0002+0.005=0.0052$\,m/N, so the tip has only 192\,N/m. A push of 10\,N turns the pin by $29^\circ$ and moves the tip by 52\,mm in this estimate; in reality it meets something before. This hand lost most of its holes, even with straight pins: 5.9 of 20.
+
+With $h=0$ the second term is gone. The tip is stiff against pushing and soft against turning, and the two do not disturb each other. One says that they are \emph{decoupled}. With this wrist 18.8 straight pins and 18.6 crooked ones went in. What turns a crooked pin straight is the push of the rim. It acts $l$ above the tip and has the moment $F\,l$: with 10\,N and 10\,mm this is 0.10\,Nm, and the pin turns by $0.10/2=0.05$\,rad, or $2.9^\circ$. In the language of \see{B2.3}, the stiffness matrix is diagonal about the compliance centre. Moved by $h$, it gets the terms $k\,h$ beside the diagonal, and a side force also turns the pin. Rubber and metal can build this property, and an arm with torque control can write it into its program for any point.
+
+\deeptopic{B3.G16}{Why one millimetre?}
+With this formula you can design the edge of a part so that a search finds its hole. The rim of the hole touches the rounding where its slope is $\beta$ (\figref{corner}). The pin slides in if $\tan\beta$ is larger than the friction. The centre of the rounding lies $r-\rho$ from the axis of the pin, and the rim is $\rho\sin\beta$ away from it. So the largest distance from the middle is
+\begin{equation}
+\ca{e_{\max}}=c+\rho\,(1-\sin\beta),\qquad \tan\beta=\mu ,
+\end{equation}
+with half the play $c=0.3$\,mm. For $\mu=0.31$ and $\rho=1$\,mm, $\beta=17.2^\circ$ and $e_{\max}=0.3+0.70=1.0$\,mm. This is a value for a round pin at rest, and for one friction. In the simulator the pin arrives with some speed and the friction depends on the direction, so the border is not sharp: 250 of the 2{,}000 reported places in \see{B3.5} lay inside it, and 270 pins went in.
+
+\fig[.60]{G16_corner.png}{The rounded edge of the pin on the rim of the hole.}{corner}
+
+A straight sloped edge (a chamfer) of 2\,mm at $45^\circ$ would be even better. As long as the friction is below 1, every touch on it can slide in, and $e_{\max}=2.3$\,mm. This changes the search a lot. The target grows with the square of $e_{\max}$, and the lines of the spiral may be farther apart. The formula assumes that the hand can follow to the side. A stiff hand holds the pin back: with 5{,}000\,N/m and 0.7\,mm this is 3.5\,N, and on a gentle slope it can be enough to stop the slide. For the 2\,mm of the sloped edge it would be 10\,N, as much as the whole pressing force. Then the hand has to be softer, or the search has to follow.
+
+\deeptopic{B3.G17}{How long does a search take?}
+The time of a search can be estimated before one programs it. Let the errors of the camera have a bell curve with the standard deviation $\cs{\sigma}$ in both directions. An ideal spiral with even speed $v$ and lines at the distance $\ct{d}$ searches the area $\ct{d}\,v$ in each second and leaves no gap. The chance that the hole lies inside a circle with the area $A$ is $1-e^{-A/(2\pi\sigma^2)}$. So the chance to find the hole in the next second is always the same, as long as it has not been found, and the mean time is
+\begin{equation}
+\ca{T}=\frac{2\pi\,\cs{\sigma}^2}{\ct{d}\,v}.
+\end{equation}
+With 2\,mm, 1.5\,mm and 20\,mm/s it is 0.84\,s, with 4\,mm it is 3.35\,s (\figref{searchtime}, left). With half the error of the camera the search takes a quarter of the time.
+
+\fig[.88]{chart_G17.pdf}{Left: how the chance grows with the time. Right: how far the pin sinks while it is over the hole, with 10\,N. Own calculations.}{searchtime}
+
+For a bell curve the best order visits the places in the order of their chance, and a narrow spiral comes close to it. In this ideal case the search has no memory, so stopping early and looking again gains nothing. The plans of \tabref{again} also differ in their longest way: the ideal case gives 90\% for three searches up to 5\,mm, 90\% for one up to 8.5\,mm, and 96\% for one up to 10\,mm. But it is an estimate. The real search ends at 5\,mm. At its start a target of 1\,mm radius is searched at once, with 12\% of the holes. Its last turn is not complete, and it misses some holes that it crosses. Which distance of the lines is best depends on the aim: for the shortest mean time the widest one without gaps, for the most pins a narrow one. A camera that sometimes reports a completely wrong thing is another case, and there a limit makes sense.
+
+\deeptopic{B3.G18}{Too fast for the hole}
+The speed limit of a search follows from the mass of the hand. The pin is over the target for the time $t=w/v$, with the width $w$ of the target. In this time the pressing force $F$ accelerates the moved mass $m$. Gravity does not help, because the arm carries its own weight. So the pin sinks by about
+\begin{equation}
+\ca{z}\approx\frac12\,\frac{F}{m}\,t^2,\qquad t=\frac{w}{v}.
+\end{equation}
+With $w=2$\,mm, 10\,N, 4.6\,kg and 60\,mm/s it is 1.2\,mm. Our hand also has a brake, $b=100$\,Ns/m, that works against the fall. With it
+\begin{equation}
+\ca{z}=\frac{F}{b}\left[t-\frac{m}{b}\left(1-e^{-b\,t/m}\right)\right],
+\end{equation}
+and this gives 1.0\,mm at 60\,mm/s and 6.0\,mm at 20\,mm/s, where the short formula would give 11 (\figref{searchtime}, right). All this is for a line through the middle of the hole. At the distance $q$ from the middle the way over the target is only $w=2\sqrt{e_{\max}^2-q^2}$. If the pin must sink by $z_{\min}$ to be caught, the largest speed is $w\sqrt{F/(2\,m\,z_{\min})}$. It grows only with the root of the force. Without damping, a fingertip of 0.2\,kg would allow almost five times the speed.
+
+How deep must it sink? At least as far as the rounding of the edge reaches. With 0.3\,mm the other rim lifts the pin out again. With 1\,mm it is caught in some cases. In the simulation half of the holes are still found at 60\,mm/s, because the brake of the hand lets the pin cut the curves, and it is slower than its plan. Our second program without this effect finds 4.6 of 20.
+
+\deeptopic{B3.G19}{Where the torque points}
+A torque sensor can tell the direction to the hole, without a search pattern. When the flat face of the pin covers a part of the hole, the block can support it only on the other part. The middle of the support moves away from the axis of the pin, and away from the hole (\figref{support}). We calculated this for a face of 20\,mm and even pressure on the part that is supported. At 10\,mm from the hole the support is 3.4\,mm beside the axis, at 4\,mm it is 6.2\,mm. With a pressing force of 10\,N this is a torque of 0.03 and 0.06\,Nm. At 20\,mm it is zero, and the torque says nothing.
+
+\fig[.68]{G19_support.png}{The pin from below. The red point is the middle of the support.}{support}
+
+In practice it is harder. A pin never stands exactly upright on the block. The smallest tilt puts the force on one edge, and then the torque shows the tilt and not the hole. And the friction, 3\,N at a lever of 50\,mm, makes 0.15\,Nm, more than the signal; it has to be subtracted. \citeref{newman2001} write that such signals are ambiguous in much of the space around the hole, and they use the history of the values. Their search was nearly ten times as fast as a blind one.
+
+\deeptopic{B3.G20}{Look again, or stop?}
+How much hope is left after $n$ failures? Let $p$ be the share of the jobs that are possible at all, and $q$ the chance that a try fails although the job is possible. After $n$ failures, Bayes' rule gives the chance that the job is possible:
+\begin{equation}
+\ct{P_n}=\frac{p\,q^{\,n}}{p\,q^{\,n}+(1-p)} .
+\end{equation}
+
+\begin{tabbox}{Chance that the job is possible, for $p=95\%$. Own calculation.}{hope}{LP{42mm}P{42mm}}
+\hd{Failures} & \hd{Good search, $q=20\%$} & \hd{Weak search, $q=50\%$}\\\midrule
+0 & 95\% & 95\%\\
+1 & 79\% & 90\%\\
+2 & 43\% & 83\%\\
+3 & 13\% & 70\%\\
+4 & 3\% & 54\%\\
+\end{tabbox}
+
+A good searcher should stop early, and a weak one should try more often (\tabref{hope}). One more try is worth it if its gain is larger than its price. Suppose that a try costs 4\,s and asking a person costs 60\,s. After $n$ failures the next try succeeds with $P_n\,(1-q)$. It pays if $P_n\cdot0.8\cdot60$\,s is more than 4\,s, so if $P_n$ is above 8\%. After three failures this is true, after four it is not. The formula assumes tries that are really new. \see{D1.G17} makes the same calculation for a hand that picks things from a box. And the kind of failure counts as well: a pin that is jammed 10\,mm deep proves that there is a hole.
+
+\deeptopic{B3.G21}{Rolling a pencil between two fingers}
+A hand can turn a thing without letting it go. Hold a pencil between thumb and first finger and roll it. If the two fingertips move against each other by 5\,mm each, a pencil of 8\,mm turns by $5/4=1.25$ in radians, or $72^\circ$ (\figref{pencil}). Then the fingers need a new hold. For a full turn that is five times.
+
+\fig[.60]{G21_pencil.png}{The pencil from its end. The fingers move, and its axis stays.}{pencil}
+
+Rolling, sliding on purpose, and turning with the help of the table are the basic moves of \term{in-hand manipulation}. Simple grippers use help from outside. They press the lower end of a pin on the table and move the hand, so that the pin turns in the grip. That is the effect that disturbed us in \see{B3.3}, now used on purpose [\citeref{dafle2014}]. Hands with many joints can do more.
+
+\deeptopic{B3.G22}{Planning with contacts}
+A planner for free space (\see{B2.2}) forbids every contact. The planners of this item look for contacts, because the contact is their tool.
+
+\citeref{lozano1984} asked which soft movements reach a goal from every possible start, in spite of the errors of the sensors and the arm. The set of all starts from which a movement works is the \emph{preimage} of the goal. The spiral of \see{B3.5} and the wall of \see{B3.2} are examples of such movements. The calculation grows very fast with the number of parts. \citeref{posa2014} put the condition of \see{B3.G2} into the optimiser. The order of the contacts does not have to be chosen before. Such a method finds one good solution near its start value. \citeref{hogan2020} control a push with one or two fingers while it runs. The program decides in each step whether the finger should stick or slide, and a learned part proposes the order of the modes, so that it is fast enough. \citeref{pang2023} smooth the contact, so that the planner feels a force a little before the touch, and combine this with a random search tree. They plan for whole hands and arms.
+
+Two things are still open. The plans should be good although the friction is unknown, and they should use the measured force on the way. Another road is learning by trying in simulation, \seel{D2_1}.
+
+\deeptopic{B3.G23}{Learning to put things in}
+Here are more facts about the learned program from \see{B3.5} [\citeref{lee2019touch}]. The network receives a colour picture, the last 32 readings of the force sensor, and the place and speed of the hand. First it learns, without any reward, to predict what comes next. Will there be a contact? How will the picture move? From this it gets a short description of its senses. Only then does it learn the movement, by trying. Its commands go to a soft controller as in \see{B2.3}, not to the motors directly. The article reports four separate experiments. In simulation, with a square peg, it succeeded in nearly 80\% of the tries. On the robot the movement was trained again, with 300 tries for each of three shapes, and each result was tested 100 times: triangle 92\%, round 73\%, half round 71\%. The program for the triangle was then used with two new shapes and reached 62\% with both. After its movement had been trained again for them, it was 81\% for the six-sided and 92\% for the square peg.
+
+\begin{tabbox}{Two ways to the same goal. The columns are different tasks, so the numbers must not be compared one to one.}{learned}{P{24mm}LL}
+ & \hd{Program with a spiral} & \hd{Learned with camera and force}\\\midrule
+Needs & the shapes, a place from the camera, five numbers & many tries, about five hours on the robot for each shape\\
+Works for & this pin and similar ones & shapes that it was trained for, others less well\\
+Success & 18.6 of 20, own simulation, round pin & nearly 80\% in simulation; on the robot 71 to 92\% after training, 62\% with new shapes\\
+If it fails & the curve shows where it stopped & hard to say why\\
+\end{tabbox}
+
+\citeref{luo2025} let real arms learn such jobs on the machine itself, while a person corrects them; \see{D2.3} has more. What the spiral has and a network does not: one knows in advance what it will do. What the network has: it needs no formula for the shape of the pin.
+
+\deeptopic{B3.G24}{Is it physics or the simulator?}
+Before you trust a simulation, change what should not matter. \tabref{checks} repeats four experiments with the same five sets of 20 pins. Each line changes one setting of the simulator. The last line is a program without a simulator: Newton's law, a spring, a friction that is equal in all directions, a round pin and a round hole, with 2{,}000 pins for each value. It stops when a pin is 2\,mm deep. In these four experiments every pin that got so far in Webots also reached the bottom, so the numbers can be compared.
+
+\begin{tabbox}{Pins in, of 20. Own simulations and own calculation.}{checks}{LP{18mm}P{18mm}P{24mm}P{26mm}}
+\hd{Changed} & \hd{No search} & \hd{Spiral} & \hd{Spiral, 60\,mm/s} & \hd{Soft, 500\,N/m}\\\midrule
+Nothing & 2.0 & 18.0 & 10.0 & 3.0\\
+Time step 1\,ms, not 2\,ms & 2.0 & 18.0 & 10.0 & 3.0\\
+Contact ten times softer & 2.0 & 18.0 & 10.0 & 3.0\\
+Finer shapes & 2.0 & 18.0 & 10.0 & 2.8\\
+Friction half as large & 2.4 & 18.6 & 11.8 & 9.2\\
+Friction 1.5 times as large & 1.6 & 17.2 & 9.0 & 2.6\\
+Second program, no simulator & 2.6 & 18.7 & 11.9 & 3.4\\
+\end{tabbox}
+
+In every line the order is the same: no search is worst, then the soft hand, then 60\,mm/s, and the slow spiral is best. A pin that sits $4^\circ$ crooked never went in with a stiff wrist: it did not find the hole, or it got stuck at about 10\,mm. With the wrist that turns at the tip about as many went in as with straight pins. The chapter teaches only these large differences. The numbers do change. With half the friction the soft hand finds three times as many pins, because its spring needs only half the stretch. And two results that are close can change places: pressing with 3\,N and searching with 60\,mm/s give 13.0 and 11.6 pins in Webots, but 10.5 and 11.9 in the second program.
+
+We know four properties of the simulated world that are \emph{not} physics, and we do not teach them. The friction of Webots is a square and not a cone (\see{C2.G3}). It limits the force along $x$ and along $y$ separately, each to 0.24 of the normal force. The part that works against a movement in the direction $\varphi$ is then $0.24\,(|\cos\varphi|+|\sin\varphi|)$: 0.24 along the axes, 0.34 on the diagonals, and 0.31 as the mean over all directions. The peak of the first touch depends on the time step, so we calculated it. The hole consists of flat walls, so a crooked pin stops a little deeper (\see{B3.G12}). And with the usual softness of its contacts the pin would sink into the block by 0.2\,mm, so we made them harder.
+
+\begin{sources}
+\source[To read next: the theory of pushing and grasping]{mason2001}
+\source{mason1986}
+\source{lynch1996}
+\source{goyal1991}
+\source{zhou2016}
+\source{yu2016}
+\source{howe1996}
+\source{popov2017}
+\source{erdmann1988}
+\source{dafle2014}
+\source[How people hold things]{johansson1984}
+\source{johansson1987}
+\source{johansson2009}
+\source{carey2020}
+\source{howe1989}
+\source{yuan2015}
+\source{dong2017}
+\source{chen2018}
+\source{romano2011}
+\source{whitney1982}
+\source[Free lecture notes with many drawings]{whitney2004}
+\source{kimble2020}
+\source{chhatpar2001}
+\source{newman2001}
+\source{stewart1996}
+\source{anitescu1997}
+\source{lozano1984}
+\source{posa2014}
+\source{hogan2020}
+\source{pang2023}
+\source{lee2019touch}
+\source{luo2025}
+\source[A free textbook with chapters on contact and grasping]{lynch2017}
+\source[The hand in the opening picture is the model of the Shadow Hand]{menagerie}
+\item All pictures, animations, charts and measurements were made for this course. The programs are in \code{source/B3}, and the runs of the exercise are from December 2026.
+\end{sources}

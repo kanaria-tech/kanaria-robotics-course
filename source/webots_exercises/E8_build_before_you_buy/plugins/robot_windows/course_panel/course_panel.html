@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control panel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2317212B'/%3E%3Cpath d='M4 11V5M8 11V5M12 11V5' stroke='%23F1F4F6' stroke-width='1.6'/%3E%3Ccircle cx='4' cy='9' r='1.8' fill='%230B8A8F'/%3E%3Ccircle cx='8' cy='6.5' r='1.8' fill='%235B51B8'/%3E%3Ccircle cx='12' cy='8.5' r='1.8' fill='%23E4572E'/%3E%3C/svg%3E">
+<!-- The control panel of all exercises of the course. One page, no other files, no network except the program on this computer.
+     The page is built from the description that the program sends (panel_setup.py). Master copy: _panel/course_panel -->
+<style>
+:root {
+  --bg: #F1F4F6; --card: #FFFFFF; --ink: #17212B; --soft: #566471; --line: #D5DDE3; --field: #F7F9FA; --edge: #8593A0;
+  --sense: #0B8A8F; --think: #5B51B8; --act: #E4572E; --power: #F2A93B; --ok: #2E9E5B; --grey: #5F6E7B;
+  --warn-bg: #FDF3E1; --bad-bg: #FCEBE6; --mark: #EEEDF8;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111920; --card: #1B2730; --ink: #EAF0F4; --soft: #A9B6C1; --line: #33424E; --field: #15202A; --edge: #7C8B98;
+    --sense: #1FA3A8; --think: #8F86E6; --act: #F0714C; --power: #E0A03A; --ok: #46B878; --grey: #93A1AD;
+    --warn-bg: #33291A; --bad-bg: #3A231D; --mark: #272A45;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 7rem; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 1.02rem; font-weight: 700; }
+code { font: .86em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--think); outline-offset: 2px; border-radius: 6px; }
+.quiet { color: var(--soft); }
+.small { font-size: .87rem; }
+.hidden { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+.band { display: flex; height: 4px; }
+.band i { flex: 1; }
+.band i:nth-child(1) { background: var(--sense); } .band i:nth-child(2) { background: var(--think); } .band i:nth-child(3) { background: var(--act); }
+.top { max-width: 1240px; margin: 0 auto; padding: .6rem 1rem .65rem; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; justify-content: space-between; }
+.top .who { min-width: 12rem; flex: 1 1 16rem; }
+.state { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
+.status { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+#icon { display: flex; }
+.status svg { width: 18px; height: 18px; flex: none; }
+.clock { font-variant-numeric: tabular-nums; color: var(--soft); min-width: 4.2em; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+#columns.wide { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1rem; align-items: start; }
+#left, #right { display: grid; gap: 1rem; min-width: 0; }
+#columns:not(.wide) { display: grid; gap: 1rem; }
+#columns:not(.wide) #right:empty { display: none; }
+section, details.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .95rem 1rem 1rem; min-width: 0; }
+section > h2 { margin-bottom: .15rem; }
+.about { max-width: 70ch; }
+
+.message { border-radius: 12px; padding: .75rem 1rem; border: 1px solid var(--line); background: var(--card); display: grid; grid-template-columns: 22px 1fr; gap: .1rem .7rem; }
+.message svg { width: 22px; height: 22px; margin-top: 1px; }
+.message.warn { background: var(--warn-bg); border-color: var(--power); }
+.message.bad { background: var(--bad-bg); border-color: var(--act); }
+.message pre { margin: .35rem 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.45 ui-monospace, Menlo, Consolas, monospace; }
+
+button { cursor: pointer; border-radius: 8px; border: 1px solid var(--edge); background: var(--card); padding: .42rem .8rem; min-height: 38px; }
+button:hover { border-color: var(--ink); }
+button.main { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; gap: .5rem; text-align: left; }
+button.main::before { content: ""; flex: none; border-left: 10px solid var(--act); border-top: 6.5px solid transparent; border-bottom: 6.5px solid transparent; }
+button.main:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+button.link { border: 0; background: none; padding: 0 .15rem; min-height: 0; text-decoration: underline; text-underline-offset: 2px; color: var(--ink); }
+button:disabled { opacity: .5; cursor: default; }
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+
+.segments { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--field); }
+.segments label { position: relative; padding: .3rem .7rem; cursor: pointer; border-left: 1px solid var(--edge); }
+.segments label:first-of-type { border-left: 0; }
+.segments input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segments label:has(input:checked) { background: var(--ink); color: var(--bg); font-weight: 600; }
+.segments label:has(input:focus-visible) { outline: 3px solid var(--think); outline-offset: -3px; }
+
+.experiment { border-top: 1px solid var(--line); }
+.experiment:first-of-type { margin-top: .5rem; }
+.experiment > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1.9rem 1fr auto 1rem; gap: .5rem; align-items: center; padding: .55rem 0; }
+.experiment > summary::-webkit-details-marker { display: none; }
+.experiment > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--soft); border-bottom: 2px solid var(--soft); transform: rotate(45deg) translate(-2px, -2px); justify-self: center; }
+.experiment[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.experiment .no { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1.5px solid var(--edge); display: grid; place-items: center; font-weight: 700; font-size: .87rem; font-variant-numeric: tabular-nums; }
+.experiment[open] .no, .experiment.current .no { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.experiment .name { font-weight: 600; }
+.experiment .done { font-size: .82rem; color: var(--soft); white-space: nowrap; }
+.experiment .body { padding: 0 0 1rem 2.4rem; display: grid; gap: .7rem; }
+.predict { border: 0; border-left: 4px solid var(--think); background: var(--mark); border-radius: 0 8px 8px 0; padding: .6rem .8rem .7rem; margin: 0; min-width: 0; }
+.predict legend { float: left; width: 100%; font-weight: 600; margin-bottom: .35rem; }
+.predict legend span { display: block; font-size: .8rem; font-weight: 600; color: var(--think); }
+.predict .answers { clear: both; display: grid; gap: .1rem; }
+.predict .answers label { display: flex; gap: .5rem; align-items: baseline; padding: .12rem 0; cursor: pointer; }
+.predict input[type=radio] { accent-color: var(--think); }
+.predict input[type=text] { width: 100%; margin-top: .4rem; }
+input[type=text], input[type=number], select { background: var(--field); border: 1px solid var(--edge); border-radius: 7px; padding: .32rem .5rem; min-height: 36px; }
+select { max-width: 100%; text-overflow: ellipsis; }
+dl.compare { margin: 0; display: grid; grid-template-columns: fit-content(50%) 1fr; gap: .15rem .8rem; border-top: 1px dashed var(--line); padding-top: .6rem; }
+dl.compare dt { color: var(--soft); font-size: .87rem; } dl.compare dd { margin: 0; overflow-wrap: anywhere; }
+
+.param { padding: .7rem 0 .75rem; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; margin: 0; min-width: 0; border-width: 1px 0 0; }
+.param .head { display: flex; justify-content: space-between; align-items: center; gap: .3rem .8rem; flex-wrap: wrap; }
+.param .head .label { font-weight: 600; flex: 1 1 9rem; }
+.param .head .label code { color: var(--soft); font-weight: 400; margin-left: .3rem; }
+.param .field { display: flex; align-items: center; gap: .4rem; }
+.param .field input[type=number] { width: 6.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+.param .field .unit { min-width: 2.2rem; color: var(--soft); font-size: .87rem; }
+.param .foot { display: flex; justify-content: space-between; gap: .1rem 1rem; flex-wrap: wrap; font-size: .84rem; color: var(--soft); }
+.param .foot .help { flex: 1 1 14rem; }
+.param .was { max-width: 100%; }
+.param.changed .was { color: var(--ink); font-weight: 600; }
+.param.changed .was::before { content: "● "; color: var(--act); }
+.param.wrong input[type=number] { border: 2px solid var(--act); }
+.param .problem { color: var(--ink); font-weight: 600; font-size: .84rem; }
+.tag { font-size: .74rem; font-weight: 600; border: 1px solid var(--sense); border-radius: 20px; padding: .02rem .5rem; margin-left: .4rem; white-space: nowrap; }
+.part { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: .6rem; align-items: center; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; margin: 0; background: transparent; cursor: pointer; --at: 50%; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ink) var(--at), var(--line) var(--at)); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ink) var(--at), var(--line) var(--at)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--card); border: 5px solid var(--ink); }
+input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: var(--card); border: 5px solid var(--ink); }
+input[type=range]:disabled { opacity: .35; cursor: default; }
+.slide { position: relative; }
+.slide .default { position: absolute; top: 1px; width: 2px; height: 24px; background: var(--edge); pointer-events: none; transform: translateX(-1px); z-index: 0; }
+.slide input { position: relative; z-index: 1; }
+.switch { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--field); border: 1.5px solid var(--edge); position: relative; cursor: pointer; margin: 0; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3.5px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--edge); transition: left .12s; }
+.switch:checked { background: var(--ink); border-color: var(--ink); }
+.switch:checked::after { left: 21px; background: var(--card); }
+.ticks { display: flex; flex-wrap: wrap; gap: .1rem 1rem; }
+.ticks label { display: flex; gap: .4rem; align-items: center; cursor: pointer; padding: .15rem 0; }
+input[type=checkbox]:not(.switch) { accent-color: var(--ink); width: 17px; height: 17px; margin: 0; }
+.go { border-top: 1px solid var(--line); padding-top: .85rem; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .6rem; margin-top: .5rem; }
+.tile { background: var(--field); border-radius: 8px; padding: .4rem .65rem .5rem; min-width: 0; }
+.tile .label { font-size: .8rem; color: var(--soft); line-height: 1.3; }
+.tile .value { font-size: 1.2rem; font-weight: 650; overflow-wrap: anywhere; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.tile .value small { font-size: .8rem; font-weight: 400; color: var(--soft); }
+
+.chart { margin-top: 1rem; position: relative; }
+.chart h3 { font-size: .92rem; font-weight: 600; }
+.chart svg { display: block; width: 100%; margin-top: .25rem; border-radius: 8px; }
+.chart text { font: 12px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: var(--soft); }
+.chart text.strong { fill: var(--ink); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: .1rem 1rem; font-size: .84rem; color: var(--soft); margin-top: .15rem; }
+.legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.legend svg { width: 26px; height: 8px; margin: 0; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 7px; padding: .3rem .55rem; font-size: .82rem; line-height: 1.4; white-space: nowrap; z-index: 2; }
+.tip b { font-variant-numeric: tabular-nums; }
+
+.scroll { overflow-x: auto; margin: .5rem -1rem 0; padding: 0 1rem .3rem;
+  background: linear-gradient(to right, var(--card) 30%, transparent) left / 40px 100% no-repeat local, linear-gradient(to left, var(--card) 30%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to right, rgba(23,33,43,.28), transparent) left / 12px 100% no-repeat scroll, linear-gradient(to left, rgba(23,33,43,.28), transparent) right / 12px 100% no-repeat scroll; }
+table { border-collapse: collapse; font-size: .88rem; width: 100%; }
+th, td { text-align: left; padding: .4rem .7rem .4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--soft); font-size: .8rem; vertical-align: bottom; line-height: 1.25; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { white-space: nowrap; }
+th.num { min-width: 4.2rem; }
+td.what { min-width: 8.5rem; }
+tr.open td { border-bottom: 0; padding-bottom: 0; }
+tr.expect td { padding-top: .1rem; } tr.expect span { color: var(--soft); }
+td .set { font-size: .92em; color: var(--soft); display: block; }
+td .one { display: block; white-space: nowrap; }
+tr.newest td { background: var(--field); }
+tr.newest td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+td.pick, th.pick { padding-left: .55rem; }
+table.tight { font-size: .82rem; } table.tight :is(th, td) { padding-right: .4rem; } table.tight th.num { min-width: 0; } table.tight td.what { min-width: 7rem; }
+table.cards, table.cards tbody { display: block; } table.cards thead { display: none; }                    /* no room for a table: one block for each run */
+table.cards tr { display: flex; flex-wrap: wrap; gap: .1rem .9rem; padding: .5rem .55rem .55rem; border-bottom: 1px solid var(--line); }
+table.cards td { border: 0; padding: 0; text-align: left; flex: 1 1 8.6rem; min-width: 0; white-space: normal; }
+table.cards td[data-name]::before { content: attr(data-name); display: block; color: var(--soft); font-size: .8rem; line-height: 1.3; }
+table.cards td.pick, table.cards td.id { flex: 0 0 auto; } table.cards td.id::before { content: "Run "; } table.cards td.what { flex: 1 0 calc(100% - 7.5rem); margin-bottom: .3rem; } table.cards td .one { white-space: normal; overflow-wrap: anywhere; }
+table.cards tr.open { border-bottom: 0; padding-bottom: 0; } table.cards tr.expect td:empty { display: none; }
+table.cards tr.newest { background: var(--field); box-shadow: inset 3px 0 0 var(--ink); } table.cards tr.newest td { background: none; box-shadow: none !important; }
+#output { max-height: 16rem; overflow: auto; font: .82rem/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--field); border-radius: 8px; padding: .6rem .8rem; margin: .6rem 0 0; }
+#output .bad { color: var(--ink); border-left: 3px solid var(--act); padding-left: .5rem; display: block; }
+details.card > summary { cursor: pointer; font-weight: 700; font-size: 1.02rem; }
+footer { max-width: 1240px; margin: 0 auto; padding: .4rem 1.1rem 1.6rem; color: var(--soft); font-size: .84rem; }
+footer a { color: inherit; }
+#empty { max-width: 34rem; margin: 3rem auto; text-align: left; }
+#empty ol { padding-left: 1.2rem; margin: .5rem 0 0; }
+@media (max-width: 460px) { .experiment .body { padding-left: 0; } main { padding: .7rem .6rem; } }
+@media (prefers-reduced-motion: no-preference) { .status .turn { animation: turn 1.6s linear infinite; transform-origin: 9px 9px; } @keyframes turn { to { transform: rotate(360deg); } } }
+@media (forced-colors: active) { .segments label:has(input:checked) { outline: 2px solid; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="band" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="top">
+    <div class="who"><p class="small quiet" id="lecture">Control panel</p><h1 id="title">Waiting for Webots</h1></div>
+    <div class="state">
+      <div class="status"><span id="icon" aria-hidden="true"></span><span id="status" role="status">Connecting</span><span class="clock" id="clock"></span></div>
+      <div id="speed" class="hidden" role="radiogroup" aria-label="Speed of the simulation"><div class="segments">
+        <label><input type="radio" name="speed" value="real">Real time</label><label><input type="radio" name="speed" value="fast">Fast</label></div></div>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="messages" aria-live="polite"></div>
+  <section id="empty"><h2>This page shows the exercise that is open in Webots</h2>
+    <ol><li>Start Webots and open the world of the exercise (File, Open World).</li>
+    <li>If the simulation stands still, press play in Webots.</li></ol>
+    <p class="quiet small" style="margin-top:.6rem">The page connects by itself. You can leave it open.</p></section>
+  <p class="about hidden" id="about"></p>
+  <div id="columns" class="hidden"><div id="left"></div><div id="right"></div></div>
+</main>
+<footer id="foot"></footer>
+<script>
+"use strict";
+const COURSE = {"author": "Özgür Yılmaz, Assoc. Prof.", "school": "Adana Alparslan Türkeş Science and Technology University", "email": "ozguryilmaz@atu.edu.tr", "course": "Introduction to Robotics"};  // filled by copy_panel.py from source/lib/course.json
+const VERSION = 2;
+const ALONE = window.COURSE_ALONE || null;                 // set by start.py of the exercises without Webots: { start: "python3 start.py" }
+
+// ------------------------------------------------------------ small helpers
+const $ = id => document.getElementById(id);
+function el(tag, props, ...inside) {                       // text only ever becomes text, never HTML
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "list" && k !== "style") e[k] = v; else if (v !== undefined && v !== null) e.setAttribute(k, v);
+  }
+  e.append(...inside.flat(Infinity).filter(x => x !== null && x !== undefined && x !== ""));
+  return e;
+}
+function svg(tag, attributes, ...inside) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attributes || {})) e.setAttribute(k, v);
+  e.append(...inside);
+  return e;
+}
+function rich(text) {                                      // **bold** and `code`
+  return String(text || "").split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map(p =>
+    p.startsWith("**") ? el("strong", null, p.slice(2, -2)) : p.startsWith("`") ? el("code", null, p.slice(1, -1)) : p);
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const digitsLike = (p, v) => Math.max(digitsOf(p.step), digitsOf(v));
+const digitsOf = step => { const s = String(step); return s.includes("e-") ? +s.split("e-")[1] : (s.split(".")[1] || "").length; };
+function word(v, digits) {
+  if (v === null || v === undefined || v === "") return "–";
+  if (v === true) return "yes"; if (v === false) return "no";
+  if (typeof v !== "number") return String(v).replace(/(\d) (?=[a-zA-Z°%]{1,3}\b)/g, "$1\u00a0");   // number and unit stay on one line
+  const t = digits === null || digits === undefined ? String(+v.toPrecision(4)) : v.toFixed(digits);
+  return /^-0(\.0*)?$/.test(t) ? t.slice(1) : t.replace("-", "−");
+}
+const lower = label => /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;      // "Largest force, 12 N" keeps its N
+const signed = (v, words, plus) => plus && typeof v === "number" && v > 0 && /[1-9]/.test(words) ? "+" + words : words;
+const withUnit = (v, unit, digits) => word(v, digits) + (unit && typeof v === "number" ? (unit === "%" || unit === "°" ? "" : " ") + unit : "");
+const store = {
+  get key() { return "course_panel:" + (setup ? setup.lecture + setup.title : ""); },
+  read() { try { return JSON.parse(sessionStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  write(change) { try { sessionStorage.setItem(this.key, JSON.stringify(Object.assign(this.read(), change))); } catch (e) { /* private window */ } }
+};
+
+// ------------------------------------------------------------ connection to Webots (its own small protocol)
+let robot = new URLSearchParams(location.search).get("name") || "";
+let socket = null, setup = null, live = { state: "", time: 0, now: {}, rows: [], fast: false };
+let heard = false;     // Webots R2027a crashes if a message for a robot comes while no world is loaded. Only the first line below
+                       // is safe at any time. So this page says nothing more until the robot has spoken.
+let lastNews = 0, asked = 0, waitingForPlay = false, dead = "", other = "", note = "", error = null;
+
+function connect() {
+  socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+  socket.onopen = () => {
+    heard = false; lastNews = Date.now();
+    socket.send("robot:" + JSON.stringify({ name: robot, message: "init robot window" }));
+    refresh();
+  };
+  socket.onmessage = event => { if (typeof event.data === "string") frame(event.data); };
+  socket.onclose = () => { heard = false; live.state = ""; asked = 0; refresh(); setTimeout(connect, 1000); };
+}
+const connected = () => socket && socket.readyState === 1;
+function send(message) {
+  if (connected() && heard) socket.send("robot:" + JSON.stringify({ name: robot, message: JSON.stringify(message) }));
+}
+function frame(data) {
+  if (data.startsWith("robot:")) {
+    let from, message;
+    try { from = JSON.parse(data.slice(6)); message = JSON.parse(from.message); } catch (e) { output(data); return; }
+    if (!message || !message.t) return;
+    if (message.t === "setup" && from.name !== robot) {    // another exercise was opened in the same Webots
+      robot = from.name;
+      history.replaceState(null, "", "?name=" + encodeURIComponent(robot));
+    }
+    if (from.name !== robot) return;
+    if (!heard) { heard = true; if (message.t !== "setup") send({ t: "hello" }); }
+    receive(message);
+  } else if (/^(loading:|delete world)/.test(data)) { heard = false; lastNews = Date.now();
+  } else if (/^(stdout|stderr):/.test(data)) output(data);
+}
+function receive(m) {
+  lastNews = Date.now();
+  if (m.t === "setup") {
+    if (m.version !== VERSION && !sessionStorage.getItem("course_panel_reloaded")) {
+      sessionStorage.setItem("course_panel_reloaded", "1");   // the browser has kept an old page
+      location.reload();
+      return;
+    }
+    const isNew = !setup || setup.start !== m.start, before = setup;
+    setup = m; dead = ""; error = m.error;
+    live = { state: m.state, time: m.time, now: {}, rows: [], fast: live.fast };
+    if (isNew) { asked = 0; other = ""; note = ""; if (before) comparePrevious(); }
+    build(isNew, before);
+  } else if (!setup) { send({ t: "hello" });
+  } else if (m.t === "tick") {
+    live.rows.length = Math.min(live.rows.length, m.from);
+    live.rows.push(...m.rows);
+    Object.assign(live, { state: m.state, time: m.time, now: m.now, fast: m.fast, mode: m.mode });
+    dead = "";
+    draw();
+  } else if (m.t === "value") { const c = controls[m.name]; if (c && !c.busy()) c.set(m.value);
+  } else if (m.t === "curves") { curves[m.id] = m; draw();
+  } else if (m.t === "note") { note = m.text; asked = 0;
+  } else if (m.t === "error") { error = m.error; error.notStarted = true; asked = 0;
+  } else if (m.t === "restarting") { live.state = "starting"; }
+  refresh();
+}
+
+// ------------------------------------------------------------ what the program prints
+let lines = [], started = new Set();
+function output(data) {
+  let kind = "stdout", old = null;
+  for (let text of data.replace(/\x1b\[[0-9;]*m/g, "").split("\n")) {
+    const p = /^(stdout|stderr):/.exec(text);
+    if (p) { kind = p[1]; text = text.slice(7); }
+    if (!text.trim()) continue;
+    if (text.startsWith("robot: {")) {                      // a new page gets everything that was said before, in one piece
+      try { const from = JSON.parse(text.slice(6)), m = JSON.parse(from.message); if (from.name === robot && m.t === "setup") old = m; } catch (e) { /* not for us */ }
+      continue;
+    }
+    const start = /^INFO: (.+): .*(python|\.py)/i.exec(text), end = /'(.+)' .*: (\d+)\.?$/.exec(text);
+    if (start) {
+      if (started.has(start[1])) { lines = []; started.clear(); }
+      started.add(start[1]);
+      continue;
+    }
+    if (/^INFO: |^Control panel: |^UNSUPPORTED/.test(text)) continue;
+    if (kind === "stderr" && end && /^WARNING/.test(text)) {
+      if (!setup || end[1] === setup.controller) dead = end[1]; else other = end[1];
+      refresh();
+      continue;
+    }
+    lines.push({ kind, text });
+  }
+  lines = lines.slice(-300);
+  if (old && !setup) receive(old);                          // so there is something to see, also while the simulation is paused
+  const box = $("output");
+  if (!box) return;
+  const atEnd = box.scrollTop + box.clientHeight > box.scrollHeight - 30;
+  box.replaceChildren(...lines.map(l => el("span", { class: l.kind === "stderr" ? "bad" : "" }, l.text + "\n")));
+  if (!lines.length) box.append("Nothing yet.");
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+// ------------------------------------------------------------ status line and messages
+const icons = {
+  running: () => svg("svg", { viewBox: "0 0 18 18" }, svg("path", { d: "M5 3v12l10-6z", fill: "var(--act)" })),
+  finished: () => svg("svg", { viewBox: "0 0 18 18" }, svg("circle", { cx: 9, cy: 9, r: 8, fill: "var(--ok)" }), svg("path", { d: "M5 9.3l2.8 2.7L13 6.5", fill: "none", stroke: "var(--card)", "stroke-width": 2 })),
+  waiting: () => svg("svg", { viewBox: "0 0 18 18" }, svg("circle", { cx: 9, cy: 9, r: 7, fill: "none", stroke: "var(--soft)", "stroke-width": 2, "stroke-dasharray": "30 14", class: "turn" })),
+  paused: () => svg("svg", { viewBox: "0 0 18 18" }, svg("path", { d: "M4 3h3.5v12H4zM10.500 3H14v12h-3.500z", fill: "var(--power)", stroke: "var(--ink)", "stroke-width": .6 })),
+  error: () => svg("svg", { viewBox: "0 0 18 18" }, svg("path", { d: "M9 1.500L17 16H1z", fill: "none", stroke: "var(--act)", "stroke-width": 2, "stroke-linejoin": "round" }), svg("path", { d: "M9 6.500v4.500M9 12.700v1.600", stroke: "var(--act)", "stroke-width": 2 }))
+};
+const WORDS = ALONE ? {
+  connecting: "Connecting to the program", closed: ["The program is closed. ", `Start it again: ${ALONE.start}`],
+  dead: "Correct the file and save it. The program then starts again by itself.",
+  silent: () => setup && setup.busy || "Wait a moment. If it stays like this, start the exercise again.",
+  asleep: "Wait a moment and try again."
+} : {
+  connecting: "Connecting to Webots", closed: ["Webots is closed, or another world is loading. ", "This page connects again by itself."],
+  dead: "Correct the file and save it. Then press the reset button in Webots (Simulation, Reset Simulation).",
+  silent: () => "If the simulation is paused, press play in Webots. A long calculation at the start of a program also looks like this.",
+  asleep: "Press play in Webots, or wait until the world is loaded, and try again."
+};
+const clock = () => (setup && setup.clock) || null;        // for programs in which one step is not a time in seconds
+const count = t => Math.max(0, Math.min(clock().last === null ? Infinity : clock().last, t - clock().first)).toFixed(0);
+let shown = "";
+function refresh() {
+  const silent = Date.now() - lastNews > 2200;
+  waitingForPlay = connected() && !dead && (asked ? Date.now() - asked > 2500 : silent && lastNews > 0);
+  let icon = "waiting", words = WORDS.connecting;
+  if (connected()) {
+    if (dead) [icon, words] = ["error", "The program has stopped"];
+    else if (waitingForPlay) [icon, words] = ["paused", asked ? "Your values are waiting" : "Paused?"];
+    else if (asked || live.state === "starting") words = "Starting";
+    else if (!setup || !heard) words = "Waiting for the program";
+    else if (live.state === "error") [icon, words] = ["error", "Stopped with an error"];
+    else if (live.state === "finished") [icon, words] = ["finished", "Finished"];
+    else [icon, words] = ["running", "Running"];
+    if (setup && setup.experiment && !asked && (icon === "running" || icon === "finished")) words += ", experiment " + (setup.experiment[0] + 1);
+  }
+  if ($("status").textContent !== words) $("status").textContent = words;
+  if ($("icon").dataset.name !== icon) { $("icon").replaceChildren(icons[icon]()); $("icon").dataset.name = icon; }
+  $("clock").textContent = !setup || !live.time ? "" : clock() ? clock().word + " " + count(live.time) : live.time.toFixed(1) + " s";
+  $("speed").classList.toggle("hidden", !setup || !setup.can_restart);
+  for (const r of document.getElementsByName("speed")) if (document.activeElement !== r || live.state === "running") r.checked = (r.value === "fast") === live.fast;
+
+  const list = [];
+  const message = (kind, ...inside) => list.push(el("div", { class: "message " + (kind === "error" ? "bad" : "warn") }, icons[kind](), el("div", null, ...inside)));
+  if (!connected() && setup) message("paused", el("strong", null, WORDS.closed[0]), WORDS.closed[1]);
+  else if (dead) message("error", el("strong", null, "The program has stopped. "),
+    "Read the last lines of “What the program prints”. " + WORDS.dead,
+    el("pre", null, lines.filter(l => l.kind === "stderr").slice(-6).map(l => l.text).join("\n")));
+  else if (error) message("error", el("strong", null, error.notStarted ? "Not started. Python cannot read the program. " : "The program has stopped with an error. "),
+    error.where ? "Look at " : "", error.where ? el("strong", null, error.where) : "", error.where ? "." : "",
+    el("pre", null, [error.code, error.what].filter(Boolean).join("\n")), "Correct the file, save it, and press Run again.");
+  else if (waitingForPlay) message("paused", el("strong", null, asked ? "Your values are waiting. " : `There is no news from the ${ALONE ? "program" : "robot"}. `), WORDS.silent());
+  if (other && !dead) message("error", el("strong", null, `The program “${other}” has stopped with an error. `), "Read “What the program prints”.");
+  if (note) message("paused", note);
+  if (setup && setup.dropped && setup.dropped.length) message("paused", "You have changed ", el("strong", null, setup.dropped.join(", ")),
+    " in the program. The new value of the program is used now, and the old one of this page is gone.");
+  const text = list.map(m => m.textContent).join("|");
+  if (text !== shown) { shown = text; $("messages").replaceChildren(...list); $("messages").style.display = list.length ? "grid" : "none"; $("messages").style.gap = ".6rem"; }
+}
+
+// ------------------------------------------------------------ the controls for the parameters
+let controls = {};
+function control(p) {
+  const id = "p_" + p.name, back = el("button", { type: "button", class: "link", onclick: () => { set(p.program); touched(); box.querySelector("input, select").focus(); } }), was = el("span", { class: "was" });
+  const problem = el("div", { class: "problem hidden", role: "alert" });
+  let get, set, valid = () => "", parts = [], head = [], body = [];
+  const label = [p.label, el("code", null, p.name), p.live ? el("span", { class: "tag", title: `Changes at once, while the ${ALONE ? "program" : "robot"} runs` }, "live") : null];
+  const show = v => p.kind === "number" ? (v === null ? p.off : withUnit(v, p.unit, digitsLike(p, v))) :
+    p.kind === "numbers" ? "(" + v.map(x => word(x)).join(", ") + ")" : p.kind === "switch" ? word(v) :
+    p.kind === "several" ? v.map(i => p.options[i]).join(", ") || "none" : p.options[v];
+
+  function slider(q, name, title) {                        // one number: slider and field, both with a label
+    const digits = digitsOf(q.step), field = el("input", { type: "number", id: name, min: q.low, max: q.high, step: "any", inputMode: "decimal" });
+    const range = el("input", { type: "range", min: q.low, max: q.high, step: q.step, "aria-label": title + ", slider" });
+    const place = v => ((v - q.low) / (q.high - q.low || 1));
+    const at = v => { const f = Math.min(1, Math.max(0, place(v))); return `calc(${f * 100}% + ${(0.5 - f) * 20}px)`; };
+    const mark = el("span", { class: "default", "aria-hidden": "true" });
+    const paint = () => range.style.setProperty("--at", at(+range.value));
+    range.addEventListener("input", () => { field.value = (+range.value).toFixed(digits); paint(); touched(); });
+    field.addEventListener("input", () => { if (field.value !== "") range.value = field.value; paint(); touched(); });
+    return {
+      field, box: el("div", { class: "slide" }, mark, range),
+      get: () => field.value === "" ? NaN : +field.value,
+      set: v => { field.value = (+v).toFixed(Math.max(digits, digitsOf(v))); range.value = v; paint(); },
+      default: v => { if (v === null) mark.remove(); else mark.style.left = at(v); },
+      off: yes => { field.disabled = range.disabled = yes; field.parentNode.classList.toggle("hidden", yes); range.parentNode.classList.toggle("hidden", yes); if (yes) field.value = ""; },
+      problem: () => { const v = field.value === "" ? NaN : +field.value;
+        return Number.isNaN(v) ? "Please enter a number" : v < q.low - 1e-9 || v > q.high + 1e-9 ? `Between ${q.low} and ${q.high}` : q.whole && v % 1 ? "Whole numbers only" : ""; }
+    };
+  }
+  if (p.kind === "number") {
+    const s = slider(p, id, p.label);
+    s.default(p.program);
+    const none = p.off ? el("input", { type: "checkbox", onchange: () => { s.off(none.checked); if (!none.checked) s.set(p.program === null ? p.low : p.program); touched(); } }) : null;
+    get = () => none && none.checked ? null : s.get();
+    set = v => { if (none) { none.checked = v === null; if (s.field.parentNode) s.off(v === null); } if (v !== null) s.set(v); };
+    valid = () => none && none.checked ? "" : s.problem();
+    head = [el("label", { class: "label", htmlFor: id }, label), el("div", { class: "field" }, s.field, el("span", { class: "unit" }, p.unit))];
+    body = [s.box, none ? el("div", { class: "ticks" }, el("label", null, none, p.off)) : null];
+  } else if (p.kind === "numbers") {
+    parts = p.parts.map((q, i) => slider(q, id + "_" + i, p.label + ", " + q.label));
+    parts.forEach((s, i) => s.default(p.program[i]));
+    get = () => parts.map(s => s.get());
+    set = v => parts.forEach((s, i) => s.set(v[i]));
+    valid = () => parts.map(s => s.problem()).find(Boolean) || "";
+    head = [el("span", { class: "label" }, label)];
+    body = parts.map((s, i) => el("div", { class: "part" }, el("label", { htmlFor: id + "_" + i }, p.parts[i].label), s.box, el("div", { class: "field" }, s.field, el("span", { class: "unit" }, p.unit))));
+  } else if (p.kind === "switch") {
+    const box = el("input", { type: "checkbox", class: "switch", id, role: "switch", onchange: () => { say.textContent = word(box.checked); touched(); } }), say = el("span", { "aria-hidden": "true" });
+    get = () => box.checked;
+    set = v => { box.checked = v; say.textContent = word(v); };
+    head = [el("label", { class: "label", htmlFor: id }, label), el("div", { class: "field" }, say, box)];
+  } else if (p.kind === "several") {
+    const boxes = p.options.map(o => el("input", { type: "checkbox", onchange: () => touched() }));
+    get = () => { const now = boxes.map((b, i) => b.checked ? i : -1).filter(i => i >= 0); return same(now, [...p.program].sort((a, b) => a - b)) ? p.program : now; };
+    set = v => boxes.forEach((b, i) => { b.checked = v.includes(i); });
+    head = [el("span", { class: "label" }, label)];
+    body = [el("div", { class: "ticks" }, p.options.map((o, i) => el("label", null, boxes[i], o)))];
+  } else if (p.options.join("").length <= 34 && p.options.length <= 5) {
+    const radios = p.options.map((o, i) => el("input", { type: "radio", name: id, value: i, onchange: () => touched() }));
+    get = () => radios.findIndex(r => r.checked);
+    set = v => { radios[v].checked = true; };
+    head = [el("span", { class: "label" }, label), el("div", { class: "segments" }, p.options.map((o, i) => el("label", null, radios[i], o)))];
+  } else {
+    const list = el("select", { id, onchange: () => touched() }, p.options.map((o, i) => el("option", { value: i }, o)));
+    get = () => +list.value;
+    set = v => { list.value = v; };
+    head = [el("label", { class: "label", htmlFor: id }, label), list];
+  }
+  const group = ["numbers", "several"].includes(p.kind) || (p.kind === "choice" && head[1].className === "segments");
+  const box = el("div", { class: "param", role: group ? (p.kind === "choice" ? "radiogroup" : "group") : undefined, "aria-label": group ? p.label : undefined },
+    el("div", { class: "head" }, head), body, problem, el("div", { class: "foot" }, el("span", { class: "help" }, rich(p.help)), was));
+  let timer = null;
+  function touched() {
+    const wrong = valid(), changed = !same(get(), p.program);
+    problem.textContent = wrong; problem.classList.toggle("hidden", !wrong);
+    box.classList.toggle("wrong", !!wrong); box.classList.toggle("changed", changed);
+    if (changed !== was.changed) { was.changed = changed; was.replaceChildren(...changed ? ["changed. ", back] : ["as in the program"]); }
+    back.textContent = "Back to " + show(p.program);
+    if (p.live && !wrong && !timer && setup) timer = setTimeout(() => {   // at most ten times a second
+      timer = null;
+      if (!valid() && !same(get(), sent)) { sent = get(); send({ t: "live", name: p.name, value: sent }); }
+    }, 100);
+    summary();
+  }
+  let sent = p.value;
+  const api = { box, get, valid, show, touched, busy: () => box.contains(document.activeElement) || timer !== null, set: v => { sent = v; set(v); touched(); } };
+  return api;
+}
+function summary() {
+  if (!$("count")) return;
+  const all = Object.entries(controls), n = setup.parameters.filter(p => controls[p.name] && !same(controls[p.name].get(), p.program)).length;
+  const wrong = all.some(([, c]) => c.valid());
+  $("count").textContent = wrong ? "Please correct the marked value first." : n === 0 ? "All values are as in the program." : n === 1 ? "One value differs from the program." : n + " values differ from the program.";
+  $("run").disabled = wrong;
+}
+
+// ------------------------------------------------------------ start a run
+function run(values, experiment, prediction) {
+  if (!connected() || !heard) { note = `Not started. The ${ALONE ? "program" : "robot"} does not answer yet. ${WORDS.asleep}`; refresh(); return; }
+  note = ""; error = null; asked = Date.now(); lastNews = Date.now();
+  send({ t: "run", values, experiment, prediction });
+  refresh();
+}
+function runOwn(event) {
+  event.preventDefault();
+  if (Object.values(controls).some(c => c.valid())) return;
+  run(Object.fromEntries(setup.parameters.map(p => [p.name, controls[p.name].get()])), null, "");
+}
+const delivered = p => p.delivered === undefined ? p.program : p.delivered;
+function valuesOf(i, j) {                                  // what the button names, and everything else as delivered, also if the program was changed
+  return Object.assign(Object.fromEntries(setup.parameters.map(p => [p.name, delivered(p)])), setup.experiments[i].runs[j].set);
+}
+function runExperiment(i, j) {
+  const values = valuesOf(i, j);
+  for (const [name, v] of Object.entries(values)) controls[name].set(v);
+  run(values, [i, j], predictionOf(i));
+}
+function predictionOf(i) {
+  const chosen = document.querySelector(`input[name="answer_${i}"]:checked`), own = $("own_" + i);
+  return [chosen && chosen.value, own && own.value.trim()].filter(Boolean).join(". ");
+}
+
+// ------------------------------------------------------------ build the page from the description
+const wide = matchMedia("(min-width: 900px)");
+function arrange() {
+  const [e, n, v, r, o] = ["experiments", "now", "values", "results", "printed"].map($);
+  if (!e) return;
+  $("columns").className = wide.matches ? "wide" : "";
+  if (wide.matches) { $("left").append(e, v); $("right").append(n, r, o); } else $("left").append(e, n, v, r, o);
+  charts.forEach(c => c.paint());
+  fitTable();
+}
+wide.addEventListener("change", arrange);
+
+function build(isNew, before) {
+  const old = {};
+  const structure = JSON.stringify([setup.title, setup.parameters.map(p => ({ ...p, value: 0 })), setup.experiments, setup.live, setup.plots, setup.results, setup.clock]);
+  if (structure !== build.last) {
+    build.last = structure;
+    const kept = document.activeElement && document.activeElement.id;
+    for (const [name, c] of Object.entries(controls)) old[name] = c.get();   // a new drawing must not empty the controls
+    controls = {};
+    document.title = setup.title + ", control panel";
+    $("lecture").textContent = "Lecture " + setup.lecture;
+    $("title").textContent = setup.title;
+    $("about").replaceChildren(...rich(setup.text));
+    $("empty").classList.add("hidden"); $("about").classList.toggle("hidden", !setup.text); $("columns").classList.remove("hidden");
+    $("left").replaceChildren(); $("right").replaceChildren();
+
+    const memory = store.read(), box = $("left");
+    box.append(el("section", { id: "experiments", "aria-label": "Experiments", class: setup.experiments.length ? "" : "hidden" },
+      el("h2", null, "Experiments"), el("p", { class: "quiet small" }, "Choose one, write down what you expect, then run it."), setup.experiments.map((e, i) => experiment(e, i, memory))));
+
+    const rows = setup.parameters.map(p => (controls[p.name] = control(p)).box);
+    box.append(el("section", { id: "values", "aria-label": "Your own values", class: rows.length ? "" : "hidden" }, el("form", { onsubmit: runOwn, noValidate: true },
+      el("h2", null, "Your own values"), el("p", { class: "quiet small", style: "margin-bottom:.6rem" }, "The thin line on a slider is the value in the program.", setup.parameters.some(p => p.live) ? [" Values marked ", el("span", { class: "tag", style: "margin:0" }, "live"), ` change at once, while the ${ALONE ? "program" : "robot"} runs.`] : null), rows,
+      el("div", { class: "go" }, el("p", { id: "count", class: "small quiet", style: "margin-bottom:.45rem" }),
+        el("div", { class: "buttons" }, el("button", { class: "main", id: "run" }, "Run with these values"),
+          el("button", { type: "button", id: "back", onclick: () => { setup.parameters.forEach(p => controls[p.name].set(p.program)); run({}, null, ""); } }, "Back to the values in the program"))))));
+
+    charts = setup.plots.map(p => new Chart(p));
+    box.append(el("section", { id: "now", "aria-label": "This run" }, el("h2", null, "This run"), el("p", { class: "small quiet", id: "what" }),
+      el("div", { class: "tiles" }, setup.live.map(v => el("div", { class: "tile" }, el("div", { class: "label" }, v.label), el("div", { class: "value", id: "live_" + v.name }, "–")))), charts.map(c => c.box)));
+    box.append(el("section", { id: "results", "aria-label": "Results" }));
+    box.append(el("details", { id: "printed", class: "card" }, el("summary", null, "What the program prints"), el("div", { id: "output", tabIndex: 0, role: "log", "aria-label": "Output of the program" })));
+    output("");
+    arrange();
+    if (kept && $(kept)) $(kept).focus();
+  }
+  if (isNew || !build.values) { build.values = true; setup.parameters.forEach(p => controls[p.name].set(p.value)); }
+  else for (const p of setup.parameters) if (p.name in old) controls[p.name].set([].concat(old[p.name]).some(v => Number.isNaN(v) || v === -1 && p.kind === "choice") ? p.value : old[p.name]);
+  const changed = setup.parameters.filter(p => !same(p.value, delivered(p))).map(p => p.name + " = " + controls[p.name].show(p.value));
+  setup.said = Object.fromEntries(setup.parameters.map(p => [p.name, v => typeof v === "number" && p.kind === "number" ? word(v, digitsLike(p, v)) : v === null && p.off ? p.off : word(v)]));
+  $("what").textContent = (setup.experiment ? `Experiment ${setup.experiment[0] + 1}. ` : "") + (changed.length ? changed.join(", ") : setup.parameters.every(p => same(p.value, p.program)) ? "With the values in the program." : "With the values as delivered.");
+  results();
+  setup.experiments.forEach((e, i) => compare(i));
+  draw();
+}
+function experiment(e, i, memory) {
+  const drafts = memory.drafts || {}, mine = drafts[i] || {};
+  const remember = () => { const all = store.read().drafts || {}, c = document.querySelector(`input[name="answer_${i}"]:checked`); all[i] = { chosen: c && c.value, own: $("own_" + i).value }; store.write({ drafts: all }); };
+  const box = el("details", { class: "experiment", id: "experiment_" + i, open: memory.open === i, ontoggle: () => {
+    if (box.open) { store.write({ open: i }); document.querySelectorAll(".experiment[open]").forEach(o => { if (o !== box) o.open = false; }); } else if (store.read().open === i) store.write({ open: null });
+  } },
+    el("summary", null, el("span", { class: "no", "aria-hidden": "true" }, String(i + 1)), el("span", { class: "name" }, el("span", { class: "sr" }, `Experiment ${i + 1}: `), e.title), el("span", { class: "done", id: "done_" + i })),
+    el("div", { class: "body" },
+      e.question ? el("fieldset", { class: "predict" }, el("legend", null, el("span", null, "Predict first"), ...rich(e.question)),
+        el("div", { class: "answers" }, e.answers.map(a => el("label", null, el("input", { type: "radio", name: "answer_" + i, value: a, checked: mine.chosen === a, onchange: remember }), a))),
+        el("input", { type: "text", id: "own_" + i, maxLength: 200, value: mine.own || "", placeholder: e.answers.length ? "or in your own words" : "I expect that ...", "aria-label": "Your prediction in your own words", oninput: remember })) : el("input", { type: "hidden", id: "own_" + i }),
+      e.task ? el("p", null, rich(e.task)) : null,
+      e.look ? el("p", null, el("strong", null, "Look at: "), rich(e.look)) : null,
+      e.runs.length ? el("div", { class: "buttons" }, e.runs.map((r, j) => el("button", { type: "button", class: "main", id: `go_${i}_${j}`, onclick: () => runExperiment(i, j) }, "Run: " + r.label))) : null,
+      el("div", { id: "compare_" + i })));
+  return box;
+}
+function resultWords(r) {
+  return setup.results.map(c => [c, r.results[c.name]]).filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .map(([c, v]) => typeof v === "number" ? `${lower(c.label)} ${signed(v, withUnit(v, c.unit, c.digits), c.plus)}` : `${lower(c.label)}: ${word(v)}`).join(", ");
+}
+function compare(i) {
+  const e = setup.experiments[i], mine = setup.runs.filter(r => r.experiment && r.experiment[0] === i), newest = [];
+  e.runs.forEach((_, j) => { const r = mine.filter(x => x.experiment[1] === j).pop(); if (r) newest.push(r); });
+  $("done_" + i).textContent = mine.length ? "✓ " + (mine.length === 1 ? "1 run" : mine.length + " runs") : "";
+  $("experiment_" + i).classList.toggle("current", !!setup.experiment && setup.experiment[0] === i);
+  $("compare_" + i).replaceChildren(...newest.length ? [el("dl", { class: "compare" },
+    el("dt", null, "You expected"), el("dd", null, newest[newest.length - 1].prediction || "You wrote nothing down."),
+    newest.map(r => [el("dt", null, newest.length > 1 || e.runs.length > 1 ? e.runs[r.experiment[1]].label : "Result"), el("dd", null, el("strong", null, resultWords(r)))])),
+    e.after ? el("p", { style: "margin-top:.5rem" }, rich(e.after)) : ""] : []);
+}
+
+// ------------------------------------------------------------ results table
+let picked = [], curves = {}, byHand = false;
+function comparePrevious() {                               // the curve of the last run stays behind the new one
+  if (byHand || !setup.runs.length) return;
+  picked = [setup.runs[setup.runs.length - 1].id];
+  picked.forEach(wantCurves);
+}
+const drawsRuns = p => p.kind === "plot" || p.tracks.length > 0;       // a map without tracks looks the same for every run
+function wantCurves(id) { if (!curves[id]) send({ t: "curves", id }); }
+function results() {
+  const box = $("results"), runs = setup.runs, known = new Set(runs.map(r => r.id));
+  picked = picked.filter(id => known.has(id));
+  const cols = setup.results.filter(c => runs.some(r => r.results[c.name] !== undefined)), hasCurves = setup.plots.some(drawsRuns), worlds = new Set(runs.map(r => r.world)).size > 1;
+  const numeric = c => runs.some(r => typeof r.results[c.name] === "number");
+  if (!runs.length) { box.replaceChildren(el("h2", null, "Results"), el("p", { class: "quiet small" }, "Every finished run becomes a line here, so that you can compare them.")); return; }
+  const last = runs[runs.length - 1].id;
+  box.replaceChildren(el("h2", null, "Results"),
+    el("p", { class: "quiet small" }, hasCurves ? "Tick up to three runs to see their curves in grey behind this run." : "The newest run is at the top."),
+    el("div", { class: "scroll", tabIndex: 0, role: "region", "aria-label": "Table of all runs" }, el("table", { role: "table" },
+      el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, hasCurves ? el("th", { role: "columnheader", class: "pick" }, "Curve") : null, el("th", { role: "columnheader" }, "Run"), el("th", { role: "columnheader" }, "What"), worlds ? el("th", { role: "columnheader" }, "World") : null,
+        cols.map(c => el("th", { role: "columnheader", class: numeric(c) ? "num" : "" }, c.label, c.unit ? el("br") : null, c.unit ? `(${c.unit})` : null)))),
+      el("tbody", { role: "rowgroup" }, [...runs].reverse().map(r => [el("tr", { role: "row", class: (r.id === last ? "newest" : "") + (r.prediction ? " open" : "") },
+        hasCurves ? el("td", { role: "cell", class: "pick" }, el("input", { type: "checkbox", checked: picked.includes(r.id), "aria-label": `Show the curve of run ${r.id}`, onchange: ev => {
+          byHand = true;
+          picked = ev.target.checked ? [...picked, r.id].slice(-3) : picked.filter(x => x !== r.id);
+          picked.forEach(wantCurves); results(); draw();
+        } })) : null,
+        el("td", { role: "cell", class: hasCurves ? "id" : "id pick" }, String(r.id)),
+        el("td", { role: "cell", class: "what" }, r.experiment ? `Experiment ${r.experiment[0] + 1}` : (r.own === undefined ? r.changed.length : r.own) ? "Own values" : "As in the program", el("span", { class: "set" }, r.changed.map(n => el("span", { class: "one" }, `${n} = ${setup.said[n] ? setup.said[n](r.values[n]) : word(r.values[n])}`))), r.played ? el("span", { class: "set" }, "(changed during the run)") : null),
+        worlds ? el("td", { role: "cell", "data-name": "World" }, r.world) : null,
+        cols.map(c => el("td", { role: "cell", class: numeric(c) ? "num" : "", "data-name": c.label + (c.unit ? ` (${c.unit})` : "") }, signed(r.results[c.name], word(r.results[c.name], c.digits), c.plus)))),
+        r.prediction ? el("tr", { role: "row", class: "expect" + (r.id === last ? " newest" : "") }, el("td", { role: "cell" }), el("td", { role: "cell", colSpan: 2 + worlds + hasCurves + cols.length - 1 }, el("span", null, "You expected: "), r.prediction)) : null])))),
+    el("div", { class: "buttons", style: "margin-top:.7rem" }, el("button", { type: "button", id: "csv", onclick: csv }, "Download as CSV"),
+      el("button", { type: "button", id: "clear", onclick: ev => {
+        ev.target.replaceWith(el("span", { class: "buttons" }, "Delete all lines?", el("button", { type: "button", onclick: () => { byHand = false; send({ t: "clear" }); } }, "Yes, delete"), el("button", { type: "button", onclick: results }, "No")));
+      } }, "Clear the table")));
+  fitTable();
+}
+function fitTable() {                                      // all columns must be seen: first smaller, and if this is not enough, one block for each run
+  const table = document.querySelector("#results table");
+  if (table) for (const look of ["", "tight", "cards"]) { table.className = look; if (table.offsetWidth === 0 || table.parentNode.scrollWidth <= table.parentNode.clientWidth) return; }
+}
+addEventListener("resize", fitTable);
+function csv() {
+  const names = setup.parameters.map(p => p.name), cell = v => { const t = v === null || v === undefined ? "" : v === true ? "yes" : v === false ? "no" : String(v); return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const table = [["run", "date", "world", "experiment", ...names, ...setup.results.map(c => c.label + (c.unit ? ` (${c.unit})` : "")), "prediction"],
+    ...setup.runs.map(r => [r.id, r.when, r.world, r.experiment ? r.experiment[0] + 1 : "", ...names.map(n => r.values[n]), ...setup.results.map(c => r.results[c.name]), r.prediction])];
+  const link = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + table.map(r => r.map(cell).join(",")).join("\r\n") + "\r\n"], { type: "text/csv" })), download: setup.title.replace(/[^A-Za-z0-9]+/g, "_") + ".csv" });
+  document.body.append(link); link.click(); link.remove();
+}
+
+// ------------------------------------------------------------ curves and maps
+let charts = [], waiting = false;
+function draw() {
+  if (waiting) return;
+  waiting = true;
+  requestAnimationFrame(() => {
+    waiting = false;
+    if (!setup) return;
+    for (const v of setup.live) {
+      const box = $("live_" + v.name), value = live.now[v.name];
+      if (box) box.replaceChildren(signed(value, word(value, v.digits), v.plus), ...(v.unit && typeof value === "number" ? [el("small", null, " " + v.unit)] : []));
+    }
+    charts.forEach(c => c.paint());
+  });
+}
+const colourOf = name => `var(--${["sense", "think", "act", "power", "ok", "grey", "ink"].includes(name) ? name : "grey"})`;
+const dashes = k => ["", "7 4", "2 3", "9 3 2 3"][k] || "";
+function ticks(low, high, n) {
+  const raw = (high - low) / n, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(k => k * p).find(s => s >= raw * .999), list = [];
+  for (let v = Math.ceil(low / step - 1e-9) * step; v <= high + step * 1e-6; v += step) list.push(+v.toPrecision(10));
+  return { list, digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
+}
+class Chart {
+  constructor(p) {
+    this.p = p;
+    this.svg = svg("svg", { role: "img", tabindex: 0 });
+    this.tip = el("div", { class: "tip hidden" });
+    this.legend = el("div", { class: "legend" });
+    this.box = el("div", { class: "chart" }, el("h3", null, p.title, p.kind === "plot" && p.unit ? el("span", { class: "quiet", style: "font-weight:400" }, ` in ${p.unit}`) : null), this.legend, this.svg, this.tip);
+    this.at = null;
+    if (p.kind === "plot") {
+      this.svg.addEventListener("pointermove", e => { this.at = this.timeAt(e.clientX - this.svg.getBoundingClientRect().left); this.paint(); });
+      this.svg.addEventListener("pointerleave", () => { this.at = null; this.paint(); });
+      this.svg.addEventListener("blur", () => { this.at = null; this.paint(); });
+      this.svg.addEventListener("keydown", e => {
+        if (e.key === "Escape") this.at = null;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const end = live.rows.length ? live.rows[live.rows.length - 1][0] : 0; this.at = Math.min(end, Math.max(0, (this.at === null ? end : this.at) + (e.key === "ArrowLeft" ? -1 : 1) * this.xmax / 60)); e.preventDefault(); } else return;
+        this.paint();
+      });
+    }
+    new ResizeObserver(() => this.paint()).observe(this.box);
+  }
+  timeAt(x) { return (x - this.left) / this.w * this.xmax + (clock() ? clock().first : 0); }
+  others() { return picked.map(id => curves[id]).filter(Boolean); }
+  key(colour, dash, words) { return el("span", null, svg("svg", { viewBox: "0 0 26 8", "aria-hidden": "true" }, svg("path", { d: "M1 4h24", stroke: colour, "stroke-width": 2.5, "stroke-dasharray": dash })), words); }
+  paint() {
+    const width = this.box.clientWidth;
+    if (width < 120 || !setup) return;   // no room yet, for example while the page is being laid out
+    if (this.p.kind === "map") this.map(width); else this.plot(width);
+  }
+  path(rows, i, x, y) {
+    let d = "", pen = false;
+    for (const r of rows) { const v = r[i]; if (v === null || v === undefined) { pen = false; continue; } d += (pen ? "L" : "M") + x(r[0]).toFixed(1) + " " + y(v).toFixed(1); pen = true; }
+    return d;
+  }
+  plot(width) {
+    const p = this.p, height = Math.round(Math.min(230, Math.max(150, width * .42))), others = this.others(), rows = live.rows;
+    const index = p.lines.map(l => setup.columns.indexOf(l.name)), names = p.lines.map(l => l.label || (setup.live.find(v => v.name === l.name) || {}).label || l.name);
+    const zero = clock() ? clock().first : 0, end = Math.max(rows.length ? rows[rows.length - 1][0] : 0, ...others.map(o => o.rows.length ? o.rows[o.rows.length - 1][0] : 0)) - zero;
+    this.xmax = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 90, 100, 120, 150, 180, 240, 300, 420, 600, 900, 1200, 1800, 3600].find(t => t >= end * .999) || end;
+    let [low, high] = p.y || [Infinity, -Infinity];
+    if (!p.y) {
+      const look = (list, where) => { for (const r of list) for (const i of where) { const v = r[i]; if (typeof v === "number") { if (v < low) low = v; if (v > high) high = v; } } };
+      look(rows, index);
+      for (const o of others) look(o.rows, p.lines.map(l => o.columns.indexOf(l.name)));
+      for (const m of p.marks) { low = Math.min(low, m[0]); high = Math.max(high, m[0]); }
+      if (low > high) [low, high] = [0, 1];
+      if (high - low < 1e-6) { low -= .5; high += .5; }
+      const pad = (high - low) * .07; low = low >= 0 && low < pad * 3 ? 0 : low - pad; high += pad;
+    }
+    const yt = ticks(low, high, height > 180 ? 6 : 5), xt = ticks(0, this.xmax, width > 420 ? 6 : 4);
+    this.left = 12 + 7 * Math.max(...yt.list.map(v => word(v, yt.digits).length));
+    const right = 10, top = 8, bottom = 34; this.w = width - this.left - right;
+    const h = height - top - bottom, x = t => this.left + (t - zero) / this.xmax * this.w, y = v => top + (high - v) / (high - low) * h, clip = "c" + setup.plots.indexOf(p), out = [];
+    out.push(svg("clipPath", { id: clip }, svg("rect", { x: this.left, y: top - 2, width: this.w + right, height: h + 4 })));
+    for (const v of yt.list) out.push(svg("path", { d: `M${this.left} ${y(v)}H${width - right}`, stroke: v === 0 ? "var(--edge)" : "var(--line)", "stroke-width": 1 }), Object.assign(svg("text", { x: this.left - 6, y: y(v) + 4, "text-anchor": "end" }), { textContent: word(v, yt.digits) }));
+    for (const v of xt.list) out.push(Object.assign(svg("text", { x: x(v + zero), y: height - 18, "text-anchor": v === 0 ? "start" : v >= this.xmax * .97 ? "end" : "middle" }), { textContent: word(v, xt.digits) }));
+    out.push(Object.assign(svg("text", { x: this.left + this.w / 2, y: height - 3, "text-anchor": "middle" }), { textContent: clock() ? clock().axis : "time in seconds" }));
+    const inside = svg("g", { "clip-path": `url(#${clip})` });
+    for (const [v, words] of p.marks) {
+      inside.append(svg("path", { d: `M${this.left} ${y(v)}H${width - right}`, stroke: "var(--ink)", "stroke-width": 1.2, "stroke-dasharray": "3 4" }));
+      out.push(Object.assign(svg("text", { x: width - right, y: y(v) - 5, "text-anchor": "end", class: "strong" }), { textContent: words || "" }));
+    }
+    others.forEach((o, k) => p.lines.forEach(l => { const i = o.columns.indexOf(l.name); if (i > 0) inside.append(svg("path", { d: this.path(o.rows, i, x, y), fill: "none", stroke: "var(--edge)", "stroke-width": 1.6, "stroke-dasharray": dashes(k), opacity: .8 })); }));
+    p.lines.forEach((l, k) => inside.append(svg("path", { d: this.path(rows, index[k], x, y), fill: "none", stroke: colourOf(l.colour || ["act", "sense", "think"][k]), "stroke-width": 2.2, "stroke-dasharray": dashes(k), "stroke-linejoin": "round" })));
+    out.push(inside);
+    let words = names.map((n, k) => { const r = rows[rows.length - 1]; return `${n}: ${r ? word(r[index[k]]) : "–"} ${p.unit}`; }).join(", ");
+    this.tip.classList.add("hidden");
+    if (this.at !== null && rows.length) {
+      let i = rows.findIndex(r => r[0] >= this.at); if (i < 0) i = rows.length - 1;
+      const r = rows[i], px = x(r[0]);
+      out.push(svg("path", { d: `M${px} ${top}V${top + h}`, stroke: "var(--ink)", "stroke-width": 1 }));
+      index.forEach((c, k) => { if (typeof r[c] === "number") out.push(svg("circle", { cx: px, cy: Math.min(top + h, Math.max(top, y(r[c]))), r: 4.5, fill: colourOf(p.lines[k].colour || ["act", "sense", "think"][k]), stroke: "var(--card)", "stroke-width": 2 })); });
+      const before = o => { let b = null; for (const q of o.rows) if (q[0] <= r[0]) b = q; return b; };
+      this.tip.replaceChildren(el("div", null, el("b", null, clock() ? clock().point + " " + count(r[0]) : r[0].toFixed(1) + " s")), ...index.map((c, k) => el("div", null, el("b", null, withUnit(r[c], p.unit)), p.lines.length > 1 ? " " + names[k] : "")),
+        ...others.map(o => { const b = before(o), c = o.columns.indexOf(p.lines[0].name); return el("div", null, el("b", null, b ? withUnit(b[c], p.unit) : "–"), ` in run ${o.id}`); }));
+      this.tip.classList.remove("hidden");
+      this.tip.style.top = this.svg.offsetTop + top + "px";
+      this.tip.style.left = Math.max(0, px > width / 2 ? px - this.tip.offsetWidth - 10 : px + 10) + "px";
+      words = this.tip.innerText.replace(/\n/g, ", ");
+    }
+    this.finish(out, width, height, `Curve of ${p.title}. ${words}`, [...(p.lines.length > 1 || others.length ? p.lines.map((l, k) => [colourOf(l.colour || ["act", "sense", "think"][k]), dashes(k), p.lines.length > 1 ? names[k] : "this run"]) : []), ...others.map((o, k) => ["var(--edge)", dashes(k), "run " + o.id])]);
+  }
+  map(width) {
+    const p = this.p, [x0, x1] = p.xr, [y0, y1] = p.yr, others = p.tracks.length ? this.others() : [], out = [];
+    let scale, up, left, top = 0, high;                    // points for one unit across and upwards, and the place of the upper left corner
+    if (p.axes) {                                          // a diagram: two scales, two axes with numbers
+      high = Math.round(Math.min(300, Math.max(190, width * .5)));
+      const text = (words, x, y, anchor) => out.push(Object.assign(svg("text", { x, y, "text-anchor": anchor }), { textContent: words })), across = ticks(x0, x1, width > 420 ? 6 : 4), upwards = ticks(y0, y1, 6);
+      left = 12 + 7 * Math.max(...upwards.list.map(v => word(v, upwards.digits).length)); top = 24;
+      scale = (width - left - 12) / (x1 - x0); up = high / (y1 - y0);
+      out.push(svg("rect", { x: left, y: top, width: (x1 - x0) * scale, height: high, fill: "var(--field)" }));
+      for (const v of across.list) { const at = left + (v - x0) * scale; out.push(svg("path", { d: `M${at} ${top}v${high}`, stroke: "var(--line)" })); text(word(v, across.digits), at, top + high + 16, "middle"); }
+      for (const v of upwards.list) { const at = top + (y1 - v) * up; out.push(svg("path", { d: `M${left} ${at}H${width - 12}`, stroke: "var(--line)" })); text(word(v, upwards.digits), left - 6, at + 4, "end"); }
+      text(p.axes[1], 0, 12, "start"); text(p.axes[0], width - 12, top + high + 34, "end");
+    } else {
+      scale = up = Math.min(width / (x1 - x0), 420 / (y1 - y0)); high = Math.round((y1 - y0) * scale); left = (width - (x1 - x0) * scale) / 2;
+      out.push(svg("rect", { x: left, y: 0, width: (x1 - x0) * scale, height: high, rx: 8, fill: "var(--field)" }));
+    }
+    const from = out.length, height = p.axes ? top + high + 40 : high, x = v => left + (v - x0) * scale, y = v => top + (y1 - v) * up;
+    for (const s of p.drawing) {
+      const c = colourOf(s.colour);
+      if (s.shape === "line") out.push(svg("path", { d: "M" + s.points.map(q => x(q[0]).toFixed(1) + " " + y(q[1]).toFixed(1)).join("L"), fill: "none", stroke: c, "stroke-width": s.width, "stroke-linejoin": "round", opacity: .75 }));
+      if (s.shape === "box") out.push(svg("rect", { x: x(s.x) - s.w * scale / 2, y: y(s.y) - s.h * up / 2, width: s.w * scale, height: s.h * up, transform: `rotate(${-s.angle || 0} ${x(s.x)} ${y(s.y)})`, fill: c, "fill-opacity": .28, stroke: c, "stroke-width": 1.2 }));
+      if (s.shape === "circle") out.push(svg("circle", { cx: x(s.x), cy: y(s.y), r: s.r * scale, fill: s.filled ? c : "none", "fill-opacity": .28, stroke: c, "stroke-width": s.filled ? 1.2 : 2 }));
+      if (s.shape === "text") out.push(Object.assign(svg("text", { x: x(s.x), y: y(s.y) + 4, "text-anchor": "middle" }), { textContent: s.text }));
+    }
+    const trail = (rows, columns, t, stroke, w, dash) => { const i = columns.indexOf(t.x), j = columns.indexOf(t.y); let d = "", pen = false;
+      for (const r of rows) { if (typeof r[i] !== "number" || typeof r[j] !== "number") { pen = false; continue; } d += (pen ? "L" : "M") + x(r[i]).toFixed(1) + " " + y(r[j]).toFixed(1); pen = true; }
+      if (d) out.push(svg("path", { d, fill: "none", stroke, "stroke-width": w, "stroke-dasharray": dash, "stroke-linejoin": "round", "stroke-linecap": "round" })); };
+    others.forEach((o, k) => p.tracks.forEach(t => trail(o.rows, o.columns, t, "var(--edge)", 1.6, dashes(k))));
+    p.tracks.forEach((t, k) => trail(live.rows, setup.columns, t, colourOf(t.colour), 2.4, dashes(k)));
+    p.tracks.forEach(t => { const a = live.now[t.x], b = live.now[t.y]; if (typeof a === "number" && typeof b === "number") out.push(svg("circle", { cx: x(a), cy: y(b), r: 6.5, fill: colourOf(t.colour), stroke: "var(--card)", "stroke-width": 2 })); });
+    if (p.axes) {                                          // nothing is drawn outside of the axes
+      const inside = out.splice(from), id = "m" + setup.plots.indexOf(p);
+      out.push(svg("clipPath", { id }, svg("rect", { x: left, y: top, width: (x1 - x0) * scale, height: high })), svg("g", { "clip-path": `url(#${id})` }, ...inside));
+    }
+    if (p.bar !== false) {                                 // 1, 2 or 5, 10, 20, 50 ...: the longest one that is not longer than a quarter of the map
+      const most = (x1 - x0) / 4, ten = 10 ** Math.floor(Math.log10(most) + 1e-9), bar = typeof p.bar === "number" ? p.bar : +([5, 2, 1].find(k => k * ten <= most * 1.001) * ten).toPrecision(3);
+      out.push(svg("path", { d: `M${left + 12} ${height - 14}v4h${bar * scale}v-4`, fill: "none", stroke: "var(--ink)", "stroke-width": 1.5 }), Object.assign(svg("text", { x: left + 18 + bar * scale, y: height - 8 }), { textContent: word(bar) + " " + p.unit }));
+    }
+    this.finish(out, width, height, `Map: ${p.title}. ` + p.tracks.map(t => `${t.label} at x ${word(live.now[t.x])}, y ${word(live.now[t.y])} ${p.unit}`).join(", "),
+      [...p.tracks.map((t, k) => [colourOf(t.colour), dashes(k), t.label]), ...others.map((o, k) => ["var(--edge)", dashes(k), "run " + o.id])]);
+  }
+  finish(out, width, height, words, keys) {
+    this.svg.setAttribute("viewBox", `0 0 ${width} ${height}`); this.svg.setAttribute("height", height);
+    if (live.state !== "running" || this.at !== null || !this.svg.hasAttribute("aria-label")) this.svg.setAttribute("aria-label", words);
+    this.svg.replaceChildren(...out);
+    const text = JSON.stringify(keys);
+    if (text !== this.keys) { this.keys = text; this.legend.replaceChildren(...keys.map(k => this.key(...k))); }
+  }
+}
+
+// ------------------------------------------------------------ start
+if (ALONE) {                                               // an exercise without Webots
+  $("title").textContent = "Waiting for the program";
+  $("empty").replaceChildren(el("h2", null, "This page shows the exercise while its program is running"), el("p", null, "Start the exercise: ", el("code", null, ALONE.start)),
+    el("p", { class: "quiet small", style: "margin-top:.6rem" }, "The page connects by itself. You can leave it open."));
+  $("speed").setAttribute("aria-label", "Speed of the program");
+  document.querySelector("input[name=speed][value=real]").nextSibling.textContent = "Slow, to watch";
+}
+$("speed").addEventListener("change", e => send({ t: "fast", on: e.target.value === "fast" }));
+if (COURSE.author) $("foot").append(`${COURSE.author}, ${COURSE.school}, `, el("a", { href: "mailto:" + COURSE.email }, COURSE.email), el("br"), COURSE.course);
+setInterval(refresh, 500);
+refresh();
+connect();
+</script>
+</body>
+</html>

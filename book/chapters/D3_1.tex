@@ -1,0 +1,754 @@
+% Chapter for lecture D3, part 1. Figures: source/D3/D3_part1_book_figures.py. Numbers: D3_part1_numbers.py, D3_part1_toy_vla_seeds.py, D3_part1_webots_measurements.py
+\lecture{D3}{part 1}{From words to actions}{How a program that was trained on text and pictures can move an arm}{D3_1}
+“Put the lemon into the blue bowl.” Imagine a small arm on a kitchen table that looks, reaches out and does it. No line of its program contains the word lemon. A large neural network reads the sentence, looks at a camera picture and answers with seven whole numbers. The arm moves a little, the network looks again and writes the next seven. In \figref{seven} the lemon lies in the bowl and the arm is back home after 33 answers. No network was at work in this picture. We planned the movement ourselves, to show what a network has to write.
+
+There are three ways to get this lemon into this bowl. A person can write a \emph{program} with every position. It is exact and easy to test, and it needs the lemon at exactly this place. (A program that uses skills can do more, and a language model can write it: \see{D6.1}.) A planner can choose from a list of \emph{skills} such as find, grasp and place (\see{C6.5}). New orders are possible, new skills are not. Or \emph{one network} turns the sentence and the picture directly into movement. This third way is the youngest and the most flexible one, and the hardest to check. The first network that was called a vision-language-action model is from July 2023 [\citeref{zitkovich2023}].
+
+This chapter answers one question: how can a program that was trained on text and pictures move an arm? You need no knowledge of machine learning. Five words are enough to begin with (\tabref{words}); lecture D0 explains them slowly. Formulas are in the part “Go deeper” at the end of the chapter.
+
+\answersbox{
+\ans{D3.1}{How can a chatbot move an arm?}
+\ans{D3.2}{How do you write down a movement?}
+\ans{D3.3}{Where do the examples come from?}
+\ans{D3.4}{How do you compare two robot models?}}
+
+\fig[.84]{opening_say.png}{The whole idea in one picture. The network answers about four times per second with seven numbers between 0 and 255. For the hand 128 means “stay”. The movement was planned, not learned.}{seven}
+
+\begin{tabbox}{Five words that we need.}{words}{P{27mm}LP{52mm}}
+\hd{Word} & \hd{What it means} & \hd{Example}\\\midrule
+Token & One piece of what a model reads or writes, for example a word. It has a number & “lemon” has number 417 in our small list\\
+Neural network & A long formula with adjustable numbers, the \term{parameters} & Robot models of 2023 to 2026: 0.03 to 55 billion parameters\\
+Training & Changing the parameters until the answers fit the examples & Weeks on many graphics cards\\
+Language model & A network that guesses the next token of a text & The core of every chatbot\\
+Fine-tuning & Training a finished network further, for a task of your own & About 50 recorded examples (\term{demonstrations}), some hours\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\topic{D3.1}{How can a chatbot move an arm?}
+
+\subsection{Guess the next token}
+
+Say “Good \dots” to a friend and ask for the next word. Morning, evening, luck: several answers are possible. Say “Good evening, ladies and \dots”, and everybody agrees. A \term{language model} plays this game. For every token that it knows it says how likely it is to come next. One token is chosen and written down, and the next guess begins.
+
+We built a tiny model that only counts (\figref{next}). It has read 2,000 kitchen sentences, made up by a program, and it remembers which word came after which two words. After “put the” it was “lemon” in 31\% of the 1,239 cases and “cup” in 22\%. After “a purple” it has no idea, because it never saw these two words together.
+
+\fig[.74]{topic1_next.png}{A language model that you can check by counting. It guesses the next word of a kitchen sentence.}{next}
+
+A large model does the same with a network. It was trained with trillions of tokens, looks back at thousands of them, and computes the percentages also for sentences that were never written before. To do this well it must use regularities of the texts: lemons are put into bowls, doors are opened, glasses break. Does it \emph{know} what a lemon is? Describe what it does: it gives good continuations for sentences about lemons. Whether that deserves the word “know” is an open debate. For a robot one thing matters. These regularities can be used, and one can measure how much they help. The measurement comes at the end of this topic.
+
+\subsection{A token is a number in a list}
+
+Inside the computer there are no words. Every token has a number, its place in a long list. Real lists have between 32,000 and more than 250,000 entries. The list in \figref{list} is invented: 1,000 pieces of words and 256 further entries.
+
+\fig[.76]{topic1_tokens.png}{The sentence as seven tokens, and a list whose last 256 entries stand for movements. The list is invented for this book.}{list}
+
+The list can hold anything. The vision-language model PaliGemma has 1,024 entries that stand for places in a picture, from one edge to the other [\citeref{beyer2024}]. RT-2 and OpenVLA have 256 entries that stand for movements. Before the robot training the model would say nothing useful about such an entry. It gets its meaning from the examples, like every word. This is half of the answer to our question: a program that guesses the next token can also guess a movement, if a movement has a number in its list.
+
+\subsection{A picture becomes a row of squares}
+
+A network that reads rows of tokens cannot read a picture. So the picture is cut into small squares, and the squares are put in a row (\figref{patch}). A first network, the \term{image encoder}, turns every square into a list of numbers. This list is as long as the one that stands for a word. From then on the model treats words and squares in the same way [\citeref{dosovitskiy2021}].
+
+\fig[.74]{topic1_patch.png}{A camera picture is cut into squares that line up like the words of a sentence. No single square contains the whole lemon.}{patch}
+
+\begin{example}[Worked example: how much does a robot read?]
+A usual small picture has $224\times224$ pixels, and a square has $14\times14$. This gives $224/14=16$ squares in each direction, together $16\cdot16=256$ tokens. A robot with three cameras reads 768 tokens from pictures and about 10 from your sentence. The sentence is the smallest part of the input. Every token costs computing time. This is one reason why robots work with small pictures, in which a screw is one or two pixels wide.
+\end{example}
+
+\subsection{Each word looks for its part of the picture}
+
+How does the word “lemon” find the lemon? With \term{attention}. Every token compares itself with all others and takes information mostly from those that fit. It is like asking a class: “Please raise your hand if you wear something blue.” Your question goes to everybody, and your eyes then go to a few people. In \figref{att} the word “lemon” looks for yellow. One yellow square gets 49\% of its attention and the square beside it 31\%. The other 254 share the rest. The word “put” has no favourite, and every square gets the same 0.4\%.
+
+\fig[.74]{topic1_attn.png}{Attention in a small example with $16\times16$ squares. We chose by hand what each word looks for.}{att}
+
+We made the lists for this example by hand. In a real model they come out of the training, and it is often hard to say what they mean. A network that is built mainly from attention is called a \term{transformer} [\citeref{vaswani2017}]. All large models in this chapter are transformers. You can calculate the 49 and the 31\% yourself in \deeper{D3.G1}, and \deeper{D3.G8} tells how the image encoder is trained.
+
+\subsection{It points well, but it cannot feel}
+
+A network that was trained with pictures and texts is a \term{vision-language model}, short VLM. You show it a picture and ask. On 25 December 2026 we gave our kitchen table to such a model, Claude Opus 5.6. Which of these things is sour? “The lemon, in the middle.” What could I drink from? “The green cup on the right.” Point at the lemon: “Pixel (516, 466).” The kitchen is a computer model, so we know the true centre: (516, 467), one pixel away. For the bowl the answer was 14 pixels beside the centre of a picture with $896\times896$ pixels (\figref{point}). These are two answers of one model, one trial each, and no statistics.
+
+\fig[.72]{topic1_point.png}{Two answers of a vision-language model, compared with the true centres.}{point}
+
+How hard may I press the tomato? “Gently. I cannot give you a number.” Here the usefulness for a robot ends. A pixel is a direction, without metres (\see{A3.2}). The model has no sense of touch. It does not know where the hand is or how long the arm is. And it answers after a second or more, while a falling glass does not wait.
+
+\subsection{The step to a robot: the answer is a movement}
+
+In 2023 the model RT-2 of Google DeepMind took the missing step [\citeref{zitkovich2023}]. Take a finished VLM and train it further with robot demonstrations, written like questions with answers. The question is a camera picture with “What should the robot do to put the lemon into the blue bowl?” The answer is “118 178 124 128 131 139 198”. The structure of the network stays the same, and it still guesses the next token. New is that some tokens stand for movements (\figref{vla}). Such a network is called a \term{vision-language-action model}, short VLA. While the robot moves, only valid movements may be chosen, so the arm never receives the word “banana”.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,
+ b/.style={rounded corners=2pt,align=center,inner sep=5pt,text=white,minimum height=9mm},
+ n/.style={rounded corners=1.5pt,text=white,minimum width=7.6mm,minimum height=6.5mm,inner sep=1pt},
+ ar/.style={-{Stealth[length=2mm]},line width=.8pt,grey}]
+\node[b,fill=sense,text width=30mm] (p) at (0,8mm) {camera picture\\256 tokens};
+\node[b,fill=think,text width=30mm] (s) at (0,-8mm) {“Put the lemon into\\the blue bowl”};
+\node[b,fill=ink,text width=27mm,minimum height=25mm] (m) at (43mm,0) {one large network\\[2pt]a finished VLM,\\trained further};
+\draw[ar] (p.east) -- (p.east-|m.west);
+\draw[ar] (s.east) -- (s.east-|m.west);
+\foreach \v/\l/\c [count=\i] in {118/$\Delta x$/sense,178/$\Delta y$/sense,124/$\Delta z$/sense,128/turn $x$/think,131/turn $y$/think,139/turn $z$/think,198/grip/act}
+ {\node[n,fill=\c] (v\i) at (62mm+\i*8.4mm,0) {\v}; \node[font=\sffamily\scriptsize,text=grey] at (62mm+\i*8.4mm,-6.5mm) {\l};}
+\draw[ar] (m.east) -- (v1.west);
+\draw[ar,rounded corners=3pt] (v4.north) -- (95.6mm,17mm) -- (0,17mm) -- (p.north);
+\node[font=\sffamily\scriptsize,text=grey,fill=white,inner sep=2pt] at (70mm,17mm) {the arm moves, the picture changes};
+\end{tikzpicture}
+\caption{A vision-language-action model. Teal numbers move the hand, violet ones turn it, the orange one is the gripper. RT-2 itself writes one more number, which says whether the task is finished.}\label{f:D3_1:vla}\end{figure}
+
+\begin{example}[Worked example: read the answer yourself]
+128 is the middle: stay. 0 and 255 are the largest steps, in our example about 50\,mm and $20^\circ$ in one answer. The second number is 178. That is 50 steps above the middle, 50 of 128, so the hand moves
+\[\frac{\ca{178}-128}{128}\cdot50\,\text{mm}\approx\cs{20\,\text{mm}}\text{ to the left.}\]
+In the same way 118 means 4\,mm back and 124 means 2\,mm down. The next three numbers are \emph{one} turn of less than $2^\circ$, written as a rotation vector about the axes $x$, $y$ and $z$ of the base (\deeper{A2.G2}): its direction is the axis, its length the angle. They are not roll, pitch and yaw, which are three turns one after the other. The gripper counts from closed (0) to open (255): 198 is 78\% open. The people who build the robot choose these limits. The same number means something else on another robot.
+\end{example}
+
+\subsection{From seven numbers to turning motors}
+
+The rest is ordinary robot software (\figref{loop}). The program adds the step to the present place of the hand and sends the seventh number to the gripper. Inverse kinematics (\see{A2.3}) turns the new place into joint angles. The small arm of our example has only five joints, so it cannot reach every direction of the hand, and the program takes the closest one. A controller in each joint turns the motor to its angle (\see{A2.5}). Then the camera looks again, and the next answer begins. This closes the gap between text and motor: the network says where the hand should be next, about four times per second, and everything after it was known long before.
+
+\fig[.78]{topic1_loop.png}{From a picture to a movement, and round again. Limits belong into the boxes 4 to 6.}{loop}
+
+A network can give any answer. So the limits sit in this second half: the robot software refuses places outside the allowed space and limits speed and force. If the arm moves to the wrong place, begin the search at box 4, with units, axes and limits.
+
+\begin{careful}[Limits in a program protect no people]
+These limits protect the lemon, the table and the arm. They are a program of our own, and such a program protects nobody. People are protected by distance or a fence, or by functions of the maker that were built and tested for this, after a risk assessment (\see{E3.1}). While a network moves a real arm, nobody is within its reach. The emergency stop must work without our program and without the network. It is an additional measure and replaces no other protection. When the power goes off, a small arm without brakes falls down. Before anybody touches an arm: arm down on a support, power disconnected, checked. An emergency stop is not enough (\see{A5.7}).
+\end{careful}
+
+\subsection{Two kinds of robot models}
+
+Many texts say that a VLA is a language model whose next words are movements. This is true for one kind only (\figref{kinds}). In RT-2 and OpenVLA the language model itself writes the movement, one number after the other. In $\pi_0$ (say “pi zero”), SmolVLA and GR00T N1 (say “groot”) the language model reads the pictures and the sentence, and its inner numbers go to a second, smaller network. This \term{action expert} makes many movements at the same time, 50 in $\pi_0$ and 16 in GR00T N1, and writes no tokens. Both kinds are called VLA. The name says what goes in and what comes out. \see{D3.2} explains how both write, and \deeper{D3.G5} opens a model with an action expert.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,
+ b/.style={rounded corners=2pt,align=center,inner sep=4pt,text=white,minimum height=8.5mm,text width=45mm},
+ ar/.style={-{Stealth[length=2mm]},line width=.8pt,grey}]
+\foreach \x/\h/\n/\t/\c/\e in {0/The language model writes the movement/its next tokens/{118\; 178\; 124\; 128\; 131\; 139\; 198\\one number after the other}/think/{RT-2, OpenVLA},72mm/A second network makes the movement/its inner numbers/{action expert\\many movements at the same time}/act/{$\pi_0$, SmolVLA, GR00T N1}}{
+ \node[font=\sffamily\footnotesize\bfseries,text=ink] at (\x,8.5mm) {\h};
+ \node[b,fill=sense] (p) at (\x,0) {pictures and sentence};
+ \node[b,fill=ink] (l) at (\x,-14mm) {large network, a finished VLM};
+ \node[b,fill=\c,text width=55mm] (o) at (\x,-29mm) {\t};
+ \draw[ar] (p) -- (l); \draw[ar] (l) -- node[right,font=\sffamily\scriptsize] {\n} (o);
+ \node[font=\sffamily\scriptsize,text=grey] at (\x,-38mm) {\e};}
+\end{tikzpicture}
+\caption{Two kinds of vision-language-action models.}\label{f:D3_1:kinds}\end{figure}
+
+\subsection{Does the web help the robot?}
+
+Google tested two networks on the same robots. RT-1 learned from robot recordings; only its image encoder had been trained with labelled photos before [\citeref{brohan2023}]. RT-2 had been a VLM before. In tasks from the training the two were about equal: 92 and 91\% of the trials succeeded. With new things, backgrounds and rooms RT-2 succeeded in 62\% of the trials and RT-1 in 32\% (\figref{web}). The comparison is not perfect, because RT-2 also has 55 billion parameters and RT-1 only 35 million. But the paper contains a second one: a network of the same kind with 5 billion parameters that was trained from zero, without the web, was much worse. The robot did not learn new movements from the web. It used its known movements on new things.
+
+\fig[.60]{chart_web.pdf}{Robot recordings, and the web first. Measured by the authors of RT-2.}{web}
+
+So the web gives \emph{names} (lemon, drawer), \emph{uses} (one drinks from a cup), \emph{relations} (left of, inside) and \emph{languages}: “Limonu mavi kaseye koy” is the same order in Turkish. Four things hardly stand in the web. They have to come from robots or from their simulation: \emph{force} (how hard to hold a wet glass), the \emph{body} of the robot (how long is the arm?), \emph{contact} (how a plug feels before it slips in) and \emph{repair} (what to do when the lemon rolls away). Hans Moravec described this pattern in 1988: exams are comparatively easy for computers, and picking up a coin, which every child can do, is hard [\citeref{moravec1988}].
+
+\subsection{Write a program, or move directly?}
+
+A language model can also stay as it is and write a program that calls the skills of the robot, as in \see{C6.6}. You can read this program before it runs, and a new task needs only a new sentence, as long as the skills exist. But it looks only every few seconds. A VLA looks several times per second and can do things for which there is no skill. Its seven numbers cannot be judged by reading, only by testing, and a new task often needs new demonstrations. To water ten plants, let the language model write a program. To fold a shirt, there is no skill “fold” to call, and this is a case for a VLA. Many robots use both (\see{D3.7}).
+
+% ------------------------------------------------------------------
+\topic{D3.2}{How do you write down a movement?}
+
+A movement is smooth. Tokens come one after the other. This topic shows three ways to bring them together: bins, compressed tokens and flow. But first somebody has to decide what the numbers mean.
+
+\subsection{What is one movement?}
+
+One movement command is called an \term{action}. The agreement about its numbers, their units, limits and directions is the \term{action space}. “Hand 20\,mm to the left” fits many robots. “Joint 3 to $41^\circ$” fits only one, but it needs no inverse kinematics. The number of commands per second is a choice, too (\tabref{space}). For moving cups 5 per second are enough. For folding cloth 50 are usual. If the hand moves at 65\,mm per second, one command is 13\,mm in the first case and 1.3\,mm in the second. If the numbers are changes, a network that was trained at one rate is wrong at the other. A target such as $41^\circ$ keeps its number, but whoever plays targets faster than they were recorded gets an arm that moves faster (\see{D2.5}).
+
+\begin{tabbox}{What is an action? Typical values, among others from \citeref{kim2025openvla}, \citeref{zhao2023} and \citeref{black2025}.}{space}{P{36mm}LP{20mm}P{24mm}}
+\hd{Robot} & \hd{The numbers say} & \hd{How many} & \hd{Per second}\\\midrule
+One arm & how the hand moves and turns, gripper & 7 & 3 to 15\\
+Small arm SO-101 & five joint angles, gripper & 6 & 30\\
+Two arms & six joint angles and a gripper for each arm & 14 & 50\\
+Driving robot & speed and turning rate & 2 & 10\\
+Humanoid & goals for hands and body; a second controller keeps the balance (\see{B1.4}) & 20 to 30 & 50\\
+\end{tabbox}
+
+\begin{careful}[The same number, two meanings]
+In one collection of recordings gripper $=1$ means open, in another one closed. One robot counts degrees, another one radians: 1.0 is $1^\circ$ or $57^\circ$. One hand moves 0.05\,m, the other 0.05\,mm. All of these are valid numbers, so no program gives an error message. Make a test before you train: read one recorded demonstration back, without a network. (1) Compare the smallest and the largest value of every number with the units and limits of the robot. (2) Let a simulated arm follow the recording. (3) Only then let the real arm repeat it, without things on the table: slowly, with limits for speed, force and space, nobody within reach, and one person who knows the robot at the emergency stop (\see{E3.1}). None of these alone is enough. A slow arm still goes to the wrong place if metres and millimetres are mixed up, it can also injure somebody, and every stop takes time. If the arm stands in a wrong place afterwards, nobody pulls it back while it is switched on.
+\end{careful}
+
+There is one more choice. You can write the \emph{change}, “20\,mm to the left”. It works at every place of the table, but the errors add up. Or you write the \emph{place}, “go to 215\,mm”. An error then stays as small as it is, but the number depends on where the robot stands. In \figref{drift} every command has a random error of about 1\,mm. After 50 changes the hand is typically 7\,mm wrong. Some errors go left and some right, so they grow with the square root, $\sqrt{50}\approx7$. After 50 places it is still 1\,mm. This holds for random errors. If every command is 1\,mm too far to the same side, 50 changes make 50\,mm. A camera that looks again corrects both. \deeper{D3.G2} shows a third way between the two.
+
+\fig[.80]{topic2_drift.png}{Twenty trials with a random error of about 1\,mm per command. Left: written as changes. Right: written as places. Own calculation.}{drift}
+
+\subsection{Way 1: write the number of a bin}
+
+A token is a whole number, and a movement can be 2.3\,mm. So we have to round. Cut the allowed range into equal \term{bins} and write the number of the bin (\figref{ruler}). To move, the robot goes to the middle of the bin. In the figure 2.3\,mm becomes bin 10, and the arm moves 2.5\,mm, 0.2\,mm too far. Real models have 256 tokens for each number. RT-2 cuts every range into 256 equal bins. The program of OpenVLA draws 256 lines from one end of the range to the other, and between them lie only 255 bins [\citeref{openvla_code}]. The exercise will show why such a detail can matter. Its program looks like this:
+
+\fig[.76]{topic2_ruler.png}{A movement of 2.3\,mm, written with 16 bins from $-8$ to $+8$\,mm.}{ruler}
+
+\begin{lstlisting}
+LARGEST, BINS = 6.0, 16              # range -6 ... +6 mm, 16 bins
+
+def to_token(value):                 # millimetres -> 0 ... 15
+    share = (value + LARGEST) / (2 * LARGEST)
+    return max(0, min(BINS - 1, int(share * BINS)))
+
+def to_value(token):                 # the middle of the bin
+    return (token + 0.5) / BINS * 2 * LARGEST - LARGEST
+
+print(to_token(2.0), to_value(to_token(2.0)))      # 10 1.875
+\end{lstlisting}
+
+The largest error of one command is half a bin. That looks harmless, but the network writes many commands before it looks again, and the errors add up. In \figref{bins} 50 commands bring the hand from the lemon to the bowl in one second. With 4 bins it ends 24\,mm beside the goal, with 16 bins 7.6\,mm, with 256 bins less than 0.1\,mm. In the worst case 16 bins would give 25\,mm in each direction, forward and to the side, together 35.4\,mm. The real errors partly cancel. More bins cost no extra time, because one number is one token with 16 bins or with 256. With a million bins each entry of the list would be so rare in the examples that the network could not learn it. Our seven numbers of topic D3.1 were written a little differently: there 128 was kept for exactly zero. The exercise shows why.
+
+\fig[.76]{topic2_bins.png}{One second of movement, written with 16 bins. Each command is a little wrong, and after 50 of them the hand is 7.6\,mm beside the goal.}{bins}
+
+\subsection{One strange value can spoil all bins}
+
+Bins need a range. The easy choice is from the smallest to the largest value in the examples. But examples contain accidents. Somebody bumps into the arm, and one value is 25 times too large. We calculated a case with 20,000 normal values and 60 wrong ones. If the bins reach to the wrong ones, 98\% of the normal movements share 20 of 256 bins, and one bin is 0.41\,mm wide. It is better to leave out the lowest and the highest 1\% of the values. Then one bin is 0.03\,mm wide, all of them work, and values outside are cut off. The value below which 1\% of the data lie is called the first \term{percentile}. OpenVLA uses the range from the first to the 99th.
+
+The range belongs to the data set. If somebody fine-tunes a model on a new robot and forgets this, the arm moves in the right direction by the wrong distance. The problem is an old one: with a converter you also choose the measuring range first and then the number of steps (\see{A3.3}). Draw a histogram of each number before you train. It takes five minutes.
+
+\subsection{One token after the other takes time}
+
+For each token the whole network runs once. Two arms need 14 numbers, six joints and a gripper each, and with 50 commands per second one second of movement needs $14\cdot50=700$ tokens. We can calculate how long that takes from the numbers in a paper [\citeref{pertsch2025}]: about ten seconds on a strong graphics card (\figref{slow}). The robot would wait ten seconds for one second of work. There are three ways out: write fewer tokens, write all of them at the same time, or write no tokens at all. The second way is quick, but no token can then be chosen with the others in view. The next pages show the first and the third.
+
+\fig[.76]{topic2_slow.png}{Time to write one second of movement for two arms on a graphics card RTX 4090. The two lower values are from \citeref{pertsch2025}. The upper one is our calculation from them, $700/53\cdot0.75$\,s, if the time grows with the number of tokens.}{slow}
+
+\subsection{Way 2: compress first, like a photo}
+
+One movement is nearly the same as the next, and writing all of them is a waste. A photo in the format JPEG has the same problem. It is stored as a sum of waves, and tiny waves are left out. The method \term{FAST} does this with movements [\citeref{pertsch2025}]. In \figref{dct} 50 commands become three numbers that are not zero, and the curve built from them is nearly the same. Real movements tremble and need more waves. The paper reports 53 instead of 700 tokens per second for two fast arms, and 20 instead of 35 for a slow arm with 5 commands per second. The more commands a robot gets per second, the more equal they are, and the more one saves.
+
+\fig[.76]{topic2_dct.png}{A movement as a sum of waves. Three of 50 numbers are left after rounding. Own calculation with the method of \citeref{pertsch2025}.}{dct}
+
+Compression also helps the learning. At 50 commands per second two neighbours are nearly equal. A network that repeats the last number is already nearly right, so it has little reason to learn more. After the compression every token carries something new. The weak point: one wrong token spoils the whole second and not only one step. \deeper{D3.G3} calculates the waves.
+
+\subsection{The average of two good ways can be bad}
+
+Why tokens at all? A network could give plain numbers, 2.3\,mm directly. Look at the vase in \figref{mean}. Half of the teachers passed it on the left, half on the right, and both are right. A network that learns to keep the \emph{squared} distance to all examples small gives their average, and the average goes into the vase. With the plain distance instead of the squared one the best single answer is the middle value, the median. If two of three teachers pass on the right, this is the way on the right. But it is still only one answer. You know the situation from a narrow corridor: two people meet, each may go left or right, and the average of both is a collision.
+
+\fig[.72]{topic2_mean.png}{Thirty demonstrations on each side of a vase, and their average (black).}{mean}
+
+So the output must be able to say “left” or “right” and to leave out the middle. Bins can do it, because each bin has its own percentage. “Far left” and “far right” can both be likely.
+
+\subsection{Way 3: start with noise and let it flow}
+
+The third way needs no tokens. It begins with random noise, a scribble. The network gives every point of the scribble a small arrow: go this way. After ten small steps the scribble is a smooth movement, and all its points appear at the same time (\figref{flow}). The method is called \term{flow matching} [\citeref{lipman2023}; \citeref{black2025}]. The random start decides between left and right. A good flow stays out of the middle, because no example goes there. If you run the network twice with the same picture, it can pass on the left the first time and on the right the second time.
+
+\fig[1]{topic2_flow.png}{Eighteen scribbles become paths around a vase: after the first step, after seven steps, after ten. The colour shows where a path will end; the calculation does not use it. The arrows were calculated exactly from 160 demonstrations.}{flow}
+
+How does the network learn the arrows? Take one demonstration and random noise, and mix them (\figref{arrow}). Show the mixture to the network and ask: which way leads from the noise to the demonstration? The right arrows are known, because we made the mixture ourselves. Compare, change the network a little, and repeat this millions of times with other demonstrations, other noise and other mixtures. The camera picture and the sentence are shown as well, so “put the lemon into the bowl” gets other arrows than “wipe the table”. In use there is no demonstration. The network starts with noise and follows its own arrows.
+
+\fig[.74]{topic2_arrow.png}{How one training example is made. The network sees the violet line and has to guess the orange arrows.}{arrow}
+
+More steps cost time. With one large step every path hits the vase: that is the average again, because pure noise contains no hint which side is meant. The decision is made on the way. With three steps 5 of 100 paths still hit the vase, with ten steps none (\figref{steps}). A trained network makes additional errors: in our test 2 to 3 of 100 paths hit the vase with ten steps. $\pi_0$ takes ten steps, GR00T N1 takes four [\citeref{nvidia2025gr00t}]. The formulas and this test are in \deeper{D3.G4}. Image generators work in the same way; their “movement” is a picture.
+
+\fig[.58]{chart_steps.pdf}{How many steps does the flow need? Own calculation with exact arrows and 4,000 random starts. A path hits the vase if its line touches the circle of \figref{flow}.}{steps}
+
+\begin{ailink}[One large look, ten small steps]
+Ten steps sound slow, but they are fast. In $\pi_0$ the large network with 3 billion parameters reads the pictures and the sentence once. The small action expert with 0.3 billion runs ten times and makes all 50 movements together. The authors measured 14\,ms for turning the pictures into tokens, 32\,ms for the large network and 27\,ms for the ten steps, together 73\,ms on one RTX 4090 [\citeref{black2025}]. With one token per number the \emph{large} network would have to run 700 times for the same second.
+\end{ailink}
+
+\subsection{Chunks: think once, move fifty times}
+
+A robot that stops to think after every movement is slow. Therefore most networks give many movements at once, often 50. They are called a \term{chunk} [\citeref{zhao2023}]. The arm carries out the chunk, and at the same time the network works on the next one. In \figref{chunks} one answer takes 0.35\,s and one chunk lasts 1\,s. An arm that waits moves for 3.6 of 5 seconds. If the network thinks ahead, only the first answer costs time, and the arm moves for 4.7 seconds. The movement also becomes smoother, because the 50 commands were planned together.
+
+\fig[.76]{topic2_chunk.png}{Five seconds of work. Violet: the network writes the next second. Orange and teal: the arm moves.}{chunks}
+
+During a chunk the robot does not look. The chunk was made from one picture. If somebody takes the lemon away, the gripper still closes, on nothing. How far do things move in this time? Distance is speed times time without a look. A person who pulls a cup away at 15\,cm/s is 7.5\,cm further after half a second. On a slow conveyor belt with 5\,cm/s it is 2.5\,cm. In the language of \see{A2.5} the chunk is an open loop, and looking again closes it. A common compromise is to ask for 50 movements, use the first 25, and then take the next answer. The authors of $\pi_0$ did this for folding. The arm does not see a hand that comes near, either. A camera with a network is no protective device, however often it looks. So nobody is within reach while a network moves a real arm (\see{E3.1}).
+
+\begin{tabbox}{Four ways to write a movement. The three questions in the head stay when the models change.}{ways}{P{33mm}LP{33mm}P{27mm}}
+\hd{Way} & \hd{What does the network give?} & \hd{How fast?} & \hd{Left or right?}\\\midrule
+Bins & one token for each number & slow, if one token follows the other & yes\\
+Compressed tokens & a few tokens for one second & medium & yes\\
+Flow & all movements together, after 4 to 10 small steps & fast & yes\\
+Plain numbers & all movements together, in one step & fast & no, one answer, often the average\\
+\end{tabbox}
+
+\tabref{ways} puts the ways side by side. There is no winner. The best choice depends on the robot, the computer and the teachers. Plain numbers work well when all teachers do the task in the same way. A study with OpenVLA had very good results with them; it used the plain distance and not the squared one [\citeref{kim2025oft}]. The same study also wrote the tokens of bins all at once: 109 movements per second instead of 4.2 on the same graphics card. So bins are slow only if one token follows the other. And the ways are mixed: $\pi_{0.5}$ learns with compressed tokens, because that trains quickly, and moves with flow, because that is fast [\citeref{black2025pi05}].
+
+% ------------------------------------------------------------------
+\topic{D3.3}{Where do the examples come from?}
+
+The web is full of text and pictures. It is almost empty of robot movements. So a robot model is trained in three stages, and each stage starts from the result of the one before (\tabref{stages}). First comes the \textbf{web}: what is a lemon? Then \textbf{many robots}: how do arms move? These two together are called \term{pretraining}. Then \textbf{your robot}: how do I do it here? This last stage is the \term{fine-tuning}, and it is the part that a university or a small company can do. \see{D3.6} shows it step by step. It is like school, vocational training and the first weeks in a new company.
+
+\begin{tabbox}{Three stages of training. Stage 2: \citeref{kim2025openvla}. Stage 3: \citeref{lerobot_smolvla}.}{stages}{P{27mm}LLL}
+\hd{} & \hd{1 The web} & \hd{2 Many robots} & \hd{3 Your robot}\\\midrule
+\hd{Examples} & billions of pictures with texts & 970,000 demonstrations (OpenVLA) & about 50 demonstrations\\
+\hd{Time} & months, thousands of graphics cards & 14 days, 64 graphics cards & hours, 1 graphics card\\
+\hd{Who does it} & a few large companies & companies, large groups & you\\
+\end{tabbox}
+
+\subsection{A billion hours of reading, 10,000 hours of moving}
+
+\begin{example}[Worked example: the gap]
+A large language model was trained with about 15 trillion tokens [\citeref{grattafiori2024}]. We assume that a person reads 4 tokens per second: $15\cdot10^{12}/4=3.75\cdot10^{12}$\,s. That is about a billion hours, or 119,000 years of reading day and night. $\pi_0$ learned from about 10,000 hours of robot movements, a little more than one year. The factor is about 100,000. Take it as a rough size: an hour of pictures contains far more bytes than an hour of text, but neighbouring pictures are almost equal.
+\end{example}
+
+\fig[.72]{chart_hours.pdf}{Hours of experience. On a normal scale the first bar would be 100,000 times as long as the last one. The hours of films are a number of the company NVIDIA [\citeref{nvidia2026gr00t2}].}{hours}
+
+Because of this gap (\figref{hours}) people look for substitutes, and every substitute has a weak point (\tabref{kinds}). The real robot is the smallest source, and the only one that shows its own movements. It is small because one hour of recording costs one hour of a robot and one hour of a person. This person steers the arm from a distance, for example with a second, light arm whose motors are not driven (\see{B2.5}). Nobody leads a real arm by hand with a program of their own (\see{A2.4}).
+
+\begin{tabbox}{Five kinds of examples. State: December 2026. Sizes: \citeref{kadam2026}, \citeref{nvidia2026gr00t2}, \citeref{nvidia2025gr00t}, \citeref{black2025}.}{kinds}{P{32mm}P{37mm}P{34mm}L}
+\hd{Source} & \hd{How much is there?} & \hd{Movements in it?} & \hd{Weak point}\\\midrule
+Web pictures and text & billions & no & force, and the body of the robot\\
+Films of people & over 400,000 hours & of hands, not of grippers & a hand has more than 20 joints\\
+Simulation & as much as you can compute & yes & cloth, liquids and friction\\
+Generated films & as much as you can compute & guessed afterwards & can look right and be wrong\\
+Steered real robots & thousands of hours & yes, the real ones & one hour costs an hour of a person\\
+\end{tabbox}
+
+\subsection{What can a robot learn from a film of a hand?}
+
+A person puts the lemon into the bowl, and a camera films it (\figref{hand}). What is moved, in which order, the way of the wrist and the moment of closing can be taken over. The angles of five fingers, the force and what the person felt cannot. There are many more films of hands than recordings of robots, and newer models use them before the first robot data. A study by NVIDIA reports that the average success of a robot hand rose by 54\% with such films [\citeref{zheng2026egoscale}]. The authors tested their own method. \deeper{D3.G7} describes three ways from a film to a movement. Films from a camera on the head also show homes and other people, and somebody has to ask them (\see{E3.3}).
+
+\fig[.66]{topic3_hand.png}{A film of a person and the movement of a robot. The way is the same, the fingers are not.}{hand}
+
+\subsection{Many laboratories share their recordings}
+
+A single laboratory records a few thousand demonstrations. In 2023 a group of 21 institutions put theirs together: \term{Open X-Embodiment} [\citeref{openx2024}]. At publication it had more than one million recordings from 22 types of robots. The table of the project lists 2.4 million in December 2026, from 72 data sets [\citeref{oxe_table}]. The 60 data sets of the first version have 1.4 million of them, 12 data sets came later. So do not write “2.4 million recordings from 22 types of robots”. \textbf{Embodiment}\idx{embodiment} means the body of the robot. The hope is that what one body has learned helps another one. When it does, and when it does not, is the subject of \deeper{D3.G6}.
+
+Robots differ in joints and cameras. One solution is a form with enough places, 32 in the open program of $\pi_0$. Each robot fills in what it has: the small arm SO-101 6 places, a Panda arm 8, the two arms of ALOHA 14, the humanoid Unitree G1 without hands 29. The rest stays zero, every number is divided by the range of its own robot, and a label says which body it is. Another solution is one large common network with a small input and output of its own for every body.
+
+\subsection{An experiment with six toy robots}
+
+Does practice with other robots help a new one? One training of a real VLA costs thousands of euros, so we tried it with a toy (\figref{six}). A toy robot sees a small computer picture with coloured blocks and reads one word, for example “red”. It answers where the hand must go. A trial is a success if the answer is closer than 3\,cm to the right block. Each robot has another camera, another table and other axes, so the same picture needs another answer. Network~A practised with five of the robots. Network~B starts from zero. Both then learn the sixth. Each of the six robots was the new one once, with two sets of demonstrations. This makes 12 trainings for every bar of the next figure.
+
+\fig[.68]{topic3_six.png}{Six toy robots. The circle marks the block that is meant; the network does not see it.}{six}
+
+With 50 demonstrations A succeeds in 59\% of the trials and B in 11\% (\figref{transfer}). With 200 demonstrations A reaches 95\% and B 28\%. Before it saw the new robot, A was as bad as B, because its output for this robot was not trained yet. The common part of the network was the help. It had learned to find the block that a word means. We also gave B 2,600 training steps instead of 400, as many as A had for its practice. With 200 demonstrations it then reached 35\%, so more time does not replace the practice.
+
+\fig[.76]{chart_transfer.pdf}{Learning a new toy robot with and without practice on five others. Bars: average of 12 trainings, two for each of the six robots. Black lines: from the worst to the best of the 12.}{transfer}
+
+Look at the black lines. They contain other robots, other demonstrations and other random starts. One single training of A with 50 demonstrations could have shown 42 or 72\%. This is why one training is not enough for a claim. And it is a toy: simulated pictures, about 13,000 parameters, no contact, six words. It shows how the effect works. How large it is with real robots must be measured with real robots.
+
+\subsection{Which part should learn, and what is forgotten?}
+
+Fine-tuning can change \emph{all} parameters. Then everything can adapt, but this needs much memory. It can change \emph{only the output}, which is quick, and enough if the network already sees what matters. Or it adds \emph{a small correction}: the large table of numbers stays, and a small one beside it learns. This is called \term{LoRA} [\citeref{hu2022}]. In OpenVLA it has 1.4\% of the parameters, and the authors report about the same success as with the training of all of them. \deeper{D3.G9} shows how it is built and what it saves.
+
+New knowledge can also erase the old. Network~A learned the new robot from 50 demonstrations, in three ways, and then we tested its old robots again (\figref{forget}). When all parameters learned, the old robots fell from 98 to 21\%, in single trainings to 10\% or only to 41\%. The network had overwritten what it knew. This is \term{catastrophic forgetting}, described in 1989, long before large networks [\citeref{mccloskey1989}]. When only the output learned, the old robots kept their 98\%. In this toy that is so by construction, because every robot has its own output. The third way mixes old examples into the training, and both are good. RT-2, too, kept web questions in its training.
+
+\fig[.76]{chart_forget.pdf}{Toy network A after fine-tuning with 50 demonstrations of the new robot. Average, lowest and highest of 12 trainings (“before”: 6 networks).}{forget}
+
+If the robot has one task only, the old robots do not matter. But a network also loses things that you do need, such as strange objects, other words and bad light, and one notices it late. Write a small test for them before you start.
+
+% ------------------------------------------------------------------
+\topic{D3.4}{How do you compare two robot models?}
+
+New models appear every month. Any list of names in a book is old when it is printed. So this topic gives you six questions that work for every model, also for those of next year. Two dated tables at the end apply them to December 2026.
+
+\subsection{First: do you need such a model at all?}
+
+A robot puts the same bottle into boxes all year. A program or a small network does this better: it is cheaper, faster and easier to test. A VLA is worth its effort when much changes. So first write down \emph{what} changes, and take the smallest solution that can handle it (\tabref{need}).
+
+\begin{tabbox}{What changes, and what to try first.}{need}{LL}
+\hd{What changes?} & \hd{Try this first}\\\midrule
+nothing & a program with fixed positions\\
+the place of the thing & a camera and a program (A3, D1)\\
+the place and the shape, one task & a small network, about 50 demonstrations (\see{D2.4})\\
+the order of known steps & skills and a planner (\see{C6.5})\\
+things, words and tasks & a VLA\\
+\end{tabbox}
+
+\subsection{Six questions for every model}
+
+\textbf{1. Does it fit?} The parameters must lie in the memory of the graphics card, and usually each one takes 2 bytes:
+\[\text{memory}\approx\text{parameters}\times 2\text{ bytes}.\]
+A model with 0.45 billion parameters needs 0.9\,GB, 3 billion need 6\,GB, 7 billion 14\,GB and 55 billion 110\,GB. A laptop with 8\,GB can hold the first two. Pictures and intermediate results need more, and training needs several times as much. One can round the numbers to half a byte, and the answers get a little worse (\see{D4.2}). Larger is often better, but not always: in the tests of its authors OpenVLA with 7 billion parameters was better than RT-2-X with 55 billion [\citeref{kim2025openvla}].
+
+\textbf{2. Does it know a body like mine?} A model has seen certain robots, cameras and rooms. The more yours differ, the more demonstrations you need. Compare five things: arms and joints, hand or gripper, the place of the cameras, the commands per second, and the rooms. “For all robots” can mean that most recordings show one arm. With a very different body only the seeing part helps you.
+
+\textbf{3. Is it fast enough?} Two numbers are often mixed up: how often the network \emph{looks}, and how many \emph{movements} it gives (\figref{rates}). RT-2 looked 1 to 5 times per second, depending on its size. OpenVLA looks about 6 times and gives one movement each time. $\pi_0$ looked twice per second in the folding tests and gave 50 movements in this second. It moves more smoothly and notices a change later. Ask for both numbers, and ask on which computer they were measured. A small computer on a robot can be ten times slower than the graphics card of the authors.
+
+\fig[.74]{topic4_rates.png}{Looks and movements in one second, from top to bottom: OpenVLA, $\pi_0$ and GR00T N1, as given by their authors.}{rates}
+
+\textbf{4. What am I allowed to do?} “Open” is not one thing. There are four places to look (\tabref{open}). The language model inside brings its own rules: OpenVLA contains Llama~2 [\citeref{openvla_code}], and $\pi_0$ contains Gemma [\citeref{openpi}; \citeref{gemma_terms}]. For a thesis at a university much of this is possible, but “non-commercial” looks at the use and not at the user. For a robot that you sell, read all four lines, and ask somebody who knows the law. \deeper{D3.G10} follows the licences along the chain.
+
+\begin{tabbox}{“Open” has four parts. Write four answers down.}{open}{P{25mm}P{35mm}LL}
+\hd{Look at} & \hd{What it is} & \hd{Ask} & \hd{Example}\\\midrule
+Code & the program & may I change and sell it? & MIT, Apache 2.0: yes, under a few conditions\\
+Weights & the trained parameters & may I sell a product with them? & some licences allow research only\\
+Examples & the recordings for the training & can I see them at all? & often unpublished\\
+The model inside & the language model in it & does its licence hold, too? & $\pi_0$ contains Gemma, OpenVLA Llama~2\\
+\end{tabbox}
+
+\textbf{5. What was counted?} NVIDIA writes about its model GR00T~2 (November 2026) that it solves 40 of 50 tasks that are new for this robot “at least once”, without a demonstration. The same page says that on average 40 of 100 trials succeed [\citeref{nvidia2026gr00t2}]. Both can be true. “At least once” counts a task as solved if one of several attempts works. If every attempt works with a chance of 40\%, independently of the others, at least one of five works with a chance of $1-0.6^5=92\%$. In the opposite case 40\% of the tasks always work and the others never. Then five attempts solve 40\% of the tasks. So ask for the success of every single task. Would you let a robot carry your glasses if it succeeds in 40 of 100 trials? Ask also how many trials there were, who chose the tasks, and whether the things and the room were in the training. \see{D3.9} plans a fair test.
+
+\begin{careful}[A film of a company is advertising]
+A robot folds a shirt, and the film has a million views. The film shows that it worked once. It does not show the attempts before. So write “the company shows”, and not “the robot can”. Look for five answers in the text beside the film. How often did it work? Was the film made faster? Did a person steer? Were the room and the things new? Is it one take, or the best parts?
+\end{careful}
+
+\textbf{6. Who can help me?} A beginner loses most time with small things: a cable, a wrong unit. A manual that works from the first line to the last and people who answer are worth a lot. Look at the date of the last change, too.
+
+\begin{example}[Worked example: a small arm and a laptop]
+You have an arm SO-101 and a laptop with 8\,GB of graphics memory. Which model do you try first? One possible answer in December 2026 is SmolVLA [\citeref{shukor2025}]. (1) It has 0.45 billion parameters and needs 0.9\,GB. (2) It was trained with recordings of the SO-100, nearly the same arm. (3) It gives 50 movements per answer; how long an answer takes you must measure on your laptop. (4) Code and weights are under Apache 2.0. (5) It was tested by its makers, with 50 demonstrations per real task. (6) The library LeRobot has a manual for this arm and a forum [\citeref{lerobot_smolvla}]. Another answer can be right as well. Important is that all six questions have an answer with a source.
+\end{example}
+
+\subsection{Five ideas in four years}
+
+Names get old, ideas stay. (1) 2023, \emph{use the web}: start with a finished vision-language model, as RT-2 did. (2) 2023 and 2024, \emph{share}: Open X-Embodiment, Octo [\citeref{octo2024}] and OpenVLA made data and models public, and small groups could join. (3) 2024, \emph{flow and chunks}: $\pi_0$ brought smooth movements and fast answers for two arms. (4) 2025, \emph{two speeds}: one part reads slowly, one moves fast, as in GR00T N1 (\see{D3.7}). (5) 2026, \emph{films and futures}: models learn from hands and imagine the next picture (\see{D3.8}). \citeref{kadam2026} give an overview of 89 works.
+
+\subsection{The models of December 2026}
+
+\tabref{down} and \tabref{read} show the state of 26 December 2026. They get old. Make the same tables again when you read this: same columns, new rows. For the models that cannot be downloaded, almost everything we know comes from their own makers.
+
+\begin{tabbox}{December 2026: models that you can download. Read on 26 December 2026 on the pages of the projects: \citeref{openvla_code}; \citeref{octo2024}; \citeref{openpi}; \citeref{shukor2025}; \citeref{smolvla_data}; \citeref{groot_code}; \citeref{nvidia2026n17}. Check again before you use a model.}{down}{P{28mm}P{34mm}LP{34mm}}
+\hd{Model, first version} & \hd{Size, how it writes} & \hd{Code and weights} & \hd{Examples}\\\midrule
+OpenVLA, 2024 & 7 billion, bins & code MIT; weights under the Llama~2 licence & open collection\\
+Octo, 2024 & 0.09 billion, diffusion & both MIT & open collection\\
+$\pi_0$, 2024; $\pi_{0.5}$, 2025 & 3.3 billion ($\pi_0$), flow & Apache 2.0; Gemma inside & mostly unpublished\\
+SmolVLA, 2025 & 0.45 billion, flow & both Apache 2.0 & a part is published\\
+GR00T N1.7, 2026 & 3 billion, flow & Apache 2.0; weights under a licence of NVIDIA & kinds named, no list\\
+\end{tabbox}
+
+\begin{tabbox}{December 2026: models that you can only read about. Sources: \citeref{deepmind2026b}; \citeref{nvidia2026gr00t2}; \citeref{uniteai2026}; \citeref{pi2026pi07}; \citeref{zitkovich2023}.}{read}{P{34mm}P{52mm}L}
+\hd{Model} & \hd{Who, when} & \hd{What is published}\\\midrule
+Gemini Robotics 2.5 & Google DeepMind, November 2026 & a report; access for partners\\
+GR00T 2 & NVIDIA, November 2026 & 100,000 hours of films; code announced\\
+$\pi_1$ & Physical Intelligence, December 2026 & a report; access on application\\
+$\pi_{0.7}$ & Physical Intelligence, April 2026 & a paper, about 5 billion parameters\\
+RT-2 & Google DeepMind, July 2023 & a paper, 5 to 55 billion parameters\\
+\end{tabbox}
+
+\begin{keyidea}
+A program that was trained on text and pictures can move an arm because a movement can be written as numbers, and because demonstrations teach it which numbers fit which picture and which sentence.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{the birthday cake}{D3_1_birthday_cake}
+A small arm carries a flame and lights twelve candles. The guests wait for 60 seconds. Its “network” is a program that knows the right movement for a cake that stands still, but it may write it down only with the numbers that you allow. Its camera has an error of about 0.4\,mm. All other mistakes come from the way of writing, from waiting, and from moving without a look. No real network runs here, and two ways of writing are simplified. “Flow” adds a tiny random error to the right movements and waits as long as $\pi_0$. “Compressed” writes one token for each wave that is not zero: how many waves to skip, and the size of the next one. The real FAST joins groups that often appear together to one token.
+
+\textbf{Guess first,} because the first run starts by itself. There are 16 bins for each number, and the network answers with 50 movements for one look. One bin is 0.75\,mm wide, and the flame may be 4\,mm beside the wick. How many of the twelve candles will burn? Write a number down. Then open \code{worlds/birthday_cake.wbt} in Webots, and press play if the simulation is paused. A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel draws the path of the flame on the cake, and every run becomes a line in a table. The sliders have the same names as the settings at the top of \code{candles.py}. \code{BINS} is the number of bins for each number, \code{CHUNK} the number of movements per answer, and \code{LARGEST} the range of the bins in millimetres. \code{OUTPUT} chooses the way of writing, \code{SECONDS_PER_TOKEN} how long the network writes, and \code{CAKE_SPEED} turns the cake. \code{SEED} chooses other random errors of the camera. The program checks the flame every 0.02 seconds. The next candle in the row burns when the flame is less than 4\,mm beside its wick and less than 3\,mm above it at six checks in a row. Checks while the arm waits count, too. Do not repeat this with a real flame, not even with a small arm.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.56\linewidth]{exercise_panel_first.png}\hfill\includegraphics[width=.40\linewidth]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: experiment 1. Right: a finished run of this experiment. The orange line is the path of the flame. The small circles show how near it has to come to each wick.}\label{f:D3_1:panel}\end{figure}
+
+Write down a guess for every line of \tabref{exp}, how many candles and after how many seconds, before you run anything. Cover the last column.
+
+\begin{tabbox}{Six experiments, with the numbers of the panel. Predict first, then run. Every row starts from the settings as delivered.}{exp}{P{67mm}LP{40mm}}
+\hd{Change in candles.py} & \hd{Think first} & \hd{What we measured}\\\midrule
+1\enspace\codet{BINS} = 16, 24, 32, 256, 15 & One bin is less than 1\,mm wide. Can 16 fail? & 0 of 12; then 20.9, 6.9, 6.6, 24.0 s\\
+2\enspace\codet{BINS} = 4, \codet{CHUNK} = 10, then 1 & Can four bins be enough? & 0 of 12; then 7.2 s\\
+3\enspace\codet{BINS} = 256, \codet{LARGEST} = 60, then 120 & What if the range is 20 times wider? & 10.3 s; then 0 of 12\\
+4\enspace\codet{BINS} = 256, \codet{SECONDS\_PER\_TOKEN} = 0.02 & How long does the arm stand still? & 27.6 s, writing 21.0 s\\
+5\enspace as 4 with \codet{CHUNK} = 50, \codet{OUTPUT} = compressed, then flow & Which one is faster, and why? & 22.3 s; then 7.2 s\\
+6\enspace as 5 with flow, \codet{CAKE\_SPEED} = 6, \codet{CHUNK} = 1, 5, 10, 25, 50 & Look often, or look rarely? & \figref{turn}\\
+\end{tabbox}
+
+In experiments 4 to 6 \code{SECONDS_PER_TOKEN} must be 0.02. With 0 the arm never waits, and the answers change. The numbers come from the exercise as it is unpacked. The camera of the arm has a small random error, always the same one. With other random errors the times change. In 1,000 repeated runs 24 bins mostly needed between 11 and 36 seconds, and 32 bins between 6.9 and 9.2 seconds. One run is one sample.
+
+\fig[.76]{end_cake.png}{Two recordings from Webots. With 16 bins no candle burns after 60 seconds, with 32 bins all twelve burn after 6.9 seconds.}{cake}
+
+\subsection*{Why do 16 bins fail, and 15 do not?}
+
+One bin is 0.75\,mm wide, and the flame may be 4\,mm beside the wick. It looks harmless. But we repeated the run 1,000 times with other errors of the camera. With 16 bins all twelve candles burned in only 7\% of the runs, and in 53\% not a single one. With 15 bins, which are coarser, all twelve burned every time. The middle of an even number of bins is a border (\figref{zero}). No bin says “zero”, so the arm can never stand still. On each axis a movement of zero becomes 0.375\,mm, and in one second without a look that can be 19\,mm. A robot must be able to say: do nothing. This is why our seven numbers kept 128 for “stay”. Test it with a real model, too: send zero through the writing and the reading, and look at the result in millimetres. Experiment~2 shows another way out. If the arm looks after every movement, even four bins are enough. A new look lets the arm correct its old errors.
+
+\fig[.74]{end_zero.png}{The arm wants to stand still. With 15 bins the middle bin says 0. With 16 bins the values next to zero are $-0.375$ and $0.375$\,mm.}{zero}
+
+\subsection*{Look often enough, but not all the time}
+
+In experiment~6 the cake turns, and every answer takes 0.08\,s. (The 0.073\,s of $\pi_0$ are rounded up to the steps of the simulation.) With one movement per answer the arm looks all the time but stands still for 80\% of it. The flame stays about 3\,mm behind its candle, and only one candle burned (\figref{turn}). With 50 movements per answer it moves nearly all the time, but blindly: in one second a candle moves 9\,mm further. The best length lies between, and it depends on how fast the world moves. When the cake turned half as fast, 25 movements were the fastest of our five lengths. Real networks are trained for one fixed length. So a robot asks for 50 movements, uses the first 10 and looks again. Try it as number 7 of the panel: change one line of the program, and change it back afterwards. The result is the same as if one asks for 10 movements, because here an answer takes the same time for every length.
+
+\fig[.58]{chart_turn.pdf}{Experiment 6: the cake turns by $6^\circ$ per second. With one movement per answer only one candle burned within the 60 seconds.}{turn}
+
+\begin{takehome}
+\home{D3.1}{A model of language and pictures can be trained further to give movements: as tokens, or through a second network. Names come from the web, force does not.}
+\home{D3.2}{Ask of every way of writing: how fine, how fast, can it say “left or right”? Long answers hide a slow network and make the robot blind.}
+\home{D3.3}{Practise with many robots first, then with yours. Mix in old examples, or the network forgets them.}
+\home{D3.4}{Names change every month, six questions stay: does it fit, my body, fast enough, allowed, tested how, who helps?}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A picture has $336\times336$ pixels, the squares have $14\times14$. How many tokens do two cameras give?}{$336/14=24$, and $24\cdot24=576$ tokens per picture. Two cameras: 1,152.}
+\question{A number covers $-10$ to $+10$\,mm with 256 bins. How wide is one bin, and how large is the largest error?}{$20/256=0.078$\,mm wide. The largest error is half of it, 0.039\,mm.}
+\question{A small arm has 6 numbers per movement and 30 movements per second. One token takes 0.02\,s. How long does one second of movement take to write?}{$6\cdot30=180$ tokens, $180\cdot0.02=3.6$\,s. Too slow without another way of writing.}
+\question{Half of the teachers pass a vase on the left, half on the right. What does a network answer that gives the average? Name a way that avoids this.}{It drives into the vase. Bins or flow can keep both ways.}
+\question{A robot carries out half a second of movement without looking. Somebody pulls the cup away at 15\,cm/s. How far is it at the end?}{$15\cdot0.5=7.5$\,cm.}
+\question{After fine-tuning the robot moves in the right direction, but ten times too far. What do you check first?}{Stop the arm and look at the numbers. Was the range of the new data used? Then the units: degrees or radians, metres or millimetres.}
+\question{A model has 3 billion parameters. Does it fit into a graphics card with 8\,GB?}{The parameters need 6\,GB. Running it may just work. Training all parameters will not.}
+\question{After fine-tuning with a new robot a model fails with its old ones. Why? What helps?}{The training has overwritten parameters that the old tasks need. Mix in old examples, or train only a small part.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{D3.G1}{Attention in numbers}
+This section gives the formulas behind the topic D3.1 and one example that you can repeat with a pocket calculator. A language model gives one probability for each entry of its list, given all tokens so far:
+\begin{equation}
+P(\ca{\text{next token}}\mid\ct{\text{all tokens so far}}).
+\end{equation}
+Inside, every token makes three lists of numbers: a \term{query} $q$ (what do I look for?), a \term{key} $k$ (what do I offer?) and a \term{value} $v$ (what do I pass on?). Three trained matrices compute them. The score $s_i$ of token $i$ is the scalar product of query and key, divided by the square root of the length $d$ of the lists. The exponential function and the sum turn the scores into shares $w_i$ that add up to 1; this step is called \term{softmax}. The result is the weighted average of the values [\citeref{vaswani2017}]:
+\begin{equation}\label{e:D3_1:att}
+\ca{w_i}=\frac{e^{s_i}}{\sum_j e^{s_j}},\qquad s_i=\frac{\ct{q}\cdot\cs{k_i}}{\sqrt{d}},\qquad \text{result}=\sum_i\ca{w_i}\,\cs{v_i}.
+\end{equation}
+
+\begin{example}[Worked example: the lemon by hand]
+In \figref{att} the key of each square says how yellow, blue, green, red and white it is. The query of “lemon” has one large entry, at yellow. Two of the 256 squares are yellow. Their scores are 6.43 and 5.95, because the second one also contains some table. All others have 0. With $e^{6.43}=620$ and $e^{5.95}=384$ the first yellow square gets
+\[\frac{e^{6.43}}{e^{6.43}+e^{5.95}+254\,e^0}=\frac{620}{1{,}258}\approx49\%,\]
+the second one 31\% and each of the others 0.08\%. With half of the scores the two would get only 8 and 7\%. Sharp attention needs large scores.
+\end{example}
+
+In a real model this happens in many layers, each with several sets of $q$, $k$ and $v$, the “heads”. A language model may look only at earlier tokens, so the shares of later ones are set to zero (causal mask). The formula itself does not know the order of the tokens. Their position has to be added; for squares of a picture it has two coordinates. In the image encoder there is no causal mask, and every square may look at every other one.
+
+\textbf{What it costs.} With $n$ tokens there are $n^2$ scores in each layer and head. One camera and a sentence are 266 tokens and 70,756 scores. Three cameras are 778 tokens and 605,284 scores, 8.6 times as many. The other layers of the network grow with $n$, so the whole time grows somewhere between $n$ and $n^2$. Three ways out are common. Take small pictures. Join squares: SmolVLA uses 64 tokens for a picture [\citeref{shukor2025}]. Or keep results: when a model writes token after token, the keys and values of all earlier tokens stay the same. They are stored in a \term{cache}, and a new token compares only itself with the old ones.
+
+\deeptopic{D3.G2}{Choosing what the numbers mean}
+This section helps you to choose the numbers for your own data set: the frame, the reference, the rotation and the scale.
+
+\subsection{“Forward” in three frames}
+The same command “5\,cm forward” means three movements, depending on the frame (\figref{frames}). In the frame of the \emph{robot} it is easy to check, but the network must learn where the camera is and in which direction it looks. In the frame of the \emph{hand} it works at every place and direction, which is good for wrist cameras and for inserting. Hand-held grippers with a camera use it, because their recordings have no robot base at all [\citeref{chi2024}]. In the frame of the \emph{camera} the network commands what it sees, but a moved camera changes the meaning. In the pretraining of Open X-Embodiment the hand commands of all robots were put into the same places without aligning the frames. “Forward” is not the same direction for all of them [\citeref{openx2024}].
+
+\fig[.80]{G2_frames.png}{The same arm and the same command in three frames.}{frames}
+
+\subsection{Relative to the start of the chunk}
+Changes work everywhere, but their errors add up. Places do not drift, but they depend on the base. A third way takes both advantages. Every pose $T_k$ of a chunk is given relative to the pose of the hand at the start of this chunk:
+\begin{equation}
+\ca{T_k^{\text{rel}}}=\bigl(\cs{T_{\text{now}}}\bigr)^{-1}\,T_k .
+\end{equation}
+Poses are $4\times4$ matrices as in \see{A2.G3}. The errors of the single poses do not add up, and the numbers do not depend on where the robot stands. In our calculation with 1\,mm of random error, 50 changes end 7\,mm beside the goal, and 50 relative poses 1\,mm. The error of the measured start comes on top and is common to all. \citeref{chi2024} found this way better than the two others in their own tests. The same choice exists for joint angles.
+
+\subsection{Rotations and grippers}
+A network gives smooth outputs, and some ways to write a rotation jump (\tabref{rot}). The angles $179^\circ$ and $-179^\circ$ are neighbours, but their average is $0^\circ$, the opposite direction. If examples lie near such a jump, the network learns this average. For large rotations take six numbers, the first two columns of the rotation matrix, and make them orthogonal afterwards [\citeref{zhou2019}]. Within a chunk of one second a hand seldom turns by more than $90^\circ$. There a rotation vector with three numbers is enough. The gripper is often 0 or 1. An average of 0.5 means half open, which no teacher ever did. Give it an output of its own with a threshold or a classification.
+
+\begin{tabbox}{Ways to write a rotation as an output. Details in \see{A2.G8}.}{rot}{LrLL}
+\hd{Written as} & \hd{Numbers} & \hd{Jumps?} & \hd{Good for}\\\midrule
+Three angles & 3 & yes & reading by people\\
+Rotation vector & 3 & at $180^\circ$ & small changes\\
+Quaternion & 4 & sign & storing, turning evenly\\
+Two columns of the matrix & 6 & no & outputs of networks\\
+\end{tabbox}
+
+\subsection{Rate and scale}
+Before the training every number $a$ is brought to the range from $-1$ to 1, with the first and the 99th percentile $q$ of the data set\idx{normalisation}:
+\begin{equation}
+\tilde a=\operatorname{clip}\left(2\,\frac{\cs{a}-q_{1\%}}{q_{99\%}-q_{1\%}}-1\right).
+\end{equation}
+The function clip cuts off what lies below $-1$ or above 1. If a range from $a_{\min}$ to $a_{\max}$ is cut into $N$ bins as in \figref{ruler}, one bin has the width $\Delta=(a_{\max}-a_{\min})/N$, and inside the range the error of one number is at most $\Delta/2$. An axis that never moves has nearly the same value for both percentiles, and the division blows up the noise. Set such an axis to zero or give the range a minimum. If the numbers are changes, the rate sets their size. A hand with 65\,mm/s moves 13\,mm per command at 5 commands per second and 1.3\,mm at 50. An encoder error of $0.1^\circ$ at a lever of 40\,cm is already 0.7\,mm, so at high rates small changes drown in the noise of the measurement. A model, its rate and its statistics belong together. Fine-tuning on another robot needs new statistics, and the robot must use the same ones afterwards.
+
+\deeptopic{D3.G3}{From waves to tokens}
+This section shows how 50 movements become a few whole numbers, and what is lost. The \term{discrete cosine transform} [\citeref{ahmed1974}] writes the $n$ movements $a_i$ of one axis as a sum of cosine waves. For $k\ge1$ the share of wave $k$ is
+\begin{equation}
+\ct{c_k}=\sqrt{\tfrac{2}{n}}\,\sum_{i=0}^{n-1}\cs{a_i}\cos\!\left(\frac{\pi\,(i+\frac12)\,k}{n}\right),\qquad
+\ca{\bar c_k}=\operatorname{round}(\gamma\,\ct{c_k}).
+\end{equation}
+For the constant part, $k=0$, the factor in front is $\sqrt{1/n}$. Without rounding nothing is lost. Then every share is multiplied by $\gamma$ and rounded. A large $\gamma$ gives fine movements and long lists, a small one coarse movements and short lists. For the sideways movement of \figref{dct}, in millimetres and with $\gamma=1$, the list begins $-28, 0, 18, 0, 1, 0, 0, 0$, and the other 42 numbers are 0, too. The first number is the mean movement, $-4$\,mm, times $\sqrt{50}$.
+
+For several axes FAST writes the slow waves of all axes first [\citeref{pertsch2025}]. If the model writes the coarse shape first, a mistake in a late token does less harm. The last step is byte-pair encoding\idx{byte-pair encoding}, the method that also makes the word lists of language models [\citeref{sennrich2016}]. Pairs of numbers that often stand together become one new token, and the long rows of zeros disappear. The chunk has a fixed length, but the number of tokens is not fixed. So the program needs a rule for answers that cannot be turned back into a movement. The published program of FAST then sets all waves to zero. For the robot this means the middle of the range and not always “stop”. So the controller needs its own rule, for example: finish the old chunk, then stop and hold the position. “Stop” must not mean “power off”, because an arm without brakes falls down.
+
+\begin{tabbox}{One second of movement with three axes, rounded with different steps ($1/\gamma$). Tremble: 0.15\,mm in every command. Error: largest distance from the planned way during the second. Own calculation.}{tremble}{Lrrrrr}
+\hd{Rounding step} & 0.25 & 0.5 & 1 & 2 & 4\\\midrule
+Numbers that are not zero, smooth & 15 & 13 & 12 & 12 & 8\\
+Numbers that are not zero, with a tremble & 58 & 21 & 12 & 12 & 8\\
+Error, smooth (mm) & 0.6 & 2.0 & 3.2 & 6.2 & 8.5\\
+Error, with a tremble (mm) & 1.2 & 2.3 & 4.1 & 6.3 & 8.9\\
+\end{tabbox}
+
+\tabref{tremble} shows what a trembling hand costs. With fine steps the tremble is written down as well: 58 numbers instead of 15. With coarse steps both movements need the same few numbers, because the rounding has removed the tremble. But the largest error grows from about 1\,mm to nearly 9\,mm. The movements are changes here, and an error in a slow wave moves the whole second to one side. Relative poses (\see{D3.G2}) behave better. The right step depends on the error that the gripper tolerates.
+
+\deeptopic{D3.G4}{Flow matching, step by step}
+This section derives the method, tests it with a small network and compares it with diffusion. Take a demonstration $a$, a whole chunk, and noise $\varepsilon$ of the same size from a normal distribution. Draw a time $t$ between 0 and 1. The mixture moves on a straight line from the noise to the demonstration, and the speed on this line is $a-\varepsilon$. The network $v_\theta$ sees the mixture, the time and the observation $o$ (picture, sentence, joint angles) and learns to give this speed [\citeref{lipman2023}; \citeref{liu2023flow}]:
+\begin{equation}
+\ct{x_t}=(1-t)\,\varepsilon+t\,\cs{a},\qquad
+L=\mathbb{E}\,\bigl\|\,\ca{v_\theta}(\ct{x_t},t,o)-(\cs{a}-\varepsilon)\,\bigr\|^2 .
+\end{equation}
+There is one regression, no second network, and no simulation of the way during the training. Two conventions exist. Here noise is at $t=0$ and data at $t=1$; many papers on diffusion count the other way round. Check this before you copy a formula. $\pi_0$ draws $t$ so that early, noisy times are more frequent, because there the difficult part of the decision lies [\citeref{black2025}].
+
+\subsection{What the best network would answer}
+Many pairs of noise and demonstration lead through the same point $x$. The best answer to a squared error is the mean of their speeds. For a finite set of demonstrations $a_i$ it can be written down. Given $a_i$, the mixture is normally distributed with the mean $t\,a_i$ and the standard deviation $1-t$. Bayes' rule gives the weights $w_i$, and with $\varepsilon=(x-t\,a)/(1-t)$ follows
+\begin{equation}
+v^{*}(x,t)=\frac{\sum_i w_i\,\cs{a_i}-x}{1-t},\qquad w_i\propto\exp\!\left(-\frac{\|x-t\,\cs{a_i}\|^2}{2(1-t)^2}\right),\qquad \sum_i w_i=1.
+\end{equation}
+This holds for independent noise from a standard normal distribution, equally likely demonstrations and $t<1$. At $t=0$ all weights are equal, and the first arrow points to the average of all demonstrations. Later arrows point to a \emph{weighted} average, and one side wins (\figref{field}). Only a path that starts exactly in the middle stays there, because both weights remain equal. With very many small steps almost every other path ends in one of the demonstrations. With few steps this is not guaranteed. In \figref{field} a path that starts at $x=1$ goes with two steps to 0.5 and then to 0.34, where there is no demonstration. Of 20,000 random starts 25\% ended more than 0.01 beside both demonstrations with 5 steps, 0.9\% with 10 and none with 20. So a perfect network would only repeat its demonstrations. A trained one is smooth between them, and this error makes it useful in new situations.
+
+\fig[.68]{G4_field.png}{Exact arrows for one number with two good answers, $+0.62$ and $-0.62$. Close to the middle the way is decided late.}{field}
+
+\subsection{Exact arrows against a trained network}
+The robot follows the arrows in steps of length $h$: $x_{t+h}=x_t+h\,v_\theta(x_t,t,o)$, the method of Euler. We trained a small network with 148,000 parameters five times on the 160 demonstrations around the vase and counted the paths that hit it (\figref{network}). With ten steps no path hits the vase with exact arrows and 2.7\% with the network, 2.1 to 2.9\% in the single trainings. Both sides stay equally likely.
+
+\fig[.66]{chart_steps_network.pdf}{Paths around the vase, with exact arrows and with a trained network. Own calculation.}{network}
+
+Every training pair moves on a straight line, but the ways of the flow are curved, because the arrows are means over many pairs. \citeref{liu2023flow} straighten them by training again with pairs that the first network has made. Shortcut models learn the long arrows separately: the length of the step becomes an input, and one step of length $2h$ must lead to the same place as two steps of length $h$ [\citeref{frans2025}].
+
+\subsection{Flow matching and diffusion}
+\textbf{Diffusion}\idx{diffusion} learns to remove noise (\see{D2.4}). Its central quantity is the \term{score}, the direction in which the density $p_t$ of the mixtures grows fastest. With normally distributed noise the arrows and the score can be computed from each other:
+\begin{equation}
+\nabla_x\log p_t(x)=\frac{t\,v^{*}(x,t)-x}{1-t}\qquad(0<t<1).
+\end{equation}
+The two differ on the way to the goal. Diffusion often adds new noise in each step, while the flow follows a fixed way after the random start. Diffusion Policy takes about 10 to 16 steps on a robot [\citeref{chi2023}], $\pi_0$ ten and GR00T N1 four. Both imitate the demonstrations, and a bad demonstration is imitated, too.
+
+\deeptopic{D3.G5}{Inside a model with an action expert}
+This section opens $\pi_0$ and shows why it is fast and how its large part is protected during the training. The tokens form three blocks: the pictures with the sentence, the state of the robot, and 50 movements mixed with noise. A block may look at itself and at earlier blocks, never at later ones (\tabref{mask}). Tokens of the first block go through the parameters of the large network, the others through the action expert. The two meet only in the attention [\citeref{black2025}].
+
+\begin{tabbox}{Who may look at whom in $\pi_0$. Rows look at columns.}{mask}{LP{36mm}P{22mm}P{28mm}}
+\hd{} & \hd{pictures, sentence} & \hd{state} & \hd{50 movements}\\\midrule
+\hd{pictures, sentence} & \cs{yes} & no & no\\
+\hd{state} & \ct{yes} & \ct{yes} & no\\
+\hd{50 movements} & \ca{yes} & \ca{yes} & \ca{yes}\\
+\end{tabbox}
+
+The first row never depends on the movements. So the large part computes the keys and values of 778 tokens once, in 32\,ms, and stores them in the cache of \see{D3.G1}. In each of the ten flow steps only 51 small tokens are computed, and they read the stored ones: 2.7\,ms per step. With 14\,ms for the pictures the sum is $14+32+27=73$\,ms. Without the cache the large part would run ten times, and we calculate $14+320+27=361$\,ms. The robot reacts later than after 73\,ms: the picture has to be taken and sent, and a part of the old chunk is still running (\see{D4.4}).
+
+\subsection{The expert can damage the large part}
+In training, the error of the movements also flows back into the large part. A fresh expert gives noisy corrections and disturbs what the language model knew. \textbf{Knowledge insulation}\idx{knowledge insulation} stops this flow [\citeref{driess2025}]. In the program it is one line: the derivative at this place is set to zero. The large part learns from tokens instead, from compressed movements and questions about pictures. The expert learns with flow and may read the large part, but cannot change it. On the robot only the expert writes the movements. In one task $\pi_0$ needed 7.5 times as many training steps to become equally good, in tests by the authors.
+
+\deeptopic{D3.G6}{One network for unequal bodies}
+This section compares ways to train one network with many bodies, and shows when sharing helps. The simplest way is \term{padding}: missing places of the form are filled with zeros. It helps if the loss does not count them. Otherwise the network spends effort on places that no robot reads. A mask $m_d$ is 1 for the real places $d$ and 0 for the empty ones:
+\begin{equation}
+L=\frac{\sum_d\ca{m_d}\,(\hat a_d-a_d)^2}{\sum_d\ca{m_d}} .
+\end{equation}
+Divide by the number of real places. Otherwise a robot with 6 motors gets a much smaller weight in the training than one with 29. With flow matching $a$ and $\hat a$ are the arrows. The mask is a choice and no law: the open program of $\pi_0$ averages over all 32 places and works, too [\citeref{openpi}]. Each robot keeps its own percentiles. One thing stays unsolved: the third place can be an elbow here and a wheel there. \tabref{mix} lists the other ways.
+
+\begin{tabbox}{Four ways to mix bodies. Sources: \citeref{black2025}; \citeref{nvidia2025gr00t}; \citeref{wang2024hpt}; \citeref{openx2024}; \citeref{kim2025openvla}; \citeref{ye2025lapa}.}{mix}{P{34mm}LLP{30mm}}
+\hd{Way} & \hd{What is shared} & \hd{New robot} & \hd{Example}\\\midrule
+Padding & everything, with empty places & works at once, badly & $\pi_0$\\
+Own inputs and outputs & the large middle part & needs new small networks & GR00T N1, HPT\\
+Shared space & everything, as hand movement & if it is an arm with a gripper & RT-X, OpenVLA\\
+Latent actions & a learned code for changes & needs a translator to its motors & LAPA\\
+\end{tabbox}
+
+Bodies are called \emph{aligned} when two robots in the same situation have similar inner numbers. For seeing this is easier than for moving. A first test is a tiny classifier that guesses the robot from the inner numbers. If it succeeds easily, the network still keeps the bodies apart. This is a hint and no proof, because the network can store the name of the robot beside features that all bodies share. A better test shows two robots the same scene, or trains the output with one robot and tries it with the other.
+
+\textbf{When does sharing help?} The authors of Open X-Embodiment trained networks with the data of one laboratory and with shared data [\citeref{openx2024}]. The shared data came from 9 types of robots. This was the whole collection at the time of the experiment; at publication it had 22 types. On average over five small data sets the shared network succeeded 50\% more often than the original method of the laboratory. For large data sets the small shared network with 35 million parameters got worse. The one with 55 billion was better in one place, equal in the second and one point lower in the third (\figref{share}). A network needs enough parameters to hold many bodies. Otherwise they compete. The large network had also learned from the web, so this is no pure test of sharing. If you test it yourself, compare three cases: your data only, shared pretraining and then your data, and the same number of additional examples from your own robot. Only the third case tells you whether the foreign data were worth collecting.
+
+\fig[.74]{chart_share.pdf}{A small network (35 million parameters) with own data and with the shared data of 9 types of robots, and a large one with the shared data. Large data sets. Tests by the authors [\citeref{openx2024}].}{share}
+
+\deeptopic{D3.G7}{Learning from films of people}
+This section shows three ways to turn a film into something that a robot can learn from, and what the studies measured.
+
+\textbf{Retargeting}\idx{retargeting} computes robot commands from the hand. (1) Find 21 points of the hand in each picture. (2) Take the pose of the wrist in metres, from a depth camera, from trackers or from a known hand size. (3) The distance of thumb and finger becomes the opening of the gripper. (4) Inverse kinematics gives the joint angles; throw away what the arm cannot reach. Errors arise where fingers are covered, which happens exactly when the hand grasps. The camera on the head moves, and its way must be subtracted. Force and touch are lost.
+
+\textbf{Latent actions}\idx{latent actions} need no hand tracking. A network sees two pictures of a film, now and a moment later, and describes the change with a few tokens from a very small list. A second network rebuilds the later picture from the first one and these tokens. So the tokens must contain what moved. A VLA then learns to guess them from the picture and the sentence, and a few robot recordings teach the way from tokens to motors. In LAPA some of the tokens turned out to mean “left and forward” or “do not move” [\citeref{ye2025lapa}]. The code describes everything that changes, also a moving camera, so films with a steady camera are easier.
+
+\textbf{Inverse dynamics}\idx{inverse dynamics model} needs some robot data first. A network learns which command lies between two pictures, and then labels films with guessed commands. GR00T N1 used the last two ways [\citeref{nvidia2025gr00t}].
+
+\begin{tabbox}{Three studies. All were made by the inventors of the method, with their own robots: \citeref{kareer2025}; \citeref{zheng2026egoscale}; \citeref{ye2025lapa}.}{studies}{P{34mm}P{42mm}L}
+\hd{Study} & \hd{Films} & \hd{Result reported by the authors}\\\midrule
+EgoMimic, 2024 & glasses with a camera, a few hours & 1 more hour of hands helped more than 1 more hour of robot\\
+EgoScale, 2026 & 20,854 hours & success 54\% higher than without films\\
+LAPA, 2024 & films of people & one real arm: score 34\%, against 21\% without films\\
+LAPA, 2024 & films of robots (Open X-Embodiment), without commands & one real arm: score 50\%, against 44\% for OpenVLA, which had the true commands\\
+\end{tabbox}
+
+The score of LAPA is an average with partial points, for example 0.5 if the arm reaches the right thing but does not knock it over. So it is higher than a success rate as in \see{D3.4}. EgoScale found a law like those of language models: ten times more hours lower the error of the predicted hand movements by about the same amount each time. This error went together with the success on the robot. A small set of matching recordings, about 50 hours of hands and 4 hours of robot in the same scenes, was the bridge. Independent tests are rare. Read such numbers as a promise.
+
+\deeptopic{D3.G8}{Symmetry, time, learning without labels}
+This section shows what else can be put into a network so that it needs fewer examples, and how its image encoder is trained.
+
+\subsection{If the table turns, the answer turns}
+Turn the box and the goal in \figref{sym} by $90^\circ$. The right place for the hand turns by $90^\circ$, too. A function $f$ with this property is called \term{equivariant}: for every turn $R$ of the scene $x$ holds $f(R\,x)=R\,f(x)$. An ordinary network does not know this and must see examples in all directions. There are three ways to help it. Show turned copies of the examples (augmentation). Use layers in which the rule always holds [\citeref{cohen2016}]. Or turn every scene into the same direction, compute, and turn the answer back:
+\begin{equation}
+f(x)=\ct{R_\alpha}\;\hat f\bigl(\ct{R_\alpha^{-1}}x\bigr),
+\end{equation}
+where $\alpha$ is the direction of the box and $\hat f$ an ordinary network.
+
+\fig[.66]{G8_symmetry.png}{To push the box to the goal, the hand must go behind the box. If the scene turns, the answer turns.}{sym}
+
+We tried the third way. The hand must go 6\,cm behind the box, seen from the goal. With 50 examples the mean error falls from 16 to 4\,mm, and the ordinary network needs four times as many examples for the same (\figref{symchart}). \citeref{wang2025eqdp} built the rule into Diffusion Policy. For 12 simulated tasks with 100 demonstrations each they report 63.9\% success, against 42.0\% for the best ordinary version. With 1,000 demonstrations the difference shrinks from 21.9 to 6.5 points. The rule must be true. Gravity breaks turns about a horizontal axis. A place behind the base is out of reach for the arm. And a turn of the table is no turn of the picture, if the camera looks at an angle. A wrong symmetry is a mistake that no example can repair.
+
+\fig[.62]{chart_symmetry.pdf}{Mean error on 2,000 new scenes, average of ten trainings. Own calculation.}{symchart}
+
+\subsection{Eyes that learned without labels}
+\textbf{Self-supervision}\idx{self-supervision} makes the training task from the data itself, so that people do not have to label the pictures (\tabref{eyes}). CLIP and SigLIP use texts that stand beside pictures in the web. They teach what a thing \emph{is}. Rebuilding and comparing views teach \emph{where} its parts are. OpenVLA uses two encoders for this reason, SigLIP and DINOv2, and its authors report that fine-tuning both was important. In a comparison with 17 robot tasks no encoder was best for all [\citeref{majumdar2023}]. Test the image encoder with \emph{your} task, and count successes.
+
+\begin{tabbox}{Training tasks that need no labels made by hand. Sources: \citeref{radford2021}; \citeref{zhai2023siglip}; \citeref{he2022}; \citeref{majumdar2023}; \citeref{oquab2024}; \citeref{nair2023}; \citeref{sermanet2018}.}{eyes}{LP{38mm}P{32mm}}
+\hd{Training task} & \hd{Teaches} & \hd{Example}\\\midrule
+Which text belongs to this picture? & names & CLIP, SigLIP\\
+Rebuild the hidden squares & shape, context & MAE, VC-1\\
+Two cut-outs, one picture & parts and places & DINOv2\\
+Same moment, or another one? & progress, contact & R3M, TCN\\
+\end{tabbox}
+
+\subsection{Features that know about time}
+For a robot the state “just before contact” matters more than the colour of the table. In \term{time-contrastive learning} [\citeref{sermanet2018}] two cameras at the same moment should give similar lists $f$, and one camera a little later a different one:
+\begin{equation}
+\|f(\cs{x_i})-f(\cs{x_i^{+}})\|^2+m<\|f(\cs{x_i})-f(\ca{x_i^{-}})\|^2 .
+\end{equation}
+Here $x_i^{+}$ is the other camera at the same moment, $x_i^{-}$ the same camera at another moment, and $m$ a margin. So the network must ignore the view and notice what changes. Predicting goes further: guess the inner numbers of the next pictures. V-JEPA~2 learned this from more than a million hours of film. Then less than 62 hours of robot film were enough for planning with an arm [\citeref{assran2025}]. This leads to world models (\see{D3.8}). One warning: a model that sees one picture only cannot know how fast a thing moves.
+
+\deeptopic{D3.G9}{LoRA, and what fine-tuning erases}
+This section explains how LoRA works, how much memory it saves and what helps against forgetting. A layer of the network is a matrix $W$. Fine-tuning adds a correction, and LoRA writes it as the product of two narrow matrices, $W'=W+\ct{A}\,\ca{B}$. For a matrix of $4{,}096\times4{,}096$ and the width 32, called the \term{rank}, $A$ and $B$ together have
+\begin{equation}
+\frac{2\cdot4{,}096\cdot32}{4{,}096\cdot4{,}096}=1.6\%
+\end{equation}
+of the numbers, 262,144 instead of 16.8 million. With rank 8 it is 0.4\%, with rank 128 6.3\%. At the start $B$ is zero, so nothing changes. After the training the product can be added to $W$, and the network is as fast as before [\citeref{hu2022}]. A product of rank 32 can change the output of the layer in 32 directions only. For a new kind of camera or a completely new action this is too little. Then at least the new inputs and outputs have to learn fully.
+
+\textbf{Memory.} For every parameter that learns, the usual method keeps the number (2 bytes), its derivative (2 bytes) and two running means of the optimiser Adam (4 bytes each). For 7 billion parameters this is $7\cdot(2+2+8)=84$\,GB, before any picture is stored. Running the model needs 14\,GB. With LoRA the large part needs only its 2 bytes, and the four numbers are kept for 1.4\% of the parameters: about 15\,GB together. Pictures and intermediate results come on top. For its models with 3.3 billion parameters the project openpi gives more than 8\,GB for running, more than 22.5\,GB for LoRA and more than 70\,GB for all parameters [\citeref{openpi}].
+
+\subsection{Four remedies against forgetting}
+\begin{itemize}
+\item \textbf{Rehearsal:} old examples in every step. One needs the old data.
+\item \textbf{Fewer learning parameters:} LoRA, or only the output. This limits the damage and also the learning.
+\item \textbf{A brake:} parameters that were important for old tasks may change less. The method is called elastic weight consolidation [\citeref{kirkpatrick2017}].
+\item \textbf{Pull back:} average the old and the new parameters at the end.
+\end{itemize}
+The brake is a second term in the loss:
+\begin{equation}
+L=L_{\text{new}}+\frac{\lambda}{2}\sum_i\ca{F_i}\,(\theta_i-\theta_i^{\text{old}})^2 .
+\end{equation}
+Here $\theta_i^{\text{old}}$ is a parameter before the fine-tuning, $F_i$ says how much the old task depends on it, and $\lambda$ sets the strength of the brake. In our toy (\figref{forget}) rehearsal kept 98\% on the old robots. On the new one it reached 92\%, 2 points less than “only the output”. For a VLA make a small test of the old abilities before you start, for example 20 questions about pictures and 20 trials with unusual objects. Repeat it after the training.
+
+\deeptopic{D3.G10}{How to read a company's number}
+This section practises careful reading with a claim of December 2026, and follows the licences of four models.
+
+\subsection{A claim, word by word}
+The company Physical Intelligence compares its models by the \emph{length of a task} at which the robot reaches half of the progress. The length is the time of an expert who steers the same robot. A curve is fitted to the results of several hundred instructions, and the number is the place where it crosses one half. A news page quotes from the technical report: 8\,s for $\pi_{0.5}$ (April 2025), 39\,s for $\pi_{0.7}$ (April 2026) and 6\,min 53\,s for $\pi_1$ (December 2026) [\citeref{uniteai2026}]. The report is linked on the page of the company (pi.website). We could not open it with our program, so read it before you cite these numbers.
+
+The claim does not say that $\pi_1$ finishes tasks of seven minutes. On average it gets half of the way. Four questions help with any such number. \emph{Who counted?} The company itself. \emph{Which tasks?} Its own choice. \emph{Half of what?} Of the steps, not of the trials. \emph{Was there extra training?} Yes, for the longest demonstrations. The measure has a good side, too. It is a scale, while a success rate alone says nothing if the tasks are easy.
+
+\subsection{Licences along the chain}
+A robot model is built on other models, and each of them has a licence (\tabref{chain}). A model cannot give you more rights than the models inside it. The Gemma terms, for example, contain a list of forbidden uses that has to be passed on [\citeref{gemma_terms}]. The recordings have licences, too: the material of Open X-Embodiment is under CC BY 4.0, and its single data sets come from many laboratories. Note the licence of every link with the date on which you read it. This is no legal advice.
+
+\begin{tabbox}{Four models and what is inside them. Read on 26 December 2026: \citeref{openvla_code}; \citeref{openpi}; \citeref{gemma_terms}; \citeref{shukor2025}; \citeref{groot_code}.}{chain}{P{25mm}LP{22mm}L}
+\hd{Model} & \hd{Built on} & \hd{Code} & \hd{Weights}\\\midrule
+OpenVLA & Llama 2, SigLIP, DINOv2 & MIT & Llama 2 licence of Meta\\
+$\pi_0$, $\pi_{0.5}$ & PaliGemma (Gemma, SigLIP) & Apache 2.0 & the Gemma terms hold, too\\
+SmolVLA & SmolVLM2 & Apache 2.0 & Apache 2.0\\
+GR00T N1.7 & Cosmos-Reason2 & Apache 2.0 & NVIDIA Open Model License\\
+\end{tabbox}
+
+\begin{sources}
+\source{zitkovich2023}
+\source{brohan2023}
+\source{kim2025openvla}
+\source{black2025}
+\source{black2025pi05}
+\source{shukor2025}
+\source{nvidia2025gr00t}
+\source{octo2024}
+\source{kim2025oft}
+\source{kadam2026}
+\source{dosovitskiy2021}
+\source{vaswani2017}
+\source{beyer2024}
+\source{grattafiori2024}
+\source{moravec1988}
+\source{pertsch2025}
+\source{lipman2023}
+\source{zhao2023}
+\source{openx2024}
+\source{oxe_table}
+\source{nvidia2026n17}
+\source{nvidia2026gr00t2}
+\source{kareer2025}
+\source{zheng2026egoscale}
+\source{hu2022}
+\source{mccloskey1989}
+\source{smolvla_data}
+\source{openvla_code}
+\source{openpi}
+\source{gemma_terms}
+\source{groot_code}
+\source{lerobot_smolvla}
+\source{deepmind2026b}
+\source{uniteai2026}
+\source{pi2026pi07}
+\source{sennrich2016}
+\source{ahmed1974}
+\source{liu2023flow}
+\source{frans2025}
+\source{chi2023}
+\source{chi2024}
+\source{zhou2019}
+\source{driess2025}
+\source{wang2024hpt}
+\source{ye2025lapa}
+\source{cohen2016}
+\source{wang2025eqdp}
+\source{radford2021}
+\source{zhai2023siglip}
+\source{he2022}
+\source{oquab2024}
+\source{nair2023}
+\source{majumdar2023}
+\source{sermanet2018}
+\source{assran2025}
+\source{kirkpatrick2017}
+\item The robot models in the pictures are from the MuJoCo Menagerie: SO-101, Panda and Stretch 3 under Apache 2.0, ALOHA and Unitree G1 under BSD 3-Clause. The toy robots, the vase, the push experiment and the exercise are our own simulations.
+\end{sources}

@@ -1,0 +1,753 @@
+% Chapter for lecture D0 (single deck)
+\lecture{D0}{}{How does a robot learn anything?}{Examples, errors, steps, neurons, and when to believe the result}{D0}
+Your phone recognises your face. Who wrote the rule for that? No person wrote it line by line. A program adjusted very many numbers until its answers fitted. The same way of building programs finds cups for robot hands, turns speech into text, and lets robot dogs climb stairs. This chapter opens it and looks at every part. What exactly happens inside when a program “learns”, and how do you know that it learned the right thing?
+
+The picture above shows the example that runs through the whole chapter. A robot hand hangs over a table. Its camera delivers one row of 16 pixels. Each pixel is three numbers between 0 and 1: how much red, green and blue light it got. So the whole picture is a list of 48 numbers. A rule turns these pixels into one number, the place of the cup in millimetres, and the hand goes there. This world is so small that you can look at each number in it. The large networks of the later chapters learn in the same way.
+
+You need no knowledge of machine learning. Two things from school help, the average and the slope of a line, and both are explained again when we need them. The exercise at the end trains the networks of this chapter on your own computer, with Python and a browser and without a simulator.
+
+\answersbox{
+\ans{D0.1}{Can a machine learn a rule from examples?}
+\ans{D0.2}{How do you measure a bad answer?}
+\ans{D0.3}{Which number should change first?}
+\ans{D0.4}{What does a neuron do?}
+\ans{D0.5}{How does a row of pixels become a decision?}
+\ans{D0.6}{Why can a perfect training result fail tomorrow?}}
+
+% ------------------------------------------------------------------
+\topic{D0.1}{Can a machine learn a rule from examples?}
+
+The table in \figref{job} is 320\,mm wide, so each of the 16 pixels shows 20\,mm. The cup is 80\,mm wide. The open hand is 100\,mm wide, which leaves 10\,mm of room on each side. If the hand arrives further than that from the middle, the cup does not fit between the fingers: up to 90\,mm a finger comes down on it, and beyond that both fingers come down beside it. Our program compares only these places. It does not calculate how the hand closes, what forces act, or whether the cup breaks. So “the hand fits” means in this chapter: it arrives at most 10\,mm beside the middle.
+
+\fig[.62]{opening_job.png}{The job of this chapter. Sixteen pixels go in, one number comes out, and the hand goes where the number says.}{job}
+
+\subsection{A rule written by hand}
+
+You can write the rule yourself. Remember the colour of the empty table. Find the pixels that clearly differ from it. Their middle is the middle of the cup. “Clearly” needs a limit, because the light and the noise of the camera change every pixel a little. Our program takes a pixel if its red, green or blue value differs by more than 0.15 from that of the table. It gives out the average of the centres of these pixels, or the middle of the table if there are none. On an empty table this works well: over 200 pictures the hand arrives 3.3\,mm beside the middle on average for red cups, and 3.0\,mm for blue ones.
+
+Now somebody puts a red box beside the cup, or a shadow falls on the table (\figref{rule}). The rule does not ask “is this a cup?”. It asks “is this not table?”, and a box is not table either. With a box the average miss grows to 46\,mm, with a shadow to 41\,mm. You can repair the rule: a cup is four pixels wide, a shadow is dark but has the same colour as the table. Each repair is one more rule with exceptions of its own. Cups with handles, cups behind glass, evening light: the list does not end. At a machine where people control the light and the background, such rules can still be the better choice. \seel{C0} compares both ways on the same pictures.
+
+\fig[.72]{topic1_rule.png}{The rule “everything that is not table” with the cup at 110\,mm. It works on an empty table, and fails when something else changes.}{rule}
+
+\textbf{Machine learning}\idx{machine learning} takes another way: a program finds its rule in many examples, instead of getting it from a person. \tabref{ways} compares the two. People do not disappear from the right column. They choose the examples, measure the right answers, choose what kind of rule it may be, and test it. Most of the mistakes in \see{D0.6} are made there.
+
+\begin{tabbox}{Two ways to get a rule.}{ways}{P{33mm}LL}
+\hd{} & \hd{Written by hand} & \hd{Machine learning}\\\midrule
+A person supplies & the rule, step by step & many examples with their right answers\\
+The computer supplies & fast calculation & the search for numbers that fit the examples\\
+You can check it by & reading it & testing it, and sometimes by looking inside\\
+Good for & jobs that somebody can describe: “stop at 30\,cm” & jobs that we can do, but not describe: “is this a cup?”\\
+\end{tabbox}
+
+\subsection{An example is a question with its answer}
+
+\figref{examples} shows five examples. Each one has two halves. The question is a row of 16 pixels. The answer is the place of the cup, which somebody measured with a ruler. This right answer is called the \term{label}. Labels must come from somewhere: from people, or from an instrument that is better than the camera. Wrong labels teach wrong things.
+
+\fig[.72]{topic1_examples.png}{Five examples. Left the question, right the label. The measured values are not perfect: with a perfect ruler the first one would be 60\,mm.}{examples}
+
+Try it before you read on. How many millimetres is one pixel worth? From the middle to three pixels further right the label grows from 160 to 220\,mm. That is 60\,mm for three pixels, about 20\,mm for one. And a cup in the middle stands at 160\,mm. You have just found two numbers in five examples.
+
+\subsection{First idea: copy the most similar example}
+
+The simplest learning machine only remembers. Store all examples. When a new picture comes, compare it with each stored one: subtract the 48 numbers in pairs, square the differences, and add them up. Then give out the answer of the picture with the smallest sum. This is the \term{nearest neighbour} method. With 400 stored pictures of red cups, the hand arrives 1.9\,mm beside the middle on average. The network of this chapter, trained with the same pictures, reaches 3.4\,mm. Learning a rule is not always the best way, and a simple method should always be tried first.
+
+Why do we need more? Copying has three costs. The first is \textbf{memory}: 400 examples with 48 colour values and one answer each are 19,600 numbers, and all of them are needed for ever. The network of this chapter keeps 401. The second is \textbf{time}: each new picture is compared with every stored one. A camera that takes 30 pictures in a second would need this 30 times in a second. The third is \textbf{variety}. With 400 examples, the average miss is 1.9\,mm for red cups, 2.9\,mm for cups of four colours, and 6.8\,mm if boxes and shadows come as well. If the cups may have any colour that differs clearly from the table, it grows to 11.5\,mm, and even 3,200 examples only bring it down to 6.8\,mm. Everything that can change needs its own examples. We would like a short rule that also fits between the examples.
+
+\subsection{Second idea: a rule with two knobs}
+
+Take the smaller question first. Suppose that we already know how many pixels to the right of the middle the cup stands. Call this number $\cs x$. We want its place in millimetres. The rule multiplies and adds:
+\begin{equation}\label{e:D0:line}
+\ca{\hat y}=\ct w\cdot \cs x+\ct b .
+\end{equation}
+The hat on $\ca{\hat y}$ (say “y hat”) means: this is the guess of the rule. The right answer is written $\ck y$, without a hat. The number $\ct w$ says how many millimetres one pixel is worth. The number $\ct b$ is the answer for a cup in the middle, where $\cs x$ is 0. The form of the rule is fixed, but the two numbers are open. They are the \emph{knobs} that a machine may turn. With $\ct w=20$ and $\ct b=160$, a cup four pixels to the right gets the answer $20\cdot4+160=240$\,mm. The measured place is 241\,mm.
+
+In a drawing with pixels to the right and millimetres upwards, this rule is a straight line. $\ct w$ tilts the line, $\ct b$ lifts it. To learn means here: turn both knobs until the line lies close to all examples.
+
+\subsection{Training and use}
+
+\figref{loop} shows the two times in the life of a learned rule. In the \term{training} it guesses, somebody knows the right answer, and the difference tells how to turn the knobs. This is repeated many times. In use, which is also called \term{inference}, the knobs stand still. A new picture goes in, a number comes out, and the hand moves. There is no right answer to compare with, so the robot does not hear that it was wrong.
+
+\fig[.66]{topic1_loop.png}{Training and use. Only in the training is there a right answer.}{loop}
+
+Many people think that a robot learns while it works, like a child. That is possible, but it is a second step with problems of its own, and it is the subject of lecture D5. The rules of this chapter are trained first, and then they work with fixed numbers. The training can happen on another, much larger computer. That is why the tests before the first day of work matter so much.
+
+Three words will come back in every later chapter. A rule with adjustable numbers is called a \term{model}. The adjustable numbers are its \term{parameters}. Most of them are \emph{weights}: something is multiplied with them. When you read of “a model with 7 billion parameters”, it is a rule with 7 billion knobs.
+
+\subsection{Outside the examples it guesses}
+
+Now the camera gets a wide-angle lens. Near the edge of the picture, one pixel shows more table than in the middle. All our examples come from the middle, and there a straight line fits well (\figref{outside}). The rule knows nothing about the edge. It goes on straight ahead. For a cup 7.5 pixels from the middle the hand arrives 51\,mm beside it.
+
+\fig[.68]{topic1_outside.png}{The learned line and the true curve of a wide-angle camera. Where there were no examples, the line is only a guess.}{outside}
+
+A learned rule answers every question, also those for which it has no examples. Nothing in the program says “I have never seen this”. With one input you can draw the picture and see the danger. With 48 inputs you cannot. Keep \figref{outside} in mind until \see{D0.6}. That a line can be found without any training, and how rules for “yes or no” look, is in \deeper{D0.G1}.
+
+% ------------------------------------------------------------------
+\topic{D0.2}{How do you measure a bad answer?}
+
+“Turn the knobs until the rule is good” needs a number for “good”. This number is not a detail. The training follows it and nothing else.
+
+\subsection{The error has a sign}
+
+We begin with a bad setting, 10\,mm per pixel and 100\,mm in the middle. For the cup in the middle the rule says 100\,mm, and the measured place is 160\,mm. The \term{error} is the guess minus the right answer, $100-160=-60$\,mm. The sign tells the side. Minus means that the hand arrives too far to the left. (In lecture A6 the error is the goal minus the measured value, the other way round. Both are habits.) \figref{errors} shows all five errors.
+
+\fig[.66]{topic2_errors.png}{Five examples and a rule that is far too low. The orange lines are the errors.}{errors}
+
+Can we take the average? Look at \figref{cancel}. Five tries went 30\,mm too far to the right, 30 to the left, 20 to the right, 20 to the left, and once exactly to the middle. The errors add up to zero, so their average is zero, although four of five cups were missed. Plus and minus must not cancel. There are two usual ways out. Take the distance without the sign: the average distance here is 20\,mm. Or multiply each error by itself, because a square is never negative. The average with signs is still good for one thing. If it stays far from zero in many tries, something is shifted, for example the camera.
+
+\fig[.60]{topic2_cancel.png}{The average of the errors is zero, and four of five cups are missed. The green area is the room of the hand.}{cancel}
+
+\subsection{The loss is one number for all examples}
+
+The training of this chapter takes squares. Square each error, add the squares, divide by the number of examples:
+\begin{equation}\label{e:D0:loss}
+L=\frac{(\ca{\hat y_1}-\ck{y_1})^2+(\ca{\hat y_2}-\ck{y_2})^2+\dots}{\text{number of examples}} .
+\end{equation}
+The result is called the \term{loss}. Its full name is mean squared error. For another job there may be another formula, but the word stays the same: the loss is one number that says how wrong the answers are, and the training makes it smaller.
+
+\begin{example}
+With 10\,mm per pixel and 100\,mm in the middle, the guesses are 50, 80, 100, 130 and 140\,mm. The labels are 62, 117, 160, 220 and 241. The errors are $-12$, $-37$, $-60$, $-90$ and $-101$. Their squares are 144, 1,369, 3,600, 8,100 and 10,201, together 23,414. Divided by 5, the loss is 4,683. Its unit is mm$^2$, so the number alone says little. Its square root, 68\,mm, is a kind of typical error.
+\end{example}
+
+\subsection{A small loss is not the aim of the robot}
+
+Which rule would you put into the robot? Rule A is always 12\,mm beside the middle. Rule B is right four times, and once it is 50\,mm beside. The hand has 10\,mm of room. Decide before you look at \figref{squares}.
+
+\fig[.68]{topic2_squares.png}{Two rules, three measures. The loss prefers rule A, whose hand never fits over a cup.}{squares}
+
+With rule A the hand never fits over the cup. With rule B it fits four times out of five. But the loss of A is 144 and the loss of B is 500, because the square of the one large error is 2,500. A training that follows this loss would choose A. Squares punish one large error harder than many small ones.
+
+Why not train directly for “how often does the hand fit”? This number jumps. Turn a knob a little, and usually it does not change at all, so it does not say which way to turn. The training needs a number that changes a little when a knob turns a little. So we work with three numbers. The \emph{loss} is for the training. The \emph{average miss in millimetres} is for people. The \emph{share of cups over which the hand fits} is for the robot. Always look at the last one, too.
+
+\subsection{One wrong label pulls the whole line}
+
+Somebody types 41 instead of 241. With squares, this one point has more force than the other four (\figref{outlier}). The line with the smallest loss now has 5.2\,mm per pixel instead of 20, and for the right answers it is 53\,mm beside on average. If one takes distances instead of squares, the same mistake hardly matters: 19.6\,mm per pixel, and 1.5\,mm beside. Where the choice between squares and distances comes from is in \deeper{D0.G2}.
+
+\fig[.66]{topic2_outlier.png}{One typing mistake among five examples, and the line with the smallest loss.}{outlier}
+
+In practice, sort the examples by their error after a training, and look at the worst ten yourself. Wrong labels are often among them.
+
+\subsection{Every setting has its loss}
+
+Leave the second knob at 160\,mm and turn only the first one. For each setting, calculate the loss and draw a point. \figref{valley} is the result. Too flat is bad, too steep is bad, and in between lies a lowest point at 20\,mm per pixel. The loss there is 2.8 and not 0, because the measured labels do not lie exactly on a line.
+
+\fig[.66]{topic2_valley.png}{The loss for different settings of the first knob.}{valley}
+
+The curve looks like a valley, and training means to walk down to its bottom. With two knobs it is a landscape. With 401 knobs no one can draw it, but “down” still exists. Trying out all settings does not work either. With 100 settings for each of 401 knobs, the number of combinations has 803 digits.
+
+% ------------------------------------------------------------------
+\topic{D0.3}{Which number should change first?}
+
+Imagine again (\see{A0.4}) that you stand on a slope in thick fog and want to go down into the valley. You do not see it, but you feel with your foot where the ground falls. That is enough for one step. After the step you feel again.
+
+\subsection{Nudge and look}
+
+Start again with 10\,mm per pixel and 100\,mm in the middle, where the loss is 4,683. Turn the first knob up by 1. The loss falls to 4,478, that is by 205. Turn it back, and turn the second knob up by 1. The loss falls to 4,564, that is by 119. Now you know two things: which way to turn each knob, and which one matters more at this place.
+
+The exact version of this nudge is the \term{slope}: how much the loss grows for each unit that the knob goes up, measured for a very small nudge. On a road it is the number of metres that you climb for each metre forward. (\see{A0.4} has more about slopes. Mathematicians call it the derivative.) At our start the slopes are $-216$ for the first knob and $-120$ for the second. The nudges by a whole unit gave $-205$ and $-119$, because the valley is curved: one already moves to a flatter place. A nudge of 0.01 gives $-215.9$ for each unit of the first knob.
+
+\fig[.66]{topic3_slope.png}{Slopes at four places of the valley. The way to the bottom always goes against the sign of the slope.}{slope}
+
+\figref{slope} shows how to use it. Where the slope is negative, the loss falls when the knob goes up, so turn it up. Where it is positive, turn it down. Near the bottom the slope gets small, and at the bottom it is zero.
+
+All slopes together, here the list $(-216,\,-120)$, are called the \term{gradient}. It is the direction in which the loss grows fastest, and the training goes the opposite way. (In \seel{C3_1} the gradient of a picture is the change of brightness from pixel to pixel. It is the same idea with other numbers.) This also answers the question of this section. No knob goes first. All of them change at the same time, and the one with the steepest slope changes most.
+
+\subsection{The slopes come from the errors}
+
+No nudging is needed to find the two slopes. Two small thoughts are enough. First, look at one example with the error $e$. If its guess goes up by a very small $d$, its square goes from $e^2$ to $(e+d)^2=e^2+2ed+d^2$. For a tiny $d$ the last part does not count. So the square changes by $2e$ for each unit of the guess. Second, ask what a knob does to the guess. One unit more of $\ct b$ lifts every guess by 1. One unit more of $\ct w$ lifts the guess by $\cs x$, because the rule multiplies $\ct w$ with $\cs x$. Therefore one example gives the slope $2e$ for $\ct b$ and $2e\cdot \cs x$ for $\ct w$. The slope of the loss is the average over the examples (\tabref{slopes}).
+
+\begin{tabbox}{The two slopes at the start, calculated from the five errors.}{slopes}{LLLLLLL}
+\hd{} & \multicolumn{5}{l}{\hd{The five examples}} & \hd{Average}\\\midrule
+Pixels $\cs x$ & $-5$ & $-2$ & 0 & 3 & 4 & \\
+Error $e$ in mm & $-12$ & $-37$ & $-60$ & $-90$ & $-101$ & \\
+$2e$, for $\ct b$ & $-24$ & $-74$ & $-120$ & $-180$ & $-202$ & $-120$\\
+$2e\cdot \cs x$, for $\ct w$ & 120 & 148 & 0 & $-540$ & $-808$ & $-216$\\
+\end{tabbox}
+
+\subsection{One step}
+
+For each knob the step is the same small calculation:
+\begin{equation}\label{e:D0:step}
+\ct{w_{\text{new}}}=\ct w-\eta\cdot\text{slope} .
+\end{equation}
+The number $\eta$ (say “eta”) is the \term{learning rate}. You choose it before the training. With $\eta=0.04$ the first knob goes to $10-0.04\cdot(-216)=18.64$ and the second one to $100-0.04\cdot(-120)=104.8$. The loss falls from 4,683 to 3,070. The line is much steeper now and still far too low. So we repeat the step. After 10 steps the loss is 682, after 20 steps 131, and after 60 steps 3.0. This way of learning is called \term{gradient descent} (\figref{down}).
+
+\fig[.74]{topic3_way_down.png}{Sixty steps. Left, the loss seen from above like a hiking map: each ring has the same loss. Right, the same setting as a line through the five examples.}{down}
+
+The way has a corner. The landscape is steeper in the direction of the first knob, so this knob arrives after a few steps, and the second one needs many small ones. Such differences also slow down the training of large networks.
+
+The whole training fits into a short program. It uses no extra package, so you can type it in and run it:
+\begin{lstlisting}
+xs = [-5, -2, 0, 3, 4]            # pixels from the middle
+ys = [62, 117, 160, 220, 241]     # measured, in mm
+w, b = 10, 100                    # the two knobs
+for step in range(100):
+    slope_w = slope_b = 0
+    for x, y in zip(xs, ys):
+        error = w * x + b - y     # guess minus right answer
+        slope_w += 2 * error * x / 5
+        slope_b += 2 * error / 5
+    w = w - 0.04 * slope_w        # against the slope
+    b = b - 0.04 * slope_b
+print(round(w, 1), round(b, 1))
+\end{lstlisting}
+It prints \code{20.0 160.0}. The number 20 stands nowhere in the program. It comes out of the examples. The training of a large network has the same three parts: guess, collect the slopes, take a step.
+
+\subsection{How long is a step?}
+
+Before you read on, make a guess. The learning rate 0.04 needed 49 steps until the loss was below 4. What happens with 0.004, and what with 0.1?
+
+\fig[.66]{topic3_rates.png}{The same start and three learning rates.}{rates}
+
+With 0.004 every step is right, but tiny, and 499 steps are needed. With 0.1 the first knob jumps over the bottom and lands on the other side, a little further away after each step (\figref{rates}). In the first two steps the second knob still improves the rule, and the loss falls to 3,433. Then the growing jumps win, and the loss rises without end. If you stop looking too early, you think that it works. If the loss grows in a training, first make the learning rate smaller.
+
+For our two knobs the limit can be calculated (\deeper{D0.G3}). For a network no formula gives the best learning rate. People try several, for example 0.1, 0.01, 0.001 and 0.0001, and take the largest one with which the loss falls without large jumps.
+
+\subsection{One picture, one batch, one round}
+
+For the exact slope we would have to look at all examples before each step. That is slow. A few examples give a rough slope that is good enough. These few are called a \term{batch}. When every example was used once, one \emph{round} is over. Books call it an \term{epoch}. With 400 pictures and batches of 16 there are 25 steps in one round (\figref{batch}). The exercise of this chapter takes one step after each picture, so it makes 400 steps in one round.
+
+\fig[.62]{topic3_batch.png}{How many steps fit into one round through 400 pictures.}{batch}
+
+The rough slope points a little in the wrong direction each time, but on average it is right. The idea is old. In 1951 Robbins and Monro showed that many small corrections from noisy measurements arrive at the right value, if the steps become smaller in a suitable way [\citeref{robbins1951}].
+
+% ------------------------------------------------------------------
+\topic{D0.4}{What does a neuron do?}
+
+A straight line with two knobs cannot find a cup in a picture. We need a part from which larger rules can be built. It is called a \term{neuron}, and it uses only multiplication, addition and one bend.
+
+\subsection{Multiply, add, bend}
+
+Several numbers arrive at a neuron, each on its own line. Each line has a \term{weight}. The neuron multiplies every number by the weight of its line and adds up the products. It also adds one more number of its own, the \term{bias}. If the sum is below zero, the neuron gives out 0. Otherwise it gives out the sum. We call this last step the bend; its usual name is \term{ReLU}. As a formula:
+\begin{equation}\label{e:D0:neuron}
+\ca h=\max\bigl(0,\ \ct{w_1}\cs{x_1}+\ct{w_2}\cs{x_2}+\dots+\ct b\bigr) ,
+\end{equation}
+where $\max$ means the larger one of the two values. Weights and bias are learned, the bend is fixed.
+
+\fig[.72]{topic4_neuron.png}{A neuron at work. Orange lines have a positive weight, violet lines a negative one. These colours stay the same in all pictures of this chapter.}{neuron}
+
+\begin{example}
+In \figref{neuron} the numbers 0.8, 0.5 and 0.2 arrive, and the weights are 2, $-1$ and 0.5. The products are 1.6, $-0.5$ and 0.1, together 1.2. With the bias $-0.3$ the sum is 0.9. It is above zero, so 0.9 goes out. Now let the first number be 0.2 instead of 0.8. The sum becomes $0.4-0.5+0.1-0.3=-0.3$, and the neuron gives out 0.
+\end{example}
+
+A positive weight means: more of this number, more output. A negative weight means the opposite. The bias says how much must come together before the neuron answers. Older networks used a soft S-shaped curve instead of the bend. In 2011 a study compared both, and in its experiments the bend did as well or better [\citeref{glorot2011}]. It is also cheap to calculate.
+
+\subsection{Two weights find an edge}
+
+What can one neuron do for a robot? Give it two neighbouring pixels, the weights $-1$ and $+1$, and the bias $-0.1$. On the empty table both red values are 0.45. They cancel, the sum is $-0.1$, and the output is 0. At the left edge of a red cup the values are 0.45 and 0.80, and the output is $0.80-0.45-0.1=0.25$. Inside the cup it is 0 again, and at the right edge the sum is negative. Slide the neuron along the row, and it answers at one place only (\figref{edge}).
+
+\fig[.64]{topic4_edge.png}{A neuron with two weights slides along the row. It answers only at the left edge of the cup.}{edge}
+
+A neuron answers strongly to one pattern, and its weights say which one. Here we chose the weights ourselves. In a network the training finds them. The bias made this neuron silent for small differences, for example the noise of the camera.
+
+\subsection{Why the bend is needed}
+
+Leave out the bend for a moment. Then a neuron with one input is a straight line. Add two straight lines, and you get a straight line again (\figref{straight}, left). A thousand neurons without a bend can do no more than one. With the bend, each neuron is silent on one side. The sum of two bent lines has a corner (right). This small bend is the difference between a long straight-line rule and a network.
+
+\fig[.62]{topic4_straight.png}{The same two neurons without and with the bend.}{straight}
+
+More neurons make more corners. \figref{corners} shows the wide-angle camera of \see{D0.1}. The best straight line misses by 7.7\,mm on average. Four neurons bring the median to 5.4\,mm (1.7 to 7.7), sixteen to 0.9\,mm (0.3 to 1.7). In general, one layer with enough neurons can come as close as you like to any curve without jumps, on a limited range. This is a proved theorem [\citeref{goodfellow2016}]. It says that good weights exist. It does not say that the training finds them, and it says nothing about places without examples.
+
+\fig[.68]{topic4_corners.png}{A straight line, four neurons and sixteen neurons follow the curve of a wide-angle camera. The numbers are the median of 30 trainings.}{corners}
+
+\subsection{Layers make a network}
+
+Neurons that work side by side on the same numbers are a \term{layer}. The outputs of one layer are the inputs of the next. Several layers together are a \term{neural network}: a long calculation with many adjustable numbers. “Deep” learning means that there are many layers.
+
+\fig[.66]{topic4_network.png}{The network of this chapter after a training. Thick lines are strong weights.}{network}
+
+Our network has 48 numbers at the entrance, one layer of 8 neurons, and a last sum that gives the place of the cup (\figref{network}). Count its knobs: $48\cdot8=384$ weights and 8 biases for the neurons, 8 weights and 1 bias for the last sum. Together that makes 401. The weights of a layer are written as a table with one line for each neuron. Such a table is called a matrix (\see{A0.3}), and “multiply by the matrix” means that every neuron multiplies and adds.
+
+Why several layers? The second one can combine the patterns that the first one found. In networks for photos the first layers answer to edges and colours, and later layers to larger patterns (\see{C3.5}).
+
+\subsection{Four hundred knobs: go back through the network}
+
+How does such a network get its slopes? To nudge each of the 401 knobs, a program would have to calculate the answer 402 times: once as it is, and once for each knob. One answer needs 392 multiplications, $48\cdot8$ for the neurons and 8 for the last sum. For one picture that makes 157,584 multiplications, and the slopes are only approximate. There is a much better way. It gives the exact slopes and needs 792 multiplications in the network: 392 for the way forwards and 400 for the way back.
+
+\fig[.66]{topic3_back.png}{Backpropagation in a small network. Slopes run back through the same lines that the numbers came in on. The grey neuron was silent, so nothing goes back through it.}{back}
+
+First the numbers run forwards through the network, and a guess comes out. The way back starts with a slope that we know already: the square changes by $2e$ for each unit of the guess. Now go back along a line to a neuron. How much does the loss change if the output of this neuron changes a little? The line multiplies the output by its weight, so the slope is multiplied by the same weight, with its sign (\figref{back}). If the neuron was silent, a little change of its sum changes nothing, and it passes back 0. If several lines come back to one neuron, their slopes are added. And from the slope of a neuron one gets the slopes of its weights as in \tabref{slopes}: multiply by the number that came in through the line.
+
+This calculation is called \term{backpropagation}. Rumelhart, Hinton and Williams made it known in 1986 [\citeref{rumelhart1986}]. The way back costs about as much as the way forwards, no matter how many weights there are. That is what makes the training of networks with millions of numbers possible. Program libraries do it for you. If you want to calculate it once by hand, \deeper{D0.G4} does it with a network of nine numbers.
+
+\subsection{Another start, another result}
+
+The weights of a network begin with random values. If all neurons of a layer started with the same weights, they would get the same slopes and stay the same for ever. So each training takes its own way down. We trained the same network 300 times with the same recipe (\figref{starts}). The middle result, the \term{median}, is an average miss of 8.0\,mm. Half of the trainings lie between 7.2 and 9.7\,mm. Fifteen are worse than 15\,mm. Two starts learned nothing at all: every neuron became silent for every picture, so the answer is always the same.
+
+\fig[.66]{topic3_starts.png}{Three hundred trainings that differ only in their random numbers.}{starts}
+
+One training proves little. Therefore we trained every network of the experiments in \see{D0.5} and \see{D0.6} 30 times. We print the median, and in brackets the lowest and the highest result: “8 (6 to 49)\,mm”. How many tests a comparison needs is in \see{D2.G23}. Where a picture shows one single network, its number is given, for example “start 1”. You get the same network in the exercise.
+
+\subsection{It is no nerve cell}
+
+The name is a comparison from the year 1943, when McCulloch and Pitts described nerve cells with the tools of logic [\citeref{mcculloch1943}]. A nerve cell is alive, sends short electrical pulses, and learns in ways that are not fully understood (state of December 2026). Our neuron is one line of a program. The authors of backpropagation wrote themselves that their method is not a plausible model of learning in brains [\citeref{rumelhart1986}]. If somebody says “the network understands cups”, ask for which pictures it gives the right answer. In this chapter, words such as “it learned” and “it looks for” are short forms for: with these weights, the calculation gives these answers.
+
+\fig[.66]{topic4_history.png}{Some steps on the way: logic with neurons [\citeref{mcculloch1943}], the perceptron [\citeref{rosenblatt1958}], backpropagation [\citeref{rumelhart1986}], shared filters for pictures [\citeref{lecun1998}], deep networks for photos [\citeref{krizhevsky2017}], the transformer [\citeref{vaswani2017}].}{history}
+
+Most of the ideas are older than your computer (\figref{history}). What came later were more examples, faster chips and better ways to connect the neurons. In 2012, networks with 60 million parameters each, trained on more than a million photos, won a contest in recognising pictures [\citeref{krizhevsky2017}]. The winners took the average of seven networks. The right name was missing among their five best guesses for 15.3\% of the photos, against 26.2\% for the second-best entry.
+
+% ------------------------------------------------------------------
+\topic{D0.5}{How does a row of pixels become a decision?}
+
+So far the two-knob rule was told how many pixels the cup is beside the middle. Now a rule gets the raw picture and must work with that.
+
+\subsection{A picture is a list of numbers}
+
+\figref{numbers} shows the 48 numbers of one picture: for each of the 16 pixels a red, a green and a blue value, from 0 (dark) to 1 (bright). Over a red cup the red values rise from 0.45 to 0.80, and the green and blue ones fall. For the program, “red cup” is nothing more than that. It does not even know that number 9 and number 10 are neighbours, or that numbers 9, 25 and 41 belong to the same pixel. It gets a list.
+
+\fig[.68]{topic5_48_numbers.png}{The picture as the program gets it: one list of 48 numbers. In the exercise, the light, the colour of the cup and the noise are a little different in each picture.}{numbers}
+
+\subsection{The training builds a ruler}
+
+We begin without a layer of neurons. Each of the 48 numbers gets one weight, all products are added, and a bias comes on top. The sum is the place of the cup. At the start all 48 weights are zero, and the hand always goes to the middle of the table. Then the program sees 400 pictures of red cups, 100 times each, and takes a small step after each picture. (Inside, the program counts the place from the middle of the table and in units of 100\,mm, so that all numbers are near 1. At the end it turns the answer back into millimetres.) On new pictures of red cups the hand now arrives 6.0\,mm (5.5 to 7.3) beside the middle.
+
+\fig[.68]{topic5_ruler.png}{The 48 weights after experiment 1 of the exercise, start 1, in mm for one unit of brightness. Orange moves the hand to the right, violet to the left.}{ruler}
+
+What do the 48 numbers look like (\figref{ruler})? Most weights for red are negative on the left and positive on the right. There more red light on the left moves the answer to the left, and more on the right moves it to the right. The weights for green and blue have mostly the opposite signs, because a red cup makes these colours darker. The pattern has exceptions: the red weight of pixel 8 is $+9$, and the one of pixel 16 is $-2$. Together the weights still work like a ruler that lies along the table. The training was not told to build a ruler. A ruler makes the loss small.
+
+\fig[.60]{topic5_sum.png}{One answer of the network of \figref{ruler}, taken apart: what the empty table gives, and what the cup changes in each colour.}{sum}
+
+\figref{sum} adds it up for one cup. The empty table alone gives 154\,mm. The cup makes the red values larger, which adds 24\,mm. It makes green and blue darker, which adds 13 and 17\,mm. The sum is 208\,mm, and the cup stands at 210\,mm. That is the whole calculation: 48 products and one sum. No step in it says “cup” or “red”. (The exercise shows the same sum also in another order: 160 for the middle of the table, $-1$ from the bias, and $+49$ from all 48 products.)
+
+\subsection{The first blue cup}
+
+Now put a blue cup on the table, at 220\,mm. The rule was trained with 400 red cups and never with a blue one. Where will the hand go: to the cup, to the middle, or far to the other side? Look at the ruler, make a guess, and give a reason.
+
+\fig[.60]{topic5_blue.png}{The first blue cup for the network of \figref{ruler}. The hand arrives 115\,mm beside it.}{blue}
+
+It goes to the wrong side (\figref{blue}). A blue cup changes the numbers the other way round: red goes down and blue goes up. So the ruler works backwards. A cup on the right sends the hand to the left. Over 200 pictures the hand arrives 81\,mm (76 to 85) beside blue cups, on average. A learned rule has no answer such as “not found”. It adds up whatever comes. It never learned “cup”. It learned “where is it redder than usual?”, because in all its examples that was enough.
+
+\subsection{Four colours need neurons}
+
+The repair seems clear: train with red, blue, white and black cups. But one sum is not enough for this job. After the training it still finds red and blue cups fairly well, with 14 and 12\,mm, but it misses white cups by 43\,mm and black ones by 56\,mm (\figref{colours}). Is the training to blame? No. The best sum can be calculated. For 20,000 pictures, the sum with the smallest average miss is still 26\,mm beside the middle, and one can prove that no other single sum does better on them (\deeper{D0.G1}). The reason lies in the form of the rule. A red cup raises only the red values, a blue cup only the blue ones, a white cup raises all three, a black cup lowers all three. The same 48 weights would have to give the right place for every one of these changes, also in other light and with the noise of the camera. With a layer of eight neurons it works much better: 8.3\,mm (5.6 to 49.2) over all colours. The bend is the reason. Each neuron can answer to some pictures and stay silent for the others, so it depends on the picture which weights count.
+
+\fig[.66]{topic5_colours.png}{Trained with cups of four colours: one sum against a network with eight neurons.}{colours}
+
+\fig[.70]{topic5_neurons.png}{Three neurons of one trained network (experiment 2 of the exercise with 8 neurons, start 1). Each square shows how strongly the neuron answers when a cup of this colour stands at this place.}{neurons}
+
+What did the neurons learn? \figref{neurons} shows three of them. One answers to dark and blue cups on the left, another one mainly to red cups on the left. Such a pattern that helps with the answer is called a \term{feature}. The names in the picture are ours. The network has only numbers. The division of labour is not tidy either: the third neuron answers to white cups near the middle and, more weakly, to blue ones on the left, and two of the eight neurons give 0 for all these pictures. In another training, other patterns appear. Older programs worked with features that people had designed, such as edges and corners. That the training finds the features itself is the main change.
+
+What about a colour that was never shown? For green cups the average miss of these networks is 72\,mm (50 to 115). Four colours in the training do not mean that it can now handle every colour.
+
+\subsection{From a number to the hand}
+
+An average miss of 8\,mm sounds good for a hand with 10\,mm of room. \figref{hand} shows what it means. For one typical training, the hand fits over 135 of 200 new cups. On nearly every third cup a finger comes down, and the worst answer is 29\,mm beside. The average hides the bad cases. Translate the result of a network into the job before you judge it: with 100 cups a day, the hand would not fit over about 32. (How many of them break is another question. For this one needs the forces.)
+
+\fig[.66]{topic5_hand.png}{Where the hand arrives for 200 new cups: four colours, 8 neurons, start 10, average miss 8.4\,mm. Each mark is one cup.}{hand}
+
+A better network is one way to improve this. A wider hand, a second look from near, or a finger that feels the edge are others. The network is one part of the machine.
+
+\subsection{Yes or no: score and threshold}
+
+Sometimes the question is another one: is there a cup at all? Then the label is 1 for yes and 0 for no, and the network gives out a \term{score} between 0 and 1. The robot needs a decision, so you set a limit, the \term{threshold}. Above it, the robot acts. \figref{threshold} shows an example. Half of the training pictures showed a red cup. The others showed an empty table or a red box that is narrower than a cup. There were no shadows. On new pictures of the same kind all answers were right. The test in the figure has a shadow in every picture. With a threshold of 0.1 the network misses 8\% of the cups and gives a false alarm for 9\% of the pictures without a cup. With 0.9 it misses 34\% and gives almost no false alarms.
+
+\fig[.68]{topic5_threshold.png}{Scores for pictures with and without a cup, all with shadows. The points belong to one training and 300 pictures. The table is the median of 30 trainings with 1,000 pictures each.}{threshold}
+
+No threshold is best for all jobs. A robot that searches a room can live with false alarms. A robot that presses hard on whatever it finds cannot. Ask what each kind of mistake costs. And a score of 0.9 does not automatically mean “right in 90 of 100 cases”; \deeper{D0.G8} checks this. Detectors that find many things in one photo are the subject of \see{C3.5}.
+
+\subsection{One small detector for all places}
+
+In our network, every pixel has its own weights. What it learns about a cup on the left does not help on the right. The edge neuron of \see{D0.4} did better: it was one small neuron that slid along the row. A \term{filter} is such a small set of weights that is used at every place. A \term{convolutional network} is built from many filters, and the training finds their weights.
+
+\fig[.60]{topic5_filter.png}{A filter looks at three pixels, slides along the row and gives each place a score.}{filter}
+
+Four small filters with together 44 numbers do our job (\figref{filter}). Each place gets a score, and the places with the highest scores give the answer. With four colours the average miss is 1.0\,mm (0.7 to 26.6) instead of 8.3\,mm. And look at \figref{filterbars}: when both networks see cups only on the left half of the table, the network with 401 numbers misses cups on the right by 94\,mm (69 to 102), and the filters by 1.1\,mm (0.8 to 25.7).
+
+\fig[.64]{topic5_filter_bars.png}{A network that sees the whole row against four small filters that slide, both with cups of four colours. Median of 30 trainings.}{filterbars}
+
+The reason is that we have built in something we know: a cup is a cup, wherever it stands. The filters do not have to learn this from examples. To be fair, this network also knows from the start how many millimetres each pixel is away, and it was trained with a better step rule. The comparison shows what the whole plan is worth, not one part of it. It is no cure for everything: trained on red cups only, it misses blue ones by 74\,mm. We have built in the place, not the colour. More is in \deeper{D0.G5}. The way in which the neurons are connected is called the \term{architecture} of a network.
+
+\subsection{The same recipe, only larger}
+
+\figref{sizes} compares sizes. LeNet-5 read handwritten digits in 1998 with 60,000 parameters [\citeref{lecun1998}]. The photo network of 2012 had 60 million [\citeref{krizhevsky2017}]. OpenVLA, a model for robot arms from 2024, has 7 billion [\citeref{kim2025openvla}]. They all learn in the way of this chapter: guess, loss, slopes, step. What differs is the number of parameters, how the neurons are connected, and the examples.
+
+\fig[.64]{topic5_sizes.png}{Numbers that can be adjusted. Each step to the right by the same length means ten times as many.}{sizes}
+
+A \term{language model} is trained to guess the next piece of a text. Such a piece is called a \term{token}. No person has to write labels for this, because the text itself says what came next. Robots use networks of this kind to connect words, pictures and movements. How they look into a long text at once, with a calculation called attention, is explained with our 16 pixels in \deeper{D0.G6} and for robot arms in \see{D3.1}.
+
+Usually one does not start from zero. One takes a network that was trained on a large collection, and goes on training it with a few examples of one's own. This is called \term{fine-tuning}. It is how a detector learns the parts of one factory (\see{C3.5}) and how a large robot model learns a new task (\see{D3.6}).
+
+% ------------------------------------------------------------------
+\topic{D0.6}{Why can a perfect training result fail tomorrow?}
+
+The loss is almost zero, and the hand still misses the cup. There are four common reasons: the network learned its examples by heart, it uses a shortcut, something was missing in the examples, or the test was no real test. All four can be produced in our small world.
+
+\subsection{By heart}
+
+Take the network with eight neurons and cups of four colours, but only 20 pictures instead of 400, and show it each one 300 times. At the end the average miss on these 20 pictures is 2.9\,mm, better than ever before. How good is it on new pictures?
+
+\fig[.66]{topic6_by_heart.png}{Twenty training pictures, 300 rounds, median of 30 trainings.}{byheart}
+
+It is almost useless: 36.9\,mm (25.6 to 44.7), against 50\,mm without any training (\figref{byheart}). The network has 401 numbers. There are very many ways to fit 20 examples with them, and most of these ways are wrong for all other pictures. This is called \term{overfitting}. The network knows its examples by heart, like a student who learns the old exam and fails in the new one. A good training result says that the network can repeat. It does not say that it can do the job.
+
+\fig[.66]{topic6_examples.png}{The same network with more and more training pictures. All trainings had the same number of steps, 40,000.}{gap}
+
+More examples close the gap (\figref{gap}). With 10 pictures the training is perfect, and new pictures are missed by 46\,mm. With 400 pictures the two curves are close together. On the way the training result gets \emph{worse}, from 0 to 7\,mm. That is good news. The network can no longer store everything, so it must find something that the pictures have in common. After 800 pictures, more of the same helps little. You can read your own trainings in this way. Is there a large gap? Then get more examples. Is there no gap, but both curves are too high? Then get a better network. Why networks work on new examples at all is a question with a long history (\deeper{D0.G7}).
+
+\subsection{Three boxes}
+
+To see the gap you need pictures that the training has not used. Divide your pictures into three boxes (\figref{boxes}). With the \emph{training} pictures the weights change. The \term{kept-back} pictures are for you: you look at them during the work and choose how large the network is and when to stop. Books call them validation data. The \term{test set} is used once, at the end, and nothing is chosen with it.
+
+\fig[.66]{topic6_boxes.png}{Three boxes of examples, and what each is for.}{boxes}
+
+Why are two boxes not enough? Because each choice fits itself to the pictures you look at. We tested this with 300 networks, each trained with 50 pictures. We drew 30 of them, took the one that was best on 20 kept-back pictures, and then tested it on 180 other pictures. We repeated this 2,000 times. In the median, the 20 pictures said 11.7\,mm and the 180 others 16.4\,mm. The choice was still useful: the networks that were not chosen had 22.3\,mm on the same 180 pictures. But the number that came with it was too good.
+
+The curve “new pictures” in the panel of the exercise can be both. If you only watch it, it is a test. As soon as you change a setting because of it, these pictures have become kept-back pictures, and you need new ones for the last check. The README of the exercise says how to make them.
+
+\subsection{Right for the wrong reason}
+
+Now the test is a real one. Eight neurons, 400 pictures of red cups, and 200 new pictures with which nothing was chosen: 3.4\,mm (2.8 to 6.2), and the hand fits over 97 of 100 cups. Is the robot ready? In the evening a shadow falls on the table. Somebody puts a red box beside the cup. Somebody buys blue cups. Guess which of the three does most harm.
+
+\fig[.66]{topic6_shortcut.png}{The network with the excellent test, in four small tests. In each of them only one thing is different from the training.}{shortcut}
+
+The shadow does little (\figref{shortcut}). With the red box the hand arrives 36\,mm beside, with blue cups 90\,mm. In all examples “the cup” and “the red place” were the same thing, and nothing in the loss could tell them apart. A rule that is right in all examples for the wrong reason is called a \term{shortcut}. The test did not find it, because the test pictures had the same gap as the training pictures.
+
+Researchers have collected many shortcuts [\citeref{geirhos2020}]. Networks recognised cows on grass very well, and failed when the cow stood on a beach. In \see{E3.6} a shiny cabinet stood beside one door of a corridor during the training, and the network learned that a short distance means nothing there. When a person came out of this door, the cart drove on. In \see{D3.5} a robot arm fails because its table looks different. A shortcut is no disobedience. The training did exactly what we asked for, but the examples did not say what we meant.
+
+\begin{keyidea}
+Change one thing at a time. A test with other light, other colours and other places at once shows \emph{that} the network fails. Four small tests show \emph{why}.
+\end{keyidea}
+
+\subsection{Where the examples were missing}
+
+For the next network, again with eight neurons and red cups, the middle of every cup in the training was on the left half of the table. There it is excellent, 2.5\,mm (1.5 to 3.8). On the right half the average miss is 77\,mm (72 to 86). Look at the violet line in \figref{left}. Up to the middle it is right. Then it turns back: a cup at 240\,mm sends the hand to 109\,mm. No training cup reached further than 200\,mm, so pixels 11 to 16 showed the empty table in every picture, and their weights learned nothing useful. (Experiment 5 of the exercise does the same with one single sum. There the right half is missed by 79\,mm. With eight neurons and four colours it was 94\,mm.)
+
+\fig[.68]{topic6_left_half.png}{Trained with cups on the left half only.}{left}
+
+On a real robot the missing half can be the night shift, a wet floor, or a person in a wheelchair. Write the list of situations before you collect the examples, and ask what will be missing.
+
+\subsection{Variety helps, and it has a price}
+
+If a red box confuses the network, show it red boxes. We put a box or a shadow into about half of the training pictures. The miss with a box falls from 36 to 16\,mm (\figref{variety}). But when the cup stands alone, the second network is less exact: 5.4\,mm (3.6 to 9.5) instead of 3.4 (2.8 to 6.2). So with 8 neurons and 400 pictures, one thing gets better and another one gets worse. More neurons, more pictures, sliding filters, or a rule for people (“nothing else on this table”) are other ways. In a simulator variety is cheap; \see{C2.5} and \see{C2.G20} show how it is used, and which variety does the work.
+
+\fig[.66]{topic6_variety.png}{Red cups, 8 neurons: trained with the cup alone, and with boxes and shadows. Both networks get the same test pictures.}{variety}
+
+\subsection{Ten pictures of one cup are not ten examples}
+
+A camera films 40 cups, ten pictures for each. In one film the cup moves by only about 1\,mm. We mix all 400 pictures and take 80 of them for the test. This test says 5.2\,mm. Two hundred pictures of other cups say 20.0\,mm. What went wrong? Chance had put pictures of 32 to 38 of the 40 films into both groups. So the test showed cups that the training had already seen (\figref{films}). If whole films are kept apart, the test says 22.6\,mm, and the pictures of other cups say 23.5\,mm. The network is no better, but now the test fits what comes later.
+
+\fig[.68]{topic6_films.png}{The same 40 films, divided in two ways. Violet pictures are used for the training, orange ones for the test.}{films}
+
+This mistake is called \term{data leakage}: something from the test has leaked into the training. Robots record films all the time, so it is easy to make. Experts make it, too. A study found reports of it in 17 fields of research, with 294 affected papers [\citeref{kapoor2023}]. Keep together what belongs together: whole films, whole days, whole rooms, whole people.
+
+\subsection{Five checks}
+
+“Our robot recognises objects with 99\% accuracy.” Before you believe such a sentence, ask five questions.
+\begin{enumerate}
+\item \textbf{New?} Were the test pictures never used, neither for the training nor for choosing?
+\item \textbf{Apart?} Do test and training come from different films, days, rooms and people?
+\item \textbf{Different?} Is there a test for each thing that can change: light, colour, place, other objects?
+\item \textbf{Repeated?} How many trainings were made, with which spread, and on how many test cases?
+\item \textbf{Useful?} Is the result given in units of the job: cups out of 100, seconds, broken parts?
+\end{enumerate}
+How many test cases a claim needs is calculated in \see{C2.G19} and \see{E3.2}.
+
+\subsection{When a robot should not learn}
+
+Learning is one tool among others. A formula or a written rule is better when somebody can write it down: the distance from the turns of the wheels, the angles of a robot arm (\see{A2.3}). It is better when something must be proved, such as “stop if the force is above the limit”, and when there are only a few examples. Learning is better when we can do something but cannot describe it, when there are many examples of all situations, and when a mistake is seen in time and can be repaired. Many robots do both. A network finds the cup, a formula moves the arm, and a simple rule stops it in an emergency.
+
+% ------------------------------------------------------------------
+\subsection{Exercise: find the cup with sixteen pixels}
+
+The exercise is the small world of this chapter. It needs Python and a browser, no simulator and no other package. The first training starts by itself, so write your first guess down now: the program learns only from red cups; how far will the hand be from the middle of a \emph{blue} cup, on average? Then open a terminal in the folder \code{webots_exercises/D0_sixteen_pixels}. Type \mbox{\code{python3 start.py}}, on Windows \mbox{\code{py start.py}}. A control panel opens (\figref{panel}). Drag the cup, change its colour, add a red box or a shadow. The hand and the sum follow at once, also while the program learns. Click a square to read its weight.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.52\linewidth}\includegraphics[width=\linewidth]{exercise_panel_cup.png}\end{minipage}\hfill
+\begin{minipage}[c]{.44\linewidth}\includegraphics[width=\linewidth]{exercise_panel_run.png}\end{minipage}
+\caption{Parts of the control panel. Left: your own test picture and the 48 weights. Right: the average miss during a training, for the training pictures and for new ones.}\label{f:D0:panel}\end{figure}
+
+There are eight experiments (\tabref{exp}). Write your prediction down before each run. In the last one you write the line that learns, in the file \code{controllers/sixteen_pixels/my_step.py}. The program calls your function for every weight after every picture. The function gets the weight, its slope and the learning rate, and gives back the new weight. As delivered it gives back the old one, so nothing changes and the hand misses by 50\,mm. Change the line, save the file, choose experiment 8 and press Run.
+\begin{lstlisting}
+def my_step(weight, slope, rate):
+    """Gives back the new value of one weight."""
+    return weight        # What belongs here?
+\end{lstlisting}
+
+\begin{tabbox}{Eight experiments. Cover the last column until you have written down your guesses. Average miss in mm, median of 30 random starts (lowest to highest). As delivered: red cups, one sum, 400 pictures, 100 rounds.}{exp}{P{47mm}P{34mm}L}
+\hd{Experiment} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace Learn from red cups & How far beside a blue cup? & Red 6.0 (5.5 to 7.3), blue 81 (76 to 85)\\
+2\enspace Four colours & Is one sum enough? & One sum 27.5 (26.0 to 35.1), 8 neurons 8.3 (5.6 to 49.2)\\
+3\enspace Learning rate 0.0001, 0.01, 0.2; 20 rounds & Which one is best? & 32.1; 6.1; weights too large in 30 of 30 runs\\
+4\enspace Four colours, 8 neurons, 20 pictures, 300 rounds & And on new pictures? & Training 2.9 (1.7 to 5.3), new 36.9 (25.6 to 44.7)\\
+5\enspace Middle of all cups in the left half, one sum & What happens in the right half? & Left 3.1 (2.9 to 3.7), right 79 (72 to 84)\\
+6\enspace Red cups, 8 neurons, boxes and shadows in the training & Does it help? What does it cost? & Red box 16 (13 to 23) instead of 36 (32 to 38), cup alone 5.4 instead of 3.4\\
+7\enspace Four colours, 8 neurons, 50 pictures, five starts & How different are they? & Starts 1 to 5: 21.7, 20.1, 21.9, 39.9, 20.8. Thirty starts: 20.4 (15.2 to 39.9)\\
+8\enspace Your own step & Which line belongs there? & Right line: as in experiment 1\\
+\end{tabbox}
+
+\textbf{What this small world leaves out.} A photo has far more pixels, and a cup in it can be turned, half hidden or behind glass. Our pictures always show one cup, and our labels are perfect. In a world with 48 numbers, copying the most similar of 400 examples beats our network, with 2.9 against 8.3\,mm for four colours. So the exact numbers belong to this world only. The kinds of mistakes are the same in large ones.
+
+\begin{takehome}
+\home{D0.1}{To learn means: change the numbers of a rule until its answers fit the examples.}
+\home{D0.2}{The loss is one number for all errors. The training follows it, and nothing else.}
+\home{D0.3}{All numbers change at the same time, each a little against its slope.}
+\home{D0.4}{A neuron multiplies, adds and bends. Many together can follow almost any shape.}
+\home{D0.5}{The weights follow what helped in the examples, for example “red”. They do not know “cup”.}
+\home{D0.6}{A good training result shows that the network can repeat. Test with what is new, one change at a time.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A rule says 20\,mm per pixel and 160\,mm in the middle. A cup stands 2 pixels to the right of the middle and is measured at 207\,mm. What is the guess, and what is the error?}{The guess is $20\cdot2+160=200$\,mm. The error is $200-207=-7$\,mm, so the hand arrives too far to the left. With 10\,mm of room it still fits.}
+\question{Four errors: $+4$, $-4$, $+10$, $-10$\,mm. Calculate the average error, the average distance and the loss (average of the squares).}{The average error is 0. The average distance is $28/4=7$\,mm. The loss is $(16+16+100+100)/4=58$\,mm$^2$.}
+\question{A weight is 5. Its slope is $+30$, the learning rate is 0.1. What is the new weight?}{$5-0.1\cdot30=2$. The slope is positive: the loss grows when the weight grows. So the weight gets smaller.}
+\question{A neuron gets the numbers 1 and 0.5. Its weights are 0.6 and $-2$, its bias is 0.1. What does it give out?}{The sum is $0.6-1+0.1=-0.3$. It is below zero, so the bend makes the output 0.}
+\question{You have 400 pictures and take batches of 8. How many steps are there in one round, and how many in ten?}{$400/8=50$ steps in one round, 500 in ten rounds.}
+\question{48 numbers go into a layer of 4 neurons, and one sum follows. How many numbers can the training change?}{$48\cdot4=192$ weights and 4 biases for the neurons, 4 weights and 1 bias for the sum, together 201.}
+\question{Training pictures: 2\,mm. New pictures: 30\,mm. What has happened, and what do you try first?}{The network knows its examples by heart (overfitting). First try more examples, with more variety. Other good answers: a smaller network, or built-in knowledge such as sliding filters. Also check that both groups show the same kind of pictures. If they do not, the reason may be another one.}
+\question{All your training and test pictures were taken on sunny mornings. The test result is excellent. What do you test next, and how?}{Pictures in which one thing is different, for example the same places in the evening, then in rain, then with lamps. If you change light and place at once and it fails, you do not know the reason. Check also whether test and training pictures come from the same mornings, because then they may be nearly the same pictures.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{D0.G1}{Lines, classes and probabilities}
+You get the best line without any training, and you see how a sum becomes a “yes or no” and a choice between many names. At the bottom of the valley of the loss all slopes are zero. For a line these are two equations with two unknowns. With the averages $\bar x$ and $\bar y$ of the inputs and the labels, the solution is
+\begin{equation}
+\ct w=\frac{\sum(\cs{x_i}-\bar x)(\ck{y_i}-\bar y)}{\sum(\cs{x_i}-\bar x)^2},\qquad \ct b=\bar y-\ct w\,\bar x .
+\end{equation}
+For the five examples $\bar x=0$, $\bar y=160$, the upper sum is 1,080 and the lower one 54. So $\ct w=20$ and $\ct b=160$. This is the \term{least squares} method. With many inputs, write all examples into a table $\cs X$ with one line for each example, and a column of ones for the bias. The best weights then solve the normal equations
+\begin{equation}
+(\cs X^{\mathsf T}\cs X)\,\ct w=\cs X^{\mathsf T}\ck y .
+\end{equation}
+In programs one solves them with a QR or singular value decomposition and never with an explicit inverse. For the 48 pixel values and 400 red cups the result misses new red cups by 6.2\,mm (5.8 to 6.6) and blue ones by 81\,mm. The training by steps gives 6.0 and 81\,mm. So the failure with blue cups comes from the examples and the form of the rule, and not from the training. For cups of four colours and 20,000 pictures, least squares gives an average miss of 28\,mm on these pictures. The sum with the smallest average distance, which needs a repeated calculation with changing weights for the examples, gives 26.1\,mm. A lower limit from linear programming (duality) has the same value, so no single sum is better on these pictures. On our 200 test pictures the two sums miss by 25 and 23\,mm. As soon as there is a layer with bends, the equations are no longer linear, and no such formula exists.
+
+\textbf{Yes or no.} A sum $s$ can be any number. The \term{logistic curve} presses it between 0 and 1 (\figref{logistic}):
+\begin{equation}
+\ca p=\frac1{1+e^{-s}},\qquad s=\ct w\cdot\cs x+\ct b .
+\end{equation}
+The value 0 becomes 0.5, the value 2 becomes 0.88. Turned around, $s=\ln\bigl(p/(1-p)\bigr)$ is the logarithm of the odds. The number $s$ is also called the raw score or \emph{logit}. If the loss is cross-entropy (\see{D0.G2}), $\ca p$ is an estimate of a probability. The loss is smallest when $\ca p$ is the true probability, but few examples, a wrong form of the rule or an unfinished training can keep the network away from this point. So the estimate must be checked (\see{D0.G8}). The perceptron of 1958 used a hard step instead [\citeref{rosenblatt1958}]. A hard step has the slope zero almost everywhere, so gradient descent cannot use it.
+
+\fig[.52]{G1_logistic.png}{The logistic curve.}{logistic}
+
+\textbf{Many names.} Is the cup on the left, in the middle or on the right? The network gives one raw score $s_i$ for each possible answer, and \term{softmax} turns the scores into shares that are positive and add up to 1:
+\begin{equation}\label{e:D0:soft}
+\ca{p_i}=\frac{e^{s_i}}{\sum_j e^{s_j}},\qquad L=-\ln\ca{p_{\text{right}}} .
+\end{equation}
+The scores 2, 1 and 0 become the shares 0.67, 0.24 and 0.09. The loss is the negative logarithm of the share of the right answer, called \term{cross-entropy}: 0.41 if the first answer is right, 2.41 if the last one is. Its slope with respect to a score is the share minus the label, again “guess minus right answer”. If the same number is added to all scores, nothing changes. Programs use this and subtract the largest score first, so that $e^{s}$ does not become too large.
+
+\deeptopic{D0.G2}{Where the loss comes from}
+You see that a loss is a statement about the errors that one expects. Ask: with which weights would the labels that we measured be most probable? This principle is called \term{maximum likelihood}. If the examples are independent, their probabilities are multiplied. The logarithm makes a sum of it, and the minus sign turns “largest” into “smallest”:
+\begin{equation}
+L=-\sum_i\ln P(\ck{y_i}\mid\cs{x_i},\ct w) .
+\end{equation}
+Now put in what you believe about the errors.
+\begin{itemize}
+\item Errors spread like a bell curve with the same width $\sigma$ for all examples: $P\propto e^{-(\ck y-\ca{\hat y})^2/2\sigma^2}$. Then $L$ is the sum of the \textbf{squares}, up to a factor and a constant.
+\item Large errors are more frequent than in a bell curve, $P\propto e^{-|\ck y-\ca{\hat y}|/\beta}$ with a width $\beta$ (Laplace distribution). Then $L$ is the sum of the \textbf{distances}.
+\item The label is 1 or 0, and the network gives the probability $\ca p$ of a 1: $P=\ca p^{\,\ck y}(1-\ca p)^{1-\ck y}$. Then $L=-\sum_i\bigl[\ck{y_i}\ln\ca{p_i}+(1-\ck{y_i})\ln(1-\ca{p_i})\bigr]$, the \textbf{cross-entropy}. (\deeper{C3.G20} uses it for every pixel of a picture, and shows what else is needed when a thing covers only a few pixels.)
+\end{itemize}
+If you know that some measurements are better than others, divide each square by its own $\sigma_i^2$. The filters of \seel{C3_2} use the same idea.
+
+\fig[.68]{G2_losses.png}{Left: what one error costs. Right: the errors that each loss expects.}{losses}
+
+\begin{tabbox}{The wrong label of \see{D0.2}, 41 instead of 241. Miss: average distance to the right labels.}{robust}{Lrrr}
+\hd{Loss} & \hd{mm per pixel} & \hd{In the middle} & \hd{Miss}\\\midrule
+Squares & 5.2 & 120\,mm & 52.8\,mm\\
+Distances & 19.6 & 160\,mm & 1.5\,mm\\
+Huber, limit 5\,mm & 19.1 & 158\,mm & 3.4\,mm\\
+\end{tabbox}
+
+The slope of a square grows with the error, so a point that lies far away pulls with great force. The slope of a distance is $+1$ or $-1$ and pulls always with the same force, but it has a corner at zero. Huber proposed a mixture in 1964 [\citeref{huber1964}]: a square for errors up to a limit $d$, a straight line above it (\figref{losses}, drawn for $d=1.345$ times the usual error). With purely normal errors and this limit its precision is still 95\% of that of squares, and it survives the wrong label (\tabref{robust}). The limit is one more number that somebody must choose: with 1\,mm the miss is 2.1\,mm, with 10\,mm it is 5.8\,mm. A robust loss is no permission to stop looking at the data. If one label in five is wrong in the same way, no loss can know it.
+
+\deeptopic{D0.G3}{Gradient descent and the learning rate}
+You calculate the largest learning rate for the two knobs, and see why some trainings crawl. Near the bottom, the loss along each main axis of the valley is a square with a \term{curvature} $\lambda$: how fast the slope changes. A step multiplies the distance $e$ to the bottom, with its sign, by a fixed factor. The training arrives only if this factor lies between $-1$ and 1 for every axis $i$:
+\begin{equation}
+e_{k+1}=(1-\eta\lambda)\,e_k,\qquad \max_i|1-\eta\lambda_i|<1\ \Leftrightarrow\ 0<\eta<\frac{2}{\lambda_{\max}} .
+\end{equation}
+The steepest direction sets the limit for $\eta$, and the flattest one decides how long it takes. The best fixed learning rate and its factor per step are
+\begin{equation}
+\eta^{*}=\frac{2}{\lambda_{\min}+\lambda_{\max}},\qquad \frac{\kappa-1}{\kappa+1}\quad\text{with}\quad\kappa=\frac{\lambda_{\max}}{\lambda_{\min}} .
+\end{equation}
+$\kappa$ is the \term{condition number}. For our five examples the curvatures are 21.6 and 2, so the limit is 0.0926. \tabref{factors} shows the factors. With 0.1 the first one is $-1.16$: each step lands on the other side, a bit further away. The second one is 0.80, so the other knob still comes closer. That is why the loss in \figref{rates} fell in the first two steps.
+
+\begin{tabbox}{Factor per step for the two knobs, and the steps until the loss is below 4.}{factors}{Lrrr}
+\hd{Learning rate} & \hd{Factor for $w$} & \hd{Factor for $b$} & \hd{Steps}\\\midrule
+0.004 & 0.91 & 0.99 & 499\\
+0.04 & 0.14 & 0.92 & 49\\
+0.0847, the best & $-0.83$ & 0.83 & 23\\
+0.1 & $-1.16$ & 0.80 & never\\
+\end{tabbox}
+
+\subsection{Where you put the zero}
+Count the pixels from the first one instead of from the middle: 0 is now the centre of the first pixel, and the middle of the picture is at 7.5. The examples are the same, and so is the best line. But now both knobs depend on each other: more millimetres per pixel must be paid back by a smaller $\ct b$. The valley becomes long and narrow (\figref{valleys}), and $\kappa$ grows from 11 to 427. With the learning rate $\eta^{*}$ it takes 883 steps instead of 23. So subtract the average from your inputs, and bring them to a similar size. Large networks do this inside as well, layer by layer.
+
+\fig[.68]{G3_valleys.png}{The same five examples. Only the way of counting the pixels differs.}{valleys}
+
+\subsection{Momentum and Adam}
+\textbf{Momentum} [\citeref{polyak1964}] remembers the earlier slopes $g$, like a heavy ball: $m\leftarrow\beta m+g$ and $\ct w\leftarrow\ct w-\eta\,m$, often with $\beta=0.9$. Zigzag cancels, a steady direction adds up. \textbf{Adam} [\citeref{kingma2015}] keeps an average $m$ of the slope and an average $v$ of its square, and divides:
+\begin{equation}
+m\leftarrow\beta_1m+(1-\beta_1)g,\quad v\leftarrow\beta_2v+(1-\beta_2)g^2,\quad \ct w\leftarrow\ct w-\eta\,\frac{\hat m}{\sqrt{\hat v}+\varepsilon} .
+\end{equation}
+The hats correct that $m$ and $v$ start at zero. The usual values are $\beta_1=0.9$, $\beta_2=0.999$ and $\varepsilon=10^{-8}$. So each weight gets a step of its own size. \tabref{adam} shows both at work. In the round valley they save nothing. In the long narrow one they save most of the steps.
+
+\begin{tabbox}{Steps until the loss is below 4, each with the best of the learning rates that we tried.}{adam}{Lrr}
+\hd{Method} & \hd{Counted from the middle, $\kappa=11$} & \hd{From the first pixel, $\kappa=427$}\\\midrule
+Plain & 23 & 554\\
+Momentum & 28 & 48\\
+Adam & 24 & 74\\
+\end{tabbox}
+
+(The formula for $\eta^{*}$ protects against the worst possible start. From our start a smaller learning rate, 0.01, is quicker: 554 steps instead of 883.)
+
+\subsection{Noise}
+With one picture for each step the slope is noisy, and the weights never stand still at the bottom. They shake around it, more for a larger $\eta$. For the one sum over 48 numbers a wide range of learning rates works, from 0.003 to 0.03 (\figref{g3rates}). A step from one example with the input $\cs x$ makes the error of this example larger than before when $\eta$ is above $1/(|\cs x|^2+1)$. For our pictures this limit lies between 0.07 and 0.15. With 0.1 the weights became too large within 20 rounds in 26 of 30 trainings, with 0.11 and above in all of them. (“Too large” means here: an average miss of more than 1,000,000\,mm.) If the steps get smaller like $1/k$, the noise averages out [\citeref{robbins1951}]. In practice one trains with a constant learning rate first and lets it fall later.
+
+\fig[.60]{G3_rates.png}{The one sum over 48 numbers after 20 rounds, 30 random starts for each learning rate. The light area goes from the lowest to the highest, up to the largest rate at which no training failed. It is cut at 40\,mm; the worst run with 0.09 missed by 68\,mm.}{g3rates}
+
+\deeptopic{D0.G4}{Backpropagation by hand}
+You calculate one complete training step of a network with pencil and paper. \figref{forward} shows it: two inputs, two neurons, one answer, nine adjustable numbers. The inputs are 1 and 2. The first neuron gives $0.5\cdot1+0.25\cdot2+0=1$, the second one $-1\cdot1+1\cdot2-0.5=0.5$. Both sums are positive, so the bend changes nothing. The answer is $2\cdot1+1\cdot0.5+0.5=3$. Right is 4. The error is $-1$ and the loss 1.
+
+\fig[.60]{G4_forward.png}{Forwards. On the lines stand the weights, in the circles the outputs.}{forward}
+
+Now go backwards (\figref{backward}). The loss is the square of the error, so its slope with respect to the answer is $2\cdot(-1)=-2$. A weight of the last sum gets this slope times what came through its line: $-2\cdot1=-2$ and $-2\cdot0.5=-1$. Neuron 1 gets the slope of the answer times the weight of its line, $-2\cdot2=-4$, neuron 2 gets $-2\cdot1=-2$. The weights of the first layer continue in the same way, for example
+\begin{equation}
+\frac{\partial L}{\partial\ct{w_{11}}}=\frac{\partial L}{\partial\ca{\hat y}}\cdot\frac{\partial\ca{\hat y}}{\partial h_1}\cdot\frac{\partial h_1}{\partial\ct{w_{11}}}=(-2)\cdot2\cdot1=-4 .
+\end{equation}
+This multiplication along the way is the \term{chain rule}. The slopes of the biases are $-4$, $-2$ and $-2$. One step with $\eta=0.01$ changes all nine numbers. The new answer is 3.65, and the loss falls from 1 to 0.12. If one of the sums had been negative, the output of its neuron would have been 0, and the slopes of its own weights as well.
+
+\fig[.60]{G4_backward.png}{Backwards. The green boxes are the slopes of the weights, the circles hold the slopes of the outputs.}{backward}
+
+For any number of layers, let $u^{(l)}$ be the sums of layer $l$, $h^{(l)}=f(u^{(l)})$ its outputs, and $\delta^{(l)}$ the slopes of the loss with respect to the sums. Then
+\begin{equation}
+\delta^{(l)}=\bigl(\ct W^{(l+1)}\bigr)^{\mathsf T}\delta^{(l+1)}\odot f'(u^{(l)}),\qquad
+\frac{\partial L}{\partial\ct W^{(l)}}=\delta^{(l)}\bigl(h^{(l-1)}\bigr)^{\mathsf T} .
+\end{equation}
+The sign $\odot$ means: multiply number by number. $f'$ is 1 where the neuron answers and 0 where it is silent. (Exactly at the corner there is no slope. Programs take 0 there.) If a weight is used at several places, the slopes of these places are added. In a batch the slopes of the examples are averaged.
+
+\begin{tabbox}{Multiplications in our network with 401 numbers, for one picture. Additions and the loss are not counted.}{cost}{Lr}
+\hd{Step} & \hd{Multiplications}\\\midrule
+Forwards & 392\\
+Backwards, all slopes & 400\\
+The step & 401\\
+Nudging every number instead & 157,584\\
+\end{tabbox}
+
+In general the way back costs a small constant factor more than the way forwards [\citeref{baydin2018}]. It needs all outputs of the way forwards, so they must be stored. That is why training needs much more memory than use. To test your own code, compare a few slopes with a nudge in both directions, $\bigl(L(w+\epsilon)-L(w-\epsilon)\bigr)/2\epsilon$.
+
+In a deep network the way back is a product of many matrices, one for each layer. If these matrices make most vectors shorter, almost nothing arrives at the first layers. If they make them longer, the slopes explode. The bend, good start values, normalisation, and connections that skip a layer help against this. The bend has a weakness of its own. A neuron whose sum is negative for every example gets the slope 0. If its inputs are fixed, as our pixels are, and the steps are plain ones, it stays silent for ever: it is dead [\citeref{lu2020}]. In a deeper network the layers before it still change, so it can come back. In two of the 300 trainings of \figref{starts} all eight neurons died. With 16 neurons it happened in none of 100 trainings.
+
+\deeptopic{D0.G5}{Convolution: one detector for all places}
+You see what a sliding filter gives for free, and what it does not. The filter in \figref{shift} has the weights $-1$, 0 and $+1$ on the red values: right neighbour minus left neighbour. It answers at the left edge of the cup. When the cup moves by five pixels, the answer moves by five pixels. This property is called \term{equivariance}: $f(\text{shift}(\cs x))=\text{shift}(f(\cs x))$. It holds without any training for every filter that slides pixel by pixel, for shifts by whole pixels and away from the edges of the picture. At an edge the filter looks beyond the picture, and somebody must decide what stands there. (In \figref{shift} the first and the last answer are set to 0. Our trained filters repeat the pixel at the edge.) Turning and size are not included. A turned cup is a new pattern, so one shows turned pictures in the training.
+
+\fig[.60]{G5_shift.png}{Move the picture, and the answers move along. After the bend, the right edge gives 0.}{shift}
+
+With the place $i$, the number $f$ of the filter, the colour $c$, and $k$ for the left neighbour, the pixel itself and the right neighbour, the output is
+\begin{equation}
+h_{i,f}=\max\Bigl(0,\ \sum_{k=-1}^{1}\sum_c\ct{w_{f,k,c}}\,\cs{x_{i+k,c}}+\ct{b_f}\Bigr) .
+\end{equation}
+The network of \see{D0.5} has four filters with 9 weights and a bias each, and four more weights that make one score for each place, together 44 numbers. Softmax turns the scores into shares, and the answer is the average of the places, weighted with these shares. In LeNet-5 the same idea led to about 341,000 connections with only 60,000 different numbers [\citeref{lecun1998}]. In photos the filters have a second direction, for example $3\times3$ pixels.
+
+\begin{tabbox}{What the sliding filters gain, and what not. Average miss in mm, median of 30 trainings (lowest to highest).}{filters}{LP{36mm}P{36mm}}
+\hd{Test} & \hd{8 neurons, 401 numbers} & \hd{4 filters, 44 numbers}\\\midrule
+Four colours, new pictures & 8.3 (5.6 to 49) & 1.0 (0.7 to 27)\\
+Four colours, trained on the left, tested on the right & 94 (69 to 102) & 1.1 (0.8 to 26)\\
+Trained on red cups, tested on blue ones & 90 & 74\\
+Trained on red cups, a red box beside the cup & 36 & 12\\
+\end{tabbox}
+
+Both the filters here and the attention of \see{D0.G6} subtract 0.45 from every pixel value first. The network of the exercise does not. The filters were trained with 2,500 Adam steps on batches of 16 pictures, the network with 40,000 plain steps on single pictures. So \tabref{filters} compares two complete recipes.
+
+\deeptopic{D0.G6}{Attention: a soft look into a row}
+You see attention with 16 pixels before \see{D3.1} uses it for words. Each pixel gets a score that says how well it fits to what we look for. Softmax turns the scores into weights $\ca{w_i}$ that add up to 1. The answer is the average of all places, weighted with them:
+\begin{equation}
+\ca{w_i}=\frac{e^{s_i}}{\sum_je^{s_j}},\qquad s_i=\frac{\ct q\cdot\cs{k_i}}{\sqrt d},\qquad \text{result}=\sum_i\ca{w_i}\,\cs{v_i} .
+\end{equation}
+The \emph{query} $\ct q$ says what we look for, here a learned list of $d=4$ numbers. The \emph{key} $\cs{k_i}$ says what pixel $i$ offers, four numbers that are calculated from its colour with 12 learned weights. The \emph{value} $\cs{v_i}$ is what is collected, here the place in millimetres. The formula is the one of \see{D3.G1}. In \figref{attention} the cup stands at 190\,mm. Three pixels are fully red and get a weight of 0.3175 each. The two half ones get 0.0181 and the other eleven 0.0010. The result is 189.5\,mm. Note the difference: these weights are calculated anew for each picture, while the weights of a neuron stand still after the training.
+
+\fig[.70]{G6_attention.png}{Attention over 16 pixels: scores, weights, and the weighted average of the places.}{attention}
+
+\begin{tabbox}{Trained on red cups. Average miss in mm, median of 30 trainings.}{attn}{Lrr}
+\hd{Test} & \hd{One sum, 49 numbers} & \hd{Attention, 16 numbers}\\\midrule
+New red cups & 6.0 & 2.7\\
+Red cups, trained on the left, tested on the right & 79 & 2.4\\
+A red box beside the cup & 39 & 38\\
+Blue cups & 81 & 68\\
+\end{tabbox}
+
+Every pixel is treated in the same way, so a place needs no examples of its own. But the shortcut is still there (\tabref{attn}): it looks for red. A hard choice of the best pixel would have no useful slope. The soft one can be trained. The division by $\sqrt d$ keeps the scores of long lists in a range where softmax still has useful slopes [\citeref{vaswani2017}].
+
+Words, sounds and movements are sequences. \emph{Recurrent networks} hand a memory from step to step (\figref{sequence}). The error has to go back through all these steps, and it easily fades away or explodes. In 1997 the LSTM introduced cells with gates against this [\citeref{hochreiter1997}]. The \emph{transformer} connects every token with every other one, and with itself, in one step [\citeref{vaswani2017}]. That is easy to calculate in parallel, but it costs $n\times n$ pairs for $n$ tokens: twice as many tokens, four times as many pairs. A language model that writes needs a rule on top, the \emph{causal mask}: each token may look at itself and at earlier tokens, but not at later ones, because these are what it must guess. For five tokens, 15 of the 25 pairs remain. Attention also does not see the order. Swap two pixels together with their values, and the result is the same. Therefore a pattern of numbers for the position is added to each token.
+
+\fig[.64]{G6_sequence.png}{Two ways to read five tokens. The attention on the right has no mask: all 25 pairs are used.}{sequence}
+
+\deeptopic{D0.G7}{Why it works on new pictures, and when not}
+You see why a small training loss says so little, and test three known remedies. What we want is a small average loss $\mathbb E\,\ell$ over all pictures that could come. What the training sees is the average over its $n$ examples:
+\begin{equation}
+\mathbb E\,\ell(\text{new})=\frac1n\sum_i\ell_i+\text{gap} .
+\end{equation}
+Nothing in the training shows the gap. A test set estimates the left side directly.
+
+How well can a network learn by heart? We shuffled the labels of 20 pictures, so that they had nothing to do with the cup. After 1,000 rounds, 64 neurons still reached a training miss of 1.1\,mm (0 to 6.1), and 8 neurons 2.6\,mm (0.2 to 24.3). New pictures were missed by 66 and 68\,mm, worse than always answering “middle” (50\,mm). Random labels contain no rule; they can only be stored. Zhang and others did this with large networks. With 50,000 small photos the training error became zero, and with more than a million photos the network still gave the random label for 95.2\% of them [\citeref{zhang2017}]. So neither the size of a network nor its training loss can explain why it works on new examples. A complete theory does not exist (state of December 2026).
+
+\subsection{Three remedies}
+\emph{Weight decay} adds a price for large weights to the loss, $L_{\text{total}}=L+\lambda\sum_j\ct{w_j}^2$, so in each step every weight also shrinks by the factor $1-2\eta\lambda$. \emph{Early stopping} ends the training when the kept-back pictures get no better. \emph{Dropout} switches off random neurons during the training [\citeref{srivastava2014dropout}]. The first two we tested (\tabref{remedies}). A small decay changed almost nothing, a large one made the result worse, and stopping early gained less than 1\,mm, while the results of single starts differ by 20\,mm. With 400 pictures and the same 300 rounds the miss was 7.1\,mm (5.2 to 48.9). The curve for new pictures falls and then stays flat, so there is no good moment to stop. This does not speak against the remedies in general. Krogh and Hertz showed in 1991 for simple cases when a small decay improves the result [\citeref{krogh1991}]. But test a remedy before you believe in it. It can make better use of the information in the examples. It cannot add any.
+
+\begin{tabbox}{Miss on new pictures in mm, four colours, 8 neurons, median of 30 trainings. Stopping early: of 1,000 rounds, the one that is best on 25 kept-back pictures.}{remedies}{Lrr}
+\hd{Remedy} & \hd{20 training pictures} & \hd{50 training pictures}\\\midrule
+None, 300 rounds & 36.9 & 18.6\\
+Weight decay, $\lambda=0.001$, 300 rounds & 36.7 & 18.5\\
+Weight decay, $\lambda=0.01$, 300 rounds & 36.6 & 20.9\\
+Weight decay, $\lambda=0.03$, 300 rounds & 38.5 & 31.3\\
+None, 1,000 rounds & 37.0 & 18.7\\
+The same trainings, stopped early & 36.3 & 18.3\\
+\end{tabbox}
+
+\subsection{Double descent}
+Is a large network always more likely to learn by heart? \figref{double} says no. Here 60 examples are fitted with more and more adjustable numbers. (Set-up: random neurons that are not trained, and a last sum that is fitted by least squares. Among all perfect fits, the one with the smallest sum of squared weights is taken.) With 60 numbers a perfect fit is just possible, and almost always in only one way. (In one of the 30 trainings the 60 random neurons were not independent of each other, and no perfect fit existed.) This one fit is wild between the examples: 179\,mm (41 to 8,755). With 3,200 numbers there are endlessly many perfect fits, and the method takes a smooth one: 13\,mm. This second way down is called \term{double descent} [\citeref{belkin2019}]. So “too many parameters” is no complete explanation of overfitting. It also matters which of the perfect fits the method picks.
+
+\fig[.64]{G7_double.png}{Sixty examples and a growing number of adjustable numbers. From 60 on, the median of the training error is zero.}{double}
+
+\deeptopic{D0.G8}{Leaks, calibration, and a changed world}
+You get a list of leaks, a check for scores, and names for the ways in which the world can change. \tabref{leaks} lists four ways to fool yourself with a test. The first two we have measured in \see{D0.6}. Kapoor and Narayanan describe eight kinds [\citeref{kapoor2023}]. A practical rule: write down how you divide the data and what you will test before you train, and then lock the test pictures away.
+
+\begin{tabbox}{Four leaks.}{leaks}{P{28mm}LL}
+\hd{Leak} & \hd{What happens} & \hd{Remedy}\\\midrule
+Near copies & The same cup is in training and test & Divide by film, day, room, person\\
+The choice & The test was used to choose the best network & A third box, used once\\
+The preparation & Averages or features were calculated with all data & Prepare with the training data only\\
+A sign from outside & The camera or the day gives the answer away & Ask how the pictures were made\\
+\end{tabbox}
+
+\textbf{Calibration.} Is a score of 0.9 right in 90 of 100 cases? Sort the test pictures into five groups by their score for “cup”, and compare the average score of each group with the share that really shows a cup (\figref{calibration}). If both agree, the scores are \term{calibrated}. Our detector of \see{D0.5} was trained without shadows. On pictures with shadows it was not calibrated: the pictures with a score from 0.2 to below 0.4 had an average score of 0.29, but 69\% of them showed a cup. For all groups $b$ together, with $n_b$ of $n$ pictures in group $b$, one calculates
+\begin{equation}
+\text{calibration error}=\sum_b\frac{n_b}{n}\,\bigl|\text{share with a cup}_b-\text{average score}_b\bigr| .
+\end{equation}
+For our 30 trainings, one by one, it is 8.7\% (4.6 to 13.8). On pictures without shadows it was 0.2\%. Many papers use another version. They sort by the \emph{confidence} of the answer, the larger one of $p$ and $1-p$, and compare it with the share of right answers. On our pictures with shadows the average confidence was 94.9\%, and 88.2\% of the answers were right. With ten groups this version gives 6.7\% (3.1 to 11.1). Large modern networks are often too sure of themselves. A simple repair is to divide all scores by one number, the temperature, before the softmax, and to choose it with kept-back pictures [\citeref{guo2017}]. There is no guarantee that the same temperature fits other kinds of pictures.
+
+\fig[.66]{G8_calibration.png}{Score and truth for a detector that was trained without shadows and tested with them. All 30 trainings together, five groups of scores.}{calibration}
+
+\textbf{A changed world.} The probability of a picture $\cs x$ together with its label $\ck y$ can be split in two ways, $P(\cs x)\,P(\ck y\mid\cs x)=P(\ck y)\,P(\cs x\mid\ck y)$. Each part can change, and each change needs another answer (\tabref{shifts}). All of them together are called \term{distribution shift}. The names have conditions. In an \emph{input shift}, also called covariate shift, other pictures come more often, but the same picture still has the same answer, so the best rule stays the same. An example is winter, when many more pictures are dark. In a label shift the pictures of each kind look as before, and only their shares change; then the odds of the scores can be multiplied by the ratio of the new to the old odds. In a concept shift the same picture means another answer. If the change is known, such as a camera that was moved by 40\,mm, the old labels can be corrected. The names are models, and a real change is often a mixture. Blue cups are usually counted as an input shift, but as an extreme one: in practice no training picture is similar to them, so only new examples or built-in knowledge help. Strictly, the second part changes a little, too. A noisy picture that is a bit redder at one place and bluer at another meant the first place in the old world, and it means the second one now. WILDS is a collection of ten cases from practice, such as other hospitals or other camera traps, in which networks did clearly worse on the new part [\citeref{koh2021}]. How a robot notices a change at work and learns again without forgetting is the subject of lecture D5.
+
+\begin{tabbox}{Three kinds of distribution shift.}{shifts}{P{27mm}LLL}
+\hd{Name} & \hd{What changes} & \hd{With our cups} & \hd{What helps}\\\midrule
+Input shift (covariate shift) & $P(\cs x)$: other pictures. $P(\ck y\mid\cs x)$ stays & many more dark pictures than before & examples of the new kind\\
+Label shift & $P(\ck y)$: other shares. $P(\cs x\mid\ck y)$ stays & most tables are empty now & correct the scores\\
+Concept shift & $P(\ck y\mid\cs x)$: the same picture, another answer & somebody moved the camera by 40\,mm & correct the labels or measure new ones, train again\\
+\end{tabbox}
+
+\begin{sources}
+\source[Free to read online. Chapters 5, 6, 8 and 9 continue this chapter]{goodfellow2016}
+\source{mcculloch1943}
+\source{robbins1951}
+\source{rosenblatt1958}
+\source{huber1964}
+\source{polyak1964}
+\source{rumelhart1986}
+\source{krogh1991}
+\source{hochreiter1997}
+\source{lecun1998}
+\source{glorot2011}
+\source{srivastava2014dropout}
+\source{kingma2015}
+\source{krizhevsky2017}
+\source{vaswani2017}
+\source{guo2017}
+\source{zhang2017}
+\source{baydin2018}
+\source{belkin2019}
+\source{geirhos2020}
+\source{lu2020}
+\source{koh2021}
+\source{kapoor2023}
+\source{kim2025openvla}
+\item All pictures and measured numbers were made for this course, with the programs in the folder \code{source/D0} and with the exercise. The world is simulated. Its numbers do not describe a product.
+\end{sources}

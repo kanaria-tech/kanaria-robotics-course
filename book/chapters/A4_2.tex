@@ -1,0 +1,876 @@
+\lecture{A4}{part 2}{Strong and gentle}{Soft joints, muscles of oil and air, hands, and clever bars}{A4_2}
+A robot moves its finger down to a table. The table is one millimetre higher than in the plan of the robot. Such a mistake is small; a camera often makes a larger one. Now the finger is pressed against the wood. How hard?
+
+Everything gives way a little, even an arm of steel. How little is described by the \term{stiffness} $k$: the force that is needed to bend something by one millimetre. The force on the table is
+\begin{equation}
+\ca{F}=\ct{k}\cdot\cs{x} ,
+\end{equation}
+with $x$ the distance that the finger is too low. \figref{springs} shows three springs in place of three robots. A stiff factory arm may have 300\,N per millimetre. It presses with 300\,N, like a child of 30\,kg standing on the table. An arm with a spring in its joint has perhaps 3\,N per millimetre and presses like three bars of chocolate. A soft rubber finger with 0.3\,N per millimetre presses like a letter. (These are typical sizes, not measurements of a certain product.) The mistake is the same three times. An egg survives two of them.
+
+\fig[.66]{intro_springs.png}{The same mistake of one millimetre with three springs. The stiffness decides about the force.}{springs}
+
+There are two ways out. Make the mistake smaller, with better sensors and better maps. Or make the stiffness smaller. This chapter is about the second way. In \seel{A4_1} we made force, from the battery to the wheel. Now the robot has to touch things without breaking them, or itself.
+
+Softness has its own cost. A soft arm hangs down under its weight, it swings, and it arrives near its target, not at it. That is why most factory arms are stiff. Your own arm can do both. Hold it out and ask a friend to press on your hand, first with relaxed muscles, then with all muscles tense. The same arm has become much stiffer. A robot can imitate this with software; the method is called impedance control and comes in \see{B2.3}.
+
+Five things stay with us through the whole chapter (\figref{things}). One robot hand shall lift them all, without a drop and without a crack. How hard should it press? In the exercise at the end you choose the rule.
+
+\fig[.92]{intro_things.png}{Our five things, with their mass. They break when a finger presses harder than the force below. The values are invented, but plausible. The exercise uses the same ones.}{things}
+
+You need no knowledge of mechanics beyond force and torque from \seel{A4_1}. Formulas for readers who design or simulate joints, hands and machines made of bars are in the part “Go deeper” at the end.
+
+\answersbox{
+\ans{A4.5}{Can a motor feel?}
+\ans{A4.6}{What if the muscle has no motor?}
+\ans{A4.7}{How does a robot hold an egg?}
+\ans{A4.8}{How many motors does a machine need?}}
+
+% ------------------------------------------------------------------
+\topic{A4.5}{Can a motor feel?}
+
+A robot dog lands on hard ground, many times per minute. What do you do with your knees when you jump from a wall? You bend them. If you land with stiff legs, it hurts. A robot has the same problem, and its gears have teeth that can break.
+
+\subsection{Which foot hits the floor hardest?}
+
+A foot of a robot moves down with 1\,m/s, and the floor comes a little earlier than expected. A controller needs some thousandths of a second until it notices the contact and changes the current. Until then only the mechanics decide.
+
+Behind the foot turns the rotor of a motor. In \see{A4.3} we saw how heavy a rotor feels through a gear: its inertia counts with the square of the ratio. Our small rotor feels like 50\,kg behind a gear of 100\,:\,1, and like 0.2\,kg behind a gear of 6\,:\,1. Now compare three feet of 0.5\,kg each. The first one has the large gear, the second one the small gear. The third one has the large gear again, but a spring sits between gear and foot. Write down an order before you look at \figref{hit}: hardest hit, second, softest.
+
+\fig[.78]{topic5_impact.png}{Three feet hit the same floor with 1\,m/s. Above: the mass that the foot feels behind it, and the largest force on the floor. Below: the force during the first 60 milliseconds (own simulation).}{hit}
+
+The first foot makes 3,600\,N, almost eight times as much as the other two. All of the 50\,kg hit the floor. Behind the second foot there is hardly any mass, so it makes 469\,N. The third foot makes 416\,N. The light foot stops alone, and the heavy rotor comes later. The spring catches it with a force that never gets larger than 155\,N.
+
+The simulation has assumptions that you should know. Floor and rubber sole together are a spring of 400\,N per millimetre, the spring in the third leg has 5\,N per millimetre, the motors begin to brake after 3 milliseconds, the body is very heavy, and nothing breaks. With other values the numbers change, the order does not change easily. A spring that is too hard is an exception: with 100\,N per millimetre the third foot makes more than 1,400\,N. \deeper{A4.G11} shows why, with a formula that you can calculate by hand.
+
+So there is a rule for everything that hits something: light parts first, heavy parts behind something soft. A car follows it. First comes the tyre, then the spring, and only then the heavy body.
+
+A robot can also move slowly. At half the speed the first foot makes less than half of the force. Ordinary factory arms do this near people (\see{E3.1}). It works, and it costs time.
+
+\subsection{A small gear needs a strong motor}
+
+If the large gear makes the foot heavy, take a small one. But a small gear multiplies the torque less, so the motor itself must be stronger. How do you make a motor stronger without making it heavier?
+
+The torque is made in a thin ring, where the copper and the magnets are. Take this ring and make it twice as wide and half as long (\figref{ring}). The amount of copper and magnets stays the same, and so does the force between them. But the force now acts at twice the distance from the axis. So the torque doubles. This is the reason why drones and robot dogs have motors that look like a flat box. The calculation, and what real motors gain, are in \deeper{A4.G12}.
+
+\fig[.66]{topic5_ring.png}{Two thin rings with the same mass. The wide one gives twice the torque, because the same force acts at twice the radius.}{ring}
+
+A joint with a wide motor and a small gear, about 5\,:\,1 to 10\,:\,1, is called a \term{quasi-direct drive}. (A direct drive has no gear at all.) Many robot dogs are built like this. Two examples are described in open papers. The first Cheetah robot of the MIT had a motor from a catalogue. For the second one the group made its own wide motor, with a planetary gear of 5.8\,:\,1 inside. For each kilogram of motor it reaches about three times as much torque as the motor from the catalogue. In a run, one leg pushed with more than 450\,N [\citeref{wensing2017}]. A group of several universities took the opposite way: their robot dog Solo should be easy to copy. Its motor comes from model aircraft, two belts make a ratio of 9\,:\,1, and most parts come from a 3D printer. One joint module weighs 150\,g, the whole dog 2.2\,kg. Its hips stand 24\,cm above the floor, and in a jump they reached 65\,cm [\citeref{grimminger2020}].
+
+A small gear has a weak side, too. Holding a weight needs much current, all the time, and \see{A4.1} showed what current does to the winding. It helps to rest with almost straight legs. And a wide motor does not fit into a finger. Hands need other solutions, as we will see.
+
+\subsection{The current tells how hard you push}
+
+Current makes torque. This sentence of \see{A4.1} also works backwards. Push against a leg that should hold still. The motor needs more current to resist, and the driver measures this current thousands of times per second. So the robot knows how hard you push:
+\begin{equation}
+\ca{T_{\text{joint}}}=K\cdot\cp{I}\cdot G .
+\end{equation}
+$K$ is the torque constant of the motor and $G$ the ratio of the gear. A joint of Solo has $K=0.025$\,Nm per ampere and $G=9$, so each ampere means 0.225\,Nm at the joint. Four amperes are 0.9\,Nm. At the end of a leg of 10\,cm this is a push of $0.9/0.1=9$\,N. (The current also carries the weight of the leg and moves it. A robot calculates these parts and subtracts them.) The motor is a muscle and a sensor at the same time, and the sensor costs nothing extra.
+
+But the push must arrive at the motor, and between them lies the gear with its \term{friction}. Friction is the force that works against sliding. In a gear it holds a light push back completely. \figref{feel} shows somebody who pushes and pulls at a joint. With the small gear the current follows the hand closely. With the large gear it does not change until the push reaches 4\,Nm. And when the hand lets go, it still shows 4\,Nm that are not there. The model behind the chart is simple, and the friction values are assumed. The shape is typical.
+
+\fig[.70]{chart_feel.pdf}{Somebody pushes and pulls at a joint. The black line is the real torque. The coloured lines are what the current of the motor tells. Friction at the joint: 0.3\,Nm for the small gear, 4\,Nm for the large one (own simulation, assumed values).}{feel}
+
+What do you do if the arm needs a large gear? Put a torque sensor behind the gear, on the side of the arm (\see{A3.7}). It feels the push before the friction can hide it. The light arms of the German aerospace centre DLR work like this, with a sensor in every joint [\citeref{albu2007}]. \deeper{A4.G13} compares the ways.
+
+\begin{ailink}
+A robot can learn from a person who moves a small “leader” arm, while a second arm follows (\see{D2.5}). The leader arm must be easy to push: a small gear or none, and little friction. If it resists, the movements become slow and strange, and the network learns them. The quality of the data begins with the gear.
+\end{ailink}
+
+\subsection{A spring in the joint, on purpose}
+
+The third foot of \figref{hit} had a spring. Such a joint is called a \term{series elastic actuator}: motor, gear, spring and arm in one row [\citeref{pratt1995}]. (An \term{actuator} is anything that moves a robot: a motor, a cylinder, a muscle.) The motor turns, the spring is wound up, and the spring moves the arm. The four-legged robot ANYmal has springs in all its joints [\citeref{hutter2016}].
+
+The spring softens hits, and it is a sensor. In \figref{sea} the arm lies on a block. The motor turns on, the arm cannot follow, and the spring is bent. Measure the angle at both ends of the spring, behind the gear. The difference tells how far it is bent, and with its stiffness $k$ you know the torque:
+\begin{equation}
+\ca{T}=\ct{k}\,(\theta_{\text{gear}}-\theta_{\text{arm}}) .
+\end{equation}
+In the figure the difference is $24^\circ$. For the formula it must be in radians, and one radian is about $57^\circ$: $24^\circ=0.42$\,rad. With $k=40$\,Nm for each radian the torque is $40\cdot0.42=17$\,Nm.
+
+\fig[.70]{topic5_sea.png}{A joint with a spring. The arm lies on the block, the motor has turned on by $24^\circ$, and the two springs are bent. Both angles are counted downwards.}{sea}
+
+Why is this easier than measuring the torque of a stiff joint? Look at one step of an angle sensor. With 4,096 steps per turn it is $0.09^\circ$. Behind our soft spring this small step means 0.06\,Nm. In a joint of 10,000\,Nm per radian the same step would mean 15\,Nm, and the measurement would be useless. The soft spring turns the difficult task “exact torque” into the easy task “exact angle”.
+
+Now the weak side. Both joints of \figref{step} get the same order: turn by $30^\circ$. The stiff joint is there after a tenth of a second. The arm behind the spring swings up to $47^\circ$, comes back, and still moves after a whole second. It hangs on its motor like a weight on a rubber band. A good program can calm this swinging, and \deeper{A4.G14} shows how. But quick orders stay difficult, because the spring passes slow movements on and weakens quick ones. In \see{A3.3} we called something like this a low-pass filter. It weakens hits, and that is good. It also weakens quick orders, and that is not.
+
+\fig[.70]{chart_step.pdf}{The same order for two joints: turn by $30^\circ$. The joint with the spring goes too far and swings (own simulation, without any correction).}{step}
+
+\begin{tabbox}{Three ways to a joint that feels.}{joints}{P{30mm}LLL}
+ & \hd{Small gear} & \hd{Spring in the joint} & \hd{Large gear and torque sensor}\\\midrule
+It feels with & The current of the motor & The bend of the spring & A sensor behind the gear\\
+A hard hit & Little mass behind it & The spring softens it & Dangerous for the gear\\
+Exact position & Medium & Low, it swings & High\\
+Holding a load & Needs much current & Easy, with a large gear & Easy\\
+Example & Robot dogs like Solo & ANYmal & Arms that work with people\\
+\end{tabbox}
+
+There is no winner in \tabref{joints}. Ask three questions about the job: how bad is a hit, how exact must the joint be, and how long does it hold a load? A leg that runs, a hand that polishes and an arm that welds give three different answers. The words in the table are a rough judgement, and there are exceptions.
+
+% ------------------------------------------------------------------
+\topic{A4.6}{What if the muscle has no motor?}
+
+Excavators move with oil. Factory machines hiss with air. And some robots have no bones at all. Each of these muscles does one thing better than an electric motor.
+
+\subsection{Oil: a lever made of liquid}
+
+The \term{pressure} tells how a force is spread over an area. Press on a small piston, and the pressure is the same everywhere in the oil (\figref{oil}). Under a large piston it pushes on a larger area, so the force is larger:
+\begin{equation}
+\ca{F}=\cs{p}\cdot A .
+\end{equation}
+In the figure the large piston has six times the area. So 100\,N on the left hold 600\,N on the right. The large piston moves only one sixth of the way. That is a gear without teeth, and the brake of a car uses it: your foot moves the small piston. Muscles of oil are called \term{hydraulic}\idx{hydraulics}.
+
+\fig[.68]{topic6_oil.png}{Oil can hardly be squeezed. What goes down on the left comes up on the right.}{oil}
+
+Pressure is often given in bar. At 1\,bar every square centimetre is pushed with 10\,N, the weight of a bottle with one litre of water. At 200\,bar it is 2,000\,N. A piston 4\,cm wide has a radius of 2\,cm, so its area is $\pi\cdot2^2=12.6$\,cm², and it pushes with about 25,000\,N. That is a loaded van on a piston as wide as a table tennis ball (\figref{van}). The pump can stand far away, and only a hose goes to the joint. Close a valve, and the cylinder holds its load without any energy. One warning: at such a pressure a thin jet of oil goes through the skin. Never look for a leak with your hand.
+
+\fig[.60]{topic6_van.png}{What 200\,bar can do. The drawing is not to scale.}{van}
+
+So why did the most famous jumping robot leave the oil? The humanoid Atlas of Boston Dynamics could run and do somersaults with hydraulic joints. In April 2024 the company retired it and showed a new Atlas that is completely electric [\citeref{atlas2024}]. The company names strength and a wider range of movement as aims of the new one. There are also general reasons. One pump feeds all the joints, and its pressure must be high enough for the joint that needs most. In front of all the other joints a valve turns the rest into heat (\deeper{A4.G15}). An electric motor takes only what its own joint needs. It is quiet, and it does not drip. Oil stays where force is counted in tonnes: excavators, presses, aircraft.
+
+\subsection{Air: quick, cheap and springy}
+
+Many factories have pipes with air at about 6\,bar. (This means 6\,bar more than the air of the room.) A cylinder with a valve costs little and moves quickly from one end to the other. Muscles of air are called \term{pneumatic}\idx{pneumatics}. A piston 2\,cm wide holds 188\,N at 6\,bar, the weight of 19\,kg.
+
+But air can be squeezed. In \figref{air} a cylinder carries its 188\,N, and then two weights of 60\,N are put on top, one after the other. The oil hardly moves. The air swings each time, and it comes to rest 18\,mm lower, then another 12\,mm lower. Air in a closed cylinder is a spring. The softness is useful when something is touched. It is a problem when the piston must stop exactly in the middle, because it moves whenever the load changes. So air is good for “open” and “closed”: grippers, suction cups, the doors of buses.
+
+\fig[.74]{topic6_air.png}{Two weights of 60\,N are put on an oil cylinder and on an air cylinder, one after the other. The valves are closed, and the column is 10\,cm high. The dashed lines show where the air comes to rest (own simulation; the friction, which ends the swinging, is assumed).}{air}
+
+Air has another weak point: energy. Even an ideal compressor and a simple cylinder give back less than half of the work, and real ones give back much less. \deeper{A4.G15} calculates it.
+
+\begin{tryit}[Try it: a bicycle pump]
+Close the opening of a bicycle pump with your thumb and push. The handle comes back: air is a spring. Now fill the pump with water and push again. Nothing moves.
+\end{tryit}
+
+\subsection{A muscle made of rubber and string}
+
+Take a rubber tube, put a net of strings around it, close both ends and blow air in (\figref{muscle}). The tube wants to become thicker. The strings cannot stretch, so the net can only become thicker if it becomes shorter. The muscle pulls. This \term{artificial muscle} is also called McKibben muscle\idx{McKibben muscle}. The physicist Joseph McKibben built it in the 1950s for his daughter, whose hands were paralysed by polio [\citeref{mckibben_page}].
+
+\fig[.74]{topic6_muscle.png}{Left: air goes in, the tube becomes thicker and shorter, and the load goes up. Right: two muscles move a joint, one pulls and the other one lets go.}{muscle}
+
+It can only pull, never push. Something must pull back: a spring, the load, or a second muscle, like the biceps and the triceps in your arm. How hard does it pull? By the simple theory (\deeper{A4.G16}) a muscle 2\,cm wide pulls with 1,500\,N at 6\,bar, eight times as much as a cylinder of the same width. Festo gives the same 1,500\,N as the theoretical force of its muscle of this size, and allows it to become at most 25\% shorter [\citeref{festo_dmsp}].
+
+\fig[.70]{chart_muscle.pdf}{The pull of the muscle in the simple theory. It is strongest at its full length, and it has no force left when it is about a third shorter.}{pull}
+
+\figref{pull} shows what makes it hard to control: every length has another strength, and the strength also depends on the pressure. Rubber changes with time and temperature. (Our own muscles are different in one point. A muscle fibre is strongest at a middle length, not at its longest [\citeref{gordon1966}].) The physics is known only roughly, but a machine can record many pairs of pressure, length and force in an hour. That is a good place for a small neural network.
+
+\subsection{A finger without a joint}
+
+Now leave out the net and the bones, too. Cast a finger from soft rubber, with a row of small air chambers along its back. The front side has a layer that cannot stretch. Blow air in, and the back becomes longer than the front. The finger bends (\figref{soft}). It touches the tomato and stops there. Nobody measured the tomato or calculated the shape. The soft material finds it.
+
+\fig[.74]{topic6_soft.png}{A gripper with two soft fingers, and one finger alone. The back of the finger stretches, the front does not (drawing with a simple model of bending).}{soft}
+
+A robot that is made of soft material, or a part of it, is called a \term{soft robot} [\citeref{rus2015}]. The finger with chambers was described by a group at Harvard [\citeref{ilievski2011}], and the recipe is free: a mould from a 3D printer and two components of silicone rubber [\citeref{softrobotics_toolkit}]. Such fingers fit themselves to many shapes. They are weak, they cannot place a thing exactly, the rubber ages, and there is no angle sensor that tells you what the finger is doing.
+
+\subsection{Stranger muscles, and which one to choose}
+
+Laboratories know stranger muscles (\figref{strange}). A wire of \term{memory metal} becomes up to 8\% shorter when it is warm. It is strong and silent, but it must cool down, so it is slow. A \term{piezo crystal} grows by less than 2\% under a voltage, but very quickly. A sheet of electric rubber between two charged layers becomes thin and wide; it moves a lot, and it needs some hundreds to thousands of volts. Rubber with magnetic powder bends in a magnetic field, without any cable [\citeref{shi2021}]. One team even built a ray of 16\,mm that swims with living heart cells and is steered by light [\citeref{park2016}].
+
+\fig[.92]{topic6_strange.png}{Four muscles from the laboratory. The movements are drawn larger than they are. Values: Shi and Yeatman (2021).}{strange}
+
+Strong, quick, exact, soft, and with a large movement: no muscle is good at everything. \tabref{muscles} compares the four that you will meet outside the laboratory.
+
+\begin{tabbox}{Which muscle for which robot?}{muscles}{P{24mm}LLL}
+\hd{Muscle} & \hd{Good at} & \hd{Bad at} & \hd{Typical place}\\\midrule
+Electric motor & Exact, easy to control & Soft touch, without the ideas of A4.5 & Most robots\\
+Oil & By far the strongest & Pump, hoses, leaks, energy & Excavators, presses\\
+Air & Quick, cheap, springy & Stopping in the middle & Factory grippers, bus doors\\
+Soft rubber & Gentle, fits to many shapes & Weak, not exact & Research, fruit and eggs\\
+\end{tabbox}
+
+Begin with an electric motor. Take another muscle when the motor meets a hard limit: tonnes of force, soft fruit, or no room for a motor at the joint. (In a room with gas that can explode, an air muscle takes the current away from the hand. That alone is not enough: valves, sensors, rubbing parts and static electricity can light the gas, too, and the whole machine must be approved for such a room.) And then try to choose one for a hand. It should have strength, many joints, little weight and softness, in the space of a fist. That is why hands are so difficult.
+
+% ------------------------------------------------------------------
+\topic{A4.7}{How does a robot hold an egg?}
+
+Phone, door handle, cup, zip, key: how many things have you held today? You remember almost none of them. For a robot, each one begins with a question that only sounds simple. Two fingers, a little pressure. But how much is a little?
+
+\subsection{Only friction holds the block}
+
+Two fingers press from the left and from the right. The weight pulls down. What holds the block? Only the friction between finger and surface (\figref{friction}). It can grow up to a share of the pressing force, and this share is called the \term{friction coefficient} $\mu$ (“mu”). For rubber on wood it is about 0.5: press with 10\,N, and each finger can hold 5\,N. On oily metal it can be 0.1 or less.
+
+\fig[.60]{topic7_friction.png}{The fingers press from the side (orange). Friction carries the weight (teal). There are two fingers, so there are two friction forces.}{friction}
+
+Both fingers together can carry \emph{at most} $2\mu F$. The block needs its weight $m\,g$, and while the hand speeds up it needs $m\,a$ more, as you feel it in a lift. So $m\,(g+a)$ must not be larger than $2\mu F$, and each finger must press with at least
+\begin{equation}\label{e:A4_2:grip}
+\ca{F}\;\geq\;\frac{m\,(g+\ct{a})}{2\,\cs{\mu}} .
+\end{equation}
+Here $m$ is the mass, $g=9.81$\,m/s² the gravity, and $a$ the acceleration upwards.
+
+\begin{example}[Worked example: the steel block]
+The steel block has 3\,kg. Steel on rubber has $\mu=0.3$, and the hand starts with 2\,m/s². Then $F\geq3\cdot(9.81+2)/(2\cdot0.3)=59.05$\,N. A smallest force is always rounded up, so each finger must press with at least 59.1\,N. That is twice the weight of the block, on each side.
+
+Now the paper cup: 0.2\,kg, $\mu=0.4$. $F\geq0.2\cdot11.81/(2\cdot0.4)=2.9525$\,N, so at least 3.0\,N. The cup breaks above 5\,N. So there is a window of only two newtons between “it falls” and “it breaks”.
+\end{example}
+
+The acceleration counts more than one thinks. Held still, the steel block needs 49.1\,N. Lifted with 8\,m/s² it needs 89.1\,N. For strong things this costs only force. The paper cup would need 4.5\,N, very close to its limit. A careful robot is slow at the start and may be quick afterwards: at a constant speed the block feels as heavy as at rest.
+
+In practice nobody works with the smallest force. Dust and moisture change $\mu$, so one multiplies with a \term{safety factor}. The manual of one gripper takes 2.4 in an example and leaves the choice to the user [\citeref{robotiq_manual}]. For the paper cup that is already too much (\deeper{A4.G17}).
+
+And the formula hides the real difficulty. To calculate $F$, the robot must know the mass and the friction, and a camera shows neither. Keep this in mind. \emph{Where} to put the fingers, so that the thing does not turn in the hand, is another question, for \see{D1.2}.
+
+\subsection{Two fingers do most of the work}
+
+The \term{parallel gripper} has two flat fingers and one motor, and a set of bars keeps the fingers parallel (\figref{hands}, left). You will meet it in factories and in many research papers. You tell it how wide and how hard. It tells you where it stopped, and this is a sensor for free: if the fingertips stop at 42\,mm, they hold a hard thing that is 42\,mm wide. If they close completely, you missed it. (A soft thing is pressed together. And the gripper of the figure can also close \emph{around} a thing. In both cases the opening does not tell the width.)
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=52mm]{topic7_gripper.png}\hspace{14mm}\includegraphics[height=52mm]{topic7_hand.png}
+\caption{Two ends of a scale. Left: a parallel gripper with one motor (Robotiq 2F-85). It opens 85\,mm, weighs 925\,g, carries 5\,kg and presses with 20 to 235\,N. Right: a hand with 24 joints and 20 motors (Shadow Dexterous Hand). Its fingertips are teal: they are a place for the sense of touch. 3D models from the MuJoCo Menagerie.}\label{f:A4_2:hands}\end{figure}
+
+\begin{careful}[Read the smallest force, too]
+Data sheets show the largest force in big letters. The gripper of \figref{hands} cannot press with less than 20\,N [\citeref{robotiq_manual}], and our paper cup breaks above 5. A program cannot change that.
+\end{careful}
+
+For robot learning this gripper has another advantage: the whole hand is one number. An arm with such a gripper needs seven orders, three for the position, three for the orientation and one for the gripper. With a hand of 20 motors there would be 26, and the program would need many more examples.
+
+\subsection{Suction: the air of the room does the work}
+
+Two fingers need room on both sides. In a heap of parcels there is none. A \term{suction cup} needs only the upper side (\figref{suction}). It does not pull. It takes air away on one side, and the air of the room presses from the other:
+\begin{equation}
+\ca{F}=\cs{\Delta p}\cdot A .
+\end{equation}
+$\Delta p$ is the pressure that the pump takes away. The cup in the figure is 4\,cm wide, so $A=12.6$\,cm². With 0.6\,bar less than in the room, every square centimetre is pushed with 6\,N. Together this makes 75\,N, a weight of 7.7\,kg. That is the theory. In practice plan with half of it or less, because the arm accelerates and the lip never closes perfectly.
+
+\fig[.66]{topic7_suction.png}{Left: a smooth surface closes the cup, and the air of the room presses the box upwards. Right: through a rough surface the air comes in as quickly as the pump takes it away.}{suction}
+
+The surface must be closed and smooth. A net of oranges or a woollen jumper lets new air in, and nothing holds. Here, too, a sensor is almost free. If the pressure in the hose does not fall, the cup has not closed, and the robot can try another place. A network can learn which places on an object are good for a cup [\citeref{mahler2018}].
+
+\subsection{Fewer motors than joints}
+
+The finger in \figref{finger} has three joints, one cable and one motor. How does the motor know which joint to bend? It does not know. The touch of the object stops one joint after the other. The first joint turns until the finger touches something, with its first link or further out. Then the next joint goes on, then the last. The finger wraps itself around the ball, the box or the pen, and the program is one word: close.
+
+\fig[.76]{topic7_finger.png}{The same finger closes around a ball, a box and a thin pen. The motor does the same three times. The numbers are the angles of the three joints. The object sets them, together with the grey post behind it.}{finger}
+
+Such a finger is called \term{underactuated}: it has fewer motors than independent movements. This one can move in three ways and has one motor. It is cheap, light and quick, and it needs no plan. Several well-known hands are built like this [\citeref{dollar2010}, \citeref{odhner2014}], and there are free plans for the 3D printer [\citeref{ma2017}]. But the program cannot order one exact shape. That is good for holding and bad for writing. Your own hand has a little of it. Try to bend only the last joint of your ring finger. How hard each link presses is decided when the finger is built (\deeper{A4.G19}).
+
+\subsection{Hands like ours}
+
+We tie shoes, play the piano and find a key in a pocket. Some robot hands try to copy our hand. The one in \figref{hands} (right) has 24 joints and 20 motors [\citeref{shadow_hand}]. The motors do not fit into the palm. They sit in the forearm and pull on strings, and many of our own finger muscles do the same with tendons. Hand and forearm weigh 4.3\,kg together. The hand of an adult, without the forearm, has about 0.6\% of the mass of the body [\citeref{deleva1996}], that is 0.4\,kg.
+
+The hardware exists. Using it is an open problem. Many contacts open and close all the time, the fingers hide the object from the camera, and simulators are least reliable where things touch. In 2019 a team at OpenAI trained such a hand in simulation, with random changes of friction, mass and size, until it could turn the sides of a Rubik's cube [\citeref{openai2019}]. The hand still dropped the cube often. In \seel{B3} touch and contact are the whole topic.
+
+\subsection{The reflex: press harder when it slips}
+
+You lift a cup and do not know whether it is full. You press gently. If the cup begins to slip, your skin feels it, and your hand presses harder. In an experiment this took 74\,milliseconds on average [\citeref{johansson1987}], and you do not have to think. The fingers tell the brain more than the eyes do in this moment [\citeref{johansson2009}].
+
+A robot can do the same: touch gently, lift, feel the slip, press harder, again and again until nothing moves. \figref{slip} shows it for the steel block. The robot does not know the 59.1\,N of our formula. It adds force while the block slips, and soon after the force has passed the necessary value, the slip stops. In this calculation the block slips by 9\,mm, and the force ends at 92\,N. In the Webots exercise it is 9\,mm and 91\,N.
+
+\fig[.68]{topic7_slip.png}{The reflex holds the steel block, in slow motion (own calculation, gain 10,000\,N/m). Right: the distance that it has slipped, and the force of each finger. The dashed line is the force of formula~(\ref{e:A4_2:grip}), which the robot does not know.}{slip}
+
+\needspace{6\baselineskip}
+In the exercise this rule is a function that is called 250 times per second:
+\begin{lstlisting}
+def grip_force(force, slip_speed, mass, friction):
+    return max(force, START) + GAIN * slip_speed * 0.004
+\end{lstlisting}
+Read it in two parts. \code{max(force, START)} means: never less than the force until now, and at least \code{START}, a gentle touch of 1\,N. The second part adds force for every bit of slip. \code{slip_speed} is in metres per second and 0.004 is the time between two calls in seconds, so their product is the slip since the last call, in metres. \code{GAIN} says how many newtons are added for each metre. With 10,000, one millimetre of slip adds 10\,N. If nothing slips, the second part is zero, and the force stays.
+
+The function receives \code{mass} and \code{friction}, but this rule does not use them. It needs no table. What it needs is a sensor for \term{slip}, for example a camera behind a soft fingertip (\see{A3.7}). And it needs time: when the hand starts too quickly, the thing is gone before the force has grown. Real sensors also answer late, and a late reflex presses much too hard. \deeper{A4.G18} calculates both.
+
+\subsection{Begin with the thing, not with the hand}
+
+\begin{tabbox}{Which hand for which object?}{match}{P{30mm}LLL}
+ & \hd{Two flat fingers} & \hd{Suction} & \hd{Soft fingers}\\\midrule
+Parcel in a heap & Often no room & Yes & Too weak\\
+Egg & If gentle enough & Yes, with a soft cup & Yes\\
+T-shirt & Yes, pinch a fold & Air goes through & With luck\\
+Coin on a table & Cannot get under it & Yes & No\\
+Bunch of grapes & Squash them & Air goes through & Yes\\
+\end{tabbox}
+
+\tabref{match} has no best column. So a design begins with the object: its weight, its surface, what may break, how many per hour. The hand with 20 motors is missing in the table. In theory it can do all of this. In practice no program uses it as safely as the simple tools yet.
+
+The surroundings can help, too. Two flat fingers cannot get under a coin on a table. You push it over the edge and take it there. And some tools need no hand at all: a screwdriver with a magnet at its tip holds the screw and turns it.
+
+\begin{tryit}[Try it: what would you build?]
+Choose one job and decide: which hand, which muscle, and what can go wrong?
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item Strawberries: ripe, soft, hidden behind leaves. They must look perfect in the shop.
+\item Parcels: from 50\,g to 30\,kg, every shape, 1,000 per hour, from a heap.
+\item Screws in a phone: 1.2\,mm thick. The hole is where the drawing says.
+\item Laundry in a hospital: wet or dry, sheets and socks, folded and sorted at the end.
+\end{itemize}
+Some thoughts. For strawberries one can hold and cut the stem and never touch the berry. Parcels ask for suction, but not all of them are closed and smooth. The screws need no hand, only a screwdriver that holds the screw with suction or a magnet. The laundry is the hardest one, because a cloth has no fixed shape.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A4.8}{How many motors does a machine need?}
+
+The machine in \figref{walker} has four legs, one motor and no computer. It walks. Where is its program? In the lengths of its bars. To understand it, we first have to count.
+
+\fig[.50]{topic8_walker.png}{A walking machine with one motor. All four legs are driven by the same crank. We will see where the lengths of the bars come from.}{walker}
+
+\subsection{Three, four, five bars}
+
+Take strips of cardboard and paper fasteners, and build the three machines of \figref{bars}. Three bars with a pin at each corner make a frame. Push as you like, nothing moves. That is why bridges and roofs are full of triangles. Four bars move, but only in one way: turn one bar, and the others follow. One motor is enough. Five bars move in two ways. With one motor the machine would be loose, so it needs two.
+
+\fig[.74]{topic8_bars.png}{Bars with pins at the corners. The grey bar is fixed, the orange ones are driven.}{bars}
+
+Machines made of bars and pins are called \term{linkages}. The number of their independent movements is the number of \term{degrees of freedom}. We met this word in \see{A2.3}, where a hand in space had six. The question behind it is: how many numbers do you need to know where everything is? As a rule, a machine needs as many motors as it has degrees of freedom. With fewer motors something hangs loosely, and the finger of \figref{finger} used this on purpose. With more motors than movements they can work against each other, like the four legs of a table on an uneven floor.
+
+\subsection{What a pin takes away}
+
+You can count without building. Put a ruler on the table. It can do three things: move left and right, move up and down, and turn. Now press one finger on its end. This end cannot move away any more, and the ruler can only turn. A pin has taken away two of the three movements (\figref{pin}). It is the same when a pin connects two bars: they can only turn against each other.
+
+\fig[.66]{topic8_pin.png}{A free bar on a table has three movements. With a pin at one end it keeps one of them.}{pin}
+
+So the rule is: three for each moving bar, minus two for each pin. One of the bars is the ground. It does not move, so we count one bar less. With $n$ bars, counted with the ground, and $j$ pins, the number of movements is
+\begin{equation}\label{e:A4_2:count}
+\ca{M}=3\,(n-1)-2\,\ct{j} .
+\end{equation}
+This is \term{Grübler's formula}\idx{degrees of freedom!Grübler's formula}. Formulas of this kind come from the second half of the 19th century [\citeref{gogu2005}]. For our three machines it gives $3\cdot2-2\cdot3=0$, $3\cdot3-2\cdot4=1$ and $3\cdot4-2\cdot5=2$, as we saw with the cardboard.
+
+The formula only counts. It does not know the lengths of the bars. In rare cases, when lengths fit exactly, a machine moves although the formula says no. \deeper{A4.G20} shows such a machine, and how to count in space.
+
+\fig[.80]{topic8_count.png}{Count yourself: how many movements does each machine have, 0, 1, 2 or 3? A slider counts like a pin. A pin in a slot takes away only one movement.}{count}
+
+Try it with \figref{count} before you read on. The ground is a bar, too, and at a corner where $k$ bars meet there are $k-1$ pins.
+
+\begin{example}[Worked example: the six machines]
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item a) Door: one moving body, one hinge. $3\cdot1-2\cdot1=1$.
+\item b) Desk lamp: three moving bodies, three pins. $3\cdot3-2\cdot3=3$. It is a small robot arm.
+\item c) Roof truss: seven bars, one of them counted as the ground. The five corners join 2, 3, 4, 3 and 2 bars. That makes $1+2+3+2+1=9$ pins and $3\cdot6-2\cdot9=0$. The roof stands.
+\item d) Piston and crank: crank, rod and piston move. Three pins and one slider. $3\cdot3-2\cdot4=1$.
+\item e) Lifting table: two crossed bars and the table top move. Three pins, and two pins in slots. $3\cdot3-2\cdot3-1\cdot2=1$.
+\item f) Drawing robot: five bars, five pins. $3\cdot4-2\cdot5=2$. With two motors the pen can reach every point of an area.
+\end{itemize}
+\end{example}
+
+\subsection{Turning becomes swinging}
+
+Take four bars, hold the longest one and turn the shortest one (\figref{four}, left). The bar on the other side swings back and forth. Windscreen wipers work like this: the motor always turns the same way, and the wiper goes to and fro. The bar that turns all the way round is called the \term{crank}. Now hold the shortest bar instead (right). The bars are the same, but now two of them turn all the way round.
+
+\fig[.68]{topic8_four.png}{The same four bars twice. Left: the longest bar is fixed, the orange one turns, and the violet one swings by $49^\circ$. Right: the shortest bar is fixed, and two bars turn. The yellow curve is the path of one point.}{four}
+
+Not every set of four bars can turn like this. The test is easy: if the shortest and the longest bar together are shorter than the other two together, the shortest one can turn all the way. It is called \term{Grashof's condition}\idx{four-bar linkage}. In the figure the bars measure 78, 252, 236 and 196\,mm. $78+252=330$ is less than $236+196=432$, so the short bar can turn. The calculation of all the angles is in \deeper{A4.G21}.
+
+You are often a machine with four bars yourself: on a bicycle the crank, your lower leg, your upper leg and the frame form a closed loop. Locking pliers, the hinge of a car bonnet and the gripper of \figref{hands} contain others.
+
+\subsection{One point, many paths}
+
+Fix a plate to the bar in the middle and mark some points on it (\figref{curves}). While the crank turns, each point draws its own path, and none of the three is a circle. The machine and its motor stay the same. Only the place of the point changes.
+
+\fig[.64]{topic8_curves.png}{Four bars, a plate on the middle bar, and the paths of three points of this plate.}{curves}
+
+So an engineer can look for a point whose path fits a job: around an obstacle, along a line, or like a foot. In 1951 two engineers published an atlas with about 7,000 such curves [\citeref{hrones1951}, \citeref{mallik2021}], and readers turned the pages until they found one that fitted. Today a program can search.
+
+\subsection{A leg found by a program}
+
+A foot should move straight back while it is on the ground. Then it should lift and come forward. The leg in \figref{leg} does this with one motor. Its foot is on the ground during half of each turn. (“On the ground” means here: at most 3.5\% of the length of a step above the lowest point.) A second leg, half a turn later, takes over when the first one lifts. Together they keep a foot down for 99\% of the time, and the machine moves up and down by about 3.5\% of the length of a step. The foot is not perfect: its speed on the ground is not quite even, so it slides a little. All this is geometry. We did not calculate forces, slipping or balance.
+
+\fig[.68]{topic8_leg.png}{A leg made of a crank, a swinging bar and a triangle. The dots on the path are equal times: close together means slow. The foot is slow on the ground and quick in the air.}{leg}
+
+No engineer drew these lengths. A program searched for them in three steps. First it threw dice for the lengths, 60,000 times, and gave each leg a score: how long is the foot on the ground, and how evenly does it move? Only 6,552 of these legs, one in nine, passed the test for a usable path. The best of them had its foot on the ground for 29\% of the turn. Then the program kept the best 40 legs, changed them a little, and kept every change that was better. After 20,000 changes it had reached 50\% (\figref{search}). Here you see the use of the small changes: 60,000 random tries stopped at 29\%, and a third of this number of small changes added the rest. The whole search takes a computer a few seconds. \deeper{A4.G22} shows the score and three stages of the leg.
+
+\fig[.70]{chart_search.pdf}{The search. First 60,000 random legs, then 20,000 small changes of the best ones. The score also counts how evenly the foot moves, so the curve may fall a little.}{search}
+
+\begin{ailink}
+This search needs no derivatives. You may know the idea from choosing the settings of a neural network: random search first, then small changes of the best ones. The larger family is called evolution strategies. And one warning holds for all learning programs: they find what the score rewards. If the score forgets that a foot must lift, the search finds a leg that drags its foot. The program is in the folder \code{extra} of the exercise. Change the score, and you get another leg.
+\end{ailink}
+
+The artist Theo Jansen builds large animals of plastic tubes that walk along the beach, driven by the wind [\citeref{strandbeest}]. In 1990 he found their legs with a search on an Atari computer. The result was thirteen numbers [\citeref{jansen_icra2023}].
+
+After the search the bars need no computer any more. But their path never changes. This leg cannot climb a stair, turn, or step over a stone. Many robot dogs have three motors in each leg, and such a foot can go to any point within its reach. Freedom costs motors, and motors need a program.
+
+\subsection{Six legs instead of one long arm}
+
+A robot arm is a chain. The first joint carries all the others, and small errors add up on the way to the hand. The opposite is a \term{parallel robot}: several legs reach directly from the ground to one plate (\figref{sixlegs}). They share the load. When they change their lengths, the plate moves and tilts. Six legs give it six degrees of freedom.
+
+\fig[.60]{topic8_six_legs.png}{A plate on six legs. Six lengths belong to each position of the plate.}{sixlegs}
+
+Such a robot is stiff and quick, but it cannot reach far. Flight simulators stand on such legs. The machine is often called a Stewart platform, after a proposal of 1965 [\citeref{stewart1965}]. But Eric Gough had one running for testing tyres in 1954 [\citeref{bonev2003}], so many authors use both names.
+
+Compared with an arm, the difficulties change sides. For an arm the way from the angles to the hand is easy, and the way back is hard (\see{A2.3}). For six legs the way from the plate to the lengths is easy: six distances. The way back is hard. \deeper{A4.G23} explains this, and also why such a robot can suddenly become loose in some positions.
+
+\subsection{Bars that hide in your robot}
+
+Many robots that look like a simple chain contain a closed loop of bars (\tabref{hidden}). Mostly the reason is weight. The knee of a robot dog can have its motor near the hip and a thin bar along the thigh. So the lower leg stays light, and you know from \figref{hit} what a light foot is good for.
+
+\begin{tabbox}{Where bars hide.}{hidden}{P{34mm}LL}
+\hd{Where} & \hd{What the bars do} & \hd{Why not one more motor?}\\\midrule
+Two-finger gripper & Keep the fingertips parallel & One motor is lighter than three\\
+Knee of a robot dog & Bring the force to the lower leg & A light leg lands softly\\
+Ankle of a humanoid & Two motors move the foot in two directions & Both motors share every hard step\\
+Desk lamp & Keep it level, springs carry the weight & Holding needs no energy\\
+\end{tabbox}
+
+One practical hint can save you a day. URDF, the usual robot file of ROS, can describe chains and trees, but no closed loops [\citeref{chignoli2024}]. A gripper or an ankle with bars needs special care in simulation (\deeper{A4.G24}).
+
+% ------------------------------------------------------------------
+\simulation{the gentle grip}{A4_2_gentle_grip}
+A hand lifts our five things, one after the other (\figref{sim}). Too little force, and the thing slips. Too much, and it breaks and turns red. Three rules can be chosen:
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item \code{constant}: every thing is pressed with the same \code{FORCE}.
+\item \code{formula}: the robot reads mass and friction from a table, uses formula~(\ref{e:A4_2:grip}) and multiplies with \code{SAFETY}.
+\item \code{reflex}: the robot knows nothing about the thing. It starts with 1\,N and adds force while it slips. \code{GAIN} says how much.
+\end{itemize}
+Before you open the world, take a pencil: which force does the cup need, and which one the steel block? Is there one force that is right for both?
+
+\fig[.74]{simulation_scene.png}{The exercise. The hand will lift the paper cup, the egg, the wooden block, the glass bottle and the steel block.}{sim}
+
+\subsection*{The control panel}
+A control panel opens in your browser (\figref{panel}). Open an experiment, choose what you expect, and press \textbf{Run}. The panel sets the rule and the numbers. Each run puts one mark for each thing on a map, at its largest ordered force: a green dot is fine, an open ring was dropped, a red cross is broken. The marks of the reflex are a little lower, because there it also counts how quickly the force came. After some runs you see the window of each thing. Under \textbf{Your own values} you can change everything yourself. The same names stand at the top of \code{controllers/grip/grip.py}. If you prefer the program, change them there, save the file and load the world again.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=74mm]{exercise_panel_experiments.png}\hspace{8mm}\includegraphics[height=74mm]{exercise_panel_run.png}
+\caption{Two parts of the control panel. Left: the experiments, the first one is open. Right: the present run, with force and slip over time and the map. Right of a red line the thing breaks. The marks appear when a run is finished.}\label{f:A4_2:panel}\end{figure}
+
+\begin{tabbox}{Six experiments. Write down for each one how many of the five things will survive, then run.}{exp}{P{76mm}L}
+\hd{Experiment, with the change in grip.py} & \hd{Think first}\\\midrule
+1\enspace\codet{RULE = "constant"}, \codet{FORCE = 10.0}, as delivered & Which things survive?\\
+2\enspace\codet{FORCE = 4.0}, then \codet{70.0} & Can one force lift all five?\\
+3\enspace\codet{RULE = "formula"}, \codet{SAFETY = 1.0}. Then \codet{LESS\_FRICTION = 0.2} with \codet{SAFETY = 1.0}, \codet{1.5}, \codet{2.0} & Is the exact force enough? What if the real friction is 20\% less than in the table of the robot?\\
+4\enspace\codet{RULE = "constant"}, \codet{FORCE = 10.0}, \codet{ACCELERATION = 8.0} & How many survive a quick start?\\
+5\enspace\codet{RULE = "reflex"}, \codet{GAIN = 1000.0}, \codet{3000.0}, \codet{10000.0} & Can it work without mass and friction?\\
+6\enspace\codet{RULE = "reflex"}, \codet{GAIN = 3000.0}, \codet{ACCELERATION = 8.0} & And how many with the reflex?\\
+\end{tabbox}
+
+Each experiment starts again from the delivered values: \code{SAFETY = 1.5}, \code{START = 1.0}, \code{GAIN = 3000.0}, \code{ACCELERATION = 2.0}, \code{LESS_FRICTION = 0.0}. The buttons of the panel do this for you. In \code{grip.py} you must put the changes of the last experiment back yourself, above all \code{LESS_FRICTION} after experiment 3 and \code{ACCELERATION} after experiment 4.
+
+The panel has one more task. Number 7: the hand feels the slip 48\,milliseconds late. Is there a gain that still saves all five? This needs three lines in \code{grip.py}, and the README shows them.
+
+\subsection*{What we measured}
+Read on after your own runs. \tabref{expres} shows ours.
+
+\begin{tabbox}{Our results.}{expres}{P{46mm}P{26mm}L}
+\hd{Experiment} & \hd{Survive} & \hd{What happened}\\\midrule
+1\enspace force 10\,N & 3 of 5 & Cup broken, steel dropped\\
+2\enspace force 4\,N, then 70\,N & 2 of 5, 2 of 5 & Wood, bottle, steel dropped; then cup, egg, bottle broken\\
+3\enspace formula, safety 1.0 & \textbf{5} of 5 & 2.95\,N for the cup, 59.1\,N for the steel\\
+3\enspace 20\% less friction, safety 1.0, 1.5, 2.0 & 0, \textbf{5}, 4 of 5 & Everything slips; all fine; the cup breaks at 5.9\,N\\
+4\enspace force 10\,N, 8\,m/s² & 1 of 5 & Only the egg is left\\
+5\enspace reflex, gain 1,000, 3,000, 10,000 & 4, 4, \textbf{5} of 5 & With the small gains the steel falls\\
+6\enspace reflex, gain 3,000, 8\,m/s² & 3 of 5 & Cup broken, steel dropped\\
+\end{tabbox}
+
+\figref{windows} explains the first two experiments. Each thing has a window: left of it the thing slips, right of it the thing breaks. The window of the egg is wide, the window of the paper cup is the smallest. The cup allows at most 5\,N, and the steel needs at least 59.1\,N. No number is both. So no single force can hold all five, and it does not help to try longer. In the language of machine learning: no threshold separates the two cases. More training does not help. You need another piece of information, here the mass or the feeling of slip.
+
+\fig[.78]{chart_windows.pdf}{Five things, five windows. The left ends come from formula~(\ref{e:A4_2:grip}) with 2\,m/s², rounded up to 0.1\,N; the right ends are the limits of the exercise. Each line is ten times the line before.}{windows}
+
+The formula with a safety of 1.0 saves all five: here exactly the calculated force is enough. But the formula is only as good as its table. When the real things have 20\% less friction and the robot still uses its table, the same force loses everything. With a safety of 1.5 all five survive again: 4.4\,N for the cup, 88.6\,N for the steel. With 2.0 the cup breaks. So the factor is for the errors of the table, and it must be chosen with care.
+
+The reflex works without mass and friction, but its gain must be right. With 10,000\,N per metre the wooden block slips by 1\,mm and the steel by 9\,mm, and then 91\,N hold it. With 3,000 the force grows too slowly for the steel. With a quick start even the cup is lost. A good robot uses both: a first guess from the camera, and the reflex for the rest.
+
+What the simulation leaves out: the slip is measured without noise and without delay, and “breaks” is a simple limit: a thing is broken as soon as the ordered force is larger. The program cuts every force to 400\,N, so the steel block cannot break here. The things do not bend, and for the contact all five are boxes of the same size, also the egg. A real gripper also needs a fixed upper limit for the force of each thing, and a test whether the fingers touch it at all.
+
+\begin{keyidea}
+A robot does not have to know everything if it can give way and feel in time.
+\end{keyidea}
+
+\begin{takehome}
+\home{A4.5}{A small gear or a spring in the joint makes a hit softer. Both also let the robot feel how hard it pushes.}
+\home{A4.6}{Oil is strong, air is springy, rubber is gentle. Begin with electric motors, and know why you leave them.}
+\home{A4.7}{Only friction holds the thing. Too little force and it falls, too much and it breaks. Feeling the slip replaces a table of masses.}
+\home{A4.8}{Three for each moving bar, minus two for each pin: so many movements. As a rule, a machine needs as many motors.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A gear of 100\,:\,1 is replaced by one of 6\,:\,1. How many times lighter does the rotor feel?}{The rotor counts with the square of the ratio: $(100/6)^2=278$ times.}
+\question{Why does the current of a motor with a large gear not show a light push?}{The friction of the gear holds the light push back. It does not arrive at the motor.}
+\question{A joint has a spring of 50\,Nm for each radian. The two sides differ by 0.1\,rad. How large is the torque?}{$50\cdot0.1=5$\,Nm.}
+\question{Why is it hard to stop an air cylinder exactly in the middle?}{Air can be squeezed. The piston stands on a spring and moves when the load changes.}
+\question{A suction cup is 4\,cm wide. The pump takes away 0.5\,bar. How much can it hold in theory?}{The area is $\pi\cdot2^2=12.6$\,cm². Each square centimetre is pushed with 5\,N: 63\,N, a weight of 6.4\,kg. In practice half of it or less.}
+\question{A box of 0.5\,kg has a friction of $\mu=0.25$. How hard must each of two fingers press when it is held still?}{$0.5\cdot9.81/(2\cdot0.25)=9.8$\,N. With an acceleration of 2\,m/s² it would be 11.8\,N.}
+\question{A flat machine has 6 bars, counted with the ground, and 7 pins. How many independent movements does it have, and how many motors does it normally need?}{$3\cdot(6-1)-2\cdot7=1$. One movement, one motor.}
+\question{Why does a parcel robot often use suction and not fingers?}{Suction needs only the upper side. Between parcels there is often no room for fingers.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A4.G11}{The hit, calculated}
+This section calculates the force of a hit from mass, stiffness and speed, and gives one number that describes how softly a leg lands.
+
+\subsection{Which mass hits the floor?}
+\figref{hitmodel} shows a simple model of the leg. The foot stops first. Then body and foot come closer, and this turns the rotor, like a wheel on a toothed bar. The rotor has the inertia $J$ and turns $G$ times as fast as the joint. With a lever $r$ from the joint to the foot, the foot feels it as the mass $m_{\text{rotor}}=G^2J/r^2$. Our rotor has $J=5\cdot10^{-5}$\,kg\,m², and with $r=0.1$\,m this is 50\,kg for $G=100$ and 0.18\,kg for $G=6$.
+
+\fig[.66]{G11_hit.png}{The model of the leg. Everything moves down with the speed $v$ when the foot meets the floor. The rotor turns only when body and foot come closer.}{hitmodel}
+
+The rotor resists only when foot and body move \emph{against each other}. With the speeds $v_{\text f}$ and $v_{\text b}$ the energy of movement is
+\begin{equation}
+E=\tfrac12m_{\text{foot}}\,v_{\text f}^2+\tfrac12m_{\text{body}}\,v_{\text b}^2+\tfrac12m_{\text{rotor}}\,(v_{\text f}-v_{\text b})^2 .
+\end{equation}
+Push on the foot. The rotor passes a part of the push on to the body, which gets the share $m_{\text{rotor}}/(m_{\text{rotor}}+m_{\text{body}})$ of the acceleration of the foot. So the floor must stop the mass
+\begin{equation}
+m_{\text{hit}}=m_{\text{foot}}+\frac{m_{\text{rotor}}\,m_{\text{body}}}{m_{\text{rotor}}+m_{\text{body}}} .
+\end{equation}
+With a foot of 0.5\,kg and a body of 20\,kg the floor feels 0.68\,kg behind the small gear and 14.8\,kg behind the large one. If the joint were locked, it would feel 20.5\,kg. The mass of the leg itself and all friction are left out. The simulation in \see{A4.5} treats the body as very heavy, so its first foot has 50.5\,kg.
+
+This is a model in one direction. For a real leg the effective mass is a matrix, the inverse of $\mathbf J\mathbf M^{-1}\mathbf J^{\!\top}$ with the rotors in $\mathbf M$ (\deeper{A2.G12}).
+
+\subsection{The largest force}
+Floor and sole together are a spring with the stiffness $k$. At the deepest point all the energy of movement is in this spring:
+\begin{equation}
+\tfrac12\,m\,\ct{v}^2=\frac{\ca{F}^2}{2k}\qquad\Rightarrow\qquad\ca{F}=\ct{v}\,\sqrt{k\,m} .
+\end{equation}
+The force grows with the speed, and only with the square root of mass and stiffness. \tabref{peak} compares the formula with the simulation. The simulation gives less, because it has damping, and because the motor brakes. The damping of floor and sole is set to 8\% of the critical damping for each foot. With one and the same damper of 72\,Ns/m for all three the forces are 3,922, 475 and 416\,N, so the order stays.
+
+\begin{tabbox}{The largest force of the hit. Speed 1\,m/s, floor and sole 400\,N/mm.}{peak}{P{38mm}LLL}
+\hd{Foot} & \hd{Mass that hits} & \hd{Formula} & \hd{Simulation}\\\midrule
+Gear 100 & 50.5\,kg & 4,494\,N & 3,600\,N\\
+Gear 6 & 0.68\,kg & 522\,N & 469\,N\\
+Gear 100 and spring & 0.5\,kg & 447\,N & 416\,N\\
+\end{tabbox}
+
+The peak comes after a quarter of a swing, $\tfrac{\pi}{2}\sqrt{m/k}$. For the light feet this is 2\,ms, for the heavy one 18\,ms. So for a light foot the peak is over before a controller can react.
+
+How soft must the spring in the joint be? The table assumes that the foot hits alone. With 2 or 5\,N/mm this is right: the simulation gives 416\,N both times. With 20\,N/mm the largest force is 487\,N, and with 100\,N/mm it is 1,428\,N. A spring that is too stiff connects the rotor to the foot again.
+
+\subsection{One number for a leg}
+How much of a hit does a leg soften by its construction? Compare the mass that hits with the mass that would hit if the joint were locked. Wensing and others call the result the \term{impact mitigation factor} [\citeref{wensing2017}]. For one direction it is
+\begin{equation}
+\xi=1-\frac{m_{\text{hit}}}{m_{\text{foot}}+m_{\text{body}}} .
+\end{equation}
+It is 0 for a locked joint. In our example it cannot become larger than 0.98, because the foot itself always hits the floor. \figref{imf} shows it for our rotor: 0.97 for a gear of 6, 0.89 for 20, 0.60 for 50 and 0.28 for 100. The factor describes only the inertia. Friction in the gear makes a real leg worse. And it says nothing about strength: a gear of 1 has the best factor and hardly any torque.
+
+\fig[.66]{chart_G11_imf.pdf}{The impact mitigation factor of our leg for different gears. Body 20\,kg, foot 0.5\,kg.}{imf}
+
+\deeptopic{A4.G12}{Why a wide motor}
+This section shows why a wide motor needs less gear, and what the idea is worth in real motors.
+
+Think of the active part of a motor as a thin ring with the radius $r$, the length $l$, the thickness $t$ and the density $\rho$ (\figref{ringmodel}). Between rotor and stator acts a push per area $s$. It is limited by the magnets and by the heat, and it is similar in motors of the same kind. Then
+\begin{equation}
+m=2\pi r\,l\,t\,\rho,\qquad \ca{T}=2\pi r^2 l\,s,\qquad \frac{\ca{T}}{m}=\frac{s}{t\,\rho}\;r .
+\end{equation}
+The length falls out. A longer motor has more torque and more mass in the same proportion. But the torque for each kilogram grows with the radius.
+
+\fig[.62]{G12_ring.png}{The active ring of a motor. The arrows are the push per area $s$ between rotor and stator.}{ringmodel}
+
+A frequent argument says: “the torque grows with $r^2l$, so wide is better”. That is not a reason. The mass of a full cylinder grows with $r^2l$, too. The advantage exists only because the active part is a thin ring, and as long as the ring does not become thicker when the radius grows. A wide motor needs more poles for this, otherwise its iron must become thicker.
+
+\subsection{What it means for the joint}
+Take motors of the same mass and choose the gear so that the joint gets the same torque. The motor torque is proportional to $r$, so the ratio $G$ is proportional to $1/r$. The inertia of the ring is $J=m\,r^2$. The joint feels
+\begin{equation}
+J_{\text{felt}}=G^2J\;\propto\;\frac{1}{r^2}\,m\,r^2=\text{constant} .
+\end{equation}
+So in the ideal case the rotor feels equally heavy at the joint, whatever the radius is. The gain is somewhere else. A small ratio needs only one stage. That means less friction, less backlash and less weight, and a joint that is easy to push from outside.
+
+The second MIT Cheetah is a good example [\citeref{wensing2017}]. Its own motor reaches about 27\,Nm for each kilogram, the catalogue motor of the first Cheetah 9\,Nm. (Both values are for the motor alone, without gear and housing, and for the point where the iron is magnetically saturated. From there on, each additional ampere brings less and less torque. The heat allows these values only for a short time.) The leg has room for a diameter of about 12.5\,cm. To work without any gear, the motor would need about 76\,cm. So the designers added one planetary stage of 5.8\,:\,1. The rotor with $3.03\cdot10^{-4}$\,kg\,m² then feels like 0.010\,kg\,m² at the joint. The authors also compared motors from catalogues: the torque for each kilogram grows with $r^{0.8}$, a bit less than the simple rule says.
+
+\deeptopic{A4.G13}{Feeling a push through a gear}
+This section shows how friction changes the measured torque, and compares three ways out.
+
+When the joint stands still, the torque of the motor behind the gear balances the push from outside, except for a part that friction carries. This part can have any size up to the largest friction:
+\begin{equation}
+\bigl|\,K\,\cp{I}\,G-\ca{T_{\text{outside}}}\,\bigr|\;\leq\;T_{\text{friction}} .
+\end{equation}
+When the joint moves slowly, friction has its full size, and its sign follows the direction. (Weight and acceleration of the arm must be subtracted before.) So one current belongs to a whole band of pushes, as wide as twice the friction. \figref{loop} shows the data of \figref{feel} in another way, with the measured value over the real one. Without friction it would be a line. With friction it is a loop. Behind the large gear a measured value of 4\,Nm can mean every real push between 0 and 8\,Nm.
+
+\fig[.64]{chart_G13_loop.pdf}{The torque that the motor sees over the real push. The width of the loop is twice the friction.}{loop}
+
+The model behind the figure knows one kind of friction only, a constant force against the movement. Real gears also have friction that grows with speed, friction that grows with the load, and a higher friction at the very start. The friction of the motor bearings is multiplied by the ratio when it is seen at the joint. So a large gear suffers twice.
+
+There are three ways out. The first is a \emph{small gear}: little friction, no extra sensor, but holding a load costs current. Solo controls its torque with the current alone [\citeref{grimminger2020}]. The second is a \emph{torque sensor behind the gear}. The controller raises the current until the sensor shows the wanted value, so it even compensates the friction. The elasticity between motor and sensor limits how quickly this works, and hits go through sensor and gear. The third is a \emph{model of the friction}. Measure it at many speeds, loads and temperatures, and subtract it. An observer then estimates the outside torque from current and speed (\deeper{A3.G4}). This is the cheapest way, and many robots use it to notice a collision. For a light touch it is too rough. At rest it is weakest, because static friction can take any value between plus and minus its maximum.
+
+\deeptopic{A4.G14}{Controlling a joint with a spring}
+This section explains the swinging of \figref{step}, a way to stop it, the limits of a soft spring, and joints whose stiffness can be changed.
+
+\subsection{The frequency of the arm}
+In \figref{seamodel} turning is drawn as sliding. The spring pulls the arm towards the motor side. $\theta_{\text{gear}}$ is the angle behind the gear, the angle of the rotor divided by $G$:
+\begin{equation}
+J_{\text{arm}}\,\ddot\theta_{\text{arm}}=\ct{k}\,(\theta_{\text{gear}}-\theta_{\text{arm}})-T_{\text{load}} .
+\end{equation}
+Hold the motor still, and the arm swings with its own frequency
+\begin{equation}
+f=\frac{1}{2\pi}\sqrt{\frac{\ct{k}}{J_{\text{arm}}}} .
+\end{equation}
+Our example has $k=40$\,Nm/rad and $J_{\text{arm}}=0.083$\,kg\,m², so $f=3.5$ swings per second. With a load the inertia grows, and the frequency falls.
+
+\fig[.62]{G14_sea.png}{The joint as two masses with a spring between them. $G^2J$ is the inertia of the rotor, seen behind the gear.}{seamodel}
+
+\subsection{An order in two parts}
+Send the order in two parts. The first part starts a swing. The second part comes half a swing later and starts a swing in the opposite direction. If the sizes are right, the two cancel. With the damping ratio $\zeta$ and $\omega=2\pi f$ the shares and the waiting time are
+\begin{equation}
+q=e^{-\pi\zeta/\sqrt{1-\zeta^2}},\qquad A_1=\frac{1}{1+q},\qquad A_2=\frac{q}{1+q},\qquad t_2=\frac{\pi}{\omega\sqrt{1-\zeta^2}} .
+\end{equation}
+For our arm $\zeta=0.12$. That gives 59\% of the order now and 41\% after 0.144\,s. \figref{shaped} shows the result: no swing, and the arm is within $1^\circ$ of its target after 0.19\,s, not after 1.2\,s. The method is called \term{input shaping} and was described by Singer and Seering [\citeref{singer1990}].
+
+\fig[.70]{chart_G14_shaped.pdf}{One order, and the same order in two parts. If the real frequency is 25\% lower than believed, a part of the swing comes back.}{shaped}
+
+The method must know the frequency. If the arm carries a load and is 25\% slower than believed, it swings up to $37^\circ$. Orders with three or more parts are less sensitive, but slower. And input shaping helps only with orders. A push from outside still makes the arm swing. For that the controller needs feedback, often an inner loop for the torque of the spring and an outer loop for the position.
+
+\subsection{A soft spring cannot push quickly}
+Hold the arm and order a torque that goes up and down $f$ times per second. To bend the spring, the rotor must move. At high frequencies its own inertia uses up the torque of the motor. Without damping, the largest torque that arrives in the spring is
+\begin{equation}
+\ca{T_{\text{arm}}}=\frac{T_{\text{motor}}}{\bigl|1-(f/f_0)^2\bigr|},\qquad f_0=\frac{1}{2\pi}\sqrt{\frac{\ct{k}}{G^2J}} .
+\end{equation}
+Here $T_{\text{motor}}$ is the torque behind the gear, 80\,Nm in our example, and $G^2J=0.5$\,kg\,m². Close to $f_0$ the formula gives very large values, because the rotor swings on the spring. We allow the gear not more than 80\,Nm, so \figref{limit} is cut there. With 40\,Nm/rad the frequency $f_0$ is 1.4\,Hz, and at 5\,Hz only 7\,Nm are left. With 400\,Nm/rad $f_0$ is 4.5\,Hz, and the 80\,Nm are available up to about 6\,Hz.
+
+This is the ideal limit, with nothing but the inertia. A real joint reaches less. To make 80\,Nm, the soft spring must be bent by 2\,rad, that is $115^\circ$, and no real spring in a joint can do this. And 7\,Nm at 5\,Hz need 555\,rad/s at the motor, more than the 480\,rad/s of our motor from \seel{A4_1} without load.
+
+\fig[.66]{chart_G14_limit.pdf}{The largest torque that a motor with 80\,Nm behind the gear can make in the spring, over the frequency. The arm is held, and damping is left out.}{limit}
+
+So the choice of the spring is a compromise. Soft: hits are small, and the measurement of the torque is fine. Stiff: large torques can change quickly. Robinson and others describe how to choose, starting from the largest force and the highest frequency that the job needs [\citeref{robinson1999}].
+
+\subsection{Joints that change their stiffness}
+Can a joint be soft in one moment and stiff in the next? Your arm does it with two muscles that pull against each other. Two air muscles can do the same (\figref{twist}). Calculated with the model of \deeper{A4.G16}, 3\,bar in both muscles give 19.5\,Nm/rad, and 6\,bar in both give 38.9\,Nm/rad at the same angle.
+
+\fig[.62]{G14_twist.png}{The same joint, soft and stiff. The angle is the same, but the same push moves the soft arm twice as far.}{twist}
+
+Two electric motors can do it as well, if they pull against each other through springs that become harder when they are bent. Two \emph{linear} springs against each other always give the same stiffness, however strongly they pull. Other designs have one motor for the position and a small one that changes the length of a lever or of a leaf spring. A review sorts them [\citeref{vanderborght2013}]. They work, but they are heavy and complicated. The cheap alternative is software: impedance control (\see{B2.3}) imitates a spring. It works as fast as the control loop. A real spring works from the first moment of a hit.
+
+\deeptopic{A4.G15}{Oil and air in numbers}
+This section compares the stiffness of oil and air, and follows the energy through valves and compressors.
+
+\subsection{A column of fluid is a spring}
+Close a cylinder with the area $A$ and a column of the height $h$, and press on the piston. The column acts as a spring with the stiffness
+\begin{equation}
+k_{\text{oil}}=\frac{B\,A}{h},\qquad\qquad k_{\text{air}}=\frac{n\,\cs{p}\,A}{h} .
+\end{equation}
+$B$ is the \term{bulk modulus} of the oil. It says how hard the oil is to squeeze. Without air bubbles it is about 2\,GPa [\citeref{gholizadeh2011}]. For air the pressure itself takes this place. It must be the absolute pressure, so 6\,bar in the pipe count as 7\,bar. The number $n$ is 1.4 for quick changes and 1 for slow ones, in which the air has time to give its heat to the wall.
+
+For a piston of 20\,mm and a column of 10\,cm this gives 6,300\,N/mm for oil and 3.1\,N/mm for air. For small steps oil is about 2,000 times stiffer. Put 60\,N on top, and the oil gives way by 0.01\,mm, the air by 18\,mm. (For such a large step the air is no longer a linear spring; the value is calculated with $n=1.2$.) Small air bubbles make the oil much softer at low pressure. The hoses stretch, too, and in a real machine they are often softer than the oil.
+
+\subsection{Why valves become hot}
+The power in a fluid is pressure times flow. The same flow goes through the valve and into the joint, so
+\begin{equation}
+\text{useful share}=\frac{\cs{p_{\text{joint}}}}{\cs{p_{\text{pump}}}} .
+\end{equation}
+A joint that needs 50\,bar from a pump with 200\,bar uses 25\% (\figref{valve}). The other 75\% heat the oil. The pump must serve the joint that needs the highest pressure, so this loss appears at all the others. At rest it is different. Then nothing flows, and ideally nothing is lost, while an electric motor needs current to hold. Oil is good at holding, and bad at moving many joints with different loads. Pumps that adapt their pressure help, and so does one small pump with its own motor for each joint.
+
+\fig[.62]{G15_valve.png}{One pump, one valve, one joint with little load.}{valve}
+
+\subsection{Compressed air is expensive energy}
+Take 1\,m³ of air from the room and press it to 6\,bar above the room, 7\,bar absolute. An ideal compressor that is cooled perfectly needs $p_0V\ln7=10^5\cdot1\cdot1.946=195$\,kJ. In the pipe this air fills $1/7$\,m³. A simple cylinder is pushed with 6\,bar, so it gets $6\cdot10^5/7=86$\,kJ. Then the valve opens, and the air leaves with a hiss, still under pressure. So at best 44\% become work. Real compressors heat the air more, and pipes leak.
+
+Why does anybody use air, then? The cylinders are cheap and light, they do not heat the thing that they hold, and they touch softly. For a gripper that closes once in ten seconds the energy hardly matters.
+
+\deeptopic{A4.G16}{The braided muscle}
+This section calculates the pull of the muscle of \figref{muscle} and shows how two of them set angle and stiffness of a joint.
+
+\subsection{The force comes from the angle of the strings}
+Cut the net open and lay it flat (\figref{braid}). Each thread is the diagonal of a rectangle and keeps its length $b$. When the muscle becomes shorter, it becomes wider, and the angle $\alpha$ between thread and axis grows. With $n$ turns of the thread around the tube, length and diameter are $L=b\cos\alpha$ and $D=b\sin\alpha/(n\pi)$.
+
+\fig[.66]{G16_braid.png}{The net, cut open and laid flat. At rest the thread of our muscle has about $25^\circ$, fully short $55^\circ$.}{braid}
+
+The air does the work $p\,\mathrm dV$, and the muscle gives the work $-F\,\mathrm dL$. So $F=-p\,\mathrm dV/\mathrm dL$. Calculate the volume of the cylinder, take the derivative, and write the result with the radius $r_0$ and the angle $\alpha_0$ at rest and the shortening $\varepsilon=(L_0-L)/L_0$:
+\begin{equation}
+\ca{F}=\cs{p}\,\pi r_0^2\left(\frac{3\cos^2\alpha_0}{\sin^2\alpha_0}\,(1-\varepsilon)^2-\frac{1}{\sin^2\alpha_0}\right) .
+\end{equation}
+We chose $\cos^2\alpha_0=9/11$, that is $\alpha_0=25.24^\circ$, because it gives about the 1,500\,N of the data sheet; it is not a measured angle. The bracket is then $13.5\,(1-\varepsilon)^2-5.5$. For $r_0=10$\,mm and 6\,bar the force at rest is 1,508\,N. A piston of the same diameter gives 188\,N. The force is zero when the volume has reached its maximum. This happens at $\tan^2\alpha=2$, that is $54.7^\circ$, for every muscle of this kind. Ours is then 36\% shorter.
+
+The theory leaves out the rubber itself, which needs some pressure before it moves, the friction between the threads, and the round ends. Chou and Hannaford measured these effects [\citeref{chou1996}]. The friction makes a loop between filling and emptying, like the one of \figref{loop}.
+
+\subsection{Two muscles, two results}
+Put two muscles on a wheel, one on each side. The joint stops where the two torques are equal. Turn the wheel a little. One muscle becomes longer and stronger, the other one shorter and weaker. Together they pull the wheel back, and this is the stiffness of the joint. \tabref{pair} shows that two pressures give two results. All forces are proportional to the pressures. So without a load the angle depends only on the \emph{ratio} of the two pressures, and the stiffness grows roughly with their \emph{sum}.
+
+\begin{tabbox}{A joint with two muscles of 200\,mm on a wheel of 30\,mm radius. In the middle both are 15\% shorter than at rest. Calculated with the simple theory.}{pair}{LLLL}
+\hd{Muscle 1} & \hd{Muscle 2} & \hd{Angle} & \hd{Stiffness}\\\midrule
+3\,bar & 3\,bar & $0^\circ$ & 19.5\,Nm/rad\\
+6\,bar & 6\,bar & $0^\circ$ & 38.9\,Nm/rad\\
+4\,bar & 2\,bar & $24^\circ$ & 19.0\,Nm/rad\\
+6\,bar & 4\,bar & $14^\circ$ & 32.2\,Nm/rad\\
+\end{tabbox}
+
+\deeptopic{A4.G17}{Friction and suction in detail}
+This section adds a safety factor to the grip and calculates a suction cup that moves to the side.
+
+The formula of \see{A4.7} gives the smallest force. With a safety factor $S$ it becomes
+\begin{equation}
+\ca{F}\;\geq\;S\,\frac{m\,(g+\ct{a})}{2\,\cs{\mu}} .
+\end{equation}
+For the paper cup, lifted with 2\,m/s², $S=1$ gives 2.95\,N, $S=1.5$ gives 4.43\,N and $S=2.4$ gives 7.09\,N. The cup breaks above 5\,N, so $S$ may be at most $5/2.9525=1.69$. For the steel block the same factors give 59.1, 88.6 and 142\,N, far from its limit. So the forces are different for each thing, but one factor can fit all five. If the friction may be 20\% smaller than in the table, $S$ must be at least $1/0.8=1.25$, and every value from 1.25 to 1.69 works. (With $S=2.4$ and $\mu=0.3$ each finger presses with four times the weight when the thing is held still, and with 4.8 times when it is lifted with 2\,m/s².)
+
+Friction also has to stop the thing from turning, when the fingers do not hold it above its centre of mass. A soft pad with a large area can do this a little. Which contacts hold an object in every direction is the question of \see{D1.2}.
+
+\subsection{A cup that moves to the side}
+Straight up, the suction force must carry the weight and the acceleration, $\Delta p\,A\geq S\,m\,(g+a)$. To the side only the friction at the lip pulls the box along (\figref{cups}, right). The lip is pressed on with the force that is left after the weight is carried, $\Delta p\,A-m\,g$. The friction $\mu\,(\Delta p\,A-m\,g)$ must be at least $m\,a$. With a safety factor this gives
+\begin{equation}
+\cs{\Delta p}\,A\;\geq\;S\,m\left(g+\frac{\ct{a}}{\mu}\right) .
+\end{equation}
+
+\fig[.62]{G17_cups.png}{Lifting straight up, and moving to the side. To the side the friction at the lip must do the work.}{cups}
+
+Take a box of 3\,kg, $S=2$, $\mu=0.5$ and 2\,m/s². Up it needs 71\,N, to the side 83\,N. Our cup of 75\,N may lift the box, but not swing it that quickly. With 1\,m/s² to the side it is enough again. If the cup holds the box at a \emph{vertical} side, friction must carry the whole weight, and with $\mu=0.5$ the suction force must be twice as large as from above.
+
+\deeptopic{A4.G18}{The slip reflex as a controller}
+This section looks at the reflex as a controller, and at what a late signal does to it.
+
+\subsection{An integrator that never goes back}
+The rule adds $g_s\,v_{\text{slip}}\,\Delta t$ at every step, with $g_s$ for the \code{GAIN} and $\Delta t=0.004$\,s. Only slip downwards that is faster than 2\,mm/s counts. So the force is
+\begin{equation}
+\ca{F}(t)=F_0+\ct{g_s}\int v_{\text{slip}}\,\mathrm dt=F_0+\ct{g_s}\cdot\text{counted slip so far} .
+\end{equation}
+It is an integrator (\see{A2.5}) that can only grow. The thing must slip by at least $(F_{\text{needed}}-F_0)/g_s$ before the force is large enough. \tabref{slip} compares this with the exercise. The real slip is larger. The block stands on the table until the friction carries its weight, and at this moment the hand is already moving upwards. So the block has to be caught. The force keeps growing during this time and ends at 91\,N.
+
+\begin{tabbox}{The steel block and the reflex, lifted with 2\,m/s². In the exercise a thing counts as dropped when it has slipped by 25\,mm. We chose this limit.}{slip}{LLLL}
+\hd{Gain} & \hd{Slip at least} & \hd{Slip in Webots} & \hd{Result}\\\midrule
+1,000\,N/m & 58\,mm & 25\,mm and more & dropped\\
+3,000\,N/m & 19\,mm & 25\,mm and more & dropped\\
+10,000\,N/m & 5.8\,mm & 9\,mm & held with 91\,N\\
+\end{tabbox}
+
+\subsection{A late signal}
+In the exercise the slip is known at once. A camera in a fingertip or a slow program adds a delay. Then the force keeps growing although the slip has already stopped. We calculated the five things with the same rule and with a signal that is 5, 12 or 25 calls late, that is 20, 48 or 100\,ms (\figref{delay} shows the first two). Without a delay all five survive with the gains from 5,000 to 30,000. (With 50,000 the cup breaks, because one step then adds too much.) With 20\,ms no gain that we tried holds more than four, with 48\,ms no more than three, with 100\,ms no more than two. The paper cup is the first victim: with a gain of 10,000 it gets 4.3\,N without a delay, 17\,N at 20\,ms and 50\,N at 48\,ms, and it breaks above 5\,N. We repeated all 28 runs (seven gains, four delays) in Webots. The result was the same for each thing, and where the thing stayed in the hand, the largest forces differ by 2.2\% at most.
+
+\fig[.68]{chart_G18_delay.pdf}{How many of the five things survive with the reflex, when the slip is measured without delay, 20\,ms late or 48\,ms late. Own calculation, lifted with 2\,m/s².}{delay}
+
+A person reacts to a slip after 74\,ms and still does not crush the cup. The first guess, from the eyes and from experience, is already good, so the reflex corrects only a small error. A robot can copy this: a first guess of the force from the camera, a slow start, and the reflex on top. Number 7 of the exercise is this experiment: a list keeps the last 12 values of the slip speed, new for each thing, and the rule uses the oldest one.
+
+\deeptopic{A4.G19}{Forces in a finger with one motor}
+This section calculates how hard each link of a finger presses when one string pulls.
+
+\figref{fingermodel} shows a finger with two links. The string runs over a wheel at each joint, with the radii $r_1$ and $r_2$. The pull $T$ times the radius is the torque at the joint. Each link is in balance. For the outer link, $T\,r_2=F_2\,d_2$. Around the inner joint the string gives $T\,r_1$. Against it work the force $F_1$ at the distance $d_1$ and the force $F_2$ of the outer link with its longer lever:
+\begin{equation}
+\ca{F_2}=\frac{T\,r_2}{d_2},\qquad\qquad \ca{F_1}=\frac{T\,r_1-F_2\,(d_2+L_1\cos\theta_2)}{d_1} .
+\end{equation}
+Friction, weight and the springs that open the finger are left out. Birglen and others treat the general case [\citeref{birglen2008}].
+
+\fig[.62]{G19_finger.png}{A finger with two links and one string. The contact forces are at a right angle to the links, and $\theta_2$ is the bend of the outer joint.}{fingermodel}
+
+With the numbers of the figure and $r_2=3$\,mm the outer link presses with 6\,N and the inner one with 5.2\,N. With $r_2=5$\,mm the formula gives 10\,N outside and $-2$\,N inside. A finger cannot pull, so the inner link leaves the object, and the finger moves on to another position. \figref{wheels} shows the whole range. Above $r_2/r_1=0.44$ the inner contact is lost, and at 0.29 both links press equally hard. The limit depends on the bend: for a straight finger it is $20/70=0.29$. So a designer checks all the positions in which the finger should hold something. The order in which the joints move in the air is decided by the springs that open the finger. The inner joint gets the softer one, so it closes first.
+
+\fig[.66]{chart_G19_wheels.pdf}{The two contact forces over the ratio of the wheels. String 40\,N, outer joint bent by $60^\circ$.}{wheels}
+
+\deeptopic{A4.G20}{Counting movements, and when it fails}
+This section extends the counting to three dimensions, shows a machine for which it is wrong, and gives a method that is always right for small movements.
+
+In space a free body has six movements. A joint that leaves $f$ movements takes away $6-f$: a hinge or a slider five, a universal joint four, a ball joint three. So
+\begin{equation}
+\ca{M}=6\,(n-1)-\sum_{\text{joints}}(6-f_i) .
+\end{equation}
+An arm with $N$ hinges has $n=N+1$ bodies and $M=6N-5N=N$. That is why we can simply count the joints of an arm. The robot with six legs of \figref{sixlegs} has 14 bodies: the ground, the plate and two parts for each leg. Each leg has a slider, a universal joint and a ball joint, so $M=6\cdot13-6\cdot(5+4+3)=6$.
+
+\subsection{The formula says 0, and it moves}
+Three equal, parallel bars carry a beam (\figref{third}). Five bodies and six pins give $3\cdot4-2\cdot6=0$. But the frame moves. Two of the bars already force the beam to stay parallel. The third bar wants the same thing, so its condition is not new. Put its ground pin 10\,cm beside the right place. If the bars are 1\,m long and stand upright, the middle one must now be 5\,mm longer to reach the beam. Now the condition is new, and the frame is locked. A door with three hinges is the same case: it turns because all three axes lie on one line. If one hinge is mounted badly, the door gets stuck. Gogu collects many machines for which quick formulas are wrong [\citeref{gogu2005}].
+
+\fig[.66]{G20_third.png}{The formula gives 0 for both frames. The left one moves, because its lengths fit exactly.}{third}
+
+\subsection{Counting independent equations}
+Write down how fast each body moves and turns. Every pin gives two equations, because both bars have the same speed there. Put the equations into a matrix $\mathbf A$. The number of independent equations is its rank, and
+\begin{equation}
+\ca{M}=\text{number of unknown speeds}-\operatorname{rank}(\mathbf A) .
+\end{equation}
+Take the three bars of the frame and the beam. The unknowns are the turning speeds of the bars and three speeds of the beam, together 6. The three upper pins give 6 equations. For the exact parallelogram the rank is 5, so one movement is left. With one pin 10\,cm beside its place the rank is 6, and nothing moves. In a program, look at the singular values, not only at the rank. A very small one means that the machine is nearly loose or needs very exact parts. The rank describes the movements at this instant. Whether a small movement can go on needs a second look at the next position.
+
+\deeptopic{A4.G21}{A closed loop of four bars, calculated}
+This section calculates the position of all bars from the angle of the crank, and finds the two positions in which the machine can get stuck.
+
+\subsection{Walk around the loop}
+In \figref{fourloop} go from the left ground pin over $a$ and $b$ to the upper right pin. Or go over $d$ and $c$. Both ways end at the same point:
+\begin{equation}
+a\cos\ca{\varphi}+b\cos\beta=d+c\cos\ct{\psi},\qquad\qquad a\sin\ca{\varphi}+b\sin\beta=c\sin\ct{\psi} .
+\end{equation}
+The crank angle $\varphi$ is known, $\beta$ and $\psi$ are not. Two equations, two unknowns. For four bars there is a direct solution, because the upper right pin lies where two circles meet. There are two such points, and they belong to two ways of putting the same bars together. Our machine cannot jump from one to the other while it moves. If the shortest and the longest bar together were exactly as long as the other two, as in a parallelogram, all bars would lie on one line at some moment, and there it could change.
+
+\fig[.62]{G21_loop.png}{The four bars of \figref{four} with their angles.}{fourloop}
+
+For larger machines one solves the equations step by step with \term{Newton's method}. Begin with a rough guess for the unknown angles. The two ways now end at different points, and between them is a gap. Ask how the gap changes when each angle changes a little, and solve two linear equations for a better guess. For a crank angle of $60^\circ$ and the guess $\beta=0.5$, $\psi=2$ the gap is 75.7\,mm at the start, then 11.4\,mm, 0.32\,mm and 0.0003\,mm. For the next crank angle start from the last solution. One or two steps are then enough. The method fails where the two linear equations cannot be solved. Here that would be a position with the middle bar and the swinging bar on one line, and our machine never gets there.
+
+\subsection{Dead points}
+In two positions the crank and the middle bar lie on one line (\figref{dead}). In our machine this happens at crank angles of $38.6^\circ$ and $231.1^\circ$. (The three points then form a triangle with the sides $d$, $c$ and $b+a$ or $b-a$, and the cosine rule gives the angle.) There the violet bar has reached an end of its swing, $91.9^\circ$ or $141.2^\circ$. For a moment it stands still while the crank turns: $\mathrm d\psi/\mathrm d\varphi=0$. A motor at the crank has no problem with this. But drive the machine from the \emph{swinging} bar, and its push goes exactly through the pin of the crank. There is no lever, and nothing turns. A cyclist knows this from the highest and the lowest position of the pedal. An engine uses a flywheel to get over these points.
+
+\fig[.66]{G21_dead.png}{The two dead points of our machine.}{dead}
+
+The angle between the middle bar and the driven bar is called the transmission angle. At $90^\circ$ the force arrives best, and designers avoid small values. In our machine it never falls below $46^\circ$. Dead points can also be useful. Locking pliers stop close to one, and a push from outside cannot open them.
+
+\deeptopic{A4.G22}{Searching for a leg}
+This section shows the details of the search for the walking leg.
+
+The crank has the length 1. Six numbers are free: the lengths of the swinging bar and of the side of the triangle between the two moving pins, distance and direction of the second ground pin, and two numbers for the place of the foot. A seventh choice says in which of the two ways the bars are assembled.
+
+First come strict conditions. The crank must turn completely. The step must be at least 1.6 cranks long. The foot must lift by at least a fifth of the step and by less than a whole step. Its lowest point must be at least 2.6 cranks below the pin of the crank and at least one crank below the lowest point that any pin reaches. It must touch the ground once per turn, not twice. On the ground it may move the wrong way for at most 12\% of the time. “On the ground” means: within 3.5\% of the step length above the lowest point. The program checks 120 positions of the crank. A leg that fails gets no score. Of the 60,000 random legs 6,552 passed. For them
+\begin{equation}
+\text{score}=1.6\,\min(\text{share},\,0.54)-0.35\,\frac{\text{spread of the speed}}{|\text{mean speed}|}-\text{size} .
+\end{equation}
+The share is the part of the turn with the foot on the ground. It counts only up to 0.54, because two legs that take turns need a little more than half, and more has no use. The spread is the standard deviation of the speed of the foot along the ground. The last term is a small penalty for long bars: 0.02 for each crank length by which the middle side, the swinging bar and the distance of the ground pins are together longer than 9.
+
+\fig[.92]{G22_legs.png}{The best leg at three stages of the search. Solid line: the foot is on the ground. Dashed line: it is in the air.}{legs}
+
+\figref{legs} shows three stages. The leg in the middle is a mirror image of the others. The program keeps 40 legs, chooses one of them at random, changes its numbers a little, and keeps the new leg if its score is better. The changes become smaller with time. So the best leg can come from another family than before. The final leg has a middle side of 3.054, a swinging bar of 1.309, and a distance of 2.926 between the ground pins, all measured in cranks. The line between the ground pins has an angle of $-0.331$\,rad, and the foot is 3.373 along and 4.329 across the middle side. (The program works with the $y$ axis pointing down.) Its step is 4.23 cranks long and lifts by 0.87. On the ground the spread of the speed is 26\% of its mean.
+
+It is the best leg of this run, not the best possible one. The search ended because its 20,000 tries were used up, and a tiny change of one length already gives a slightly better score. Another random start can give another leg, sometimes a better one. If you change the score, think first about what a lazy solution could look like. In reinforcement learning such a score is called reward, and the same care is needed there (\see{D2.1}).
+
+\deeptopic{A4.G23}{Parallel robots and their dangerous positions}
+This section calculates the robot with six legs and shows positions in which it loses its strength.
+
+\subsection{From the pose to the lengths}
+Let $\mathbf p$ be the position of the plate and $\mathbf R$ its rotation. The upper ball of leg $i$ sits at $\mathbf b_i$, measured on the plate, and the lower one at $\mathbf a_i$ on the ground (\figref{vectors}). Then
+\begin{equation}
+\ca{L_i}=\bigl\|\,\mathbf p+\mathbf R\,\mathbf b_i-\mathbf a_i\,\bigr\|,\qquad i=1\ldots6 .
+\end{equation}
+Six legs, six independent calculations. The controller runs them in every cycle and checks the limits at the same time: shortest and longest leg, largest angle of the balls, legs that touch each other. The delta robot has the same easy direction (\deeper{B2.G2}). For an overview of the whole family see [\citeref{merlet2016}].
+
+\fig[.58]{G23_vectors.png}{One of the six legs, with the vectors of the formula.}{vectors}
+
+\subsection{From the lengths to the pose}
+Now the lengths are known, and all six equations contain all six unknowns. In general there are up to 40 solutions [\citeref{raghavan1993stewart}], and for some platforms all 40 are real positions [\citeref{dietmaier1998}]. A robot does not search all of them. It starts from the last known pose and uses Newton's method. In our example the largest error of a leg length is 45\,mm at the start, 5\,mm after one step and 0.026\,mm after two. The unknowns are three positions and three angles of rotation, and the program calculates the derivatives numerically. A start that is too far away can end at a wrong solution. So after switching on, the robot first moves to a known position, or it has an extra sensor. A small neural network can give a good start value, and Newton then makes it exact.
+
+\subsection{Where the plate becomes loose}
+Speeds of the legs and of the plate are connected by a matrix $\mathbf J$. Its row $i$ contains the direction $\mathbf u_i$ of the leg and the lever of its upper ball:
+\begin{equation}
+\dot{\mathbf L}=\mathbf J\begin{pmatrix}\mathbf v\\ \boldsymbol\omega\end{pmatrix},\qquad
+\mathbf J_i=\bigl(\,\mathbf u_i^{\!\top}\quad(\mathbf R\,\mathbf b_i\times\mathbf u_i)^{\!\top}\bigr) .
+\end{equation}
+The same matrix, transposed, gives the force and the torque on the plate from the forces of the legs. ($\mathbf J$ belongs to the angular velocity $\boldsymbol\omega$. For the three angles of rotation above, its last columns must be converted.) If $\mathbf J$ loses its rank, the plate can move a little although no leg changes its length, and the motors cannot stop it. For our platform this happens when the plate is turned by $90^\circ$ about the vertical axis. The loose movement is then a mixture of up and down and a turn about this axis. \figref{singular} shows how the smallest singular value of $\mathbf J$ falls on the way: 0.72 without a turn, 0.40 at $60^\circ$, zero at $90^\circ$. (For this figure all lengths are divided by the radius of the plate, so that forward and turning speeds have the same unit. The plate stays at the same height, so three legs must become 536\,mm long. The legs of \figref{sixlegs} are too short for that. Many real platforms have such a limit before they reach the dangerous position.)
+
+\fig[.66]{chart_G23_singular.pdf}{The smallest singular value of $\mathbf J$ while the plate turns. Zero means that the plate is loose in one direction.}{singular}
+
+Gosselin and Angeles sort such positions into three kinds [\citeref{gosselin1990}]. In the first kind the plate loses a movement; a stretched arm has this kind, too (\see{A2.3}). In the second kind it gains a movement that nobody controls. In the third kind both happen at once, which needs special lengths. A simple chain cannot have the second kind, and it is the dangerous one here. More about forces and positions of the platform is in [\citeref{fichter1986}].
+
+\subsection{The same danger with two bars}
+Two bars carry a load $W$ between them, each at the angle $\alpha$ to the ground (\figref{toggle}). The balance of forces gives
+\begin{equation}
+\ca{f}=\frac{W}{2\sin\alpha} .
+\end{equation}
+
+\fig[.92]{G23_toggle.png}{The flatter the two bars, the larger the force in each of them for the same load of 10\,N.}{toggle}
+
+For 10\,N each bar carries 5.8\,N at $60^\circ$, 29\,N at $10^\circ$ and 143\,N at $2^\circ$. In one line the bars cannot carry anything. Seen the other way, this is a machine with a very large ratio: push the middle pin down with a small force, and the ends are pressed apart with a large one. Presses use it on purpose. A robot should stay away from such positions, and a good design checks its whole working space for them.
+
+\deeptopic{A4.G24}{Loops in robot files}
+This section helps you when a gripper or an ankle with closed bars must go into a simulator.
+
+In \textbf{URDF}, the usual format of ROS, every link except the first one has exactly one parent. So the file is a tree, and a closed loop cannot be written down. People help themselves with a joint that copies the angle of another one, the \code{mimic} tag. For the parallel bars of a gripper the angles are equal, so the \emph{picture} is right. The \emph{forces} are wrong, because the bars carry nothing. \textbf{SDF}, the format of Gazebo, allows a link to be the child of two joints. In \textbf{MJCF}, the format of MuJoCo, the bodies form a tree, and an extra condition holds two points together. In space this is a ball joint. In a flat machine the other hinges allow only one direction of turning, so it acts like a pin. The condition is slightly soft and needs suitable settings of the solver. The gripper of \figref{hands} is described in this way.
+
+Chignoli and others propose an extension of URDF for loops, because many new legged robots move their knees and ankles through bars [\citeref{chignoli2024}]. For a first controller, the simple tree with a motor directly in the ankle is often good enough. Add the real bars when hits, large forces or the limits of the motors matter: with two bars, the torque that the motors can give changes with the angle of the foot.
+
+\begin{sources}
+\source[Free PDF. Chapter 2 counts movements, chapter 7 treats closed chains]{lynch2017}
+\source{wensing2017}
+\source{grimminger2020}
+\source{katz2019}
+\source{pratt1995}
+\source{hutter2016}
+\source{hwangbo2019}
+\source{albu2007}
+\source{atlas2024}
+\source{mckibben_page}
+\source{chou1996}
+\source{festo_dmsp}
+\source{gordon1966}
+\source{ilievski2011}
+\source[Recipes for soft fingers]{softrobotics_toolkit}
+\source{rus2015}
+\source{shi2021}
+\source{park2016}
+\source{robotiq_manual}
+\source{mahler2018}
+\source{shadow_hand}
+\source{deleva1996}
+\source{dollar2010}
+\source{odhner2014}
+\source{ma2017}
+\source[Hands to print and build]{openhand_page}
+\source{openai2019}
+\source{johansson1987}
+\source{johansson2009}
+\source{gogu2005}
+\source{hrones1951}
+\source{mallik2021}
+\source{strandbeest}
+\source{jansen_icra2023}
+\source{stewart1965}
+\source{bonev2003}
+\source{chignoli2024}
+\source{singer1990}
+\source{robinson1999}
+\source{vanderborght2013}
+\source{gholizadeh2011}
+\source{birglen2008}
+\source{raghavan1993stewart}
+\source{dietmaier1998}
+\source{merlet2016}
+\source{gosselin1990}
+\source{fichter1986}
+\end{sources}
+{\noindent\sffamily\footnotesize\color{grey}The five things and their values are invented; the numbers are plausible. Results of the exercise: measured in Webots R2027a, December 2026. 3D models of the robot dog, the gripper 2F-85 and the Shadow Hand: MuJoCo Menagerie. All pictures were made for this course.\par}

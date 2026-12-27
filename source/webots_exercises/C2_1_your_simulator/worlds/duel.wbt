@@ -1,0 +1,64 @@
+#VRML_SIM R2027a utf8
+
+WorldInfo {
+  info [
+    "Introduction to Robotics, lecture C2 part 1: your own simulator against Webots."
+    "The grey ball is moved by the physics engine of Webots, the orange ball by your program."
+  ]
+  title "C2 part 1 - Your simulator"
+  basicTimeStep 4
+  physicsDisableLinearThreshold 0
+  physicsDisableAngularThreshold 0
+  coordinateSystem "ENU"
+  contactProperties [
+    ContactProperties { material1 "ball" material2 "floor" bounce 0.6 bounceVelocity 0.05 softCFM 0.00001 }
+  ]
+}
+Viewpoint {
+  fieldOfView 1.28
+  orientation -0.044773 0.046755 0.997902 1.529588
+  position -0.55 -2.9 0.95
+}
+Background { skyColor [ 0.86 0.9 0.93 ] luminosity 0.6 }
+DirectionalLight { ambientIntensity 0.5 direction 0.3 0.6 -1 intensity 1.5 castShadows FALSE }
+DEF FLOOR Solid {
+  translation 0 0 -0.05
+  children [ DEF FLOOR_SHAPE Shape { appearance PBRAppearance { baseColor 0.36 0.42 0.47 roughness 0.9 metalness 0 } geometry Box { size 1.6 0.9 0.1 } } ]
+  name "floor"
+  contactMaterial "floor"
+  boundingObject USE FLOOR_SHAPE
+}
+# a ruler, one mark every 0.1 m
+DEF RULER Pose { translation 0 0.3 0.6 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.96 0.97 roughness 1 metalness 0 } geometry Box { size 0.16 0.01 1.2 } } ] }
+Pose { translation 0 0.294 0.0 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.16 0.004 0.012 } } ] }
+Pose { translation -0.05 0.294 0.1 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 0.2 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 0.3 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 0.4 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation 0 0.294 0.5 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.16 0.004 0.012 } } ] }
+Pose { translation -0.05 0.294 0.6 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 0.7 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 0.8 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 0.9 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation 0 0.294 1.0 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.16 0.004 0.012 } } ] }
+Pose { translation -0.05 0.294 1.1 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+Pose { translation -0.05 0.294 1.2 children [ Shape { appearance PBRAppearance { baseColor 0.13 0.19 0.24 roughness 1 metalness 0 } geometry Box { size 0.06 0.004 0.006 } } ] }
+DEF WEBOTS_BALL Solid {
+  translation -0.35 0 1.1
+  children [ DEF GREY Shape { appearance PBRAppearance { baseColor 0.30 0.36 0.42 roughness 0.5 metalness 0 } geometry Sphere { radius 0.1 subdivision 4 } } ]
+  name "webots ball"
+  contactMaterial "ball"
+  boundingObject Sphere { radius 0.1 }
+  physics Physics { density -1 mass 1 }
+}
+DEF YOUR_BALL Pose {
+  translation 0.35 0 1.1
+  children [ Shape { appearance PBRAppearance { baseColor 0.89 0.34 0.18 roughness 0.5 metalness 0 } geometry Sphere { radius 0.1 subdivision 4 } } ]
+}
+Robot {
+  children [ Display { name "board" width 580 height 170 } ]
+  name "referee"
+  controller "duel"
+  window "course_panel"
+  supervisor TRUE
+}

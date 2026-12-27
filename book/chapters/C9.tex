@@ -1,0 +1,992 @@
+% Chapter for lecture C9 (single deck). Figures: source/C9/C9_book_figures.py. Numbers: source/C9/ (see README.md there)
+\lecture{C9}{}{Can a car drive itself?}{Self-driving cars}{C9}
+Elif arrives at the station of a town that she does not know. She taps on her phone, and three minutes later a white taxi stops in front of her. The seat behind the wheel is empty. She gets in at the back, the door closes, and the wheel begins to turn.
+
+The ride to the university is five kilometres long. It leads through ordinary streets with buses, cyclists, parked cars and a school. For a person with a driving licence it is nothing special. For a machine it is one of the hardest jobs in this book. Robots that carry boxes through halls have been at work for decades. Taxis without a driver came much later, although a car, too, only has to see, think and act. In December 2026 they drive in some cities, and in most cities they do not.
+
+Two questions lead through this chapter. Why is driving on a road so much harder than driving in a hall? And when is such a car good enough, so that you would let Elif get in?
+
+\answersbox{
+\ans{C9.1}{Why is a road harder than a hall?}
+\ans{C9.2}{Who is driving?}
+\ans{C9.3}{What does the car know about the road?}
+\ans{C9.4}{Go now, or wait?}
+\ans{C9.5}{Can a car learn to drive by watching?}
+\ans{C9.6}{When is it good enough?}}
+
+\subsection{One ride, six moments}
+
+We follow this one ride. The town is invented, and the car is a type that we made up for the calculations. \figref{ride} shows six moments on the way. At the first one the taxi has to join a busy road. Then a bus in front of it brakes. An oncoming car blinks, and it is not clear whether it will turn. Cars are parked in front of a school. A van stands in the lane. And at the end the map says “road”, but seven orange cones say “no road”.
+
+\fig[.74]{opening_one_ride.png}{The ride from the station to the university, five kilometres with six moments. The taxi has just passed the third one.}{ride}
+
+Our taxi reacts 0.5 seconds after something happens. This is the time from the light in the camera until the wheels obey. On a dry road it can brake with 7\,m/s², which means that it loses 7 metres per second of speed in every second. For passengers 3\,m/s² is still comfortable. The speed in the town is 50\,km/h, or 13.9 metres per second. You will meet these numbers again and again.
+
+\subsection{What you know already}
+
+Much of a self-driving car is in earlier chapters. A robot has levels of autonomy, a task and an area for which it was made (\see{A1.1}). Every sensor misses something (\see{A3.2}). A vehicle can follow a line and slow down before a bend (\see{B1.7}). Programs find objects in pictures (\see{C3.5}) and follow them over time (\see{C3.8}). They know where they are on a map (\see{C4.2}), search for paths (\see{C5.1}) and choose among several ideas with a list of prices (\see{C6.4}). New today are two things. The others on the road decide for themselves, and our car can hardly ever just stand still.
+
+% ------------------------------------------------------------------
+\topic{C9.1}{Why is a road harder than a hall?}
+
+\subsection{The same loop, other numbers}
+
+A transport robot and a car do the same three things in a loop: see, think, act. \tabref{hallroad} puts them side by side. The car has about nine times the speed of the robot. Its stopping distance is twenty times as long. And the energy of its motion is more than two thousand times as large.
+
+\begin{tabbox}{A transport robot of 60\,kg and a car of 1{,}600\,kg. The robot reacts after 0.3\,s and brakes with 2\,m/s², the car after 0.5\,s with 7\,m/s². Own calculation.}{hallroad}{P{40mm}LL}
+ & \hd{Transport robot in a hall} & \hd{Car in a town}\\\midrule
+Speed & 1.5\,m/s & 13.9\,m/s (50\,km/h)\\
+Stopping distance & 1.0\,m & 20.7\,m\\
+Kinetic energy & 68\,J & 154{,}000\,J\\
+Who else is there? & people who were trained & everybody\\
+If it is not sure & it stands still & standing still can be dangerous, too\\
+\end{tabbox}
+
+What do these energies mean? The energy of motion, or kinetic energy, is half of the mass times the square of the speed. For the robot this is as much as a box of 7\,kg has after a fall of one metre. For the car it is as if the car fell from a height of almost ten metres. A mistake of the robot breaks a box. A mistake of the car can kill.
+
+The last two lines of the table are not about physics. A company can train the people in its hall, paint lines on the floor and close a door. A road belongs to everybody: a child, a dog, a visitor from another country, a driver who is looking at a phone.
+
+\subsection{How long is the way until it stands?}
+
+The way until the car stands is its \term{stopping distance}. It has two parts. During the reaction the car goes on with full speed. Then it brakes. With the speed $v$, the reaction time $T$ and the deceleration $a$ (how many m/s the car loses in each second of braking) it is
+\begin{equation}\label{e:C9:stop}
+\text{stopping distance}=\underbrace{\cs{v}\,\ct{T}}_{\text{reacting}}+\underbrace{\frac{\cs{v}^2}{2\,\ca{a}}}_{\text{braking}} .
+\end{equation}
+The first part grows with the speed. The second one grows with the \emph{square} of the speed. Twice the speed needs four times the way for braking.
+
+\begin{example}[Worked example: from 50\,km/h to zero]
+First the units: $50\,\text{km/h}=50/3.6=13.89$\,m/s. With $T=0.5$\,s the car rolls $13.89\cdot0.5\approx6.9$\,m before anything happens. Then it brakes over $13.89^2/(2\cdot7)\approx13.8$\,m. Together this is 20.7\,m, nearly five car lengths. Now double the speed from 30 to 60\,km/h. The way for the reaction doubles from 4.2 to 8.3\,m, and the way for braking grows four times, from 5.0 to 19.8\,m. Together it grows from 9.1 to 28.2\,m, a little more than three times.
+\end{example}
+
+\figtwo{topic1_stop.pdf}{topic4_sight.pdf}{Left: the way until our car stands on a dry road, with a reaction time of 0.5\,s and braking with 7\,m/s². Right: the same calculation backwards. How fast may a car drive if it can see only so far?}{stop}
+
+\figref{stop} (left) shows four speeds. From 30 to 120\,km/h the speed grows four times, and the way about ten times. At 120\,km/h only a sixth of the way belongs to the reaction. A faster computer helps, but it cannot change the square. So a fast car must see far and decide early.
+
+The road matters as much as the car. A tyre can push against dry asphalt with about 0.8 to 0.9 times the weight that it carries. On wet asphalt it is 0.5 to 0.7, on ice only about 0.1 [\citeref{wong2008}]. \tabref{wet} shows what follows. On ice our car needs 104\,m from 50\,km/h, and hardly anything of this is reaction. No computer can shorten it. The car can only drive more slowly before it is too late. For this it has to guess how slippery the road is, from the temperature, from rain on the windscreen, from a wheel that slips a little.
+
+\begin{tabbox}{The way from 50\,km/h until the car stands, rounded up. Braking with 7, 5 and 1\,m/s² (simple values). A person who is surprised needs about 1.5\,s; this is the value that a European regulation assumes for a driver who has priority [\citeref{eu2022-1426}]. Own calculation.}{wet}{Lrr}
+\hd{Road} & \hd{Our car, reaction 0.5\,s} & \hd{Surprised person, 1.5\,s}\\\midrule
+dry & 21\,m & 35\,m\\
+wet & 27\,m & 41\,m\\
+ice & 104\,m & 118\,m\\
+\end{tabbox}
+
+The rules above treat the car as a block that slides on a line. For bends and quick steering a car needs a better model, because its tyres always slip a little. This model is in \deeper{C9.G1}.
+
+\subsection{Behind the bus}
+
+The second moment of the ride. A bus drives in front of us, and it brakes as hard as it can. Imagine that all vehicles can brake equally hard. How close may a person follow?
+
+\fig[.80]{topic1_bus.png}{The bus and a car behind it, both from 50\,km/h and with the same brakes. The driver of the car reacts after 1.5 seconds. Above: a gap of one second. Below: a gap of two seconds.}{bus}
+
+\figref{bus} shows two answers. With a gap of one second, which is 14\,m at this speed, there is a contact, and at this moment the car is still 35\,km/h faster than the bus. With two seconds it comes to rest almost 7\,m behind the bus. Both drive with the same speed and brake equally hard, so the braking cancels out. What remains is the start: the bus begins to brake 1.5 seconds earlier. Under these conditions the gap in \emph{time} must be longer than the reaction. Distance is time for thinking.
+
+This is why many countries write the rule in seconds. The traffic regulation of Türkiye asks for a distance of at least half of the speed number in metres, or for the way of two seconds [\citeref{ktyonetmelik}]. The British Highway Code also asks for two seconds, at least twice as much on a wet road and up to ten times as much on ice [\citeref{highwaycode2026}]. Real drivers have no fixed reaction time. A study of recorded near-accidents found that it depends on how urgent the scene looks [\citeref{markkula2016}]. A rule that a computer can check at every moment, with the worst case written into it, is in \deeper{C9.G7}.
+
+\subsection{Standing still is not always safe}
+
+Our transport robot on its flat floor has one simple answer to most problems: it stops. (Even there it is not always right. A robot can stand in front of an emergency exit, and an arm without power can drop its load.) A car that stops in its lane becomes a problem itself (\figref{still}). On a motorway the others arrive with 33 metres per second. A person at the wheel who sees the standing car needs 130\,m to stop on a dry road. In a town the taxi may block a fire engine. The rules of California, new in April 2026, ask companies to answer firefighters and police within 30 seconds [\citeref{cadmv2026}].
+
+\fig[.70]{topic1_standing_still.png}{Three places where a car may stop, and what this means for the others.}{still}
+
+So a car needs a plan for stopping: where, how, and what it does on the way there. \see{C9.2} comes back to this.
+
+\subsection{The others have plans of their own}
+
+A shelf is an obstacle. A person is an obstacle with a plan. Somebody stands at the kerb: does she wait for a friend, or does she want to cross? A cyclist looks over his shoulder, and two seconds later the bicycle will be in our lane. A bus at its stop signals to the left. A car creeps forward out of a side road, by mistake or as a question.
+
+And all of them watch us. If we slow down, the woman at the kerb goes. If we do not, she waits. So what she does depends on what we do, and this is the difference from all maps and shelves of the earlier chapters. A car that always gives way does not solve the problem either. People learn quickly that it always stops, and then it never moves again.
+
+\subsection{Rules are written for people}
+
+There is a book with the rules of the road. Can a program not read it? \tabref{rules} shows what happens. The law leaves many decisions to the driver, and a court looks at them later if something has happened. A program needs a number before it drives.
+
+\begin{tabbox}{What a rule says, and what a program has to ask.}{rules}{P{58mm}L}
+\hd{The rule says} & \hd{The program asks}\\\midrule
+Drive with an appropriate speed. & How many km/h is this, in this fog?\\
+Do not cross the continuous line. & Not even when a van blocks my lane for hours?\\
+Follow the signs of the police. & Who is police? Which arm means “go”?\\
+Do not hinder others without need. & How long may I hesitate?\\
+\end{tabbox}
+
+Take the second line. Strictly, the taxi would wait behind the van until evening. People cross the line when it is safe. May a machine do this? Somebody has to decide it, write it down, and answer for it. Where this work is done in a real system is a topic of \see{C6.4}.
+
+\subsection{Rare things are not rare}
+
+A sofa lies on the road. A horse walks between the cars. A lorry carries a traffic light, and the light is red. Each of these things happens so rarely that most drivers never meet it. But there are very many \emph{kinds} of strange things.
+
+A calculation with invented numbers shows the effect. Suppose that there are a thousand kinds, and each one happens once in a million kilometres. Then one of them happens every thousand kilometres. A taxi that drives 200 kilometres a day meets one every five days. A fleet of 3{,}000 such taxis meets 600 on a single day.
+
+This is called the \term{long tail}. The common cases are few and quickly learned, and the row of rare ones has no end. It is not possible to write a rule for each of them. The car needs something else: it must notice that a thing is strange, even if it does not know what it is, and then drive carefully.
+
+\begin{tryit}
+On your next bus ride, sit in front and count for ten minutes. How often does the driver do something that is not in the book of rules? How often do two people on the road agree on something without a word? Write down the strangest thing that you see.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{C9.2}{Who is driving?}
+
+\subsection{Does it help, or does it drive?}
+
+Many new cars can steer, brake and keep their distance for hours. Are they self-driving? One question decides it: \emph{may I look away?}
+
+If the answer is no, the car helps you. You watch the road all the time, and you are the driver, even with your hands in your lap. If the answer is yes, in a certain area and under certain conditions, then the car drives there. You are a passenger, or somebody who must stay awake and gets enough time when the car needs you.
+
+This does not depend on how much the car can do. A car may drive for an hour without a mistake, and you are still the driver, because the job of watching is yours. The name of a product does not answer the question. The manual does. How too much trust in a machine arises is a topic of \see{E2.1}.
+
+\subsection{Six levels, three jobs}
+
+Engineers sort the functions of cars into six \term{levels of automation}\idx{levels of automation}. The words come from a standard, SAE J3016. It has a new edition from 2026 [\citeref{saej3016-2026}]. We could not read its full text. What follows is our own summary, from reports about this edition and from the edition of 2021 [\citeref{saej3016-2021}]. The six levels exist in both.
+
+Do not learn the numbers first. Ask for the three jobs: who steers and brakes, who watches the road, and who takes over when it cannot go on? \figref{roles} gives the answers. At level 0 the person does everything, and the car warns or brakes in an emergency. At level 1 the car steers \emph{or} it speeds up and brakes, at level 2 it does both. Up to here the person watches.
+
+\fig[.78]{topic2_roles.png}{The three jobs at each level: steering and braking, watching the road, and taking over when it cannot go on. Own drawing.}{roles}
+
+Between 2 and 3 comes the big step. From level 3 on, the car watches the road itself, inside the area for which it was made. When it reaches the end of this area, it asks the person, and the person has to take over after a while. So at level 3 one may read, but not sleep. At level 4 this last job also moves to the car. It finds a safe stop without help. Level 5 would be a car that does this everywhere where a person can drive. No such product exists (December 2026).
+
+Elif's taxi has level 4. No person in it has to take over, and it drives only in its town. A higher number does not mean a better car. A good function of level 2 can help a tired person on every road in the country, and this may be worth more than a car of level 4 that knows a single street.
+
+\subsection{A level belongs to a function and a place}
+
+People say “a level 4 car”. This is short for something longer. \tabref{morning} shows one car on one morning. Its level changes four times.
+
+\begin{tabbox}{One car, one morning. The rows are types of functions, not products.}{morning}{Lll}
+\hd{What happens} & \hd{Level} & \hd{Who watches the road?}\\\midrule
+Narrow street; she drives, the car warns & 0 & she\\
+Main road; the car keeps lane and distance & 2 & she\\
+Traffic jam on the motorway, below 60\,km/h & 3 & the car; she takes over when asked\\
+Car park of the company; she gets out, it parks & 4 & the car\\
+The same car park with half a metre of snow & none & the function is switched off\\
+\end{tabbox}
+
+The places and conditions for which a function was made are its \term{domain}. In technical texts it is called the operational design domain, or ODD. “We have level 4” can mean a whole city at night, or 800 metres of road in sunshine. So always ask three things: which function, where, and under which conditions? The hardest part is at the border. The map tells the car that a street ends. But how much rain is heavy rain, and which sensor says so? The car has to notice by itself that it is leaving its domain.
+
+\subsection{Watching is harder than driving}
+
+At level 2 the car does the driving and the person does the watching. This sounds easy. It is one of the oldest traps of automation.
+
+In 1983 Lisanne Bainbridge described it for factories and aircraft [\citeref{bainbridge1983}]. The machine takes the easy part of the work. What remains for the person are the moments that were too difficult for the machine, and they come without a warning. Between them the person has nothing to do, gets less practice, and is expected to notice the one second in which something is wrong. Later studies found the same again and again: people who watch a reliable machine look at it less often. This also happens to experts, and training alone does not remove it [\citeref{parasuraman2010}]. The better the help, the harder the watching. It has nothing to do with laziness. Attention works like this. An accident of 2018 in which this played a part is discussed in \see{E3.2}.
+
+\subsection{“Please take over”}
+
+You sit in a car of level 3. Perhaps you look at the road, perhaps you read. The car asks you to take over. You look up, understand what is going on, and take the wheel. How long does this take? Write down two numbers before you read on, for a quick person and for a slow one.
+
+In a study 26 people did this in a simulator, on a motorway and without hurry, sometimes with something to read and sometimes without [\citeref{eriksson2017}]. The fastest was in control after 1.97 seconds, the slowest after 25.75 seconds. On average people were slower with reading. \figref{takeover} shows the ways that a car drives in this time at 60\,km/h: 33\,m and 429\,m.
+
+\fig[.80]{topic2_takeover.png}{Three times between the request and the person in control, and the way of the car at 60\,km/h.}{takeover}
+
+An average does not help here. The function has to work for the slowest person as well, and for one who does not answer at all. For cars that keep their lane by themselves the United Nations have a rule about this. If the driver does not answer, the car begins to stop by itself, at the earliest ten seconds after the request [\citeref{unr157}]. (After a severe failure it may begin at once.) The ten seconds are a rule for the car. They do not say how long people need. So the car must do two things. It has to ask early, long before its domain ends, and it has to drive on safely until the person is really there. Hands on the wheel do not mean that the head has arrived.
+
+\subsection{It cannot go on. Where does it stop?}
+
+A car of level 4 has no person to ask. If a sensor fails or a street is blocked, it must end the ride by itself. We call this a \term{safe stop}. The European regulation uses the words “minimal risk condition”: the car stands in a way that keeps the danger of an accident small [\citeref{eu2022-1426}]. Small is not zero.
+
+\fig[.76]{topic2_where_to_stop.png}{Three places for a safe stop. The better the place, the longer the car has to work with a fault.}{wherestop}
+
+\figref{wherestop} shows the choice. The car can stop in its lane, at the edge of the road, or in a bay some hundred metres further. The better the place, the longer it has to drive with a fault. If the main computer has failed, it should stop at once with a second, simple one. If a camera is dirty, it can roll slowly to the bay. For this it needs some things twice: brakes, power supply, computer. A list of faults with their stops, and a case in which the wrong stop was chosen, are in \deeper{C9.G14}.
+
+\subsection{A person far away}
+
+Elif's taxi stands behind a lorry that is being unloaded. It asks a person in an office: “May I pass on the left?” The person looks at the pictures of the cameras and answers yes. Then the car checks the advice and drives by itself.
+
+Why does the person not take the wheel, as in a computer game? One company published numbers about its helpers in February 2026 [\citeref{waymoremote2026}]. About 70 of them were on duty at any time, for about 3{,}000 cars. A picture typically needed 0.25 seconds to a centre abroad. There and back this is half a second, and in half a second a car with 50\,km/h drives 7\,m. The person has not even thought yet. So a helper can give advice to a car that stands or rolls slowly. For driving in traffic the connection is too slow and not reliable enough.
+
+“Without a driver” does not mean “without people”. Behind every ride there are helpers, cleaners, mechanics and people who keep the maps fresh.
+
+\subsection{Who answers for it?}
+
+Something has happened. Who has to answer for it? This is a question for lawyers, and the answers differ between countries. But the three jobs help to ask (\tabref{answers}). A good rule says exactly when the job changes hands, and who answers from this moment on. If there is a gap between the two, a person can be blamed for something that no person could have prevented. \see{E3.3} discusses this. Do not mix up three questions: who does the job, who gets the fine, and who pays for the damage?
+
+\begin{tabbox}{Who answers? Examples of rules, seen on 27 December 2026. This is not legal advice.}{answers}{P{36mm}P{38mm}L}
+\hd{Who drives} & \hd{Who watches the road} & \hd{Example of a rule}\\\midrule
+A person with help (levels 0 to 2) & the person, always & the same as in every car\\
+The car, and a person can take over (3) & the car, until the person has taken over & United Kingdom, act of 2024, this part not yet in force: the person is in general not punished for the way the car drives [\citeref{ukavact2024}]\\
+The car, with no person (4) & the car; a company runs it & California, 2026: the notice of a violation of traffic rules goes to the manufacturer [\citeref{cadmv2026}]\\
+\end{tabbox}
+
+A short overview of the law in five places of the world is in \deeper{C9.G13}.
+
+% ------------------------------------------------------------------
+\topic{C9.3}{What does the car know about the road?}
+
+\subsection{Four kinds of eyes}
+
+How a camera, a laser scanner and a radar work is explained in \see{A3.2}. On a road, each of them has a special talent and a bad day (\tabref{eyes}).
+
+\begin{tabbox}{Four kinds of sensors on a road.}{eyes}{P{20mm}LLL}
+\hd{Sensor} & \hd{Good at} & \hd{Misses} & \hd{Bad day}\\\midrule
+Camera & lamps, signs, colours; who is it? & exact distance & low sun, dirt, night\\
+Laser & distance to some centimetres, shape & colour, text on signs & heavy rain, spray, fog\\
+Radar & how fast others come nearer, far away & shape; a person gives a weak echo & many metal things nearby\\
+Ultrasound & the last metres & everything further away & soft clothes, wind\\
+\end{tabbox}
+
+Only the camera can read a red light. The radar measures directly how fast another car comes nearer or moves away, from the change of the frequency [\citeref{patole2017}]. It does not see the speed across. (Some newer lasers measure such a speed, too.) The laser gives the distance of every point to some centimetres, by day and by night. A person in dark clothes on a rainy night is hard for all of them: the camera sees little, the laser gets extra echoes from the drops, and the radar echo of a person is weak. But they often fail for \emph{different} reasons, and this is why most cars without a driver carry several kinds. It is no guarantee: behind a lorry all of them see nothing. Some companies use only cameras. Physics does not decide who is right. Tests do, and \see{C9.6} shows how.
+
+\subsection{How far must it see?}
+
+The answer depends on the job. \tabref{far} has four of them. To stop at 50\,km/h the car needs 21\,m. To join a main road it needs a view of 84\,m. This may surprise you, because at this moment it stands still. But the \emph{others} are moving, and what counts is how far they come in the six seconds that we need. (Why six? \see{C9.4} answers this.) The longest view belongs to overtaking on a country road. Two cars with 90\,km/h come 50\,m closer to each other in each second. If passing takes eight seconds, 400\,m of the other lane must be empty.
+
+\begin{tabbox}{The view that a job needs at least, rounded up and without a reserve. Own calculation with a reaction of 0.5\,s and braking with 7\,m/s², on a wet road 5\,m/s².}{far}{LLr}
+\hd{Job} & \hd{What decides} & \hd{View needed}\\\midrule
+Stop at 50\,km/h & our own way until we stand & 21\,m\\
+Join a main road & six seconds of the others with 50\,km/h & 84\,m\\
+Stop at 120\,km/h & our own way until we stand & 97\,m, wet 128\,m\\
+Overtake on a country road & eight seconds, two cars with 90\,km/h & 400\,m\\
+\end{tabbox}
+
+To see a thing also means to recognise it. \figref{pixels} shows a person as a camera sees her. The picture is 1{,}920 pixels wide and covers an angle of $60^\circ$. At a distance of ten metres she is 283 pixels tall. At 100\,m only 28 are left. And at 120\,km/h the car needs almost this distance to stop. So from 28 pixels it must decide whether this is a person, a sign or a bin, and whether it will walk. Many cars therefore carry two cameras side by side, one with a wide view and one that looks far, like binoculars.
+
+\fig[.80]{topic3_pixels.png}{The same person at different distances, with as many pixels as a camera with $60^\circ$ and 1{,}920\,×\,1{,}080 pixels would give her. Own drawing.}{pixels}
+
+\subsection{In which lane am I?}
+
+A satellite receiver like the one in a phone is wrong by some metres, and by more between high houses (\see{A3.8}). For a person who walks to a café this is good enough. For a car it is a whole lane. In \figref{position} the satellites put our car into the first lane, although it drives in the second one.
+
+\fig[.80]{topic3_position.png}{Above: the place from satellites alone, with an error of up to almost four metres. Below: the place after a comparison with the map. Both errors are examples.}{position}
+
+So the car compares what it sees with its map: poles, kerbs, walls, painted lines. The goal is to know the place to about ten centimetres. Does it have to be so exact? The lane is 3.5\,m wide, and a car with mirrors 2.1\,m. On each side 70\,cm are left. The error of the place, the error of the steering and the error of the map have to share this room. The calculation is in \deeper{C9.G8}.
+
+\subsection{A map that knows the rules}
+
+The map of such a car has several layers (\figref{layers}). The lowest one is for finding the own place, as in \see{C4.2}. Above it lie the lanes: where they begin, how they connect, which one leads to the left. Then come the rules: speed, priority, the line where one has to stop. On top lies what the car sees now, people, cars and cones.
+
+\fig[.72]{topic3_layers.png}{The layers of the map. The lower ones change over months and years, the top one ten times per second.}{layers}
+
+The map is a kind of memory. The car expects a traffic light behind the next corner, so it looks at the right place, and it notices when the light is broken. The map says what \emph{should} be there. The sensors say what \emph{is} there. Exact maps have a price: somebody has to drive along every street and keep them fresh. Some companies therefore work with simple maps and let the car draw the lanes while it drives.
+
+\subsection{The cones say no}
+
+The sixth moment. The map says: two lanes, 50\,km/h. It was made three weeks ago. The eyes say: seven orange things in a slanting row, one second ago. Whom does the car believe?
+
+A useful rule is this one. News that makes the road smaller counts at once. News that makes it larger needs a proof. So the cones win. The car slows down, leaves the lane and tells the other cars of the fleet. If it cannot leave the lane, it stops and asks for help.
+
+This sounds easier than it is. A single cone on the pavement means nothing. Five of them in a slanting row are a wall. And a person with a raised hand can be stronger than a green light. In November 2026 two recalls in the USA were about such cases: cars of an experienced company could drive into closed lanes, and could start again although a person was regulating the traffic by hand [\citeref{nhtsa26e086}; \citeref{nhtsa26e087}]. The company had reported both itself. \see{C6.4} looks at them.
+
+\subsection{What will it do?}
+
+At the third moment a car comes towards us, and its lamp blinks. If it turns left, it crosses our way. Will it?
+
+We count with invented numbers (\figref{lamp}). A hundred cars come to this place. 20 of them turn, and 80 go straight on. Of those who turn, 9 of 10 use the lamp. Of those who go straight on, 1 of 20 has forgotten to switch it off. So 18 turning cars blink, and 4 that drive straight on. 22 cars blink in total, and 18 of these turn. This is 82\%.
+
+\fig[.76]{topic3_indicator.png}{A blinking car, and the two futures that our car keeps in mind. The thickness of a line shows how likely it is.}{lamp}
+
+What does our car do with this number? If the other one turns, it crosses our way, although it should let us pass first. But almost one in five of the blinking cars drives straight on, and hard braking would be for nothing. So the taxi rolls a little slower, which fits both futures, and waits for a second sign. When the other one also slows down, the number rises to 98\%. (We assume that among the cars that \emph{blink}, 70\% of the turning ones are already slowing down here, and 5\% of the others: $18\cdot0.7=12.6$ against $4\cdot0.05=0.2$.) This is the rule of Bayes from \see{C3.2}, done by counting. The opposite mistake is more dangerous. Of the 78 cars that do not blink, 2 turn.
+
+A \term{prediction} is a list of possible futures, each with a chance. The program keeps all of them as long as it can. It must not take the average: halfway between “turns left” and “goes straight on” there is a field, and no car drives there. How predictions are scored, and what “82\%” has to mean, is in \deeper{C9.G6}.
+
+\subsection{The farther ahead, the wider}
+
+Now we know exactly where the other car is. And in four seconds? \figref{wider} shows 400 futures of one car. The drivers are invented. Some brake a little, some speed up, one in five changes the lane. After one second, 9 of 10 places lie in a piece of the road that is about 1.4\,m long. After two seconds it is about 5.5\,m, after four seconds about 22\,m. Twice the time gives four times the width, because small differences in acceleration add up twice, first to a speed and then to a way.
+
+\fig[.80]{topic3_wider.png}{Where will the blue car be in four seconds? 400 possible futures from our own simulation with invented drivers.}{wider}
+
+This is why a plan covers only some seconds, and why it is made again many times per second. A car that wants to be sure about the next ten seconds would never leave the car park.
+
+\subsection{My move changes theirs}
+
+A weather forecast does not change the weather. A forecast of traffic does, because the others see what we do. There are two ways to get this wrong. A car can treat all others like stones that roll on whatever happens. Then it finds no gap in dense traffic and waits for ever. Or it can assume that the others will always brake. Then it drives out in front of everybody, and one day somebody does not look.
+
+Good drivers do something in between. They count on a small, normal reaction, and they check that it really comes. Driving is a conversation: a small move, a look at the answer, the next move. Researchers have put this into planners [\citeref{sadigh2016}], and \seel{E2} treats it for robots and people in a corridor. The European regulation gives numbers. When a car without a driver joins a road, the drivers with priority should not have to brake. And the time until the two cars would touch must never fall below a limit. This limit is calculated for a driver who reacts after 1.5 seconds and brakes with no more than 3\,m/s² [\citeref{eu2022-1426}].
+
+% ------------------------------------------------------------------
+\topic{C9.4}{Go now, or wait?}
+
+The first moment of the ride is the most ordinary one. The taxi stands at the end of the station road. Cars come from the left, and they have priority. Which gap is large enough? This is also the exercise of this chapter. If you want to find the answers yourself, do experiments 1 and 2 now (page~\pageref{sim:C9}) and come back.
+
+\subsection{Seconds, not metres}
+
+A car is 56\,m away and drives 50\,km/h. It is here in 4.0 seconds. Another one is also 56\,m away, but drives 90\,km/h. It is here in 2.2 seconds. The metres are equal, and the answers are not. What we want to know is how much time we have, and this is the distance divided by the speed. In this chapter a \term{gap} is always a time.
+
+\subsection{How much time do we need?}
+
+Let us look at our own car first. The numbers come from our simulation of the taxi, which speeds up with a quiet 2\,m/s². 0.5 seconds after the decision the wheels obey. After 1.2 seconds the first corner of the car is in the lane, and from now on others have to react to it. After 3.6 seconds it is straight in the lane. Are we done? No, because it drives only 18\,km/h. The car behind it still has 50\,km/h and comes 9\,m closer in every second. After ten seconds it has 48\,km/h, nearly as much as the others. To be in the lane is not enough. We also have to become fast enough.
+
+\subsection{Three rules, the same traffic}
+
+\figref{threegaps} shows one situation of the exercise three times. The traffic is the same, and only the rule is different. With a gap of 3 seconds the taxi leaves after 1.5 seconds. The driver behind cannot brake in time, and there is a contact. With 4 seconds there is no contact. But the driver behind has to brake with 6\,m/s², and loose things in that car may slide forward. With 6 seconds the taxi waits 10.6 seconds, and the others hardly notice it.
+
+\fig[.78]{topic4_three_gaps.png}{Three rules in the same traffic, 8.9 seconds after the start. Above: the contact came earlier, the picture stays as it was. Middle: the taxi is in the lane, and the car behind it has just braked hard, with 6\,m/s² at the strongest moment. Below: the taxi is still waiting. Own simulation.}{threegaps}
+
+Who made the ride with 4 seconds safe? The other driver did. Our rule used up a reserve that was not ours. A ride without a contact is not yet a good ride. So we also count \term{hard braking}: braking with more than 4\,m/s². Everyday braking is between 1 and 3\,m/s².
+
+\subsection{What does a careful car cost?}
+
+One ride shows an idea. For a rule we need thousands of them. \figref{cost} contains nine rules, each one tested with 10{,}000 rides. In each ride the traffic is different, about 700 cars per hour, and each of the other drivers reacts after 1.5 seconds.
+
+\fig[.62]{topic4_cost.pdf}{Nine rules, from a gap of 3\,s to a gap of 8\,s. Each point is the result of 10{,}000 rides. Own simulation, the program of the exercise.}{cost}
+
+With 3 seconds 17\% of the rides end in a contact. From 4 seconds on we counted none. But at 4 seconds somebody still brakes hard for us in 40\% of the rides. (Between ten blocks of 1{,}000 rides this number varies from 38.5\% to 41.4\%.) At 6 seconds it is nearly over, with 0.2\%, or 19 rides. The average waiting time has grown from 2 to 11 seconds. At 7 seconds hard braking falls to zero, and the wait is 16 seconds. From 7 to 8 seconds our counts do not change any more, and the taxi waits 23.4 seconds on average. (Four of the 10{,}000 taxis found no gap in three minutes and gave up. They count with 180 seconds.) A count of zero in 10{,}000 rides is not “never”. By the rule of three (\see{E3.2}) the true share is probably below 3 in 10{,}000, and this holds only for our model. Behind a real taxi a queue would grow, and somebody might overtake. Our model has no such queue.
+
+Safety and progress pull in different directions, and no formula chooses the point on the curve. People have to choose it, and to give reasons. Two other ways to the size of the gap, a European rule and a formula for the waiting time, are in \deeper{C9.G5}.
+
+Is there a clever rule that is better than a fixed number? We tried a rule that asks for more time when the other car is faster (\tabref{clever}). It waits 0.2 seconds less than a fixed gap of 5.9 seconds, with a little more hard braking. This is no real progress. A rule in metres is clearly worse. In engineering, compare a clever method with the \emph{best} simple one, and say so when it does not win.
+
+\begin{tabbox}{Three rules for joining. Speeds of the others between 40 and 60\,km/h. Own simulation, the same 10{,}000 rides for each rule. No contacts in any of them.}{clever}{Lrr}
+\hd{Go if the next car is \ldots} & \hd{Average waiting} & \hd{Hard braking behind us}\\\midrule
+83.4\,m away & 12.5\,s & 1.7\%\\
+5.9\,s away & 10.2\,s & 0.6\%\\
+1.5\,s + speed\,/\,(3\,m/s²) away & 10.0\,s & 1.1\%\\
+\end{tabbox}
+
+\subsection{“I see no car” is not “there is no car”}
+
+Now a hedge hides the road, and the taxi sees only 50\,m of it. Its rule is careful: 6 seconds. It looks, sees no car, and goes. But a car comes behind the hedge, and it will be here in about 5.5 seconds (\figref{unseen}).
+
+\fig[.80]{topic4_unseen.png}{The taxi sees 50\,m, and a moment ago it decided to go. The grey car is behind the hedge, now 4.9 seconds away, and the program knows nothing about it.}{unseen}
+
+In 10{,}000 rides with this view we counted 103 contacts, and hard braking in 44\% of the rides. With a long view the same rule had none and 0.2\%. The careful rule is worthless if the car cannot see far enough. The mistake is hidden in the program. An empty list of cars means “I see none”, and the rule reads it as “there is none”.
+
+The repair is one line: act as if a car came exactly where the view ends, with the usual speed of 50\,km/h. If the taxi sees 50\,m, it then never leaves. This is the correct answer of the rule: from here one cannot join safely. A person would creep forward to see more. The rule of 6 seconds needs a view of $6\cdot13.9=83.4$\,m. With a view of 85\,m the taxi goes again. We counted no contacts, 1.2\% hard braking and the usual waiting time. But at 85\,m the imagined car changes nothing any more. It is 6.1 seconds away, which is always enough. So the repair does not see the hidden car. It is a test whether the view is long enough for the rule, and what makes the ride better is the longer view. The test contains an assumption. A hidden car with 60\,km/h needs only 5.1 seconds for 85\,m, and for it the taxi would have to see 100\,m. Whoever writes such a rule must say which speed he or she assumes. And a car needs three answers for each place, not two: free, occupied, and \emph{not seen}.
+
+\subsection{How fast past the parked cars?}
+
+The fourth moment. There is a school on the right, with a row of parked cars. A child could run out between two of them, and our car would see it only 10\,m ahead. The sign says 50\,km/h. How fast should the taxi drive?
+
+From 30\,km/h it needs 9.2\,m and stands just before the child (\figref{parked}). From 50\,km/h it needs 20.8\,m. After 10\,m it still drives 44\,km/h. The rule is easy to say: the way until we stand must be shorter than the free view. The British Highway Code has the same rule for people [\citeref{highwaycode2026}]. \figref{stop} (right) turns it into speeds. With a view of 5\,m our car may drive 20\,km/h, with 10\,m 31\,km/h, with 20\,m 48\,km/h. (A limit must be rounded down.) A surprised person needs 1.5 seconds and may only drive 19\,km/h here. These are limits without any reserve, in which the car stops exactly at the child. A real rule has to stay well below.
+
+\fig[.80]{topic4_parked_cars.png}{Two cars that see the child at the same moment, 10\,m ahead.}{parked}
+
+If you object that such a car would be the slowest in town, you have found the real question. Every speed past a school contains a decision about risk. People make it without saying so. The makers of a taxi have to write it down. Speed is a promise about what you cannot see.
+
+\subsection{Following}
+
+After joining, the taxi drives behind another car, and here one rule works all the time. It adds up three wishes. I want to drive 50\,km/h. I want 1.5 seconds to the car ahead, and 2\,m when we stand. And if I come closer quickly, I want to start braking early. In the exercise all cars use this rule. It is a well known model of traffic engineers [\citeref{treiber2000}], and its equation is in \deeper{C9.G3}.
+
+\begin{tabbox}{The car ahead brakes as hard as it can, and all cars can brake with 7\,m/s². Share of these rides with a contact, and in brackets the real time to the car ahead when it begins to brake (median). Own simulation, 10{,}000 rides for each field; in 5 to 7\% of them the car ahead was too far away for this test, and they are not counted.}{follow}{Lrr}
+\hd{Wished time to the car ahead} & \hd{We react after 0.5\,s} & \hd{We react after 1.5\,s}\\\midrule
+1.0\,s & 0 (1.5\,s) & 94\% (1.7\,s)\\
+1.5\,s & 0 (2.0\,s) & 11\% (2.2\,s)\\
+2.0\,s & 0 (2.5\,s) & 0 (2.7\,s)\\
+\end{tabbox}
+
+\tabref{follow} tests it with a car ahead that brakes with all its force. The wished time is a setting of the rule. The real time is longer, because the rule also keeps 2\,m and wants to brake gently. The rule from the bus was: with equal speeds and equal brakes the time to the car ahead must be longer than our reaction. Here this is not enough. With a wish of 1.0 seconds and a reaction of 1.5 seconds the real time is 1.7 seconds, and still 94\% of these rides end in a contact. In this moment our taxi is about 9\,km/h faster than the car ahead, and it does not brake with full force at once. So a time that is longer than the reaction is the least that a car needs, and it needs a reserve on top. A quick computer can follow more closely. With a reaction of 0.5 seconds we counted no contact down to a wish of 0.5 seconds (real time 1.0 seconds). With a wish of 0.3 seconds (real time 0.85) 66\% of these rides end in a contact. But a car does not know the brakes of the others, and somebody is driving behind it, too.
+
+\subsection{Changing the lane}
+
+The fifth moment: a van stands in our lane. The taxi wants to go to the lane on its left, and it asks three questions (\figref{lanechange}). Is there still room until the van? Is there free room ahead in the new lane? And does the car behind us in the new lane keep enough room, without hard braking? All three answers must be yes at the same time, and for some seconds. If one of them changes on the way, the car asks again. To go back is not always the right answer, because the old place may be taken by now. It compares both ways, back and on, and takes the one that is free.
+
+\fig[.80]{topic4_lane_change.png}{Three questions before a change of the lane. The third one is about somebody else.}{lanechange}
+
+The third question is about politeness. It can be written as a calculation: what we win, against what the others lose [\citeref{kesting2007}]. \see{C9.G5} shows it. The blinking lamp gives no right to go. It is a question to the others.
+
+\subsection{Many small plans}
+
+How does the taxi find its way around the van? It writes down many short plans, with different ways to the side and different times (\figref{plans}). In our example there are 24. It crosses out all plans that touch something, end in the wrong place, or are too sharp for the passengers. Four are left. From these it takes the best one: gentle, quick, not far from its own lane. A moment later it starts again. You know this from \see{C6.4}. New is that the plans are written \emph{along the lane}: so many metres forward, so many to the side. Then the same formula fits every bend, see \deeper{C9.G4}.
+
+\fig[.80]{topic4_many_plans.png}{Many short plans around a van. Red: crossed out. Orange: chosen.}{plans}
+
+Then the wheels have to follow the plan. How a car keeps its lane, and what happens when it reacts late, is in \deeper{C9.G2}. There are other ways to make a plan as well. \seel{C7} calculates the best motion under limits, and \see{C5.8} lets a network propose.
+
+% ------------------------------------------------------------------
+\topic{C9.5}{Can a car learn to drive by watching?}
+
+A person learns to drive by driving. Could a computer learn it by watching people? A camera picture goes in, the angle of the steering wheel comes out, and between them is a network that has seen many hours of examples. The idea is old. In 1988 a small network steered a van with a picture of 30\,×\,32 points [\citeref{pomerleau1988}]. In 2016 a larger one with one camera drove a car on real roads, after 72 hours of examples [\citeref{bojarski2016}]. \see{D2.3} tells this story and shows why a copy leaves the road after a small push. Here we look at what is special about cars.
+
+\subsection{Three ways to build a driver}
+
+\fig[.74]{topic5_three_ways.png}{Three ways to build the program that drives.}{threeways}
+
+\figref{threeways} shows the choice. In the first way people program separate parts, and between them go words that people have chosen: “car, 30\,m, 12\,m/s”. Each part can be tested alone, and after a mistake one can look which part was wrong. But what does not fit into the words is lost. “The ball probably belongs to a child” is not a box with a speed.
+
+In the second way one network learns everything at once, from the camera to the wheel. This is called \textbf{end-to-end} learning\idx{end-to-end learning} [\citeref{chen2024e2e}]. It can use hints that no person has thought of. But who finds the mistake in it? The third way is a mix. The parts are learned and trained together for the final job, and there are still words between them [\citeref{hu2023uniad}]. At the end a programmed rule checks the plan. In practice, seeing has been learned almost everywhere for years. The debate is about predicting and planning.
+
+\subsection{Two students}
+
+How do we test a learned driver? The cheapest way is a recording. A person has driven, and we ask the network at every moment: what would you do now? The closer to the person, the better. We tried this with an experiment that runs on a laptop. A driver, also a program, follows another car through town traffic with many stops. Two small networks watch and learn. Their answer is an acceleration, ten times per second. If the driver brakes with 1.0\,m/s² and the network says 0.8, its error is 0.2\,m/s².
+
+\textbf{Student A} sees the road: the distance and how fast the gap closes, both with some noise, and its own speed. \textbf{Student B} sees the same and one more number: its own acceleration a tenth of a second ago. Then both take an exam on a new recording. A is wrong by 0.18\,m/s² on average, B only by 0.02. B is nine times as exact. Whom would you let drive?
+
+We let both drive, 800 rides each, with eight trainings from different random starts (\figref{twostudents}). A touched the car ahead in 73 rides, which is 9\%. B did so in 499 rides, or 62\%. The better student on paper is much worse on the road.
+
+\fig[.80]{topic5_recording_and_road.png}{The two students in the same ride. B noticed too late that the car ahead was slowing down, and its picture stops at the contact. The picture of A is from a moment 2.5 seconds later.}{twostudents}
+
+What has B learned? It has found a short way: do what you did a moment ago. On the recording this is nearly always right, because the driver changes slowly and did the right thing before. On the road B follows its \emph{own} last move. It brakes late, because a moment ago it was not braking. In 64 of the 800 rides it also stood for more than five seconds while the car ahead drove away. A never did this.
+
+Is this explanation more than a story? We tested it by changing one input at a time. If the last acceleration changes by 1, the answer of B changes by 0.99. In the rule of the driver, who also moves smoothly, this weight is only 0.6. If the measured distance becomes 20\% shorter, the driver brakes harder by 0.38\,m/s² on average, and B by 0.01. B hardly reacts to the road. Codevilla and others found the same kind of mistake with a network that drives from camera pictures in a simulator [\citeref{codevilla2019}].
+
+Neither student is a good driver. The driver whom they copied had no contact in 100 rides, and none either when we gave it the same noisy eyes.
+
+\subsection{The same surprise in the large tests}
+
+Two studies with real recordings show the same pattern (\tabref{bigtests}). In the first one a tiny network got its own speed, its own acceleration and the direction to drive, but no camera picture at all. Compared with the recording it was about as good as large networks with cameras [\citeref{li2024ego}]. In the second one a learned planner won 86 of 100 points when it was compared with the recording, and only 50 when it had to drive in a simulator. A simple rule for following had 38 points on the recording and 76 on the road of the simulator [\citeref{dauner2023}]. The order turned around.
+
+\begin{tabbox}{Two kinds of test, and two kinds of winners. Numbers from \citeref{li2024ego} and \citeref{dauner2023}.}{bigtests}{LP{40mm}P{36mm}}
+\hd{Who} & \hd{Compared with a recording} & \hd{Drives in a simulator}\\\midrule
+A network without a camera & as good as large camera networks & not tested there\\
+A learned planner & 86 of 100 & 50 of 100\\
+A simple rule for following & 38 of 100 & 76 of 100\\
+\end{tabbox}
+
+The first kind of test is called \textbf{open loop}\idx{open loop test}: the answer of the network changes nothing. The second is \textbf{closed loop}\idx{closed loop test}: the car must live with its own mistakes. To say the same as a driver is not to drive like a driver. More about the two tests is in \deeper{C9.G9}.
+
+\begin{ailink}
+Other fields have the same problem. A program that always predicts “tomorrow's price is today's price” looks good in many tables, too. When a model is more exact than you expected, ask what it could have copied. And if its answers change its own next input, as with every robot, test it in a loop.
+\end{ailink}
+
+\subsection{Learned inside, checked outside}
+
+We put a checker of one line above both students. If the car moves, faster than 0.1\,m/s, and the measured distance $s$ is shorter than $1\,\text{m}+0.4\,\text{s}\cdot v+\max(0,\Delta v)^2/(8\,\text{m/s}^2)$, it brakes with 6\,m/s². Here $v$ is the speed and $\Delta v$ the speed with which the car comes nearer. Everything else is up to the network. In 800 rides each there was no more contact, for A or for B. This is not a proof for every road, because all networks drove the same 100 rides.
+
+Did the checker make B a good driver? No. With the checker, A braked with more than 4\,m/s² at least once in 44\% of the rides, and B in 91\%. Without it these were 0 and 5\%. So most of the hard braking comes with the checker, but not all: a network can also brake hard by itself. The checker stepped in in 354 of the 800 rides of A and in 715 rides of B, but only for less than half a percent of the time. And in 23\% of its rides B stood for more than five seconds while the car ahead drove away. The checker can stop a car, but it cannot start one. The simple rule has the last word, and it removes the worst. How often it has to speak shows how good the network really is. \see{E3.6} has the general idea of such a guardian.
+
+% ------------------------------------------------------------------
+\topic{C9.6}{When is it good enough?}
+
+A company reports that its cars have driven 339 million miles without a person at the wheel [\citeref{waymosafety2026}]. This is more than 13{,}000 times around the earth. It sounds like a proof. Of what?
+
+\subsection{Better than whom?}
+
+“Safer than a person” sounds clear. But which person? The average of all accidents contains drunk, tired and very young drivers, old cars and bad weather. A careful person who is awake, sober and experienced has far fewer accidents. So a car can be better than the average and still worse than you.
+
+The United Kingdom has chosen a row in this list. Its act of 2024 asks for a level of safety that is at least as high as that of “careful and competent human drivers” [\citeref{ukavact2024}]. In June 2026 the government asked the public about a draft that explains what this means [\citeref{uksafety2026}]. The global rules that a body of the United Nations adopted in the same month also take a competent human driver as the measure [\citeref{unnews2026}]. Other answers are possible: as few accidents as technology allows today, or none at all. The last one is a fair wish. No person and no machine has fulfilled it, and a car that must never have an accident can never leave the garage.
+
+\subsection{How rare is a bad accident?}
+
+In 2025 36{,}640 people died on the roads of the USA, after the first estimate [\citeref{kilcarr2026}]. In Türkiye it was 6{,}035 people [\citeref{aa2026traffic}]. Too many people die on roads. At the same time one single ride is very safe. In the USA 1.10 people die for each 100 million miles, so people drive 146 million kilometres for one death. Somebody who drives 15{,}000 kilometres in a year would need 9{,}800 years for this distance. If this person had just arrived, the start would have been more than 5{,}000 years before the pyramids of Giza.
+
+Both sentences are true, and the second one makes the proof difficult. A test drive of a few thousand kilometres without an accident says almost nothing. In most such drives a person would have had no accident either.
+
+In 2016 two researchers of RAND calculated how far a car must drive to show that it causes fewer deaths than people: 275 million miles without a single death [\citeref{kalra2016}]. With a hundred test cars, day and night, this would take 12.5 years. It looked impossible. Ten years later the 339 million miles are there. They were driven by a service with passengers, not by test cars. But this does not settle the question of 2016. The calculation asked for no death at all and for the same software from the first mile to the last, and software changes every few weeks. Which car do the miles belong to? The calculation itself is in \see{E3.2}, and what one needs for “better by 20\%” is in \deeper{C9.G10}.
+
+What the miles do allow is counting smaller accidents and comparing them.
+
+\subsection{What the public data say}
+
+\begin{tabbox}{Accidents in one million miles. Statement of the company Waymo about its own cars, 339.1 million miles until September 2026, ordinary streets in cities of the USA, without motorways [\citeref{waymosafety2026}]. Seen on 27 December 2026. The differences are those of the company, from exact numbers.}{public}{Lrrr}
+\hd{Accidents \ldots} & \hd{Cars of Waymo} & \hd{People, same cities} & \hd{Difference}\\\midrule
+with any reported injury & 0.63 & 4.00 & 84\% fewer\\
+with an open airbag & 0.29 & 1.77 & 83\% fewer\\
+with a serious injury or worse & 0.01 & 0.23 & 95\% fewer\\
+\end{tabbox}
+
+\tabref{public} shows clearly fewer accidents. Read it exactly: for this system, in these cities, on ordinary streets. It says nothing about other cars that people call “self-driving”. The page has no separate comparison for deaths, because there are still too few miles for it. And the number for people contains an estimate, because many small accidents are never reported to the police.
+
+\subsection{A number has a width}
+
+An older count of the same cars was published in a journal. All authors work for the company [\citeref{kusano2025}]. In 56.7 million miles there were 85\% fewer accidents with serious injuries than among people. But behind this number stand only \emph{two} accidents. People would have had about 13.
+
+Two could easily have been one or five. The complete answer is therefore a range: between 39\% and 99\% fewer (\figref{width}). For accidents with any injury, which are more frequent, the range is much narrower, from 71\% to 85\%.
+
+\fig[.76]{topic6_width.png}{The same study, three kinds of accidents. The bar is the 95\% range. Numbers from \citeref{kusano2025}.}{width}
+
+The worse the accident, the rarer it is, and the wider the range. A percentage without its range is only half of the information.
+
+\subsection{Four questions for every comparison}
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{The same roads?} Accidents per kilometre are different in towns and on motorways, by day and at night, in sun and in snow.
+\item \textbf{The same accidents?} The companies have to report also many small contacts. People report few of them. So one can only compare accidents that are counted in the same way on both sides.
+\item \textbf{The same cars?} A new taxi is compared with all cars, also with those that are twenty years old. A part of the difference belongs to the car, not to the driver.
+\item \textbf{How wide is the range?} Two events, or two thousand?
+\end{enumerate}
+
+A fair comparison changes only one thing: who drives. And there is a fifth question behind the four: who has counted, and who has paid? \tabref{whocounted} shows three groups.
+
+\begin{tabbox}{Three counts of the same company's cars, all read on 27 December 2026.}{whocounted}{P{25mm}P{36mm}LL}
+\hd{Who} & \hd{Interest} & \hd{What they counted} & \hd{Result}\\\midrule
+Waymo [\citeref{waymosafety2026}] & sells the rides & own accidents, 339 million miles & 84\% fewer with an injury\\
+IIHS [\citeref{teoh2026}] & institute paid by car insurers & accidents that the police would hear of, 2021 to 2024 & 68\% fewer, with an injury 81\%\\
+Swiss Re [\citeref{swissre2026}] & insurer, works with Waymo on research & claims for damages, 221 million miles & 94\% fewer claims for things, 95\% for injuries\\
+\end{tabbox}
+
+They have different interests, they count different things, and they see the same direction. This is worth more than one large number. But all three look at one company, because this company publishes its miles. The four studies are compared in detail in \deeper{C9.G11}.
+
+\subsection{Twenty good rides}
+
+Back to our crossing. Somebody proposes a rule in metres: go if the next car is at least 62.55\,m away. That is 4.5 seconds at 50\,km/h. Now one driver in a hundred is much too fast, with 85 to 100\,km/h. We test the rule with 20 rides, and nothing happens. Is it good?
+
+\fig[.76]{topic6_rides.png}{4{,}000 rides with the rule in metres. Each red point is a ride with a contact. The first one is ride 26. Own simulation, experiment 6 of the exercise.}{rides}
+
+\figref{rides} shows 4{,}000 rides, and 15 of them end in a contact. In 10{,}000 rides there are 38. (One fast driver in a hundred does not mean one contact in a hundred rides. Most fast drivers do no harm.) A test with 20 rides misses such a problem with a probability of 93\%. The rule in seconds had no contact in 10{,}000 rides, because a fast car is “nearer” in seconds.
+
+Rare dangers need many tests, or clever ones. A simulator can play the rare moment again and again, on purpose. How this gives a correct number at the end is in \deeper{C9.G12}. But a simulator knows only what people have put into it. The drivers in ours never look at a phone for ten seconds and never drive on the wrong side. What is not in the model is not in the result.
+
+\subsection{After the start}
+
+The test does not end when the service starts. Every hard braking, every strange stop and every complaint is stored and read. A repair becomes a new version, all old tests run again, and the new case becomes a test, too. If something can be dangerous, the company tells the authority and calls its cars back. For software this often needs no garage, because the new version comes by radio. A recall shows that somebody looks, finds and repairs. This is a real strength of machines. A person learns from the own accident. A fleet can learn from the accident of one car.
+
+\subsection{Better on average. Is this enough?}
+
+There are questions that no table answers. If there are fewer accidents in total, are there also fewer for people on foot and on bicycles? Machines do not get tired and do not drink, but they make mistakes that no person would make. Do we accept these? And waiting has a price as well: if the car is already better, every year without it has victims.
+
+In the end “good enough” is an argument with evidence. Companies and authorities put several kinds together (\tabref{evidence}), and the result is called a \term{safety case}. New rules go in the same direction. In June 2026 a body of the United Nations adopted the first global rules for cars without a driver. They ask the company for a safety management, for tests in simulation, on a track and on the road, and for reports after the start [\citeref{unnews2026}]. How such an argument is written down is in \see{E3.G6}.
+
+\begin{tabbox}{Four kinds of evidence, and what each one cannot show.}{evidence}{P{48mm}LL}
+\hd{Evidence} & \hd{Shows} & \hd{Does not show}\\\midrule
+Design: rules, two of the important things & that known faults are covered & what was not thought of\\
+Simulation and test track & rare cases, on purpose & what is not in the model\\
+Miles on the road & real life & very rare accidents\\
+Reports after the start & surprises and changes & anything before it happens\\
+\end{tabbox}
+
+Each kind is weak alone. Together they can support a decision, and people make this decision. Would you let Elif get in? Now you know what to ask before you answer.
+
+% ==================================================================
+\label{sim:C9}
+\simulation{take the gap}{C9_take_the_gap}
+The taxi waits at the end of the station road, and cars come from the left (\figref{world}). \textbf{Guess first,} because the first run starts by itself. As delivered the taxi goes when the next car is at least 4 seconds away. In how many of 500 rides is there a contact? In how many must the driver behind brake hard, with more than 4\,m/s²? Write it down. Then open \code{worlds/take_the_gap.wbt}, and press play if the simulation is paused. A control panel opens in your browser (\figref{panel}). For every other run open an experiment, choose what you expect, and only then press \textbf{Run}. You see three rides in the simulator. Then the program calculates 500 rides with the same rule (the three are the first of them) and counts: contacts, rides in which the driver behind has to brake hard, and the waiting time. The buttons of experiments 6 and 7 show no rides, they only count.
+
+\fig[.66]{exercise_world.jpg}{The exercise in Webots. The teal line shows how far the taxi can see.}{world}
+
+The rule consists of two short functions in \code{controllers/taxi/taxi.py}. The list \code{cars} holds the distance and the speed of each car from the left that the taxi sees. The first function says in how many seconds the first of them is here. If there is no car, it says 99. The second one answers yes or no, twenty times per second. (The lines for your own rule are left out here.)
+
+\Needspace{18\baselineskip}
+\begin{lstlisting}
+def smallest_gap(cars):
+    if UNSEEN:
+        cars = cars + [(VIEW, LIMIT)]
+    gaps = [99]
+    for distance, speed in cars:
+        if RULE == "distance":
+            gaps.append(distance / LIMIT)
+        else:
+            gaps.append(distance / max(speed, 0.1))
+    return min(gaps)
+
+def go(cars, waited):
+    return smallest_gap(cars) >= GAP
+\end{lstlisting}
+
+What does \code{go} answer if the list is empty, once with \code{UNSEEN = False} and once with \code{UNSEEN = True}? Follow both ways through the lines before you do experiment 3.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.50\linewidth]{exercise_panel_predict.png}
+\caption{The control panel: an experiment with your prediction.}\label{f:C9:panel}\end{figure}
+
+Cover the last three columns of \tabref{measured} until you have written down your own predictions.
+
+\begin{tabbox}{What we measured with 500 rides, as in the panel; experiment 6 with 4{,}000 rides. In brackets: 10{,}000 rides of the same program. The first column of numbers counts rides.}{measured}{P{62mm}LLL}
+\hd{Experiment} & \hd{Rides with contact} & \hd{Hard braking behind us} & \hd{Average waiting}\\\midrule
+1\enspace Gap 4\,s & 0 (0) & 42\% (40\%) & 4.3\,s (4.0\,s)\\
+2\enspace Gap 3\,s & 101 (1{,}706) & 55\% (51\%) & 2.1\,s (2.2\,s)\\
+\phantom{2}\enspace Gap 6\,s & 0 (0) & 0\% (0.2\%) & 11.0\,s (10.7\,s)\\
+\phantom{2}\enspace Gap 8\,s & 0 (0) & 0\% (0\%) & 24.7\,s (23.4\,s)\\
+3\enspace Gap 6\,s, sees 50\,m & 6 (103) & 47\% (44\%) & 3.9\,s (3.7\,s)\\
+\phantom{3}\enspace expects a car at the end of the view & 0 (0) & 0\% (0\%) & never starts\\
+4\enspace Gap 4\,s, the others are distracted & 27 (519) & 49\% (47\%) & 4.3\,s (4.0\,s)\\
+6\enspace 62.55\,m, one fast driver in 100 & 15 (38) & 25\% (26\%) & 6.1\,s (6.0\,s)\\
+\phantom{6}\enspace 4.5\,s instead of 62.55\,m & 0 (0) & 30\% (30\%) & 5.2\,s (5.1\,s)\\
+\end{tabbox}
+
+The panel collects all runs in a table and draws curves (\figref{runs}).
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.47\linewidth]{exercise_panel_results.png}\hfill\includegraphics[width=.51\linewidth]{exercise_panel_run.png}
+\caption{The control panel after experiments 1 and 2. Left: the results of the five runs. Right: the curves of the last run with 8 seconds, and in grey those of run 4 with 6 seconds.}\label{f:C9:runs}\end{figure}
+
+Two lines of \tabref{measured} deserve a second look. In experiment 4 the rule is the same as in experiment 1, and only the other people have changed: they react after 2.5 instead of 1.5 seconds. With a gap of 4 seconds our safety depends on their attention. With 6 seconds we counted no contacts in 10{,}000 rides with distracted drivers. But the share with hard braking rose from 0.2\% to 4.7\%. A large gap makes us depend less on the others. It does not make us independent of them. And 500 rides and 10{,}000 rides give slightly different numbers, 42\% and 40\%. This is chance, not a mistake.
+
+Experiment 5 is about following. The panel shows counts: with a wished time of 1.0\,s and a reaction of 1.5\,s, 444 of the 500 rides end in a contact. In 26 of them the car ahead was too far away for the test, so the share is 444 of 474 rides, or 94\%. \tabref{follow} counts in the same way, with 10{,}000 rides. In experiment 7 you write your own rule. It passes if there is no contact, no taxi that gives up, hard braking in fewer than 1\% of the rides, and less waiting than with 6 seconds in the same rides. Test it with normal and with fast drivers. Then test it once more with new rides. The panel has a slider for the number of the first ride, because the same number always gives the same traffic. Running the same rides twice is not a second test. The first idea in the program, $1.5\,\text{s}+\text{speed}/(3\,\text{m/s}^2)$, does not pass. With fast drivers it has hard braking in 1.3\% of the first 1{,}000 rides. We did not find a rule that is much better than one good number.
+
+All cars in this exercise follow formulas. Their speed and their braking are limited, but the tyres are not calculated, and there are no people on foot. The numbers compare rules with each other. They are not the numbers of a real road.
+
+\begin{takehome}
+\home{C9.1}{Twice the speed, four times the way for braking. And the others have plans of their own.}
+\home{C9.2}{Do not ask how clever a car is. Ask who has to watch, where, and who takes over.}
+\home{C9.3}{The map says what should be there, the sensors what is there, and the forecast is a list with chances.}
+\home{C9.4}{Measure in seconds. “I see no car” is not “there is no car”. Too much care has a price, too.}
+\home{C9.5}{Good on a recording is not good on the road. Networks propose, a simple rule has the last word.}
+\home{C9.6}{Good enough is an argument: compared with whom, on which roads, how wide is the range, who has counted?}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A car drives 60\,km/h (16.67\,m/s), reacts after 0.5\,s and brakes with 7\,m/s². After how many metres does it stand?}{$16.67\cdot0.5+16.67^2/14\approx8.33+19.84$, together 28.2\,m.}
+\question{A car is 70\,m away and drives 90\,km/h (25\,m/s). Your rule asks for 4 seconds. Do you go?}{No. $70/25=2.8$\,s, and this is less than 4\,s.}
+\question{Your rule asks for 5 seconds, and the others drive 50\,km/h (13.9\,m/s). How far must your car see?}{$5\cdot13.9=69.5$, so at least 70\,m.}
+\question{Your car reacts after 1 second. The car ahead brakes as hard as you can. Is a gap of 0.8 seconds enough?}{No. At the same speed equal brakes cancel out, but you start one second later and have only 0.8 seconds.}
+\question{Of 100 cars, 30 turn. 9 of 10 of those who turn use the lamp, and 1 of 10 of the others has it on as well. A car blinks. How likely is it that it turns?}{27 of those who turn blink, and 7 of the others. $27/34$ is 79\%.}
+\question{A car keeps its lane and its distance for an hour. You must watch all the time. Who is driving?}{You are. The car helps (level 2).}
+\question{A network copies a driver almost perfectly on a recording. Why can it still be a bad driver?}{It may have learned to copy its own last move. On the recording the last move was always the right one of the driver. On the road its own mistakes come back to it.}
+\question{A checker brakes when the car is too close. Why does it not make a bad driver good?}{It can only stop. It cannot plan ahead, start again or drive smoothly.}
+\question{A test car drives a million kilometres without a death. With people there is one death in 146 million kilometres. What does the test show?}{Almost nothing. With people, 99\% of such tests would also end without a death.}
+\question{A company says: 80\% fewer accidents than people. Name three things that you ask.}{For example: on the same roads, and with the same kinds of accidents? How wide is the range? Who has counted, and who has paid? Are the cars of the same age?}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{C9.G1}{A car with tyres that slip}
+You get the car model for speeds above about 30\,km/h, two short formulas that follow from it, and the speed at which the simple model of \see{B1.1} ends.
+
+\subsection{A tyre needs a small slip to push}
+
+The simple model lets every wheel roll exactly where it points. A real tyre pushes to the side only if it moves a little beside its own direction. The angle between the direction of the wheel and the direction of its motion is the \term{slip angle} $\alpha$. For small angles the side force grows in proportion, $F=C\,\alpha$, with the cornering stiffness $C$. This holds up to about 3 to 5 degrees. Then the force reaches its largest value and falls again.
+
+\fig[.80]{G1_slip.png}{The bicycle model with slip: one wheel for each axle, seen from above.}{slip}
+
+As in \see{B1.1} we use one wheel for each axle (\figref{slip}). The axles have the distances $a$ and $b$ from the centre of mass, and $L=a+b$. The car drives with the speed $v$, it moves to the side with $v_y$, and it turns with the rate $\omega$. The front wheel is steered by $\delta$. Then
+\begin{equation}\label{e:C9:slip}
+\alpha_f=\ca{\delta}-\frac{v_y+a\,\omega}{v},\qquad \alpha_r=-\frac{v_y-b\,\omega}{v},
+\end{equation}
+and the forces and turning moments of both axles give two equations of motion [\citeref{rajamani2012}, chapter 2],
+\begin{equation}\label{e:C9:slipdyn}
+m\,(\dot v_y+v\,\omega)=C_f\,\alpha_f+C_r\,\alpha_r,\qquad I\,\dot\omega=a\,C_f\,\alpha_f-b\,C_r\,\alpha_r .
+\end{equation}
+
+\subsection{Faster means: steer more}
+
+In a steady bend with the radius $R$ nothing changes any more, so $\dot v_y=\dot\omega=0$ and $\omega=v/R$. The two force equations give $C_f\alpha_f=m\,v^2 b/(R\,L)$ and $C_r\alpha_r=m\,v^2 a/(R\,L)$. Subtracting the two slip angles in (\ref{e:C9:slip}) gives $\delta=L/R+\alpha_f-\alpha_r$, and together
+\begin{equation}\label{e:C9:under}
+\ca{\delta}=\frac{L}{R}+K\,\frac{v^2}{R},\qquad K=\frac mL\Bigl(\frac{b}{C_f}-\frac{a}{C_r}\Bigr).
+\end{equation}
+The first part is geometry, the same as without slip. The second part grows with the acceleration to the side. If $K>0$, the driver has to steer more when driving faster. The car \textbf{understeers}\idx{understeer}. Most cars are built like this, because the opposite has an unpleasant property: above a certain speed a car with $K<0$ does not even drive straight on without constant corrections.
+
+Our example car has $m=1{,}600$\,kg, $I=2{,}600$\,kg\,m², $a=1.2$\,m, $b=1.5$\,m, $C_f=90{,}000$ and $C_r=100{,}000$\,N/rad. This gives $K=0.0028$ in units of rad per m/s². For a bend with $R=100$\,m it needs $1.60^\circ$ at 20\,km/h, $1.85^\circ$ at 50 and $2.54^\circ$ at 90\,km/h. In the last case the acceleration to the side is 6.3\,m/s². This is close to the limit of a dry road, and the straight law of the tyre is already too optimistic there.
+
+\subsection{Where the simple model ends}
+
+Divide the turning rate with slip by the one without: $1/(1+K v^2/L)$. For our car this is 0.97 at 20\,km/h, 0.84 at 50, 0.61 at 90 and 0.47 at 120\,km/h. So the simple model is good for parking and for slow robots. Above about 50\,km/h a planner should know the slip. \figref{yaw} (left) shows the second difference: with slip the turn needs some tenths of a second to develop, and at high speed it overshoots. The final values at 90 and 120\,km/h are almost equal. With understeer the turning rate has a maximum, for our car at 112\,km/h.
+
+\figtwo{G1_yaw.pdf}{G2_lane.pdf}{Left: the turning rate of the car after the front wheel jumps to $1^\circ$. Without slip it would be 3.1, 9.3 and 12.3 degrees per second at once. Right: the distance from the middle of the lane in a bend of 400\,m at 90\,km/h, which begins after one second.}{yaw}
+
+\deeptopic{C9.G2}{Keeping the lane}
+You get the equations behind a function that keeps a car in its lane, the reason why it should know the bend in advance, and what a delay does.
+
+\fig[.76]{G2_errors.png}{Two errors describe the car in its lane.}{laneerr}
+
+The lane has a middle line with the curvature $\kappa=1/R$. The car stands $e$ beside it and points $\theta$ away from its direction (\figref{laneerr}). With the model of \see{C9.G1}
+\begin{equation}\label{e:C9:lane}
+\dot{\cs{e}}=v_y+v\,\cs{\theta},\qquad \dot{\cs{\theta}}=\omega-v\,\kappa .
+\end{equation}
+The distance grows when the car slides to the side or points outwards. The angle grows when the car turns faster than the lane. A simple rule corrects both errors and adds the steering for the bend from (\ref{e:C9:under}):
+\begin{equation}\label{e:C9:lanectl}
+\ca{\delta}=-k_e\,\cs{e}-k_\theta\,\cs{\theta}+\ct{(L+K v^2)\,\kappa}.
+\end{equation}
+The last part does not wait for an error. It uses the bend that the camera or the map shows ahead. This is the idea of \see{A2.6}: say it in advance.
+
+\figref{yaw} (right) shows a bend of 400\,m at 90\,km/h with $k_e=0.02$\,rad/m and $k_\theta=0.4$. With corrections alone the car drives 0.70\,m beside the middle. This is all the room that there is in a lane (\see{C9.G8}). With the bend known it is 0.15\,m. Where does this rest come from? In a steady bend the body of the car does not point exactly along the lane, but $0.4^\circ$ inwards. The rule reads this as an error. A planner that asks for the right $\theta$ removes it.
+
+If everything reaches the wheels 0.3 seconds late, the largest error grows from 0.18 to 0.44\,m, and the car swings. The usual reaction, to correct more strongly, makes it worse. With $k_e=0.08$ and $k_\theta=0.6$ and the same delay the swings grow until the car leaves the road. \see{A6.3} explains why.
+
+The rules of \see{B1.7}, pure pursuit and Stanley, work with the same two errors and without the slip. For higher speeds one uses this model or a planner with a moving horizon, which is the topic of \seel{C7}. A survey of such controllers is \citeref{paden2016}.
+
+\deeptopic{C9.G3}{Following as an equation}
+You get the rule that moves all cars in the exercise, and a test of what happens when ten of them drive in a row.
+
+The \term{intelligent driver model} [\citeref{treiber2000}] calculates the acceleration of a car from three measured values: its speed $v$, the free gap $s$ to the car ahead, and the closing speed $\Delta v$:
+\begin{equation}\label{e:C9:idm}
+\ca{\dot v}=a_0\Bigl[1-\Bigl(\frac{v}{\ct{v_0}}\Bigr)^4-\Bigl(\frac{s^{*}}{\cs{s}}\Bigr)^2\Bigr],\qquad s^{*}=\ct{s_0}+\max\Bigl(0,\;v\,\ct{T}+\frac{v\,\cs{\Delta v}}{2\sqrt{a_0 b_0}}\Bigr) .
+\end{equation}
+On a free road the car speeds up, less and less as it comes near its wished speed $v_0$. A car ahead pulls it back, and more so the smaller the gap $s$ is against $s^{*}$. This value has three parts: the gap when standing $s_0$, the way in the wished time $T$, and a part that grows when the car comes closer quickly. The panel of the exercise calls $T$ “wished time to the car ahead”. $a_0$ and $b_0$ are the usual strengths of speeding up and braking. The name is the one that the authors gave. There is no learning in it, only five numbers that one can read.
+
+\begin{example}[Worked example: the gap at a steady speed]
+Set $\dot v=0$ and $\Delta v=0$. Then $s=(s_0+v\,T)/\sqrt{1-(v/v_0)^4}$. For $v=40$\,km/h, $v_0=50$\,km/h, $T=1.5$\,s and $s_0=2$\,m this is $18.7/\sqrt{1-0.41}=24.3$\,m, or 2.2 seconds. The gap is larger than $s^{*}=18.7$\,m, because at 40\,km/h the car still wants to speed up a little. So in steady driving the time to the car ahead is longer than $T$.
+\end{example}
+
+In its pure form and without delay the model never crashes, because it can brake as hard as it needs. The exercise limits the braking to 7\,m/s², counts gaps below 0.1\,m as 0.1\,m, and adds reaction times. Then contacts are possible.
+
+\figtwo{G3_column.pdf}{G5_wait.pdf}{Left: ten cars at 90\,km/h. The first one loses 14\,km/h for a moment. How much do the others lose? “Quick” cars speed up with $a_0=1.5$\,m/s², “lazy” ones with 0.7. Right: the average waiting time for a gap in random traffic, from equation (\ref{e:C9:wait}).}{column}
+
+What does a good follower do for the others? \figref{column} (left) shows ten cars in a row at 90\,km/h. The first one slows down by 14\,km/h and speeds up again. With $T=2$\,s and quick cars the tenth one loses only 1\,km/h. With $T=0.8$\,s and lazy cars it still loses 4\,km/h. If the cars speed up even more lazily, with $a_0=0.3$\,m/s², the wave first becomes smaller and grows again after a dozen cars, from 5.3\,km/h at the twelfth to 7.3\,km/h at the fortieth. This is how a jam can begin without a reason.
+
+A column is called \emph{string stable} if no disturbance grows on its way to the back. If every car uses only the distance to the car ahead and wants a constant distance in metres, this is not possible [\citeref{seiler2004}]. A constant \emph{time} helps, and so do messages by radio. This was also tested with real cars [\citeref{ploeg2014}]. Columns that talk to each other are a topic of \seel{E1_1}.
+
+\deeptopic{C9.G4}{Along and across the road}
+You get the coordinates in which many planners for cars work, a formula for a smooth change of the lane, and a price for each plan.
+
+\fig[.84]{G4_road_coordinates.png}{The same change of the lane, in $x$ and $y$ and in road coordinates.}{roadcoord}
+
+In a bend $x$ and $y$ both change all the time, and even “keep the lane” is a complicated curve. So one lays the coordinates along the road (\figref{roadcoord}): $s$ is the way along the middle line, and $d$ the distance to the left of it. Then “keep the lane” is $d=0$, and a change of the lane is one step of 3.5\,m, whatever the road does. These \term{road coordinates} are also called Frenet coordinates, and a paper of 2010 made them popular for cars [\citeref{werling2010}].
+
+The change back to $x$ and $y$ has its dangers. On the inner side of a bend the way is shorter by the factor $1-\kappa d$. With $R=20$\,m and $d=2$\,m this is 10\%. The real speed of the car is $\sqrt{(1-\kappa d)^2\,\dot s^2+\dot d^{\,2}}$, and in a bend the push to the side contains the bend itself, about $\kappa v^2$, and not only $\ddot d$. The middle line must be smooth, because its edges become jumps in the acceleration. At $1-\kappa d=0$, the centre of the bend, the coordinates break down, and points far from the road can have several pairs $(s,d)$.
+
+A smooth step from $d_0$ to $d_0+D$ in the time $T$ is a polynomial of degree 5. It begins and ends without speed and without acceleration to the side:
+\begin{equation}\label{e:C9:quintic}
+\ca{d}(t)=d_0+D\,(10u^3-15u^4+6u^5),\quad u=\frac tT,\qquad \ddot d_{\max}=\frac{10}{\sqrt3}\,\frac{D}{T^2} .
+\end{equation}
+On a straight road the largest acceleration to the side falls with the square of the time. (For a step to the right take $|D|$.) For 3.5\,m it is 5.1\,m/s² in two seconds, which is unpleasant, 2.3 in three, 1.3 in four and 0.8 in five seconds. Among all curves with the same place, speed and acceleration at the start and at the end, and with the same time, this polynomial has the smallest integral of the squared jerk, the change of the acceleration.
+
+The planner writes down many pairs of $D$ and $T$ and combines them with different speeds along the road. It removes what touches something or is too sharp. Each remaining plan gets a price, for example
+\begin{equation}\label{e:C9:price}
+J=k_1\!\int\!\dddot d^{\,2}\,dt+k_2\,T+k_3\,(d_T-\ct{d^{*}})^2,
+\end{equation}
+with weights for jerk, for time and for the distance between the end $d_T$ of the plan and the wished line $d^{*}$. The cheapest one wins, and a moment later everything starts again. In \figref{plans} the car drives a constant 8\,m/s, and the van stands 29\,m ahead. The plans end at six places between $-0.8$ and 3.5\,m, after 1.5, 2.2, 3 or 4 seconds. This makes 24, and four are left. With $k_1=0.1$, $k_2=0.5$, $k_3=0.1$ and $d^{*}=0$, our own lane, the cheapest one goes 2.6\,m to the side in four seconds. Other weights choose another plan. If no plan is left, the car must brake, so a safe stop has to be ready before.
+
+\deeptopic{C9.G5}{How large must the gap be?}
+You get the reasons behind the 6 seconds of \see{C9.4}: what a European regulation asks for, how long one waits, and how politeness becomes a number.
+
+\subsection{What the European rule says}
+
+The regulation of the European Union has a point about joining a road with priority. The cars with priority should not have to brake for a car without a driver. And the time to collision must never fall below a limit [\citeref{eu2022-1426}, Annex III, Part 1, point 1.3.2]:
+\begin{equation}\label{e:C9:ttc}
+\text{time to collision}\;\ge\;\frac{\ca{v_{\text{we}}}+\ck{v_{\text{other}}}}{2\,\beta}+\varrho,\qquad \beta=3\ \text{m/s}^2,\quad \varrho=1.5\ \text{s}.
+\end{equation}
+The \emph{time to collision} is the time until the two cars would touch if both kept their speeds and stayed on their paths. When one drives straight behind the other, it is the free distance divided by the closing speed. In the bend one has to follow both paths. $\varrho$ is the reaction time of the other driver and $\beta$ the strongest braking that we may ask for. In our own words: this person must have the time to see us, to react, and to brake down to our speed without discomfort.
+
+We put our taxi into this formula at every moment of its way into the lane, with another car that keeps its 50\,km/h. While the taxi is in the bend, we follow the outlines of both cars along their paths. The gap at the start must then be 98.7\,m, or 7.2 seconds.
+
+In the exercise the others react. So we measured there, in 10{,}000 rides for each gap, how often the time to collision falls below the limit at least once: in 49\% of the rides with a gap of 4 seconds, in 30\% with 5, in 7\% with 6, and in none with 7. This is a stricter measure than our hard braking, which has nearly ended at 6 seconds. So “how large must the gap be?” has an answer only together with a measure. For a real vehicle the text of the regulation counts, not our summary.
+
+\subsection{How long do we wait?}
+
+If cars arrive at random and independently, with $q$ cars per second, the average waiting time for a gap of at least $g$ seconds is
+\begin{equation}\label{e:C9:wait}
+W=\frac{e^{\,q\,g}-1}{q}-g .
+\end{equation}
+\figref{column} (right) shows it. For 700 cars per hour and 6 seconds it gives 5.4 seconds, and 20{,}000 random tries gave the same. With 1{,}400 cars per hour it is 18 seconds: twice the traffic, more than three times the waiting. The exponential function is the reason why careful rules fail in dense traffic. The wait explodes, and the people behind lose patience. Then the car needs another way, for example a crossing with a traffic light.
+
+In the exercise the wait is 10.7 seconds instead of 5.4. The main reason is that its cars enter the road at least 1.5 seconds apart. Then there are fewer very short gaps, but also fewer long ones, and this alone makes 8.2 seconds out of the 5.4 (own calculation). The rest comes from the length of the cars, from drivers with different speeds who close up behind each other, and from the half second until our wheels turn.
+
+\subsection{A price for politeness}
+
+When is a change of the lane worth it? The rule called MOBIL compares accelerations before and after the change [\citeref{kesting2007}]:
+\begin{equation}\label{e:C9:mobil}
+\ca{\Delta a_{\text{we}}}+p\,\bigl(\ck{\Delta a_{\text{new}}}+\ck{\Delta a_{\text{old}}}\bigr)>\Delta a_{\min},\qquad \ck{a_{\text{new}}}>-b_{\text{safe}} .
+\end{equation}
+“New” is the driver behind us in the new lane, “old” the one in the old lane. The politeness $p$ says how much the others count: 0 is selfish, 1 counts them as much as ourselves. An example with invented numbers: we win 1.5\,m/s², the new driver loses 0.8, the old one wins 0.3. With $p=0.5$ the sum is 1.25. The threshold $\Delta a_{\min}$ keeps the car from changing the lane for almost nothing. We take 0.2\,m/s². Then $1.25>0.2$, and the change is worth it. With $p=3$ the sum is 0, and we stay.
+
+The second condition is a limit and not a price. The new driver must never have to brake too hard, however much we would win. Suppose that the limit is $b_{\text{safe}}=3$\,m/s². If the acceleration of the new driver goes from $-0.2$ to $-1.0$, this condition is fulfilled, too, because $-1.0>-3$, and we go. If it goes from $-2.7$ to $-3.5$, the loss is the same 0.8 and the first condition still says yes. But the second one says no, and we stay. Prices are for comfort, limits are for safety, and the two should not be mixed.
+
+\deeptopic{C9.G6}{Several futures with numbers}
+You get the numbers with which predictions are compared, and a test for the question whether a percentage is right.
+
+\fig[.76]{G6_two_futures.png}{A car before a fork, with two futures. Their average is a place where no car drives.}{futures}
+
+A program that may give only one answer often gives the average, because it is the best single answer if the training counts the square of the distance. In \figref{futures} the average ends $0.6\cdot0+0.4\cdot9=3.6$\,m to the side, and this is on the grass. So a prediction may have several answers, usually up to six. Its error is the distance of the \emph{best} one from the true way:
+\begin{equation}\label{e:C9:minade}
+\text{error of the best of }K=\min_{k\le K}\ \frac1T\sum_{t=1}^{T}\bigl\|\ct{\hat x_k(t)}-\cs{x(t)}\bigr\| .
+\end{equation}
+A large public collection for this task has more than 100{,}000 scenes of 20 seconds, and a prediction covers the next 8 seconds [\citeref{ettinger2021}]. This score is kind. Five wrong answers cost nothing. So one must also check the percentages.
+
+A single prediction of 82\% can never be right or wrong. Many of them can. Of all cars that got “about 80\%”, about 80\% must really turn. This is called \term{calibration} of probabilities. \tabref{calib} shows a program with one bad habit. When it says 95\%, it happens in only 80\%. A planner that takes the remaining 5\% as its risk is wrong by a factor of four. For safety, look first at the row in which the program is most sure.
+
+\begin{tabbox}{Is the percentage right? Invented numbers.}{calib}{LrrL}
+\hd{The program said} & \hd{So many cars} & \hd{It happened} & \hd{The percentage is}\\\midrule
+about 20\% & 500 & 102 times, 20\% & right\\
+about 80\% & 300 & 237 times, 79\% & right\\
+about 95\% & 200 & 160 times, 80\% & too sure\\
+\end{tabbox}
+
+The number 82\% itself comes from Bayes' rule with the values of \see{C9.3}:
+\[
+P(\text{turn}\mid\cs{\text{lamp}})=\frac{0.9\cdot0.2}{0.9\cdot0.2+0.05\cdot0.8}=0.82 .
+\]
+It is only as good as the 90\% and the 5\%, and these must come from watching this kind of crossing.
+
+\deeptopic{C9.G7}{A distance for the worst case}
+You get a rule for the distance that a checker can test at every moment, and a comparison with the rules for people.
+
+Assume the worst. The car ahead brakes as hard as cars can, with $b_{\max}$. We do not notice it for the time $\varrho$ and even speed up with $a_{+}$ during this time. Then we brake, but only with $b_{\min}$, which we can promise. The limit between contact and no contact is the distance
+\begin{equation}\label{e:C9:rss}
+d_{\min}=\max\Bigl(0,\;v\,\varrho+\tfrac12 a_{+}\varrho^2+\frac{(v+\varrho\,a_{+})^2}{2\,b_{\min}}-\frac{\ck{v_{f}}^2}{2\,b_{\max}}\Bigr),
+\end{equation}
+where $v$ is our speed and $v_f$ the speed of the car ahead. If the distance is shorter, the worst case ends in a contact. If it is exactly $d_{\min}$, both cars come to rest and just meet. The rule is part of a set called responsibility-sensitive safety, or RSS. It was proposed by people of a company that makes such systems [\citeref{shalev2017}].
+
+\fig[.84]{G7_worst_case.png}{Both cars drive 50\,km/h. The car ahead stops within 12.1\,m. Ours needs 7.2\,m for the reaction and 22.2\,m for braking.}{worst}
+
+\begin{example}[Worked example: 50\,km/h]
+With $\varrho=0.5$\,s, $a_{+}=2$, $b_{\min}=5$ and $b_{\max}=8$\,m/s²: $6.94+0.25+22.17-12.06=17.306$\,m, rounded up 17.31\,m. At this speed it is a gap of 1.25 seconds (\figref{worst}). At 17.30\,m there is already a contact, with a difference of 0.9\,km/h.
+\end{example}
+
+A checker measures the distance many times per second. As soon as it is shorter than $d_{\min}$, the car brakes. Does this make a contact with the car ahead impossible? Only under conditions. The distance must be large enough at the start. The time $\varrho$ must contain everything, from the measurement to the brakes. And the real strengths of braking must not be worse than the assumed ones. And even then no room is left between the cars, so a real checker adds a reserve. The authors also use the rule to say who is responsible in their model. It does not decide about guilt or law. It also says nothing about ice, a tyre that bursts, or the car behind \emph{us}.
+
+\begin{tabbox}{Distances to the car ahead, both with the same speed. Quick computer: 0.5\,s, braking with 5 against 8\,m/s². Careful assumptions: 1\,s, 4 against 9\,m/s². Own calculation, rounded up.}{distances}{Lrrr}
+\hd{Rule} & \hd{50\,km/h} & \hd{90\,km/h} & \hd{120\,km/h}\\\midrule
+Worst case, quick computer & 18\,m & 42\,m & 66\,m\\
+Worst case, careful assumptions & 36\,m & 83\,m & 129\,m\\
+Two seconds & 28\,m & 50\,m & 67\,m\\
+Half of the speed number in metres & 25\,m & 45\,m & 60\,m\\
+\end{tabbox}
+
+\tabref{distances} compares it with the rules for people. The formula is the easy part. The difficult question is which braking we assume. Between two reasonable answers lies a factor of two. A standard of 2022 therefore asks that such assumptions are written down [\citeref{ieee2846}]. It does not prescribe the values.
+
+\deeptopic{C9.G8}{Why 10 centimetres?}
+You get the calculation behind the sentence that a car has to know its place to about ten centimetres.
+
+\fig[.80]{G8_room_in_the_lane.png}{The room on each side of a car with mirrors in a lane of 3.5\,m.}{room}
+
+A lane of 3.5\,m and a car of 2.1\,m leave 0.70\,m on each side (\figref{room}). In a narrow lane of 3\,m it is 0.45\,m. Three errors share this room: the error of the place, the error of the steering, and the error of the map. Reid and others from a car maker calculated how much of it the place may use [\citeref{reid2019}]. On local streets in the USA they allow 0.29\,m to the side, and $0.5^\circ$ for the direction. Half a degree sounds small. It moves the corners of the car by 2\,cm at once, but after one second at 50\,km/h the car is 12\,cm beside its line.
+
+These limits must hold practically always. The same study therefore wants an error below 0.10\,m for 95\% of the time. If the errors followed a normal distribution, 0.10\,m at 95\% would be a standard deviation of 5.1\,cm, and 0.29\,m would be 5.7 of them. Then the limit would be passed about 13 times in a billion checks. Real errors behave worse. A reflection or a wrong pole gives a large error much more often than the normal distribution says. So the car also needs a second, independent way to check its place.
+
+\deeptopic{C9.G9}{Two kinds of tests}
+You get the numbers behind \tabref{bigtests}, and a list of four exams for a driving program.
+
+\citeref{dauner2023} compared planners on 1{,}118 recorded scenes. \tabref{planners} shows three exams. In the first one the plan is compared with the recording of a person. In the other two the car drives in a simulator, first among cars that move as in the recording, then among cars that react with the rule of \see{C9.G3}. All scores are out of 100.
+
+\begin{tabbox}{Four planners in three exams. Numbers from \citeref{dauner2023}, Table 2. Seeing is perfect in this simulator.}{planners}{LP{27mm}P{27mm}P{25mm}}
+\hd{Planner} & \hd{Compared with a recording} & \hd{Drives, others as recorded} & \hd{Drives, others react}\\\midrule
+Rule for following & 38 & 76 & 77\\
+Small network & 86 & 50 & 54\\
+15 simple plans: simulate, score, choose & 42 & 93 & 92\\
+The same, and a network for the later part & 84 & 93 & 92\\
+\end{tabbox}
+
+The first two rows change places between the exams. The third planner is very plain. It takes fifteen variations of the rule for following, plays each one in the head, and drives the best one. In driving it beats this network. The network is better at saying what the person in the recording did, and this is what the first exam asks: it adds up distances and directions over the next three, five and eight seconds. These are results of 2023. Newer learned planners drive much better in the same simulator (\see{C5.8}). The person in the recording gets 94 and 80 points for driving, not 100. A score is a definition, too.
+
+So which exam should one use? Each one costs more than the one before and shows more, and none replaces the next.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Compare with a recording.} Cheap, useful in training and for finding large mistakes. The own mistakes never come back, so it says little about driving.
+\item \textbf{Drive in a simulator.} The own mistakes come back, and rare cases can be played on purpose. But the pictures and the other drivers are models.
+\item \textbf{Think along.} The program runs in a real car, a person drives, and one counts how often the program would have done something else. Here, too, the mistakes do not come back.
+\item \textbf{Drive on the road with a trained person at the wheel.} The only exam in the real world. It is expensive, and rare cases are rare. The person is a protection only as long as he or she really watches (\see{C9.2}).
+\end{enumerate}
+
+In our small experiment exam 1 called student B nine times better, and exam 2 found almost seven times as many contacts.
+
+\deeptopic{C9.G10}{How many miles prove what?}
+You get the calculation behind “a number has a width”, and a table for planning a proof.
+
+Accidents that do not influence each other follow the \term{Poisson distribution}. If one expects $\mu$ of them, the probability to see at most $x$ is
+\begin{equation}\label{e:C9:poisson}
+P(X\le x)=\sum_{k=0}^{x}\frac{\mu^k e^{-\mu}}{k!},\qquad \mu=\text{rate}\times\text{miles}.
+\end{equation}
+
+\begin{example}[Worked example: two accidents]
+In the study of \citeref{kusano2025} the cars had 2 accidents with serious injuries, and people would have had 13.3 on the same way. Which true means $\mu$ fit to two events? The exact 95\% range goes from 0.24 to 7.22. Divided by 13.3 this is 0.02 to 0.54. So the cars have between 46\% and 98\% fewer. The published range is 39\% to 99\%, a little wider, because the 13.3 are an estimate, too. How likely are two accidents or fewer by luck? If the car were as risky as people: 0.02\%. If it were half as risky: 3.9\%. If it had a quarter of the risk: 35\%.
+\end{example}
+
+“Better than people” is therefore well supported for these cars, places and accidents. How much better remains open.
+
+Before a test one asks the other way round: how many miles do we need? \tabref{miles} answers this for a test with a confidence of 95\% and a chance of 80\% to show a difference that is really there. The rate of people is 1.58 passenger vehicles in deadly crashes per 100 million miles [\citeref{morgan2026}] and 1.77 accidents with an open airbag per million miles [\citeref{waymosafety2026}].
+
+\begin{tabbox}{Miles until a difference shows. With these miles or more the chance to show it is at least 80\%. Exact one-sided Poisson test, own calculation.}{miles}{Lrr}
+\hd{The car is better by} & \hd{Vehicles in deadly crashes} & \hd{Accidents with an open airbag}\\\midrule
+20\% & 9{,}500 million & 85 million\\
+50\% & 1{,}400 million & 12.5 million\\
+80\% & 500 million & 4.5 million\\
+\end{tabbox}
+
+In the first field people would have 150 vehicles in deadly crashes on the way, and the car counts as better if it has at most 129. Events are whole numbers, so the chance goes up and down like a saw when the miles grow. It reaches 80\% for the first time at 8.91 billion miles, falls a little below it again, and stays above it from 9.45 billion on. A study of RAND from December 2026 has 8.9 billion miles for this field [\citeref{morgan2026}]. If there is not one vehicle in a deadly crash at all, 190 million miles are enough to show with 95\% confidence that the rate is not higher than that of people. RAND gives the same number. Do not compare it with the 275 million miles in \see{C9.6}. That calculation was made for deaths, this one for vehicles in deadly crashes, and the rates come from different years. The assumptions behind such numbers are discussed in \see{E3.G7}.
+
+Accidents with an airbag are about 110 times as frequent as deadly ones, and so about 110 times fewer miles are enough. So a difference shows first in the frequent, smaller accidents. But fewer small accidents do not prove fewer deaths. Deadly accidents have partly other causes, such as high speed and alcohol.
+
+\deeptopic{C9.G11}{Four studies side by side}
+You get what one has to know before one compares the percentages of \see{C9.6}, and five traps.
+
+\begin{tabbox}{Four studies of the cars of one company, all read on 27 December 2026.}{studies}{P{40mm}LP{26mm}P{26mm}}
+\hd{Study} & \hd{What it counts} & \hd{With injury} & \hd{Checked by others?}\\\midrule
+Kusano and others, 2025 (company), 57 million miles & accidents, compared with data of the police & 79\% fewer & journal with reviewers\\
+Page of the company, 2026, 339 million miles & the same & 84\% fewer & the method, in journals\\
+IIHS, 2026 (paid by insurers), about 50 million miles & reports of 2021 to 2024, read one by one & 81\% fewer & own report\\
+Swiss Re, 2026 (insurer), 221 million miles & claims for damages & 95\% fewer claims & own report\\
+\end{tabbox}
+
+The numbers in \tabref{studies} differ because the studies count different things in different years and cities. IIHS read 736 reports of several companies and judged that 22\% of them were bad enough for a report to the police. In 64 of these a car of Waymo drove without a person at the wheel. In three cities the cars of Waymo had fewer of these accidents, by 76\%, 71\% and 35\%. In the fourth they had 4\% more, with very few cases [\citeref{teoh2026}]. Swiss Re counted 45 claims for things and 12 for injuries [\citeref{swissre2026}]. It also compared with new cars only, which answers a part of question 3 in \see{C9.6}. All four look at the same company. The direction is the same, and none of them says anything about cars of other companies.
+
+Five traps wait in every such comparison.
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Other accidents.} Small contacts of the robot are set against the police reports of people. The usual correction needs an estimate of how many accidents people never report.
+\item \textbf{Other places.} A taxi in a warm town is compared with a whole country, with motorways and snow. Numbers for people differ strongly between cities and kinds of roads [\citeref{scanlon2024}, authors of the company].
+\item \textbf{Accident or guilt?} An insurer counts who has to pay. A car that stops too suddenly may be hit from behind often and never pay.
+\item \textbf{One number for all.} It can be good for passengers and bad for people on foot, or good by day and bad at night.
+\item \textbf{The best month.} Who publishes again and again can choose. It is a good sign if the way of counting was written down before the count.
+\end{enumerate}
+
+\deeptopic{C9.G12}{From rare cases to a risk}
+You get a way to save test rides without cheating, and a short guide to four documents.
+
+\fig[.80]{G12_weights.png}{Left: 200 drivers as on the road, 2 of them much too fast. Right: 200 drivers of a test, and 10 of them much too fast.}{weights}
+
+On our road one driver in a hundred is much too fast. In the test we make it one in twenty (\figref{weights}). Now there are more contacts, and the share of contacts is wrong. It is corrected with a \emph{weight} for each ride: how likely the ride is on the road, divided by how likely it is in the test,
+\begin{equation}\label{e:C9:weight}
+\hat p=\frac1N\sum_{i=1}^{N}\underbrace{\frac{p(x_i)}{q(x_i)}}_{\text{weight}}\,\mathbf 1[\text{contact in ride }i] .
+\end{equation}
+For each fast driver in a ride the weight is multiplied by $0.01/0.05=0.2$, for each normal one by $0.99/0.95=1.042$. This method is called \term{importance sampling}.
+
+With 10{,}000 rides as on the road we found $38\pm12$ contacts per 10{,}000 rides. The test with weights gave $37\pm6$, with the same number of rides. (The numbers after $\pm$ are two standard errors.) Half the uncertainty would otherwise cost four times as many rides. Do not exaggerate, however. If almost every driver in the test is fast, a few rides get enormous weights, and the result jumps. If all of them are fast, the result is wrong. Rides with a normal driver then never come, and no weight can bring them back. Everything that can happen on the road needs a chance in the test, $q(x)>0$. And the method needs the true share of fast drivers. If the 1\% is wrong, the answer is wrong in the same way.
+
+Researchers let a computer learn which moments to make harder and report tests that are thousands of times shorter [\citeref{feng2023}]. A survey of methods that search for failures is \citeref{corso2021}. \see{E3.2} shows such a search.
+
+A risk is then a sum over all kinds of situations: how often the situation comes, times how often the car fails in it, times how bad this is. The first factor needs data from the road, the second one tests, the third one research on accidents. \tabref{documents} names four documents that ask for parts of this. The descriptions are our own words, and standards have new editions, so look for the newest one.
+
+\begin{tabbox}{Which document asks for what?}{documents}{P{44mm}LL}
+\hd{Document} & \hd{Its question} & \hd{Example}\\\midrule
+ISO 26262 [\citeref{iso26262}] & What if something breaks? & a cable of the brake\\
+ISO 21448 [\citeref{iso21448}] & What if nothing breaks, and the function is still not good enough? & a low moon looks like a yellow light\\
+IEEE 2846 [\citeref{ieee2846}] & What do we assume about others? & the strongest braking of the car ahead\\
+Regulation (EU) 2022/1426 [\citeref{eu2022-1426}] & What must a car without a driver show? & tests, safety management, reports\\
+\end{tabbox}
+
+\deeptopic{C9.G13}{The law in short}
+You get a first overview of the rules in five places, as of 27 December 2026. This is not legal advice, and it can be old when you read it.
+
+\begin{tabbox}{Who allows what? State of 27 December 2026.}{law}{P{27mm}LP{30mm}}
+\hd{Where} & \hd{What there is} & \hd{Since}\\\midrule
+United Nations & first global rules for cars without a driver adopted [\citeref{unnews2026}]; earlier Regulation No 157 for keeping the lane [\citeref{unr157}] & June 2026; 2021\\
+European Union & type approval of fully automated vehicles for three uses: in a defined area, from one centre to another, parking [\citeref{eu2022-1426}]. Small series, at most 1{,}500 new vehicles per type and year; for parking this limit fell away in 2026 [\citeref{eu2026-481}] & 2022; March 2026\\
+United Kingdom & act on automated vehicles; the detailed rules are being written [\citeref{ukavact2024}] & May 2024\\
+USA & the states decide about the operation; California has permits, reports, and notices of violations to the maker [\citeref{cadmv2026}] & new rules April 2026\\
+Türkiye & regulation on the type approval of fully automated vehicles, with the same three uses as in the European Union [\citeref{tamotonom2024}] & 1 December 2024\\
+\end{tabbox}
+
+Three questions help to sort every law. \textbf{The vehicle:} may this type of car be sold and registered? \textbf{The operation:} who may run it, on which roads, and with which reports? \textbf{The accident:} who answers to the police, and who pays for the damage? A yes to the first question is not a yes to the other two. The regulation of Türkiye, for example, is about type approval, so it answers the first one. We did not find a Turkish act for the other two, but our search was not complete.
+
+The British act separates the roles clearly. A vehicle must be able to drive “safely and legally”. Journeys without a person in charge need an operator with a licence. And the person in the seat does in general not commit an offence by the way the car drives while the approved function is on. There are exceptions, for example when the time after a request to take over has run out. This part of the act is not in force yet. \see{E3.4} explains how rules for robots work in general.
+
+\deeptopic{C9.G14}{When it cannot go on}
+You get the logic behind the sentence that a safe stop is a plan with several answers, and a report about two good rules that contradict each other.
+
+\begin{tabbox}{Which stop for which fault? Example values for a car in a town.}{stops}{P{42mm}LL}
+\hd{What happened?} & \hd{What still works} & \hd{Best stop}\\\midrule
+A camera is dirty & nearly everything & slowly to the next bay, clean it, go on\\
+Laser and radar in front do not answer & cameras, map, brakes & at the edge of the road, soon\\
+The main computer stops & a second, simple computer & in the lane, smoothly, with warning lights\\
+One circuit of the brakes is broken & the second circuit, the motor & at the edge of the road, with a long way to stop\\
+There was a contact & unknown & stand still, do not move, call for help\\
+\end{tabbox}
+
+The car must always know which of its abilities are still good, and for each combination a stop must be ready \emph{before} it is needed (\tabref{stops}). Afterwards there is no time. Plans for several futures are in \see{C6.G18}. The table also shows why some things are needed twice. For a robot arm whose brakes hold it and its load, “off” is a safe state. For a car at 120\,km/h it is not, so it has to go on working for a while with a fault. The second computer should be different from the first one, and simpler. Two equal computers with the same program make the same mistake at the same moment.
+
+The last line of the table has a history. On 7 November 2023 a company wrote to the road safety authority of the USA about 950 of its driving systems [\citeref{nhtsa23e086}]. After some kinds of contact its cars tried to leave the lane and pull over, although standing still would have been right. No part was broken. The report names the software that detects a contact and chooses the reaction, and the repair was a new version of this software.
+
+“Clear the road” is a good rule after a scratch, because others can pass, the fire engine, too. “Do not move” is a good rule if somebody could be under or beside the car. The two contradict each other, and the choice needs information: what was touched, and where is it now? If this is not known, the car must not move. Somebody has to decide such an order before the first ride. The accident itself is not described here, because this report is about the software.
+
+\begin{sources}
+\source[the textbook for the car models; chapters 2 and 3]{rajamani2012}
+\source[survey: planning and control for cars in towns]{paden2016}
+\source{wong2008}
+\source{markkula2016}
+\source{highwaycode2026}
+\source{ktyonetmelik}
+\source{saej3016-2026}
+\source{saej3016-2021}
+\source{bainbridge1983}
+\source{parasuraman2010}
+\source{eriksson2017}
+\source{unr157}
+\source{eu2022-1426}
+\source{eu2026-481}
+\source{ukavact2024}
+\source{uksafety2026}
+\source{cadmv2026}
+\source{tamotonom2024}
+\source{unnews2026}
+\source{waymoremote2026}
+\source{patole2017}
+\source{reid2019}
+\source{ettinger2021}
+\source{sadigh2016}
+\source{treiber2000}
+\source{kesting2007}
+\source{seiler2004}
+\source{ploeg2014}
+\source{werling2010}
+\source{shalev2017}
+\source{ieee2846}
+\source{pomerleau1988}
+\source{bojarski2016}
+\source{chen2024e2e}
+\source{hu2023uniad}
+\source{codevilla2019}
+\source{li2024ego}
+\source{dauner2023}
+\source{kilcarr2026}
+\source{aa2026traffic}
+\source{kalra2016}
+\source{morgan2026}
+\source[statement of the company about its own cars]{waymosafety2026}
+\source[all authors work for the company]{kusano2025}
+\source[authors of the same company]{scanlon2024}
+\source[an institute that is paid by car insurers]{teoh2026}
+\source[an insurer that works with the company on research]{swissre2026}
+\source{nhtsa26e086}
+\source{nhtsa26e087}
+\source{nhtsa23e086}
+\source{feng2023}
+\source{corso2021}
+\source{iso26262}
+\source{iso21448}
+\end{sources}

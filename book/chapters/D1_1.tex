@@ -1,0 +1,948 @@
+% Chapter for lecture D1, part 1. The figures are made by source/D1/D1_part1_book_figures.py.
+\lecture{D1}{part 1}{Which points are the cup?}{Point clouds, hand-eye calibration, ICP, and finding things by words}{D1_1}
+The picture above shows a breakfast table, seen by a depth camera in our simulation. It is a list of about 180,000 points. A short program without any neural network has sorted them: the table is dark, and each thing has its own box. The robot does not know yet that the red thing is called a cup, where its handle is, or that it is hollow. It knows that here is something, that it is this big, and that it stands at this place. For many jobs this is enough.
+
+You look at the table and see a cup at once. A depth camera measures one distance for every pixel, and the robot gets a table of numbers. \figref{numbers} shows a small part of it. Try to draw a line around the cup. In the upper part it is easy: 88 stands next to 103. At the bottom it is hard, because the cup stands on the table, and the distances meet. So where the number jumps, one thing ends and another begins. But it does not jump everywhere.
+
+\fig[.80]{opening_numbers.jpg}{What you see, and what the robot gets: distances in centimetres. Only every ninth pixel is written down.}{numbers}
+
+A camera answers in pixels. An arm asks for a place in metres, seen from its own base. This chapter builds the bridge between the two, and one red cup goes through all of it. First we find the points that belong to one thing. Then we find out how the camera is mounted, because the best picture is useless if the arm does not know from where it was taken. Then we lay a known shape onto the points to learn how the thing is turned. At the end we find the same cup by typing its name.
+
+Each step adds a small error. Independent errors add like the sides of a right triangle (\see{B2.4}): if typical errors are 5\,mm for the camera, 5\,mm for its mounting and 1\,mm for the arm, they are typically about 7\,mm together. A gripper that opens 85\,mm [\citeref{robotiq_manual}] has 9\,mm of room on each side of a can that is 67\,mm wide. This works. On each side of a cup that is 80\,mm wide it has only 2.5\,mm. So the cup needs a better place, or another grasp.
+
+\answersbox{
+\ans{D1.1}{Which points belong together?}
+\ans{D1.4}{Where is the camera?}
+\ans{D1.5}{How is the thing turned?}
+\ans{D1.6}{What is it called?}}
+
+The missing numbers belong to \seel{D1_2}: where to hold the thing, and what to do with heaps, glass and cloth. You need multiplication, and once the tangent of an angle. It helps to know what a frame is (\see{A2.1}). Two short programs in Python are printed in the main part. If you do not read Python, skip them: the steps are explained in words before or after each program. Everything that needs more is in the part “Go deeper” at the end. Unless something else is written, all numbers come from our own simulation, with a noise of 1.5\,mm at a distance of 1\,m. A real camera also has holes and wrong points, so expect worse.
+
+% ------------------------------------------------------------------
+\topic{D1.1}{Which points belong together?}
+
+\subsection{Direction and distance make a point}
+
+Each pixel looks in its own direction. The camera adds a distance. Direction and distance together are a place in space (\figref{lift}).
+
+Take a picture that is 640 pixels wide. The pixel in column 480 reports 0.90\,m. The middle of the picture is column 320, so our pixel is 160 columns to the right. The \term{focal length} belongs to the lens; here it is $f=594$ pixels. This means: at a distance of 1\,m, 594 pixels side by side cover 1\,m. So 160 pixels cover $160/594=0.27$\,m there, and at 0.90\,m they cover
+\begin{equation}
+\ca{X}=\frac{(480-320)\cdot\cs{0.90\,\text{m}}}{594}=\ca{0.24\,\text{m}}.
+\end{equation}
+Up and down works in the same way with the rows. All points of a picture together are called a \term{point cloud}. One picture gives up to 307,200 of them. \see{C3.1} explains the formula from the beginning, and \deeper{C3.G1} has the program for all pixels at once.
+
+\fig[.76]{topic1_lift.png}{A depth picture is read row by row and turns into points in space. The orange line shows how far the calculation has come. Floor and wall are left out.}{lift}
+
+\begin{careful}[Z is not the length of the ray]
+In the formula, $Z$ is the distance measured straight ahead, along the axis of the camera, and not along the slanted line to the point. Most depth cameras deliver this number. A LiDAR delivers the length of the ray. If you mix them up, a flat wall becomes a bowl.
+\end{careful}
+
+\subsection{A camera sees only the front}
+
+From the place of the camera the cloud looks complete. From the side it does not (\figref{front}). The outer back of the cup is missing, and there are white patches on the table. They are shadows of the view: there is probably table, but it was not measured. \emph{Unknown is not the same as empty.} A careful planner treats unknown space as occupied. A careless one moves the finger behind the cup and pushes over the milk jug that stands there.
+
+The robot has three ways out. It can look again from another place, which is easy with a camera on the hand. It can guess the back from the front, because most cups are round. Or it knows the shape of the thing and lays a model onto the points (\see{D1.5}).
+
+\fig[.74]{topic1_front.png}{The same points from the place of the camera and from far to the side. The back of the cup was not measured.}{front}
+
+\subsection{Fewer points}
+
+180,000 points make the next steps slow, and neighbours tell nearly the same. So a program first cuts space into small cubes, called \term{voxel}s, and replaces all points in one cube by their mean. With cubes of 5\,mm 49,500 points are left, with 10\,mm 13,412, which is 7\%. (You can count again with the cloud \code{D1_part1_breakfast.pcd} of the course.) The cup is still a cup, but its handle becomes thin. As a rule of thumb, the cube should be clearly smaller than the smallest detail that matters: 3 to 5\,mm for a handle of 10\,mm.
+
+There are two more advantages. Near things have many points and far things few. This step thins out the dense places, so the density becomes more even; it cannot fill places where nothing was measured. And on a smooth surface the mean of several noisy points is less noisy than each of them (\see{A3.3}). The program is short. Divide each coordinate by the size of the cube and round down. The three whole numbers are the key of a dictionary, and all points with the same key share a cube.
+
+\subsection{Guess the table, then vote}
+
+The largest thing in the picture is the table. About 79\% of all points lie on it, and it is what we do not want to grasp. So we look for the table first and take it away. A big flat thing is easier to find than a cup.
+
+How does a program find a plane in a cloud that is full of other things? One idea is to lay a plane as close as possible to \emph{all} points. This is called \term{least squares}, and it is a kind of mean. A mean is easily spoiled. If a billionaire enters the room, the mean income of the people in it changes a lot, although nothing has changed for the others. Here the cereal box is the billionaire. Its 15,000 points pull the plane up, and the result is tilted by $5.5^\circ$ and up to 78\,mm wrong (\figref{vote}).
+
+\fig[.70]{topic1_vote.png}{The cloud from the side. Orange: the plane through all points by least squares. Green: the plane that was found by voting and then fitted to the points that agreed.}{vote}
+
+The better idea is a vote. Take three random points that do not lie on one line. They define one plane. Count how many of all points lie closer to it than 6\,mm. Do this again with three other points, many times, and keep the plane with the most votes. The method is called \term{RANSAC}, short for random sample consensus [\citeref{fischler1981}]. A bad guess gets few votes, a good one gets 79\% of the cloud (\figref{ransac}). A point far away from the plane counts nothing, however far away it is, so the cereal box can hardly change the winner.
+
+\fig[.76]{topic1_ransac.png}{Two guesses of RANSAC, with the points that agree in green. Left: one of the three orange points lies on the cereal box, and 6\% of the cloud agree with the plane. Right: all three points lie on the table, and 79\% agree.}{ransac}
+
+After the vote the fit is useful again, now only through the points that agreed. The best guess comes from only three noisy points and is typically 3.7\,mm wrong at the corners of the table. After a least squares fit through all points that agreed with it, the typical error is 0.24\,mm (\deeper{D1.G1}).
+
+The same recipe, guess from few points and let all others vote, finds lines, circles, or the movement of a camera (\see{C3.7}). In \see{C0.4} the vote goes the other way round: each point votes for all lines on which it could lie. It has one weak place: it finds the \emph{biggest} plane, and this need not be the table. On a full table it can be the front of the cereal box. So a program should also check that the plane is horizontal.
+
+\subsection{How often do we have to guess?}
+
+A guess is good almost always when all three points come from the table. On our table a random point lies on the table with a chance of 0.79. For three points the chance is
+\begin{equation}
+0.79\cdot0.79\cdot0.79=0.49 ,
+\end{equation}
+about one half. If one guess in two were good, ten bad guesses in a row would be as rare as ten times tails, about 1 in 1,000.
+
+We counted 5,000 searches with ten guesses, and 2 in 100 failed. The school formula is too optimistic. If the three points lie close together, the noise tilts the plane, and the guess is bad although all three points were on the table. After 20 guesses only 2 of 5,000 searches failed. On a full table with 30\% table points, even 100 guesses fail in 16 of 100 searches (\figref{charts}, left). A guess is cheap, so take plenty of them: a simple rule is twice as many as the formula says.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_guesses.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_step.pdf}
+\caption{Left: how often RANSAC fails, for a table that fills 79, 50 or 30\% of the cloud. Each number comes from 5,000 searches. Right: the share of random tables on which each of the seven things is exactly one group. These are the 80 of 100 tables on which all things can be seen; pieces with up to 3\% of a thing are ignored.}\label{f:D1_1:charts}\end{figure}
+
+\subsection{Islands}
+
+Without the table, the things stand like islands in the sea. Now we walk around on each of them. Start at any point, collect all neighbours closer than 9\,mm, then their neighbours, and so on. When no new point comes, the island is complete. Then start again at a point that is left over. In a painting program this is the paint bucket. Here it is called \term{clustering}\idx{Euclidean clustering}.
+
+\fig[.76]{topic1_groups.png}{The table from above, one colour for each group. With a step of 9\,mm there are seven large groups for seven things, and one small piece of a handle (grey). With 70\,mm the cereal box and the white cup have become one.}{groups}
+
+There is one decision: the size of the step. With 9\,mm we find seven large groups for seven things, and one small group of 66 points (\figref{groups}). It is a piece of the handle of the white cup, seen past the cereal box. A program can throw such small groups away, or ask to which thing they belong. With 70\,mm the cereal box and the white cup become one, because they stand 67\,mm apart.
+
+Is 9\,mm a good choice? One table proves little, so we tried 80 other tables with the same things at random places, all of them visible (\figref{charts}, right). We call a table right if each thing is one group and no other piece has more than 3\% of the points of its thing. With 9\,mm, only 54 of the 80 tables are right. (By this rule our breakfast table is not right either: the piece of the handle has 3.1\%.) On the others a thing falls into pieces: the camera sees the inside and the outside of a cup, but not always what connects them. With 25\,mm it is 78 of 80. Larger steps join neighbours. The best value belongs to these tables. In the exercise of this chapter two cubes stand 12\,mm apart, and there 25\,mm would be wrong. If two things touch, no step is right.
+
+\begin{tryit}
+All students who can touch a neighbour's shoulder belong to the same island. Count the islands in your classroom. Then allow a stretched arm. The islands grow together, although all of you stayed where you are.
+\end{tryit}
+
+\subsection{A box around each group}
+
+For each group the robot keeps a few numbers: the middle, the length, the width, the height, and how the box is turned. 15,188 points of the cereal box become one line of \tabref{boxes}.
+
+\fig[.50]{topic1_boxes.jpg}{A box around each of the seven groups, calculated from the noisy cloud.}{boxes}
+
+\begin{tabbox}{Measured boxes on the breakfast table, in millimetres. To test only the box, each thing got exactly its own points, as the simulator knows them.}{boxes}{LP{38mm}P{38mm}}
+\hd{Thing} & \hd{Measured} & \hd{Truth}\\\midrule
+Cereal box & $159\times56\times251$ & $160\times56\times250$\\
+Can & $65\times64\times121$ & $67\times67\times120$\\
+Orange & $68\times\ca{53}\times72$ & $72\times72\times72$\\
+Red cup with handle & $112\times76\times91$ & $121\times80\times90$\\
+\end{tabbox}
+
+The cereal box is right within 2\,mm on this picture. On 100 random tables its width was typically 8\,mm too large, and 15\,mm in the worst case. The orange shows the main problem. It is 72\,mm wide, and the box says 53, because the camera has seen only its front half. The height is right. If the program knows that the thing is round, it can take the height for the width as well. With its handle the cup is 121\,mm long, and 80\,mm wide. A gripper that opens 85\,mm cannot hold it along the handle, only across it.
+
+\subsection{The middle of the points is not the middle of the thing}
+
+A suction cup is to lift the can. Where should it touch? “In the middle” is a good answer, but the middle of what? The mean of all measured points lies 21\,mm in front of the true middle (\figref{middle}), because most points lie on the front, where the camera looked. A mean over what you \emph{see} is not a mean over what \emph{is there}.
+
+\fig[.74]{topic1_middle.png}{Can and orange from above, with their measured points. The camera stands below the picture. Orange dot: the mean of the points. Violet: the middle of the box. Black: the truth.}{middle}
+
+The middle of the box is better: 3\,mm beside the truth for the can, 10\,mm for the orange. For a grasp from above there is a third way. Use only the \emph{highest} points of the group. The camera looks from above and sees the top well. In the exercise this change of one number saves the ball.
+
+\subsection{The whole method as a program}
+
+The free library Open3D\idx{Open3D} [\citeref{open3d}] has each step as one call. You choose four numbers: the size of the cubes (3\,mm), the tolerance for the table (6\,mm), the step between neighbours (9\,mm), and how many points a real thing has (300). The program reads the cloud, thins it out, finds the table and takes it away, makes the groups, and prints a box for each group that is large enough and stands above the table. In Python, \code{box.center[2]} is the third number of the middle, its height, because Python counts from 0. Our cloud is in the file \code{D1_part1_breakfast.pcd} in the folder \code{source/D1} of the course; its height is measured from the table, in metres.
+\begin{lstlisting}
+import numpy as np, open3d as o3d
+file = "D1_part1_breakfast.pcd"
+cloud = o3d.io.read_point_cloud(file)
+cloud = cloud.voxel_down_sample(0.003)
+
+# RANSAC: 6 mm, 3 points per guess, 50 guesses
+plane, table = cloud.segment_plane(0.006, 3, 50)
+things = cloud.select_by_index(table, invert=True)
+
+# groups: step of 9 mm
+label = np.array(things.cluster_dbscan(0.009, 10))
+
+for k in range(label.max() + 1):
+    mine = np.where(label == k)[0]
+    if len(mine) < 300: continue         # a small piece
+    thing = things.select_by_index(mine)
+    box = thing.get_oriented_bounding_box()
+    if box.center[2] < 0: continue       # below table
+    print(box.center, box.extent)
+\end{lstlisting}
+We tested it with our cloud. Without the two conditions in the loop it finds nine or ten groups. The seven things are there. The others are the front edge of the table and small pieces, for example a piece of the handle of the white cup, which looks out from behind the cereal box. One more warning: the boxes of Open3D may tilt in all directions, and then the cereal box becomes 18 instead of 16\,cm wide. For things that stand on a table, keep the box upright. The function \code{cluster_dbscan} uses the method DBSCAN [\citeref{ester1996}], which asks in addition that a point has enough neighbours (\deeper{D1.G2}).
+
+There is no training in this program, and you can explain each mistake that it makes. \tabref{limits} lists where it ends.
+
+\begin{tabbox}{Where the simple method ends.}{limits}{P{37mm}P{43mm}L}
+\hd{Situation} & \hd{What happens} & \hd{What helps}\\\midrule
+Two things touch & they are one group & the colour picture, or push them apart\\
+Flying points at edges & a thin bridge connects two groups & remove points that have few neighbours\\
+Glass, mirrors, black plastic & holes, or points at a wrong place & another sensor, or a trained network (\see{D1.7})\\
+Very flat things & they vanish with the table & look for them in the colour picture\\
+No flat ground & RANSAC finds some plane, but no table & a map of heights (\see{C4.1})\\
+\end{tabbox}
+
+\subsection{A network cuts, geometry measures}
+
+The method knows only distances. If a red cup touches a white one, distances do not help, and the colour picture does. But which pixels look like a cup? This is hard to write as a rule. For such steps we use a \term{neural network}.
+
+A network is a long calculation with millions of adjustable numbers. At the beginning the numbers are random, and so are the answers. In the \term{training} a computer shows it a picture, compares the answer with the right one, changes all the numbers a little, and repeats this many times. After that the numbers stay as they are. How this works is the topic of lecture D0. Here we only use the result: the network gets a picture and returns a \term{mask}, the list of all pixels that belong to one thing. It adds a \term{score} between 0 and 1. A high score means that the picture fits well to what the network has seen. It is not the chance that the answer is right (\see{C3.5}).
+
+\fig[.74]{topic1_mask.jpg}{Left: the mask of the red cup in the colour picture. Right: the points of these pixels, seen from another side. This mask comes from the simulator; in \see{D1.6} a network makes it.}{mask}
+
+The rest we know already. Each pixel of the mask has a distance, so about 3,700 pixels become 3,700 points (\figref{mask}). The network says \emph{which} pixels. The depth camera says \emph{where} they are. This division of work is common, because there are far more colour pictures to learn from than point clouds with names. How to train a network for masks of your own things is in \see{C3.5}. Networks that read points directly are in \deeper{D1.G3}.
+
+A mask is never perfect. Suppose it is two pixels too large all around. This looks harmless. But the extra pixels see the table \emph{behind} the cup, and now 13\% of the points are wrong (\figref{mask2}). The “cup” grows from 106 to 233\,mm, and its middle moves by 11\,mm. If a wall stood two metres behind it, the “cup” would be two metres long. So make the mask a little smaller before you use it. If the true mask loses two pixels all around, the middle moves by only 2\,mm. We also tested the masks of a real network (\see{D1.6}) on 38 tables. Typically only 0.4\% of their pixels were wrong. Used as they were, they moved the middle by 0.5\,mm in the typical case, but by 10\,mm on the worst table. Two pixels smaller, it was 1.8\,mm typically and never more than 3.7\,mm. So the smaller mask makes the typical case a little worse and the worst case much better. A few wrong pixels can stay: on 7 of the 38 tables it still contained some, at most 0.7\%.
+
+\fig[.72]{topic1_mask2.jpg}{The true mask of the simulator, made two pixels too large. Left: the additional pixels in violet. Right: the same pixels as points, seen from the side. They lie on the table behind the cup.}{mask2}
+
+% ------------------------------------------------------------------
+\topic{D1.4}{Where is the camera?}
+
+Close one eye, stretch out both arms, and bring the tips of two pencils together. You can do it because you have learned, since you were a baby, where your eyes are and where your hands are. A robot with a new camera has not learned this. The camera sees the cup well, the arm moves well, and still the hand arrives beside the cup. The place of the camera has to be measured. This is called \term{hand-eye calibration}.
+
+\subsection{On the hand or beside the robot?}
+
+There are two usual places for a camera (\figref{two}). \emph{On the hand}, the camera can go close and look at a thing from all sides. But the arm must stop and look, and at the end of the grasp the camera is too close: depth cameras have a smallest distance (\see{A3.2}), so the last centimetres are done without seeing. \emph{Beside the robot}, the view is always the same, and the camera can take the next picture while the arm still works. But the arm often hides the thing. A robot that packs parcels in a hurry has a fixed camera above the box. A robot that screws lamps into ceilings needs one on its hand, because a fixed camera would have to hang in every room.
+
+\fig[.56]{topic4_two.jpg}{Left: the camera sits on the hand of the arm. Right: the camera stands beside the arm.}{two}
+
+In both cases one thing is unknown: how the camera sits on the hand, or how it stands beside the base. In both cases one bump, or one screw that is turned later, makes the old result worthless. The mathematics is the same, and we continue with the camera on the hand.
+
+\subsection{One unknown in the chain}
+
+Where is the cup, seen from the base? The answer is a chain of three links (\see{A2.1}), and \figref{chain} shows them:
+\begin{equation}
+\T{\text{base}}{\text{cup}}=\ck{\T{\text{base}}{\text{hand}}}\;\ca{X}\;\cs{\T{\text{camera}}{\text{cup}}} .
+\end{equation}
+The first link, from the base to the \ck{hand}, is known, because the arm measures its joint angles. The last link, from the \cs{camera to the cup}, is known from the picture and the depth: \see{D1.1} gives the place of the cup, and a model can add its turn (\see{D1.5}). The link between them, from the hand to the camera, is unknown. We call it $\ca{X}$. It consists of six numbers: three for the shift and three for the turn. In our picture the camera sits 8\,cm beside the middle of the hand and is tilted by $14^\circ$.
+
+\fig[.62]{topic4_chain.jpg}{Three links from the base to the cup. The arm knows the green one, the picture tells the teal one. The short orange one, $X$, is the mounting of the camera.}{chain}
+
+Why not use a ruler? The point from which the camera “sees” is inside its housing, and half a degree cannot be seen by eye. A drawing of the camera holder gives a good first guess. For a suction cup on a parcel this may be enough. For a plug that goes into a socket it is not.
+
+\subsection{One degree is nine millimetres}
+
+A camera that is 2\,mm too far to the left makes every grasp 2\,mm wrong. That is easy to live with. A camera that is \emph{turned to the side} by one degree is worse, because the error grows with the distance. For a thing near the middle of the picture it is
+\begin{equation}
+500\,\text{mm}\cdot\tan1^\circ=\ca{8.7\,\text{mm}} .
+\end{equation}
+At one metre it is 17\,mm (\figref{degree}, left). (A turn about the viewing axis is different: it moves things at the edge of the picture and hardly those in the middle.) Point with a stretched arm at a small thing on a wall 10\,m away and turn your wrist by $3^\circ$. You hardly see the turn, but at the wall you point half a metre beside the thing.
+
+In the picture nothing looks wrong. The cloud is right and the groups are right. Only the hand arrives beside the cup. In the exercise you can turn the camera and watch it.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_degree.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_pictures.pdf}
+\caption{Left: how far the hand misses if the camera is turned a little more to the side than the program thinks. Right: how well the mounting is known after a number of pictures of the board. 500 repetitions for each number, only random noise.}\label{f:D1_1:degree}\end{figure}
+
+\subsection{Look at one thing from many sides}
+
+Put a \term{checkerboard} on the table and do not touch it again. The arm moves the camera to different places, and at each place it takes a picture (\figref{board}). The size of the squares is known, so a program can calculate from each picture where the board is, seen from the camera (\see{A3.5}).
+
+\fig[.72]{topic4_board.png}{The arm looks at the board from twelve different places. Left: the arm. Right: the view of its camera, and how well the mounting is known after twelve pictures.}{board}
+
+We do not know where the board lies. But we know that it lies \emph{still}. So the chain from the base to the hand, to the camera, to the board must end at the same place for every picture. Write $\ck{H_1}$ for the pose of the hand at the first picture, seen from the base, and $\cs{C_1}$ for the pose of the board, seen from the camera. Then
+\begin{equation}\label{e:D1_1:stay}
+\ck{H_1}\,\ca{X}\,\cs{C_1}=\ck{H_2}\,\ca{X}\,\cs{C_2}=\ck{H_3}\,\ca{X}\,\cs{C_3}=\dots
+\end{equation}
+The $H$ and the $C$ change from picture to picture, and all of them are known. $X$ is the same everywhere. If we guess $X$ wrongly, the chains end at different places. The computer looks for the $X$ with which all chains meet, as well as the noise allows. It is the idea of \see{A3.5} again: change something, look at what should have stayed the same, and correct the numbers until it does. How the equation is solved is in \deeper{D1.G4}.
+
+\begin{tryit}
+Three people can play this. One is the arm and calls out where the hand is. One is the camera and says “the board is two steps in front of me, one to the left”. The third marks on the floor where the board should be. Move, and repeat. If the camera person secretly turns the head by a few degrees all the time, the marks do not meet.
+\end{tryit}
+
+\subsection{Which movements help?}
+
+You take twelve pictures of the board. Between the pictures the arm moves in one of three ways: (A) it only shifts the hand and never turns it; (B) it turns the hand about one axis, like a lid on a jar; (C) it tilts the hand to all sides. Which one tells you how the camera is turned and where it sits? Think about it before you read on.
+
+We simulated each case 200 times. With shifts only, not one of 200 results was within 5\,mm; the calculated place of the camera was typically 52 \emph{metres} away. With turns about one axis it was not one either. With turns about many axes all 200 were within 5\,mm, with a typical error of 0.6\,mm.
+
+The reason: if the hand only shifts, the camera makes the \emph{same} shift, wherever it sits on the hand. Try it with your phone. Move it 20\,cm to the left without turning it. The lens moves 20\,cm to the left, and it would do the same if it sat 5\,cm higher. The picture changes more if the board is near and less if it is far. But we do not know where the board lies, so this does not help. Shifts do show how the camera is \emph{turned}: if the hand moves to the left and the picture moves up or down, the camera is turned by $90^\circ$. If the shifts point in different directions, a calculation of its own finds this turn, in our simulation within $0.4^\circ$ in the typical case. (The program of \deeper{D1.G4} does not do this.) The place needs turns of the hand. A camera far from the axis then moves a lot, a camera on the axis only turns. But a turn about one axis leaves the height along this axis unknown. At least two turns about axes that are not parallel are needed [\citeref{tsai1989}].
+
+\begin{careful}[The program does not warn you]
+In all three cases the program returned six numbers and no error message. \deeper{D1.G4} shows a number that a good program checks.
+\end{careful}
+
+\subsection{How many pictures?}
+
+Three pictures are the minimum. With three, half of the results are better than 1.9\,mm, but one in ten is worse than 5.8\,mm (\figref{degree}, right). With 10 pictures from different directions, nine of ten results are better than 1.1\,mm. From 20 to 30 pictures little changes.
+
+These numbers contain only random noise, and noise can be averaged away. Other errors are the same in every picture, and a mean over them is still wrong (\see{A3.3}). In one simulation the board was printed 1\% too large, with squares of 22.2 instead of 22\,mm. The mounting was then 3.5\,mm wrong, with 5 pictures and with 40 (\figref{steady}). If one joint of the arm reads $0.2^\circ$ wrong, 0.7\,mm remain. More pictures help against noise, and they do not help against a wrong ruler. So measure the printed board, best over ten squares, and glue it on something stiff. What limits the accuracy is the topic of \deeper{D1.G5}.
+
+\fig[.52]{chart_steady.pdf}{Errors that stay. Orange: the board was printed 1\% too large. Violet: one joint reads $0.2^\circ$ wrong. Teal: only noise. Typical values of 60 repetitions.}{steady}
+
+\subsection{Trust it only after a test}
+
+A calibration always returns numbers, also when they are wrong. Four tests take a few minutes.
+
+\begin{careful}[Safety]
+First test without contact, 5\,cm above the table. Move slowly, keep all people out of the reach of the arm, and keep one hand at the emergency stop. Only if the tool stands right above the mark, go down slowly.
+\end{careful}
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Touch a cross.} The camera finds a small cross on the table, and the arm sends a pointed tool there. Try the middle and the corners of the table.
+\item \textbf{Same point, other view.} Look at the same cross from three different directions. All three must give the same place in the frame of the base. This test touches nothing and can run every night.
+\item \textbf{Predict a picture.} Calibrate with 14 pictures and predict where the board is in the 15th. This picture was not used in the calculation, so it is a fair test.
+\item \textbf{Write the date on it.} After a bump, a new screw or a cleaning day, calibrate again. Touch the camera only with the arm down on a support, power disconnected, checked (\see{A5.7}).
+\end{enumerate}
+
+\begin{ailink}
+Many learned robot programs of lecture D2 go from the picture to the movement in one step. They learn the mounting of the camera together with everything else. No separate calibration is needed, but the knowledge sits somewhere in the network. If the camera is bumped, the learned skill suffers too, and there is no single number to correct.
+\end{ailink}
+
+% ------------------------------------------------------------------
+\topic{D1.5}{How is the thing turned?}
+
+A box tells where the cup is and how big it is. Sometimes this is not enough. A robot that hands you the cup with the handle first must know where the handle is. A machine that puts a metal part into a holder must know the turn to a fraction of a degree.
+
+If the shape of the thing is known, a part of it is enough. The shape can come from the drawing of the designer or from a scan of all sides; such a complete shape is called a \term{model}. We push the model onto the measured points until it fits (\figref{model}). Then we also know the parts that the camera did not see: the back, the bottom, the thickness of the wall. Position and turn together are called the \term{pose} (\see{A2.1}). A grasp that was planned once for the model can be used wherever the cup stands.
+
+\fig[.82]{topic5_model.jpg}{Left: the measured points from the camera. Middle: the same points from behind, with a large hole. Right: the model of the cup (teal) laid onto the points.}{model}
+
+\subsection{Find a partner, move, repeat}
+
+Two things are unknown: which measured point belongs to which place on the model, and how to move. Each would be easy if we knew the other. The method \term{ICP}, iterative closest point [\citeref{besl1992}], guesses the first one: the partner of each point is the \emph{nearest} place on the model. Then it calculates the best common move for all points and moves them. Most partners were wrong, but the move goes in the right direction. So it looks for new partners and repeats (\figref{rounds}). The best move for given partners is a formula, and no search is needed (\deeper{D1.G6}).
+
+\fig[.70]{topic5_rounds.png}{ICP in the plane. Teal: the model of a spanner. Orange: the measured points. Top left: the start, with a mean distance of 60\,mm. Top right: after one round, 17\,mm. Bottom left: after three rounds, 12\,mm. The violet lines connect each measured point with its partner on the model. Bottom right: the end, 0.9\,mm.}{rounds}
+
+If you know \emph{k-means}, you have seen this pattern: which points belong to which centre, where is the centre, and again. The mean of the \emph{squared} distances never grows from one round to the next, so the method always comes to an end. The end is not always the right place.
+
+One run proves little, so we made 200 more with new noise. Each start was turned by $48^\circ$ to one of the two sides and 30\,mm away (\figref{icpcharts}, left). The first round does most of the work, from 55 to 18\,mm. Then the points creep. The typical run needs 18 rounds to reach 1\,mm, and one in ten needs more than 25. In the end 0.8\,mm remain. This is the noise of the points, and more rounds do not remove it. The creeping has a reason, too: the partner of a point is the nearest one, so it hardly pulls along the long straight sides of the spanner, and the points slide there only in small steps. The usual improvement is in \deeper{D1.G7}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_rounds.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_start.pdf}
+\caption{Left: 200 runs of ICP, each from a start that is turned by $48^\circ$ and 30\,mm away, with new noise. Right: how often the spanner is found, for starts that are turned by different angles, 200 runs each.}\label{f:D1_1:icpcharts}\end{figure}
+
+\subsection{It stops in the nearest valley}
+
+ICP is like walking downhill in fog. You stop at a place where every small step leads up again. Such a place is called a \term{local minimum}. It is the bottom of a valley, but there may be deeper valleys farther away. Started $60^\circ$ away, the spanner is found. Started $120^\circ$ away, it ends the wrong way round (\figref{valley}). ICP reports in both cases that it is finished. The remaining distance tells them apart: 7.1\,mm is far more than the noise. So always look at this distance.
+
+\fig[.74]{topic5_valley.jpg}{Two starts (grey) and their ends (orange). Right, the points of the big head lie on the small ring.}{valley}
+
+How close must the start be? \figref{icpcharts} (right) shows a typical picture. We tested every $15^\circ$ and called a result right if the turn was wrong by less than $3^\circ$ and the mean distance was below 1.6\,mm. If the camera saw both long sides of the spanner, at least 199 of 200 starts succeeded at each angle up to $75^\circ$, and none from $90^\circ$ on. The method does not get slowly worse. It works, or it does not. If the camera saw only one long side, $15^\circ$ are already too much in three of four cases, because the measured line slides onto the wrong side of the handle.
+
+So ICP is the \emph{last} step, and something else has to bring the model near. The start can come from the box of \see{D1.1}, from a network, or from the last picture, because a moment ago the thing was nearly at the same place. If nothing is known, start several times and keep the end with the smallest distance. For the flat spanner with both sides seen, four starts are enough: they raise the share of right results from 39 to 100\%. With only one side seen, four starts give 35\%. The cup in space is harder, because it can also tilt and slide. We started it up to 15\,mm beside its true place in both directions, with a random turn, but upright and at the right height. With one start 11 of 100 runs end correctly (turn and tilt within $3^\circ$, middle within 3\,mm), with 6 starts 54, with 24 starts 90. A network from 2024 for finding poses uses 252 to 504 starting poses in the same spirit [\citeref{wen2024}]; it comes in \seel{D1_2}.
+
+\subsection{When every turn fits}
+
+In \figref{handle} the camera sees the same cup twice. On the right the handle is hidden behind the cup. How is this cup turned? You know that the handle is somewhere \emph{behind} the cup, because in front or at the side you would see it. More is not in the picture: we turned the cup in the simulator by $25^\circ$ to both sides, and the depth picture stayed the same, except for a few pixels.
+
+\fig[.60]{topic5_handle.jpg}{The same cup. Left the handle can be seen, right it is hidden behind the cup.}{handle}
+
+We can make this visible. Turn the model once around the upright axis and measure how well it fits (\figref{turn}). If the handle was seen, the mean distance is 3.6\,mm nearly everywhere. At the truth there is one clear valley with 0.7\,mm. If it was hidden, the line is flat at 0.7\,mm: the measured points fit equally well after every turn. ICP does not even know that the handle must be behind, because it compares only points that \emph{were} measured. It does not ask why no point of a handle was seen in front. A program can check this clue in another way: it draws the model as the camera would see it and compares the two depth pictures. But the last $25^\circ$ to each side stay open. A flat line is an answer too. It says that these points do not contain what you asked for. A program that returns only “turned by $37^\circ$” hides this. How a program can notice it is in \deeper{D1.G8}.
+
+\fig[.72]{chart_turn.pdf}{How well the model fits when it is turned: the mean distance of the measured points to the model. The valley reaches about $35^\circ$ to each side. A start outside of it has no slope to follow.}{turn}
+
+A plate and a can without a label look the same after \emph{every} turn about their axis, even if the camera sees all of them. This is called \term{symmetry}. Their place and their tilt can still be measured. Before you fight it, ask what the job needs. To put the cup into the cupboard, the turn does not matter. To hand it over with the handle first, it does, and then the robot should look from another side. With a camera on the hand this is one movement of the arm.
+
+\subsection{You meet ICP everywhere}
+
+Whenever something is measured twice, a program has to find out how the two measurements fit together. A moving robot lays the current laser scan onto the last one, and the move that fits is its own movement (\see{C4.2}, \deeper{C4.G3}). There the start is always good, and ICP is at its best. A 3D scanner lays hundreds of views of a statue or a tooth onto each other. In quality control a cast part is laid onto its drawing, and what remains is the error of the part. And when a network has found a rough pose, ICP often does the last millimetres.
+
+% ------------------------------------------------------------------
+\topic{D1.6}{What is it called?}
+
+Geometry finds a thing, but it does not know its name. “Bring me the red cup” needs the name. In this section we type words, and a trained network marks the thing that fits.
+
+\subsection{A fixed list, or any words}
+
+A \term{detector} marks things in a picture and names them (\see{C3.5}). The classic one has a fixed list. Ours knows 80 names, those of the data set COCO [\citeref{lin2014}; list: \citeref{yolox_github}]. \figref{lists} (left) shows what it does with our table. It finds both cups, the banana and the orange. The can and the two boxes are not on its list. It calls the can a “cup”, and it does not mark the boxes at all. For a new name one has to collect pictures and train again.
+
+\fig[.88]{topic6_lists.jpg}{The same table for two networks. Left: a detector with a fixed list of 80 names [\citeref{ge2021}]. Right: an open-vocabulary detector [\citeref{minderer2023}]. The numbers are scores.}{lists}
+
+A detector with an \term{open vocabulary} has no list. It gets the picture \emph{and} your words, and says how well they fit. So the person who uses the robot decides what it can find, not the person who trained it. This does not make the fixed list useless. If a robot needs the same ten things every day, a small detector that was trained with your own pictures is often faster and more reliable. The two also work together: the large open model labels the training pictures, and the small one learns from them. OWLv2 itself was trained with pictures that an older detector had labelled [\citeref{minderer2023}].
+
+\subsection{Words and pictures on one map}
+
+How can a word be compared with a picture? Two networks learn together. One turns pictures into points on a map, the other turns words into points on the \emph{same} map. The training shows only pairs: this picture, this sentence. Pairs move together, the others move apart. A point on such a map is called an \term{embedding}, and near means: similar meaning. This way of training became famous with CLIP in 2021, which used 400 million pictures with texts from the internet [\citeref{radford2021}]. It is called \term{contrastive learning}.
+
+\fig[.74]{topic6_map.png}{A map of words and pictures at the end of the training. Our own very small network, the best of 26 trainings, with a map of two directions. The large networks have hundreds.}{map}
+
+\figref{map} shows a very small version of our own. The network saw 2,400 drawn pictures and eight sentences. Look at the order. From left to right the shape changes, from top to bottom the colour. The network got only pairs of picture and sentence. (One thing we built in: the place of a sentence is the sum of the places of its two words.) “Violet cup” was never shown, neither the picture nor the words. But its place on the map is already there, because the map knows violet things and it knows cups. We show the best of 26 trainings here. How often it really works, and what it needs, is in \deeper{D1.G9}.
+
+\subsection{We asked a real network}
+
+We gave our picture and 32 short phrases, all together, to a free network, OWLv2 [\citeref{minderer2023}]. We look at six of them. For the best box of each phrase, a second network, SAM~2.1 [\citeref{ravi2025}], cut out the mask. Both ran on an ordinary laptop. \figref{table} shows the result. All six things are found (the seventh, a sugar box, had no phrase of its own), and the masks are good. But look at the scores. The cereal box is found with 0.08. Is this a good answer?
+
+\fig[.66]{topic6_table.jpg}{Real answers to six of the 32 phrases, with masks and scores, 26 December 2026. The picture is rendered. The network was not trained for this table.}{table}
+
+One table proves little, so we asked again on 40 random tables (\tabref{forty}). We counted how often the best answer was on the right thing, if this thing could be seen. The cereal box gets a typical score of 0.05, and still 37 of 40 answers are right. So a score is not the chance to be right, and the scores of different words cannot be compared: 0.2 is much for “a can” and little for “a cup”.
+
+\begin{tabbox}{Asking for things by words on 40 random tables. “Typical” is the middle value.}{forty}{LP{40mm}P{32mm}}
+\hd{You type} & \hd{Right thing marked} & \hd{Typical score}\\\midrule
+“a banana” & 40 of 40 & 0.61\\
+“a red cup” & 38 of 38 & 0.58\\
+“an orange” & 39 of 39 & 0.30\\
+“a can” & 40 of 40 & 0.20\\
+“a cereal box” & 37 of 40 & 0.05\\
+“something to eat” & 31 of 40 & 0.03\\
+\end{tabbox}
+
+Remember what kind of test this is: clean, simulated pictures with seven things. A real kitchen has more things in it, and the results will be worse.
+
+\subsection{The best answer can be a wrong answer}
+
+On two of the 40 tables the red cup was hidden behind the cereal box. The network still has a best answer. It marks the white cup, with 0.28 on one table and 0.33 on the other (\figref{hidden}). The network answers the question “where does it fit best?”. It does not answer “is there one?”.
+
+\fig[.74]{topic6_hidden.jpg}{Asking for “a red cup”. Left: it is on the table. Right: it is hidden behind the cereal box, and the white cup is marked.}{hidden}
+
+So you have to draw a line, called the \term{threshold}: from which score on does the robot accept an answer? \figref{line} shows the choice for “a red cup”. A low line finds each cup and marks many other things as well. A high line misses cups. Between 0.34 and 0.52 everything is right on our tables. For the cereal box the same line would find nothing. There is no line that is good for all words. Choose it for your words, with your pictures, and then test it on new ones.
+
+\fig[.72]{chart_line.pdf}{The choice of the threshold for “a red cup” on 40 tables. On 38 of them a red cup can be seen.}{line}
+
+What a mistake costs depends on the job. If the cup is missed, the robot says so, and you move the cup a little. If the wrong thing is taken, your phone goes into the dishwasher. Two lines are often better than one: above the high one the robot acts, below the low one it says “I cannot see it”, and between them it asks, or looks from another side. \deeper{D1.G9} shows seven phrases for which no single line is perfect.
+
+\subsection{The same table, asked in Turkish}
+
+Most texts in the training of such networks were English. What happens if you ask in Turkish? “Kupa” (mug) marks a cup on all 40 tables. “Kutu” (box) marks one of the boxes on 28. “Muz” (banana) is right on 2. “Bardak” (glass), “portakal” (orange) and “fincan” (cup) are never right. “Fincan” marks the \emph{can} on 39 of 40 tables, perhaps because the two words look alike to the network. A robot that speaks Turkish needs a translation before this network, or a network that was trained in many languages.
+
+\begin{tryit}[A small project]
+Take ten things from your kitchen, photograph them, and ask an open-vocabulary detector for each of them in English and in your own language. Make a table like \tabref{forty}. Which words fail? Try “tea glass” and “çay bardağı”.
+\end{tryit}
+
+\subsection{What a name does not tell}
+
+We put a cereal box with a \emph{printed} cup on the table and asked for “a mug” (\figref{printed}). The printed cup gets 0.48, more than the real white cup with 0.46. The network looks at colours, and in the colours there is a cup. The depth knows better. We took the masks that the network made for “a cup” and searched for the best plane in each. Of the printed cup, all points lie closer than 5\,mm to it. Of the real red cup it is only 43\%, of the white one 45\%.
+
+\fig[.52]{topic6_printed.jpg}{Asking for “a mug”. The green cup is printed on the cereal box.}{printed}
+
+Other questions have no answer in the picture, or none that this kind of network finds. We asked for “the cup to the left of the can” on 11 tables, and it marked the can on all of them. It is better to look for cup and can separately and to compare the two places in the program. We asked for “the handle of the red cup”, and it marked the whole cup, although a hand needs the part. And “my cup” is not in any picture. Larger models that also handle language do better with relations. They come in lecture D3.
+
+\subsection{From a word to a place}
+
+Now the parts of this chapter come together. Words go in, and a place in front of the robot comes out. Of the five steps only the second is learned; the rest is geometry.
+
+In words: (1) A person says “a red cup”. (2) The network returns a mask and a score. (3) The pixels of the mask, made two pixels smaller, become points. (4) These points are calculated from the frame of the camera into the frame of the base, and the table is taken away. The highest 6\,mm are the rim, and the smallest circle around them gives the middle of the cup. (5) Height and radius are checked, and whether the arm can reach the place. If anything is wrong, the program returns \code{None}, and this means: \emph{do not move the arm}. This happens if the score is too low, if there are too few points on the thing or at its top, if the size is wrong, or if the place is out of reach. A program that only prints a warning and goes on is dangerous.
+\begin{lstlisting}
+def place_of_cup(words):                          # None means: do not move
+    mask, score = find(picture, words)            # 2  the only learned step
+    if score < 0.40: return None
+    P = T_base_hand @ X @ to_points(depth, shrink(mask, 2))      # 3, 4
+    P = P[:, P[2] > table + 0.006]                #    only what is above the table
+    if P.shape[1] < 300: return None              #    too few points
+    top = np.percentile(P[2], 99)                 #    single points above it do not count
+    rim = P[:2, (P[2] > top - 0.006) & (P[2] <= top)]            # the highest 6 mm
+    if rim.shape[1] < 30: return None
+    x, y, r = circle(rim)
+    good = 0.05 < top - table < 0.15 and 0.03 < r < 0.06         # 5
+    return (x, y, top) if good and can_reach(x, y, top) else None
+\end{lstlisting}
+The sign \code{@} multiplies matrices, and \code{P[2]} is the third row of the table of points, their heights. The points are the columns of \code{P}, each with a 1 as the fourth number (\deeper{A2.G3}). The functions \code{find}, \code{shrink}, \code{to_points}, \code{circle} and \code{can_reach} have to be written or taken from a library; \code{table} is the height of the table from \see{D1.1}. The 99th percentile is the height that 99\% of the points do not pass. The points above it are left out, so that one flying point high above the cup can neither decide about the top nor pull the circle to the side. A wrong point \emph{at} the height of the rim still can: in a test one such point moved the circle by 17\,mm. With a real camera, find the circle by voting, as the plane in \see{D1.1}. The sentence can also come from a language model that has made a plan (lecture C6).
+
+We ran exactly this program on our 40 tables. On the 38 tables where the red cup can be seen it returned a place, and on the two others it returned \code{None}.
+
+How exact is the place? The simple way takes the middle value of all points, and it is typically 23\,mm wrong, for the reason that we know from the can. The circle around the rim is typically only 2.0\,mm wrong, and 3.4\,mm on the worst of the 38 tables (\figref{place}). The rim is the part that a camera sees best from above. The learned step was good on every one of these tables. The geometry after it decided about the millimetres. These errors are measured sideways, seen from above. The place of the camera and the height of the table were exactly known, and there was no arm: \code{can_reach} always said yes. A real robot adds the errors of \see{D1.4}, of the table and of the arm.
+
+\fig[.74]{topic6_place.jpg}{From the words to the place. Left: the mask from “a red cup”. Right: its points from above. The median of all points lies 26\,mm beside the truth on this table, the middle of the circle 2\,mm.}{place}
+
+\subsection{Which way of seeing fits the job?}
+
+Names of networks change every year. The question stays: what do you know before, and what must the robot find out? \tabref{choose} is a first answer.
+
+\begin{tabbox}{Choose by what you know.}{choose}{LP{62mm}P{17mm}}
+\hd{What you know} & \hd{What fits} & \hd{Topic}\\\midrule
+Things lie apart, names do not matter & geometry: table away, groups, boxes & D1.1\\
+The shape is known, the turn matters & a model and ICP, with a good start & D1.5\\
+Always the same few names, high speed & a detector with a fixed list, trained with your own pictures & C3.5\\
+New names every day & a detector for open words, with a tested threshold & D1.6\\
+Whole sentences: “next to the plate” & a large model that understands language & D3, C6\\
+\end{tabbox}
+
+One more question decides about products: the licence. Free to download does not mean free for every use. Some licences ask for little more than keeping the licence text. The licence of YOLO26 and other models of Ultralytics, AGPL-3.0, asks for more: if you pass on a program with this code, or let others use a changed version over a network, you must offer them its source code under the same licence, unless you buy another licence [\citeref{ultralytics_license}]. Names, speeds and licences of December 2026 are in \deeper{D1.G10}.
+
+% ------------------------------------------------------------------
+\simulation{clear the table}{D1_1_clear_the_table}
+A depth camera takes one picture of a table with seven things: a milk carton, a tin can, a ball, a sugar box, two cubes that stand 12\,mm apart, and a bank card, 4\,mm thick. Your program finds the groups. A suction arm comes down once for each group and carries what it holds into a box (\figref{exercise}).
+
+\textbf{Guess first,} because the first run starts by itself. As delivered, everything closer to the table than 10\,mm belongs to the table, and gaps narrower than about 15\,mm are closed. The arm touches the mean of all points of a group. How many groups does the program find, and how many of the seven things get into the box? Write both numbers down. Then open \code{worlds/clear_the_table.wbt} in Webots, and press play if the simulation is paused. A control panel opens in your browser. Put it beside the Webots window.
+
+\fig[.66]{exercise.png}{The exercise in Webots with good settings. The window shows the depth picture, the groups, and the same points from above. A cross marks each place that was touched. The arm has the can.}{exercise}
+
+\subsection{The control panel}
+
+For every other run open an experiment, choose what you expect, and press \textbf{Run} (\figref{panel}). Every finished run becomes a line in a table. A map shows where the things really are, the groups that the program found, and a cross for each place where the arm came down. Under \textbf{Your own values} you can change the settings yourself. They also stand at the top of \code{controllers/find/find.py} (\tabref{settings}). If you prefer the program, change them there, save the file and reload the world.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_experiments.png}
+\caption{A part of the control panel: the experiments, the first one is open.}\label{f:D1_1:panel}\end{figure}
+
+\begin{tabbox}{The settings of the exercise. Lengths are in metres: 0.008 is 8\,mm.}{settings}{P{34mm}P{22mm}L}
+\hd{In find.py} & \hd{Start value} & \hd{What it is}\\\midrule
+\codet{GAP} & 0.015\,m & a narrower gap joins two things\\
+\codet{TOLERANCE} & 0.010\,m & what is closer to the plane belongs to the table\\
+\codet{TOP} & \codet{None} & with 0.006 the arm touches the middle of the highest 6\,mm of a group, with \codet{None} the mean of all its points\\
+\codet{TRIES} & 50 & how many guesses for the table\\
+\codet{TILT\_ERROR} & $0^\circ$ & error in the angle of the camera: with 1 the program calculates with $48^\circ$ instead of $47^\circ$\\
+\codet{SEED} & 1 & where the random numbers of the guesses start\\
+\end{tabbox}
+The search for the table, the search for groups and the choice of the place are plain Python, about 40 lines that you can read. The panel has one more slider: groups with fewer than 25 points are thrown away. A thing gets into the box if the middle of the suction cup is at least 10\,mm inside its edge and the height is right within 12\,mm. For the ball the cup may be at most 12\,mm beside the middle. The program reads the place of the cup from the sensors of the arm, and a thing counts only after the arm has put it down in the box.
+
+\subsection{Six experiments}
+
+The panel leads you through six experiments. \tabref{exp} lists them, with the values for the program.
+
+\begin{tabbox}{Six experiments. The numbers are the same as in the panel. Write down your answer before you run each one.}{exp}{P{40mm}P{56mm}L}
+\hd{Experiment} & \hd{The same in find.py} & \hd{Think first}\\\midrule
+1\enspace The gap & \codet{GAP = 0.015}, 0.008, 0.005 and 0.030 & When do the two cubes come apart?\\
+2\enspace The tolerance & \codet{GAP = 0.008}, \codet{TOLERANCE = 0.003}, then 0.001 & The card is 4\,mm thick. Which one brings more things into the box?\\
+3\enspace Where to touch & 8\,mm, 3\,mm and \codet{TOP = 0.006} & Which thing is saved?\\
+4\enspace Few guesses & \codet{TRIES = 3}, then 1, each with \codet{SEED = 1}, 2, 3 & How often does it go well?\\
+5\enspace A wrong camera angle & \codet{TILT\_ERROR = 0.5}, 1, 2, 3 & How many degrees can you afford?\\
+6\enspace The second step & \codet{SEED = 6}, then also \codet{TRIES = 200} & The card is lost. Do more guesses help?\\
+\end{tabbox}
+Experiments 4, 5 and 6 begin with the settings of experiment 3. The panel does this by itself. In the program, set \codet{TRIES} back to 50 and \codet{SEED} back to 1 before experiment 5. Otherwise you see the effect of a bad guess and call it tilt.
+
+\subsection{What we measured}
+
+Look at \tabref{res} after your own runs.
+
+\begin{tabbox}{Our results in Webots R2027a.}{res}{P{47mm}P{15mm}P{18mm}L}
+\hd{Settings} & \hd{Groups} & \hd{In the box} & \hd{Why}\\\midrule
+As delivered: gap 15, tolerance 10\,mm & 5 & 3 of 7 & the cubes are one group, the ball is touched beside its middle, the card is lost in the table\\
+Gap 8\,mm & 6 & 5 of 7 & the two cubes come apart\\
+Gap 5\,mm & 7 & 5 of 7 & now the can falls into two groups\\
+Gap 8, tolerance 3\,mm & 7 & 6 of 7 & the bank card appears\\
+Gap 8, tolerance 1\,mm & 6 & 4 of 7 & noise of the table glues the cubes together\\
+Gap 8, tolerance 3\,mm, only the top & 7 & \ck{7 of 7} & touched 2 to 7\,mm from the middle\\
+\end{tabbox}
+
+\fig[.44]{exercise_panel_run.png}{The map in the control panel at the end of the first run. The two cubes have one colour, and the arm came down between them.}{panelrun}
+
+\textbf{The gap.} The cubes stand 12\,mm apart, and a gap of 12\,mm still joins them (\figref{panelrun}). The program cuts space into cubes with the side \code{GAP}, and neighbouring cubes belong together, also over an edge or a corner. So two points can end up in one group if they are less than twice the gap apart along one axis, and up to about 3.5 times across a corner.
+
+\textbf{Where to touch.} With the mean of all points the ball is touched 19\,mm beside its middle, and the suction cup loses it. With the top points it is 4\,mm. No single change is enough. With \codet{TOP = 0.006} alone, 4 of 7 things arrive.
+
+\textbf{The tolerance.} One run with 1\,mm is not enough to judge it. With other noise of the camera and other guesses, the same settings brought between 2 and 6 things. With 2\,mm it was 6 of 7 in 199 of 200 repetitions.
+
+\textbf{The guesses.} With the random numbers of the file, one single guess clears the table. With \codet{SEED = 2} it brings nothing at all. So we repeated the calculation 1,000 times with other random numbers, without the moving arm (\figref{luck}). One guess is enough in 36\% of the runs, ten in 92\%. One lucky run proves nothing.
+
+More than ten guesses make it worse: with 50 all seven things arrive in 74\% of the runs, and in the others the bank card is missing. The vote only counts. The card is 4\,mm thick and the tolerance is 3\,mm. A plane that lies a little too high or is slightly tilted collects some points of the card in addition, and wins. The more guesses there are, the more surely it is found.
+
+\fig[.70]{chart_luck.pdf}{The exercise with other random numbers: 1,000 repetitions for each number of guesses, with the settings of experiment 3 and always the same picture. The second step is a least squares fit through all points that agreed.}{luck}
+
+\textbf{The second step.} In experiment 6 you add what is missing in the program, the least squares step of \see{D1.1}. The function \code{plane_near} in \code{tools.py} makes a plane from a list of points. Import it at the top of \code{find.py}. At the end of \code{find_table}, instead of \code{return best}, collect all points that agree with the best guess, and return their plane:
+\begin{lstlisting}
+    agreed = [p for p in points if abs(best(p)) < TOLERANCE]
+    return plane_near(agreed)
+\end{lstlisting}
+Now all 1,000 runs with 50 guesses bring seven things. \deeper{D1.G1} shows the mathematics.
+
+\textbf{The camera.} With the settings of experiment 3 (random numbers 1), an angle that is wrong by $0.5^\circ$ costs nothing, $1^\circ$ costs one thing, at $2^\circ$ 4 of 7 arrive, at $3^\circ$ none. At all four angles there are seven groups, and they look right. (With other random numbers the bank card is sometimes missing, also when the angle is right. This is the luck of the last paragraphs.) At $1^\circ$ the things are touched 11 to 14\,mm beside their middle, as the rule of \see{D1.4} says for a camera at 70 to 80\,cm.
+
+Each of the three distances is a decision about the world: how flat is the table, how wide is a gap, how high is the top? The program works as long as the world agrees with them.
+
+\begin{takehome}
+\home{D1.1}{Find the table and take it away. What remains are islands, and one distance decides what is one thing.}
+\home{D1.4}{The picture can be perfect and the hand still misses. One degree to the side is nine millimetres at half a metre.}
+\home{D1.5}{ICP finds partners, moves and repeats. It needs a good start, and it cannot know what the camera did not see.}
+\home{D1.6}{Words and pictures share one map, so a robot can find things by name. Its answer comes with a score, and it can be wrong.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{A pixel is in column 400. The middle is column 320, $f=600$ pixels, the distance $Z$ is 1.2\,m. How far to the right is the point?}{$(400-320)\cdot1.2/600=0.16$\,m.}
+\question{60\% of all points are table. How likely is it that three random points are all from the table? And that this happens at least once in ten guesses?}{$0.6^3=0.216$, about 1 in 5. In ten guesses: $1-0.784^{10}=91\%$.}
+\question{Two cups become one group. Name two reasons, and what you would change.}{The step is too big, the cups touch, or flying points connect them. Use a smaller step, remove points with few neighbours, or use the colour picture. If they touch, no step is right.}
+\question{The camera is turned $2^\circ$ more to the side than the program thinks. The cup is 80\,cm away, in the middle of the picture. How far does the hand miss?}{$800\,\text{mm}\cdot\tan2^\circ=28$\,mm.}
+\question{The wrist never turns. Why do even 100 pictures of the board not show where the camera sits?}{If the hand only shifts, the camera makes the same shift, wherever it sits on the hand. Only turns show the difference. More pictures help only against noise.}
+\question{ICP says that it is finished, but the spanner lies the wrong way round. How can the program notice this?}{By the remaining distance: in our example 7.1\,mm instead of 0.8\,mm. Then it should start again from other directions.}
+\question{A camera sees a can without a label. How is the can turned?}{About its long axis this is unknown: the can looks the same after every such turn. Its tilt can be measured.}
+\question{A network has seen violet balls and red cups, never a violet cup. Why can it still find one?}{It has learned violet and cup separately, and the common map puts both together. It works well only if the training was varied enough.}
+\question{You ask for scissors. There are none, and the robot brings a fork. Whose mistake is it?}{The mistake of the program: it needs a line for the score. The network always gives a best answer.}
+\question{The mask of a cup is a little too large. Why is the place of the cup then clearly wrong?}{The additional pixels see the table far behind the cup, and these points pull the middle away. Make the mask smaller first.}
+\end{checkyourself}
+
+% ------------------------------------------------------------------
+\godeeper
+
+\deeptopic{D1.G1}{How many guesses, and then the exact plane}
+\subsection{What the formula forgets}
+Let $w$ be the share of table points and $P$ the chance of success that we want. One guess has three table points with chance $w^3$. All $n$ guesses are bad with chance $(1-w^3)^n$, and this must be smaller than $1-P$. The logarithm gives
+\begin{equation}\label{e:D1_1:tries}
+\ca{n}\ge\frac{\log(1-P)}{\log(1-w^3)} .
+\end{equation}
+For $P=99\%$ this is $n=7$ for $w=79\%$, 35 for 50\% and 169 for 30\%. The formula assumes that three table points always give a good plane. We counted 20,000 guesses for each $w$ and called a guess good if at least 90\% of the true table points lie within 6\,mm of its plane. Of the guesses with three table points, only about 6 in 10 were good (64, 65 and 60\%). If the three points lie close together, the noise tilts the plane.
+
+So replace $w^3$ by $0.6\,w^3$. For $w=50\%$ this gives $\log(0.01)/\log(1-0.6\cdot0.125)=59.1$, so 60 guesses. In the experiment (\figref{G1}, left) 50 guesses failed in 1.1\% of the searches, so 60 is about right. The number 0.6 depends on the noise, on the tolerance and on the size of the table. Measure it for your own camera.
+
+Fewer points per guess help most. If the direction of the plane is known, for example because the camera knows where down is, one point is enough, and $w^3$ becomes $w$. \deeper{C3.G6} uses the same formula for the pose of a camera.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.485\linewidth]{chart_G1.pdf}\hfill\includegraphics[width=.485\linewidth]{chart_G7.pdf}
+\caption{Left: failed searches for a table that fills half of the cloud, counted in 5,000 searches for each number, and from \eqref{e:D1_1:tries}. Right: ICP for the cup in space, typical values of 100 runs (\deeper{D1.G7}).}\label{f:D1_1:G1}\end{figure}
+
+\subsection{Least squares for a plane}
+After the vote we fit a plane to all points that agreed with the best guess, its \term{inliers}. Describe the plane by its normal $\ct{n}$ with $|\ct{n}|=1$ and by its distance $\ct{d}$ from the origin. The height of a point above it is $h(p)=\ct{n}\cdot\cs{p}-\ct{d}$. We look for
+\begin{equation}
+\min_{\ct{n},\,\ct{d}}\ \sum_{i\,\in\,\text{inliers}}(\ct{n}\cdot\cs{p_i}-\ct{d})^2 .
+\end{equation}
+Set the derivative with respect to $d$ to zero: $\ct{d}=\ct{n}\cdot\bar p$. The best plane goes through the mean $\bar p$ of the points. Put this in, and the sum becomes $n\Tr S\,n$ with
+\begin{equation}
+S=\sum_i(\cs{p_i}-\bar p)(\cs{p_i}-\bar p)\Tr ,\qquad S\,\ct{n}=\lambda_{\min}\,\ct{n} .
+\end{equation}
+The matrix $S$ collects how far the points spread in each direction. In a table they spread along two directions and hardly in the third. Under the condition $|n|=1$ the solution fulfils $S\,n=\lambda n$, and the value of the sum is $\lambda$. So $n$ is the eigenvector with the \emph{smallest} eigenvalue.
+
+This method measures the distance at a right angle to the plane. The fit $z=ax+by+c$ measures along $z$ and fails for walls. On our table (300 searches with 50 guesses) the error at the worst corner was 3.7\,mm for the best guess, with 9 of 10 below 5.2\,mm. After the fit it was 0.24\,mm, with 9 of 10 below 0.33\,mm. About 142,000 inliers average the noise. In a real camera the errors of the lens remain, because they are the same in each picture.
+
+\subsection{The program}
+The number of guesses is not fixed here. Each time a better plane is found, $w$ is known better, and the formula gives a new $n$.
+\begin{lstlisting}
+import numpy as np
+
+def find_plane(P, tol=0.006, sure=0.999, most=2000):
+    rng = np.random.default_rng()
+    best, count, need = None, 0, most
+    for n in range(1, most + 1):
+        a, b, c = P[rng.integers(len(P), size=3)]
+        v = np.cross(b - a, c - a)
+        if np.linalg.norm(v) < 1e-9: continue   # a line
+        v = v / np.linalg.norm(v)
+        ok = np.abs((P - a) @ v) < tol
+        if ok.sum() > count:
+            best, count = ok, ok.sum()
+            good = 0.6 * (count / len(P))**3
+            need = np.log(1 - sure) / np.log(1 - good)
+        if n >= need: break
+    if best is None: raise ValueError("no plane found")
+    Q, m = P[best], P[best].mean(0)
+    v = np.linalg.eigh((Q - m).T @ (Q - m))[1][:, 0]
+    v = v if v[2] > 0 else -v            # upwards
+    d = v @ m
+    return v, d, np.abs(P @ v - d) < tol
+\end{lstlisting}
+In 20 runs with our breakfast cloud the plane was less than 0.4\,mm wrong at the corners, always after 20 guesses. The last lines turn $n$ upwards and calculate $d$ and the inliers again, because the fit has moved the plane a little. With three points the function returns their plane. If all points lie on one line, there is no plane, and it stops with an error message. For a table, test in addition whether the third number of $n$ is close to 1; the front of a box is a plane too. In practice the votes are counted on a sample of some thousand points, as the exercise does with \code{points[::20]}.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G2}{Normals, groups and boxes}
+\subsection{Which way does a surface look?}
+The \term{normal}\idx{normal of a surface} is the direction in which a surface looks. Fit a small plane to the nearest neighbours of a point, as in \deeper{D1.G1}. Its $n$ is the normal [\citeref{hoppe1992}]. The sign is free, so turn $n$ until it points to the camera (\figref{normals}).
+
+\fig[.66]{G2_normals.jpg}{The breakfast cloud, coloured by the direction of the surface.}{normals}
+
+How many neighbours are right? On our flat table the normals were typically $12^\circ$ wrong with 10 neighbours, $3^\circ$ with 40 and $0.7^\circ$ with 160. The points are 1 to 2\,mm apart and the noise is about 1.5\,mm, so a patch of 10 points is about as thick as it is wide. But many neighbours reach around edges and round the corners. Normals are needed for the better version of ICP (\deeper{D1.G7}), for a place where a suction cup can hold, and for a grasp with two opposite sides (\seel{D1_2}).
+
+\subsection{Two functions}
+Comparing all pairs of 13,000 points would need 90 million distances. A \term{k-d tree} sorts the points in space first, so that neighbours are found quickly. For the groups, each pair of points that is closer than the step becomes a line in a graph. The connected parts of the graph are the groups.
+\begin{lstlisting}
+import numpy as np
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix, csgraph
+
+def normals(P, camera, k=40):
+    near = cKDTree(P).query(P, k)[1]     # N x k
+    Q = P[near] - P[near].mean(1, keepdims=True)
+    S = Q.transpose(0, 2, 1) @ Q         # N x 3 x 3
+    n = np.linalg.eigh(S)[1][:, :, 0]
+    away = ((camera - P) * n).sum(1) < 0
+    n[away] *= -1
+    return n
+
+def groups(P, step, smallest=60):
+    tree = cKDTree(P)
+    pair = tree.query_pairs(step, output_type="ndarray")
+    one = np.ones(len(pair))
+    graph = coo_matrix((one, pair.T), (len(P), len(P)))
+    part = csgraph.connected_components(graph)[1]
+    size = np.bincount(part)
+    return [np.flatnonzero(part == g)
+            for g in np.flatnonzero(size >= smallest)]
+\end{lstlisting}
+\code{normals} needs at least $k$ points. \code{groups} with a very large step makes so many pairs that the memory is full, so thin out the cloud first. The right step grows with the distance between the points, and this grows with the distance to the camera: 1.5\,mm at 90\,cm with our camera, twice as much at 1.8\,m. Voxels remove this problem. DBSCAN [\citeref{ester1996}] adds one rule: only a point with enough neighbours may pass the group on. Then a thin bridge of flying points does not connect two things.
+
+\subsection{How good is a box from one view?}
+Look at the group from above and take the eigenvector of its points with the \emph{largest} eigenvalue as the direction of the box. Then measure length, width and height along these directions. \tabref{boxerr} shows the errors on random tables.
+
+\begin{tabbox}{Errors of the boxes in millimetres, 70 to 100 visible cases for each thing, each with its own points from the simulator. Plus means too large.}{boxerr}{LP{50mm}P{24mm}}
+\hd{Thing} & \hd{Typical: length / width / height} & \hd{Largest error}\\\midrule
+Cereal box, $160\times56\times250$ & $+3$ / $+8$ / $+1$ & 15\\
+Can, $67\times67\times120$ & $-2$ / $-3$ / $+1$ & 12\\
+Orange, $72\times72\times72$ & $-4$ / $-21$ / 0 & 25\\
+Red cup with handle, $121\times80\times90$ & $-15$ / $-4$ / $+1$ & 44\\
+\end{tabbox}
+
+The height can be trusted, because the camera looks from above and the table is known. Length and width depend on the side that the camera sees. For the cereal box the eigenvector is turned a little towards the diagonal, and the box becomes too large; the smallest rectangle around the points is better for things with corners. The cup is typically measured 15\,mm too short, because a part of the handle or the far side is hidden. In 15 of 93 cases the handle was not seen at all, and then the length was 41 to 44\,mm too small. For a gripper, add some millimetres on each side and close until the fingers feel the thing.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G3}{A network that reads points}
+A cloud is a list, but its order means nothing. If two rows change places, it is still the same cup. An ordinary network would see a different input. \textbf{PointNet}\idx{PointNet} [\citeref{qi2017}] solves this in three steps. The same small network $h$ describes each point with many numbers. Of each column only the \emph{largest} number is kept. A second network $g$ gives the answer:
+\begin{equation}
+\ca{\text{answer}}=\ct{g}\Bigl(\max_i\ \ct{h}(\cs{p_i})\Bigr) .
+\end{equation}
+If the rows change places, the largest numbers stay the same (\tabref{pointnet}). Sum and mean have this property too; in the experiments of the paper the maximum worked best.
+
+\begin{tabbox}{The largest number of each column. An example with invented numbers; the real network has 1,024 columns, and they have no names.}{pointnet}{LP{20mm}P{20mm}P{20mm}}
+ & \hd{flat?} & \hd{round?} & \hd{edge?}\\\midrule
+point 1 & 0.1 & 0.8 & 0.2\\
+point 2 & \ca{0.7} & 0.1 & 0.3\\
+point 3 & 0.2 & \ca{0.9} & \ca{0.6}\\\midrule
+largest & 0.7 & 0.9 & 0.6\\
+\end{tabbox}
+
+There is a consequence. Only the points that win in some column have an influence; the paper calls them critical points. If other points are missing, the answer stays exactly the same. In \tabref{pointnet}, point 1 wins in no column. To find out which point belongs to the cup, the description of the whole cloud is attached to each point again, and a third network decides point by point.
+
+PointNet looks at all points at once and sees no small details. \textbf{PointNet++} [\citeref{qi2017b}] repeats it: small groups first, then groups of groups, as a picture network does with patches.
+
+For a table with things, the mask from the colour picture is the usual way, because the large networks for pictures were trained with far more data. Points are better when there is no colour picture (LiDAR), when the light is bad, or when the shape itself is the question: where can I hold it? Depth pictures from a simulator resemble real ones more than colour pictures do, so such networks can often be trained in simulation (C2.5).
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G4}{The equation AX = XB}
+\subsection{From many chains to one equation}
+In \eqref{e:D1_1:stay} the place of the board is unknown, but it is the same for the pictures $i$ and $j$. So $\ck{H_i}\,\ca{X}\,\cs{C_i}=\ck{H_j}\,\ca{X}\,\cs{C_j}$, and the board has disappeared. Bring the known matrices of the arm to the left and those of the camera to the right:
+\begin{equation}
+\underbrace{\ck{H_j^{-1}H_i}}_{\ck{A}}\;\ca{X}=\ca{X}\;\underbrace{\cs{C_j\,C_i^{-1}}}_{\cs{B}} .
+\end{equation}
+$\ck{A}$ is the movement of the hand between the two pictures, $\cs{B}$ the movement of the camera. In words: “first move the hand, then go to the camera” is the same as “first go to the camera, then move the camera”. \deeper{A2.G3} has met this equation too.
+
+Without noise, $A$ and $B$ turn by the same angle, because $A=XBX^{-1}$. This gives a quick check of the data. With noise the two angles differ a little, also when everything is right. In our simulation with 12 pictures, the largest of the 66 differences was typically $0.25^\circ$ and at most $0.5^\circ$ in 200 data sets. When we exchanged two pictures, it was typically $39^\circ$ and at least $5^\circ$. So find out how large the differences are with your own noise. A much larger one is a warning, not a proof: look whether a picture and a pose of the arm belong together, and whether the units are right.
+
+\subsection{First the turn, then the shift}
+Write a turn as one arrow: its direction is the axis, its length is the angle (\deeper{A2.G2}). Let $\ck{\alpha}$ belong to $A$ and $\cs{\beta}$ to $B$. The turning part of the equation, $\ck{R_A}\,\ca{R_X}=\ca{R_X}\,\cs{R_B}$, is the same as
+\begin{equation}
+\ck{\alpha}=\ca{R_X}\,\cs{\beta} .
+\end{equation}
+So the turn of $X$ must bring each arrow $\beta$ onto its arrow $\alpha$. This is the problem of \deeper{D1.G6}, and it has the same solution: collect $W=\sum\beta\,\alpha\Tr$, decompose $W=U\Sigma V\Tr$, and take $R_X=V\,\mathrm{diag}(1,1,\det(VU\Tr))\,U\Tr$. This is the method of \citeref{park1994}. Now only the shift is unknown, and each pair gives three linear equations:
+\begin{equation}\label{e:D1_1:shift}
+(\ck{R_A}-I)\,\ca{t_X}=\ca{R_X}\,\cs{t_B}-\ck{t_A} .
+\end{equation}
+Write all of them below each other and solve by least squares. Twelve pictures give 66 pairs, so 198 equations. An error in the turn goes into the shift. Other methods solve both together, and after any of them the result can be improved by minimising the distance in pixels between seen and calculated corners.
+
+\subsection{Why one axis is not enough}
+Along the axis of a turn nothing moves. In this direction the matrix $R_A-I$ is zero, and the shift can take any value. \figref{axes} shows it: a camera high on the hand and one low on the hand move on the same circle. A tilt about a second axis shows the difference. With one axis our method does not find the turn completely either, because a turn about its own direction does not change an arrow. Methods that also use the shifts of the hand can find it. The height along the axis stays unknown for every method.
+
+With shifts only, $R_A=I$, and \eqref{e:D1_1:shift} becomes $t_A=R_X\,t_B$. The place $t_X$ has disappeared. The turn has not: this is the problem of \deeper{D1.G6} once more, now with the arrows of the shifts. If they point in different directions, it gives $R_X$; in our simulation with 12 pictures the typical error was $0.4^\circ$. The program below does not do this. It takes the turn only from the turns, and with shifts only these are pure noise: its turn was typically $126^\circ$ wrong.
+
+\fig[.74]{G4_axes.png}{Left: with turns about the upright axis, a high and a low camera move in the same way. Right: with a tilt they do not.}{axes}
+
+Real data have noise, so the zero becomes a small number, and the program finds a solution: noise divided by nearly zero. A good program therefore checks the \term{smallest singular value} of the stacked matrix, divided by the square root of the number of pairs. In our simulations with 12 pictures it was typically 0.0005 with shifts only, 0.0005 with one axis, and 0.52 with many axes. \citeref{tsai1989} give the rules for good data: large turns, large angles between the axes, and a short distance to the board.
+
+\subsection{The program, and the camera beside the robot}
+\code{H} holds the poses of the hand from the arm, \code{C} the poses of the board from the pictures.
+\begin{lstlisting}
+import numpy as np
+from scipy.spatial.transform import Rotation as Rot
+inv = np.linalg.inv
+arrow = lambda T: Rot.from_matrix(T[:3, :3]).as_rotvec()
+
+def hand_eye(H, C):               # 4 x 4 matrices
+    AB = [(inv(H[j]) @ H[i], C[j] @ inv(C[i]))
+          for i in range(len(H)) for j in range(i)]
+    if len(AB) < 2:
+        raise ValueError("at least 3 pictures")
+    W = sum(np.outer(arrow(B), arrow(A)) for A, B in AB)
+    U, _, Vt = np.linalg.svd(W)
+    D = np.diag([1, 1, np.linalg.det(Vt.T @ U.T)])
+    R = Vt.T @ D @ U.T
+    L = np.vstack([A[:3, :3] - np.eye(3) for A, B in AB])
+    r = [R @ B[:3, 3] - A[:3, 3] for A, B in AB]
+    t = np.linalg.lstsq(L, np.hstack(r), rcond=None)[0]
+    X = np.eye(4)
+    X[:3, :3], X[:3, 3] = R, t
+    smallest = np.linalg.svd(L, compute_uv=False)[-1]
+    return X, smallest / np.sqrt(len(AB))
+\end{lstlisting}
+With 12 simulated pictures the mounting is typically wrong by 0.6\,mm and $0.09^\circ$, and the result agrees with \code{calibrateHandEye} of OpenCV 5.1.0 [\citeref{opencv_handeye}] within 0.25\,mm on five data sets. (Version 5.0.0 does not contain this function.) Reject the result if the warning number is below about 0.05. Leave out pairs with a turn near $180^\circ$, because the arrow can then point both ways.
+
+If the camera stands \emph{beside} the robot, the board is fixed to the hand. (Do this with the arm down on a support, power disconnected, checked, see \deeper{D1.G5}.) Now $\ck{H_i^{-1}}\,\ca{X}\,\cs{C_i}$ is the same for all pictures, where $X$ is the camera seen from the base. This is the old equation with each $H$ replaced by its inverse, and the same program solves it. For the function of OpenCV the rule is the same. Camera on the hand: give it the hand seen from the base and the board seen from the camera, so $H$ and $C$. Camera beside the robot: give it the inverse of each $H$, so the base seen from the hand. Many wrong results come from mixing the two cases.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G5}{How exact can a calibration be?}
+\subsection{Errors that no number of pictures removes}
+The noise falls with the square root of the number of pictures. Other errors do not fall. \tabref{steady} shows simulations in which one thing was wrong. The views were the same as before, with a distance of 30 to 42\,cm to the board.
+
+\begin{tabbox}{Typical error of the mounting in millimetres, 60 repetitions each.}{steady}{LP{16mm}P{16mm}P{16mm}P{16mm}}
+\hd{Number of pictures} & \hd{5} & \hd{10} & \hd{20} & \hd{40}\\\midrule
+Only noise & 0.9 & 0.6 & 0.4 & \ck{0.3}\\
+Board printed 1\% too large & 3.5 & 3.6 & 3.5 & \ca{3.6}\\
+Focal length 1\% wrong & 4.2 & 4.2 & 4.1 & \ca{4.2}\\
+One joint reads $0.2^\circ$ wrong & 1.1 & 0.9 & 0.8 & \ca{0.7}\\
+\end{tabbox}
+
+A board that is 1\% too large, or a focal length that is 1\% wrong, changes each measured distance by about 1\%. At 36\,cm this is 3.6\,mm. The turn of the mounting stayed good in all cases, $0.04^\circ$ with 40 pictures. With the wrong focal length, the wrong shift even hides the error at the distance of the calibration; nearer and farther it shows. So test at more than one distance. More pictures make the result more repeatable. They do not make it correct (\see{A3.5}).
+
+The way out is to correct the focal length and the angles of the joints together with $X$. This is the least squares problem of \deeper{A3.G15} with more unknowns. It needs even more different views, because more unknowns have to be separated.
+
+\subsection{A recipe for the laboratory}
+The numbers come from our simulation and from the rules of \citeref{tsai1989}. Adapt them to your arm and camera.
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{Safety.} Before you fix or touch the camera, the board on the hand or a cable: arm down on a support, power disconnected, checked (\see{A5.7}). An emergency stop is not enough [\citeref{osha1910_147}]. Then the arm moves by itself between the poses. Run the program slowly once, with a hand at the emergency stop and with all people out of reach. Look at the cable of the camera: a turn of the wrist can wind it up.
+\item \textbf{Board.} Stiff and flat, for example with $9\times6$ inner corners and squares of 20 to 30\,mm. Measure over ten squares and use the measured size.
+\item \textbf{Views.} 15 to 20 pictures. Tilt the camera to different sides, up to about $35^\circ$, and turn the wrist too. The board should fill a third to a half of the picture.
+\item \textbf{Stand still.} Wait until the arm does not shake any more. Then take the picture and the angles of the joints together.
+\item \textbf{Calculate.} Look at the warning number of \deeper{D1.G4} and at the error in pixels.
+\item \textbf{Test.} Choose five new places, also near the edge of the working area. Stop 5\,cm above each one and look. Then touch it slowly. Compare the error with what your job allows.
+\end{enumerate}
+If the test fails, look at how the error changes. If it grows with the distance, look at the turn and the focal length. If it is the same everywhere, look at the shift or at the tip of the pointing tool. If it changes with the pose of the arm, look at the joints.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G6}{One step of ICP as a formula}
+\subsection{The best move for known partners}
+Let $\cs{p_i}$ be the measured points and $\ct{q_i}$ their partners on the model. We look for the turn $\ca{R}$ and the shift $\ca{t}$ with the smallest sum of squared distances:
+\begin{equation}
+\min_{\ca{R},\,\ca{t}}\ \sum_i\bigl|\ca{R}\,\cs{p_i}+\ca{t}-\ct{q_i}\bigr|^2 .
+\end{equation}
+\textbf{The shift.} The derivative with respect to $t$ is zero for $\ca{t}=\ct{\bar q}-\ca{R}\,\cs{\bar p}$. So the best move brings the mean of all $p$ onto the mean of all $q$. Subtract both means first and write $p'$ and $q'$.
+
+\textbf{The turn.} In $|Rp'-q'|^2=|p'|^2+|q'|^2-2\,q'\cdot Rp'$ only the last term depends on $R$. So we make the sum of $q'\cdot Rp'$ as large as possible. This sum is the trace of $RW$ with
+\begin{equation}
+W=\sum_i\cs{p'_i}\,\ct{q'_i}\Tr=U\,\Sigma\,V\Tr .
+\end{equation}
+The right side is the \term{singular value decomposition}\idx{SVD}: turn, stretch, turn. The trace of $RU\Sigma V\Tr$ is the trace of $Z\Sigma$ with $Z=V\Tr RU$. $Z$ is a turn or a mirror, so no number on its diagonal is larger than 1. The trace is largest for $Z=I$, and this gives $R=VU\Tr$. We throw the stretch away and keep the two turns.
+
+This works if $VU\Tr$ is a turn. If $\det(VU\Tr)=-1$, then $VU\Tr$ itself is a mirror image, and no robot can turn a left hand into a right hand. So $Z=I$ is not allowed. The best allowed choice gives up as little as possible: the entry of the smallest singular value becomes $-1$, so $Z=\mathrm{diag}(1,1,-1)$. Both cases together are
+\begin{equation}
+\ca{R}=V\begin{pmatrix}1&&\\&1&\\&&\det(VU\Tr)\end{pmatrix}U\Tr .
+\end{equation}
+The solution was found several times independently, for molecules [\citeref{kabsch1976}] and for computer vision [\citeref{arun1987}; \citeref{horn1987}]. \citeref{umeyama1991} gave the complete case with the determinant.
+
+\subsection{ICP in twenty lines}
+\begin{lstlisting}
+import numpy as np
+from scipy.spatial import cKDTree
+
+def best_move(P, Q):             # P[i] goes to Q[i]
+    if len(P) < 3:
+        raise ValueError("at least three pairs")
+    p, q = P.mean(0), Q.mean(0)
+    U, _, Vt = np.linalg.svd((P - p).T @ (Q - q))
+    D = np.diag([1, 1, np.linalg.det(Vt.T @ U.T)])
+    R = Vt.T @ D @ U.T
+    return R, q - R @ p
+
+def icp(points, model, R, t, rounds=60):  # in metres
+    tree, before = cKDTree(model), np.inf
+    for k in range(rounds + 1):
+        dist, i = tree.query(points @ R.T + t)
+        now = (dist**2).mean()       # this never grows
+        if k == rounds or before - now < 1e-12:
+            break
+        before = now
+        R, t = best_move(points, model[i])
+    return R, t, np.sqrt(now)        # fits this R and t
+\end{lstlisting}
+We tested the program with 600 of 3,000 random points in a box of $10\times6\times3$\,cm, turned by $20^\circ$ and shifted by 1\,cm. They came back exactly. This is no rule. Only \code{best_move} is always exact, for right partners without noise. ICP has to find the partners first, and it can stop with wrong ones: with 12 random points in a cube of 2\,cm and the same turn and shift, it came back exactly in 155 of 200 tests. Without the matrix \code{D}, 146 of 400 tests with flat clouds gave a mirror image; with it, none did. The mean of the squared distances never grows. When it stops falling, the program is finished. It measures the distance once more after the last move, so the number that it returns belongs to the returned $R$ and $t$. Compare it with the noise. Points on one line give an answer too, but the turn about this line is free, and the program does not say so (\deeper{D1.G8}).
+
+In practice, pairs that are too far apart are left out, because a part of the measured cloud may not belong to the model at all. Three pairs can also be a guess for RANSAC, and this gives a start for ICP.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G7}{To the surface, not to the point}
+The simple version pulls each point to one partner. On a smooth surface this holds the points back. It is better to measure only the distance \emph{to the surface}, along its normal $\ct{n_i}$ [\citeref{chen1992}]. A point may then slide along the surface for free. For small turns, $Rp\approx p+\omega\times p$, and each pair gives one linear equation for six unknowns, the turn $\ca{\omega}$ and the shift $\ca{t}$:
+\begin{equation}\label{e:D1_1:small}
+(\cs{p_i}\times\ct{n_i})\cdot\ca{\omega}+\ct{n_i}\cdot\ca{t}=(\ct{q_i}-\cs{p_i})\cdot\ct{n_i} .
+\end{equation}
+Solve by least squares, move, and look for new partners. \figref{G1} (right) compares the two versions for the cup in space. The value is the distance of the model from its \emph{true} place, which only a simulation knows. The start is 16.7\,mm away. With the distance to the surface, 5.6\,mm are left after one round and 4.1 after two. The simple version needs ten rounds to reach 5.0\,mm.
+
+Both typically stop at about 4\,mm. This is a neighbouring valley: the cup is a little tilted, and inner points have found partners on the outer side of the thin wall. In this valley the remaining distance (the root of the mean squared distance, the number that the program returns) is about 1.2\,mm instead of 0.7. So several starts are needed here as well.
+
+There are many more versions [\citeref{rusinkiewicz2001}]. All keep the circle of partners and moves (\tabref{icpversions}).
+\begin{tabbox}{Versions of ICP.}{icpversions}{P{36mm}P{48mm}L}
+\hd{Version} & \hd{What changes} & \hd{Helps when}\\\midrule
+To the surface & distance along the normal & surfaces are smooth; a good first choice\\
+Far pairs out & pairs above a limit do not count & the clouds overlap only partly\\
+Large errors count less & the loss grows more slowly than the square & some pairs are always wrong\\
+Uncertain surfaces (GICP) [\citeref{segal2009}] & each point has a flat uncertainty & both clouds are measured and noisy\\
+With colour & colour is compared as well & the shape alone can slide, as on a flat wall\\
+\end{tabbox}
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G8}{How sure is a pose?}
+\subsection{How much can the model be moved?}
+After ICP, move the model a little and see how much the fit gets worse. If it gets much worse, the pose is sure. If nothing changes, it is unknown. The rows of \eqref{e:D1_1:small} contain this information. With $J_i=\bigl((\cs{p_i}\times\ct{n_i})\Tr\ \ \ct{n_i}\Tr\bigr)$, all rows below each other as $J$, and the noise $\sigma$ of one point, the \term{covariance} of the pose is
+\begin{equation}
+\text{Cov}\approx\sigma^2\,(J\Tr J)^{-1} .
+\end{equation}
+It says how far the pose would scatter if we measured again (\deeper{A3.G15}). A small eigenvalue of $J\Tr J$ means that the model can move freely in this direction. To compare turns with shifts we measure a turn as a way at 40\,mm from the axis, about the radius of the cup.
+
+We tested it with 200 simulated pictures from the same place. They have the same 900 points of the cup, each time with new noise, and ICP started at the true pose. So only the noise makes a difference (\tabref{sure}). The noise of our camera acts along the line of sight and differs from point to point, so the prediction uses for each point the part of its noise that acts along the normal. With the same $\sigma$ for all points this becomes the formula above.
+\begin{tabbox}{The turn of the cup about its upright axis.}{sure}{LP{30mm}P{30mm}}
+ & \hd{Handle seen} & \hd{Handle hidden}\\\midrule
+Smallest eigenvalue & 32 & \ca{0.29}\\
+Predicted scatter & $0.09^\circ$ & \ca{$1.5^\circ$}\\
+Measured scatter & $0.09^\circ$ & \ca{$7.1^\circ$}\\
+\end{tabbox}
+For the hidden handle the prediction is almost 5 times too small. The round body of our model consists of 96 flat faces, and the formula treats each face as if it went on for ever. In truth a point slides over to the next face after a small turn. The formula is true only for small movements. But it warns: with the handle hidden, the turn is 17 times less sure. In general the formula is too optimistic: it assumes that all partners are right and that the noise of neighbouring points is independent [\citeref{censi2007}].
+
+\subsection{What the covariance does not see}
+The covariance describes one valley. It does not know that there are others. So start from many directions, and compare the ends that fit equally well (\figref{spread}). We took one scan and started 60 times. We call an end good if its remaining distance (root of the mean squared distance) is at most 0.1\,mm larger than the best one. With the handle seen, 17 of the 60 ends were good, and all 17 named the same direction, the right one. With the handle hidden, all 60 were good, and they named many different directions. Then we repeated it with 20 scans with new noise. With the handle seen, 6 to 23 of 60 ends were good, and all of them were within $3^\circ$ of the truth. With the handle hidden, all 60 were good every time, and only 10 of these 1,200 ends were within $3^\circ$ of the truth. So the program can report: turn unknown.
+
+\fig[.66]{G8_spread.png}{Ends of 60 ICP runs on one scan, from random turns. Green: at most 0.1\,mm worse than the best one. Grey: stopped in a worse valley.}{spread}
+
+If all good ends agree, use the pose. If they form a circle, there is a symmetry: use only what they have in common, here the axis and the height of the cup, and choose a grasp that does not need the turn. If there are two or three different ends, look again from a side from which they would look different.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G9}{One map for words and pictures}
+\subsection{Contrastive training}
+A training step takes $N$ pictures and their $N$ sentences. Two networks turn them into arrows $\cs{a_i}$ and $\ct{b_j}$ of length 1. The number $s_{ij}=\cs{a_i}\cdot\ct{b_j}/\tau$ compares picture $i$ with sentence $j$. The temperature $\tau$ makes differences larger or smaller; it is learned too. The loss of CLIP [\citeref{radford2021}] is
+\begin{equation}
+L=-\frac1{2N}\sum_{i=1}^{N}\left(\log\frac{e^{s_{ii}}}{\sum_j e^{s_{ij}}}+\log\frac{e^{s_{ii}}}{\sum_j e^{s_{ji}}}\right) .
+\end{equation}
+Read the first term as a question: which of the $N$ sentences belongs to picture $i$? The second term asks which picture belongs to sentence $i$. The other pairs of the step are the wrong answers, so wrong examples need not be collected. CLIP used 32,768 pairs in each step.
+
+One consequence is important for robots. Only what separates the pairs of a training step is learned. If the captions say nothing about left and right, the map has no reason to store left and right.
+
+\subsection{The violet cup that was never shown}
+Our small network uses the same idea, but it compares with the negative squared distance on a flat map, so that the map can be drawn. The map in \figref{map} has two directions, the one of this test has eight. We trained it 12 times and asked it for 150 violet cups each time (\figref{violet}). All other pairs of colour and shape were in the training.
+
+\fig[.70]{chart_G9.pdf}{Violet cups were never shown in the training. Each pair of bars is one training with 8 and one with 29 sentences, sorted by result.}{violet}
+
+With 8 sentences it is luck: between 1 and 95\% right, 47\% on average. With 29 sentences (six colours and five shapes, without the violet cup) it is 92\% on average and 83\% in the worst case. In this experiment more variety helped the network to separate colour and shape. A part of the gain may come from the larger number of pictures, 8,700 instead of 2,400; the test does not separate the two. The usual test, with pairs that were in the training, showed 98 and 96\% and no problem. So test a network with combinations that it has not seen, and if you collect data, collect variety. Two limits: we built the place of a sentence as the sum of the places of its two words, which large models have to learn, and these are drawn pictures with $24\times24$ pixels.
+
+\subsection{From one picture to many boxes}
+CLIP describes a whole picture. A robot needs the place. OWL-ViT [\citeref{minderer2022}] and OWLv2 [\citeref{minderer2023}] cut the picture into patches of $16\times16$ pixels. Our picture has $1280\times960$ pixels. The program adds an empty strip below it, so that it becomes a square, and makes it smaller, to $960\times960$. This gives 3,600 patches; a quarter of them lie on the empty strip. Each patch gives its own arrow $\cs{a}$ and a box. The arrow of the words $\ct{b}$ is compared with all of them:
+\begin{equation}
+\text{score}=\frac{1}{1+e^{-(k\,\cs{a}\cdot\ct{b}+c)}} .
+\end{equation}
+The numbers $k$ and $c$ come from the network as well. The scores of all words need not add up to 1. YOLO-World [\citeref{cheng2024}] calculates the arrows of the words once and stores them; then it is about as fast as a detector with a fixed list. SAM~3 [\citeref{carion2025}] takes a short phrase or an example box and returns masks for all things that fit. A separate part of it decides whether the thing is in the picture at all.
+
+\subsection{When no line is perfect}
+Two questions can be asked about a threshold. How many of the visible things are found? This is the \term{recall}. How many of the marks are right? This is the \term{precision} (\see{C3.5}):
+\begin{equation}
+\text{precision}=\frac{\text{right marks}}{\text{all marks}} ,\qquad \text{recall}=\frac{\text{right marks}}{\text{visible things}} .
+\end{equation}
+For “a red cup” one line was perfect on our tables (\figref{line}). \figref{pr} shows seven phrases together, with the same line for all: a cup, a red cup, a white cup, an orange, a banana, a can and a cereal box. On the 40 tables 311 fitting things can be seen. With a line at 0.10, 87\% are found, but only 54\% of the marks are right. At 0.40, 94\% of the marks are right, but only 60\% of the things are found. No line gives both.
+
+\fig[.64]{chart_G9b.pdf}{Seven phrases, one line for all, on 40 random tables. A mark is right if it covers a fitting thing with an IoU above 0.5.}{pr}
+
+So use two lines. First decide how often a wrong action is allowed; this fixes the high line. Then decide how many things may be missed; this fixes the low one. From 0.40 on the robot acts, below 0.10 it looks from another side, and between them it asks. One pair of lines for each phrase is better still. These numbers come from the same 40 tables on which we looked for the lines, so test them on new ones before you trust them.
+
+% ------------------------------------------------------------------
+\deeptopic{D1.G10}{Open models, December 2026}
+Names and speeds in this section will be old soon. The questions stay: which words, what comes back, how fast on \emph{your} computer, and under which licence?
+
+\begin{tabbox}{Open words: speed. The first three rows come from an independent study [\citeref{park2025}], the fourth is a statement of the maker [\citeref{carion2025}], the last is our own run on 26 December 2026.}{speed}{P{45mm}P{14mm}P{36mm}L}
+\hd{Network} & \hd{Gives} & \hd{Speed} & \hd{Computer}\\\midrule
+NanoOWL, three sizes & boxes & 10, 37 or 199\,ms per picture & Jetson AGX Orin\\
+YOLO-World, small to large & boxes & 26 to 46\,ms per picture & Jetson AGX Orin\\
+NanoOWL + EfficientViT-SAM & masks & 47.5 pictures per second & Jetson AGX Orin\\
+SAM~3 & masks & 30\,ms per picture & H200, a card for data centres\\
+OWLv2 + SAM~2.1 & masks & about 2.2\,s for one mask & laptop, processor only\\
+\end{tabbox}
+
+The Jetson AGX Orin is a common computer for robots with a graphics unit. A robot does not carry an H200. Our own run needed 1.6\,s for the boxes of 32 phrases and 0.6\,s for one mask, without the time for loading. An arm that picks one thing every five seconds can use any of these networks, a drone cannot.
+
+The code and the weights of a network come with a licence. Read it before you build a product. \tabref{licences} is a short summary and not legal advice.
+\begin{tabbox}{Open words: licences, state of 26 December 2026.}{licences}{P{50mm}P{28mm}L}
+\hd{Network} & \hd{Licence} & \hd{In plain words}\\\midrule
+OWLv2 [\citeref{owlv2_card}], NanoOWL [\citeref{nanoowl_github}], SAM~2.1 [\citeref{sam21_card}], EfficientViT-SAM [\citeref{efficientvit_github}] & Apache 2.0 & use it in products; keep the licence text and the notices\\
+YOLO-World [\citeref{yoloworld_github}] & GPL-3.0 & if you pass the program on, pass its source code on as well\\
+YOLO26 and other models of Ultralytics [\citeref{ultralytics_license}] & AGPL-3.0, or paid & the same, and also if others use your changed version over a network\\
+SAM~3 [\citeref{sam3_github}] & SAM License & allowed under conditions; some uses are excluded, among them weapons\\
+\end{tabbox}
+Three licences can differ for one model: that of the code, that of the weights, and that of the data it was trained with. \deeper{C3.G10} asks the same question for detectors, masks and depth networks.
+
+\begin{sources}
+\source[Free drafts and slides for 3D vision; to read next: the chapters on 3D and on alignment]{szeliski2022}
+\source{fischler1981}
+\source{ester1996}
+\source{open3d}
+\source{hoppe1992}
+\source{qi2017}
+\source{qi2017b}
+\source{tsai1989}
+\source{park1994}
+\source{opencv_handeye}
+\source{besl1992}
+\source{chen1992}
+\source{arun1987}
+\source{kabsch1976}
+\source{horn1987}
+\source{umeyama1991}
+\source{rusinkiewicz2001}
+\source{segal2009}
+\source{censi2007}
+\source[Repair only with the power off and secured]{osha1910_147}
+\source{wen2024}
+\source{lin2014}
+\source{ge2021}
+\source{radford2021}
+\source{minderer2022}
+\source{minderer2023}
+\source{ravi2025}
+\source{cheng2024}
+\source{carion2025}
+\source{park2025}
+\source{robotiq_manual}
+\source{owlv2_card}
+\source{sam21_card}
+\source{nanoowl_github}
+\source{efficientvit_github}
+\source{yoloworld_github}
+\source{ultralytics_license}
+\source{sam3_github}
+\source[Fixed list, Apache 2.0]{yolox_github}
+\source[Model of the UR5e arm, BSD 3-Clause]{menagerie}
+\source[MuJoCo: pictures and depth]{todorov2012}
+\source[The exercise]{webots_github}
+\item All pictures, animations and charts were made for this course. The breakfast table is our own model. Every experiment was repeated many times with \code{D1_part1_numbers.py}; the networks were tested on 26 December 2026.
+\end{sources}

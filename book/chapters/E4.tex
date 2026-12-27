@@ -1,0 +1,1230 @@
+% Chapter for lecture E4 (single deck). Figures: source/E4/E4_book_figures.py. Numbers: source/E4/E4_numbers.py
+\lecture{E4}{}{Does it all fit~together?}{Budgets, cables, parts lists, failures, tests and versions}{E4}
+A student team builds a robot: six people, six parts, one semester. In the last week each of them reports that their part works. The battery is full, the motors turn both ways, the computer starts in 40 seconds, the laser scans ten times per second, the network recognises 97\% of the test pictures, and the frame carries 40\,kg. On Saturday they put everything together. The robot drives 40 centimetres. Then its screen goes black.
+
+All six were right. When the motors start, they take so much current that the computer loses its voltage and starts again from the beginning. The fault sits \emph{between} two parts, and the team had tested only the parts. The story is invented, but many teams who have built a robot can tell a similar one.
+
+This chapter asks why a robot does not work although every part works alone, and how you find out. The first three topics are about building the robot: parts share mass, energy, time and money, they touch each other at plugs and in messages, and they have to be bought or made. The last three are about keeping it alive: parts get old, accidents can be thought through before they happen, and everything changes until the sentence “it worked last Friday” helps no more. The subject is called \term{systems engineering}. Its tools are lists, a pencil and simple arithmetic. If you have not read the chapters about motors, batteries or messages, you can still follow; each word from there is explained again in one sentence.
+
+\subsection*{The robot of this chapter}
+A nurse takes blood samples on the ward. They must reach the laboratory quickly and stay cold. Today a person walks there many times a day. A small robot, which we call the \textbf{courier}, shall take over this way: 30 metres of corridor, one ramp, and a door at each end (\figref{courier}). A battery with 24 volts and 480 watt-hours feeds it. A camera and a laser scanner see people, walls and doors. The computer finds the way and recognises people. The motor board turns its commands into current for four motors with gears, and on the shelf stands a cooling box with 5\,kg of samples.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.36\linewidth}\centering\includegraphics[height=56mm]{opening_courier.png}\end{minipage}\hfill
+\begin{minipage}[c]{.29\linewidth}\centering\includegraphics[height=56mm]{opening_exploded.png}\end{minipage}\hfill
+\begin{minipage}[c]{.32\linewidth}\sffamily\footnotesize\raggedright\textbf{From top to bottom:}\\cooling box, 5\,kg of samples\\camera and laser scanner\\computer\\battery, 24\,V and 480\,Wh\\motor board\\four motors with gears and wheels\end{minipage}
+\caption{The courier, complete and in pieces. The robot is our own model, and its hospital is invented.}\label{f:E4:courier}\end{figure}
+
+All numbers of the courier come from one small program, \code{budget.py}, which is also part of the exercise. So they fit together, and you can change them at home. Prices, masses and powers are example values of December 2026 and no offers of a company. Before you read on, make three guesses and write them down: the mass of the robot without its box, its average power in watts, and the cost of its parts.
+
+\answersbox{
+\ans{E4.1}{Does it fit on paper?}
+\ans{E4.2}{Why do the parts not work together?}
+\ans{E4.3}{Buy it or build it?}
+\ans{E4.4}{What breaks first?}
+\ans{E4.5}{What could go wrong?}
+\ans{E4.6}{It worked last Friday: which version was it?}}
+
+% ------------------------------------------------------------------
+\topic{E4.1}{Does it fit on paper?}
+
+The hospital has six wishes. “It must be fast.” “It must be safe.” “It works all day.” “It must be light, because sometimes we have to lift it.” “It must climb our ramp.” “And please, not expensive.” All of them are reasonable, and we cannot begin with any of them. How fast is fast? How long is all day?
+
+\subsection{From a wish to a number that you can test}
+
+A sentence with a number and a test is a \term{requirement} (\tabref{wishes}). In \see{A1.1} we asked for what, where, how well and how often. Here we add the test, and we write it on the same day as the number. If you cannot say how you would test a wish, you have not understood it yet.
+
+\begin{tabbox}{From a wish to a number and a test.}{wishes}{P{30mm}LL}
+\hd{The wish} & \hd{The number} & \hd{The test}\\\midrule
+It must be fast & 30\,m in at most 35\,s & stopwatch: ten trips, all in time\\
+It must be safe & it stands after at most 1.4\,m & a dummy steps out of a door\\
+It works all day & 8 hours with one charge & one working day, 20\% must be left\\
+It must be light & at most 30\,kg, without the box & a scale\\
+It climbs our ramp & $5^\circ$, with 5\,kg, from a standstill & the ramp itself\\
+Not expensive & parts for at most 3,000 euros & the invoices\\
+\end{tabbox}
+
+Each number has a reason, and the reason is written down too, because later somebody will ask. A person needs 25 to 30 seconds for 30 metres, so the robot may be a little slower. A nurse may step out of a door 1.7\,m in front of the robot, and 30\,cm shall be left; this gives 1.4\,m. Two people lift the robot, 15\,kg each. Eight hours are one working shift, and at night it charges. “One working day” in the test means what we assume in the calculation as well: half of the time driving, half of the time waiting. For a real product the safe distance comes from a risk assessment (\see{E3.1}) and not from a wish.
+
+Three sentences look like requirements and are none. “As light as possible” never tells you when you are finished. “It uses lithium batteries” is already a solution. “It is 100\% safe” cannot be tested. How many test runs you need, and how you report them, is the subject of \deeper{E4.G10}. And one wish is missing in the table. The samples must stay cold, but the hospital forgot to say it. We meet it again in E4.5.
+
+\subsection{The mass budget}
+
+A \term{budget} is a limit that all parts share. You know it from the money for a month: if the rent grows, something else has to shrink. For the mass, write down every part, add up, and compare with the limit (\tabref{mass}).
+
+\begin{tabbox}{The mass of the courier without its box. Example values; they are plausible for a robot of this size, but not measured.}{mass}{Lr@{\hskip 12mm}Lr}
+\hd{Part} & \hd{kg} & \hd{Part} & \hd{kg}\\\midrule
+Frame & 6.0 & Motors, gears & 2.0\\
+Battery & 3.8 & Cables, plugs, screws & 1.2\\
+Wheels, bumpers & 2.4 & Laser, camera, router & 0.7\\
+Cover & 2.2 & Computer & 0.3\\\midrule
+ & & \textbf{Sum} & \textbf{18.6}\\
+\end{tabbox}
+
+The courier comes to 18.6\,kg, which is 62\% of the allowed 30\,kg. Look at the small lines. The computer weighs almost nothing, but cables, plugs and screws weigh 1.2\,kg, and beginners forget them. The table also shows where saving is worth the trouble: a frame that is 10\% lighter saves 600 grams, while half of the computer saves only 150.
+
+At first the numbers are guesses. When a part arrives, put it on the scale and replace the guess. Each line gets its own limit and one person who is responsible for it. If only the sum has a limit, everybody takes a little more, and the last one has to save everything. Programmers know this from small computers, where each part of a program has its share of the memory.
+
+\subsection{The power budget}
+
+\term{Power}, in watts, says how quickly a part uses energy. Some parts work all the time, others only sometimes, and this makes the list interesting. While the courier waits, its electronics go on working: 3\,W for the laser scanner, 2\,W for the camera, 3\,W for the router, 4\,W for the motor board and small things, 8\,W for the computer. Together this is 20\,W, all day long. All these powers are measured at the battery, so the losses of the voltage converters are already inside.
+
+And the motors? The wheels need about 2\% of the weight as push on a flat floor. With the box the robot weighs 23.6\,kg, so this is $0.02\cdot23.6\cdot9.81=4.6$ newtons. At 1.2\,m/s they do $4.6\cdot1.2=5.6$ watts of work. Half of the energy is lost in motor and gear, so the battery gives 11.1\,W while the robot drives. The courier drives half of the day, and the average is 5.55\,W. Now add up and multiply by the time:
+\begin{equation}
+(20+\ca{5.55})\,\text{W}\cdot 8\,\text{h}=25.55\,\text{W}\cdot 8\,\text{h}=\cp{204\,\text{Wh}} .
+\end{equation}
+Average power times time is \term{energy}, in \textbf{watt-hours}. The battery has 480\,Wh printed on its label. We plan with 80\% of it, 384\,Wh, because a battery gets old and should not be emptied completely (\see{A5.3}). The robot needs only 53\% of this.
+
+On this robot seeing and thinking cost more than driving. Whoever wants to save energy often says “drive more slowly”, but the motors take only about a fifth. It saves more to switch off the router and the camera while the robot waits. The program must then know that this silence is planned, and it drives again only when new pictures arrive. Make the list before you optimise; a robot arm or a humanoid has a different one.
+
+What is missing in the calculation? It knows neither the ramp nor the starts. In the simulation of the exercise the result was 219\,Wh, 7\% more. For the choice of a battery this is good enough.
+
+\subsection{The time budget}
+
+A person steps out of a door while the courier drives at 1.2\,m/s. When does it stand? In the worst case the person appears immediately after a picture was taken. Then 33\,ms (thousandths of a second) pass until the next picture is there. The neural network that looks for people is still busy with the old one for 80\,ms, and it needs another 80\,ms for the new one. Messages and brakes take 70\,ms. The \textbf{reaction} takes $\ct{T}=263$\,ms in all, and during this time the robot rolls on. After that it \textbf{brakes} with $a=1$\,m/s\textsuperscript{2}. With the speed $v$ the whole way, the \textbf{stopping distance} (\see{E3.1}), is
+\begin{equation}\label{e:E4:stop}
+\cs{s}=\underbrace{v\,\ct{T}}_{\text{reaction}}+\underbrace{\frac{v^2}{2a}}_{\text{braking}}=1.2\cdot0.263+\frac{1.2^2}{2\cdot1}=0.32+0.72=1.04\,\text{m} .
+\end{equation}
+Allowed are 1.40\,m (\figref{stop}). The two parts grow differently. A robot that drives twice as fast needs twice the way for its reaction, but four times the way for braking. So time is a budget too: at 1.2\,m/s, a reaction that is 0.1 seconds longer costs 12 centimetres. A network that needs 0.1 seconds longer for each picture costs twice as much, because in the worst case the robot waits for two pictures. The sum holds only if the program always takes the \emph{newest} picture. The camera sends 30 pictures per second, and the network can look at 12. If all of them wait in a queue, the queue grows, and the robot looks farther and farther into the past. So throw old pictures away, and on a real robot measure the time from the event to the brake. How old a decision may be is discussed in \see{C6.3}.
+
+\fig[.66]{topic1_stop.png}{From the picture to the standstill: 0.32\,m of reaction and 0.72\,m of braking, together 1.04\,m. Allowed are 1.40\,m.}{stop}
+
+The computer has a time budget as well. In our example it must finish six tasks every 50\,ms; this is one round. A task does not always take the same time. The \term{load} says how much of the round the tasks need \emph{on average}. We simulated 200,000 rounds, with durations that are sometimes twice as long as planned (\figref{load}). At a load of 60\% only 1 round in 100 comes too late. At 80\% it is already 13 in 100.
+
+\fig[.52]{chart_load.pdf}{How many of 100 rounds come too late. Own simulation: six tasks share a round of 50\,ms, and their durations vary at random. Other tasks give other numbers, but the rise towards a full computer stays.}{load}
+
+A constant delay can be planned. A rare one appears on the day of the demonstration. So plan with a computer that is about half full. NASA Goddard asks for 50\% of free computing time early in a project and still 30\% at the launch [\citeref{nasa_margins}]. And when you report how fast your network is, give the time that 99 of 100 pictures need as well as the average (\deeper{E4.G1}).
+
+\subsection{One small wish}
+
+\tabref{six} puts all budgets on one page. Two of them are new. A trip takes 25\,s of driving. Braking and starting again costs 2.4\,s, because the robot does it once for a person and once at the end, and we plan 5\,s of waiting for a person who crosses. On the ramp the wheels must push with
+\begin{equation}
+23.6\cdot9.81\cdot(\sin 5^\circ+0.02)=24.8\,\text{N} .
+\end{equation}
+The sine lifts the robot, and the 0.02 is the rolling resistance. The last column divides what the robot needs by what is allowed.
+
+\begin{tabbox}{The six budgets of the courier. Calculated with \code{budget.py} of the exercise, example values.}{six}{P{38mm}Lrr}
+\hd{Budget} & \hd{The robot needs} & \hd{Allowed} & \hd{Used}\\\midrule
+Time for one trip & $25+2.4+5=32.4$\,s & 35\,s & 93\%\\
+Way until it stands & $0.32+0.72=1.04$\,m & 1.40\,m & 74\%\\
+Energy for 8 hours & $25.55\,\text{W}\cdot8\,\text{h}=204$\,Wh & 384\,Wh & 53\%\\
+Mass without the box & 18.6\,kg & 30\,kg & 62\%\\
+Push on the ramp & 25\,N, with the box & 28\,N & 89\%\\
+Price of the parts & 1,920 euros & 3,000 euros & 64\%\\
+\end{tabbox}
+
+All six stay below 100\%: the courier fits. Then the hospital has one small wish. The robot shall see people from 4 metres, not from 2.
+
+A larger neural network can do this. But on the small board of the courier it needs 1.92 seconds for each picture. In the worst case two pictures pass, and the reaction takes 3.94\,s instead of 0.263. The robot would roll 5.45\,m before it stands, 389\% of the limit. Stop here for a minute: what would you change?
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[t]{.485\linewidth}\centering\includegraphics[width=\linewidth]{topic1_wish_repair1.png}\\\sffamily\footnotesize a fast desktop PC\end{minipage}\hfill
+\begin{minipage}[t]{.485\linewidth}\centering\includegraphics[width=\linewidth]{topic1_wish_end.png}\\\sffamily\footnotesize a smaller network on a robot computer\end{minipage}
+\caption{The six budgets of the courier after the small wish. Left: the PC makes the network quick again and breaks energy, push and price. Right: with a compressed network all six hold. Calculated with \code{budget.py}.}\label{f:E4:wish}\end{figure}
+
+\textbf{A fast desktop PC?} The network is quick again. But the PC takes 180\,W, weighs 6\,kg and costs 1,500 euros. Energy goes to 414\%, the push on the ramp to 110\% and the price to 111\% (\figref{wish}, left). \textbf{An extra battery and strong motors?} Now the robot climbs the ramp. But it is too heavy (121\%) and far too expensive (150\%), and the energy is still not enough (105\%). Each repair breaks another budget, because the parts share all of them.
+
+\textbf{Start again.} The team makes the network smaller. This is called \term{compression}: a third of the work, and it still sees people from 4.2 instead of 4.5 metres (how this is done: \see{D4.2}). It runs in 0.107\,s on a robot computer that takes 25\,W. All six budgets hold (\figref{wish}, right). The key was the software, and this robot is lighter and cheaper than the one with the PC.
+
+How many solutions are there? The program knows 96 combinations of batteries, motors, computers and networks. We tried all of them with speeds from 0.8 to 1.6\,m/s in steps of 0.1. Nine fulfil the first six wishes. After the small wish two are left, and they differ only in the motor. If any speed is allowed, the large network on the robot computer fits as well, at 1.08\,m/s. But then 99.8\% of the trip time and 99.0\% of the way are used. If the network is only 3\% slower, no speed keeps both limits any more. A design without a reserve is no solution. So the largest network is not automatically the best one for a robot: the choice of the network decides about battery, motors, mass and price.
+
+\subsection{Every part has to be carried}
+
+Why do the budgets hang together so tightly? Think of a robot that walks. It starts with 10\,kg of load and electronics. It needs legs, motors and a battery, and they have a mass too. So the motors must be stronger and the battery bigger, and everything is heavier again. This is the \term{design spiral} (\figref{spiral}). In our example, frame and motors make up 35\% of the total mass, walking takes 4\,W per kilogram, and a battery gives 104\,Wh per kilogram. For 4 hours of walking the first round adds $3.5+1.5$\,kg and gives 15\,kg, the next one 17.6, then 18.9, 19.5, and in the end the mass settles at 20\,kg. For 18 hours it grows in every round and does not settle, because each larger battery has to be carried too.
+
+\fig[.60]{topic1_spiral.png}{Round after round of the design spiral. For 4 hours of walking the mass settles at 20\,kg, for 18 hours it grows in every round.}{spiral}
+
+\figref{wall} (left) shows the final mass for each number of hours. Two hours are easy, eight hours need a robot of 29\,kg, and at 17 hours the calculation has no answer any more. More money does not help: with these legs and these batteries it is impossible. On wheels the same calculation gives an almost flat curve, about 19\,kg, because rolling needs little energy. So ask first how far away the \textbf{wall} is. Near the wall everything becomes sensitive. For 16 hours the calculation gives 289\,kg, and with legs that need 5\% less power 153\,kg. A small improvement changes the result a lot, and so does a small mistake, but neither of the two robots is of any use in a corridor. There you need another idea: wheels, a charger on the way, or two robots that take turns. The formula is in \deeper{E4.G1}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[height=38mm]{chart_wall.pdf}\hfill\includegraphics[height=38mm]{chart_margin.pdf}
+\caption{Left: total mass of a walking and of a rolling robot. Right: 40,000 simulated couriers with small surprises. The estimate was 18.6\,kg, the typical result is 21.2\,kg. Own calculations with example values.}\label{f:E4:wall}\end{figure}
+
+\subsection{Why first estimates are too low}
+
+Our list says 18.6\,kg. Will the finished robot weigh that? We let a program build 40,000 couriers with small surprises: each part is typically 8\% heavier than in the catalogue, with a random spread of 16\%, and on average 0.9\,kg of forgotten things are added. These are our assumptions; other assumptions give other numbers. The typical courier weighs 21.2\,kg, and only 4 of 100 stay below the estimate (\figref{wall}, right). Surprises that all point in the same direction do not cancel.
+
+So add a \term{margin} on purpose. With 30\% on top of the estimate, only 4 of 100 couriers become heavier than planned. For student projects we suggest 30\% while everything is an idea, 15\% when the parts are chosen, and 5\% when they have been on the scale. The margin stands in the list as a separate line, and it has an owner. If instead everybody adds a secret reserve, the robot becomes too heavy on paper already. Using up the margin is no failure, because this is what it is there for. The same holds for project plans, where the surprises are days and not kilograms.
+
+\begin{tryit}[Your turn: change one thing]
+The hospital calls again with four ideas. Today the budgets of the first courier stand at: trip 93\%, way 74\%, energy 53\%, mass 62\%, push 89\%, price 64\%. Which of them change, and does one break?
+
+\textbf{A}\enspace a box with 10\,kg instead of 5.\quad \textbf{B}\enspace a second camera at the back; it weighs 0.2\,kg, costs 160 euros and takes 2\,W, and the network looks at two pictures, one after the other.\quad \textbf{C}\enspace twice as fast, 2.4\,m/s.\quad \textbf{D}\enspace a cover of steel that makes the robot 6\,kg heavier.
+
+\textbf{Answers.} A breaks the push on the ramp (107\%), and the energy grows to 56\%. B breaks nothing: the way grows to 88\%, the energy to 58\%, the mass to 63\% and the price to 69\%. C makes the trip shorter (64\%), but the robot stands only after 3.5\,m (251\%), and the energy grows to 65\%. D breaks the push again (111\%), with 82\% of the mass and 56\% of the energy: the cover does not touch the motors, and still the motors are too weak. Two of the four ideas break the ramp, and the hospital never mentioned the ramp.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E4.2}{Why do the parts not work together?}
+
+On paper the robot fits. Now the parts meet for the first time. This step is called \term{integration}, and here the student team lost its Saturday. This topic has two halves: first the places where parts meet, then a method for finding a fault that sits between them.
+
+\subsection{Interface: a promise of two sides}
+
+The place where two parts meet is an \term{interface}. Each interface is a promise of two sides, and five things must be clear (\tabref{interfaces}). If one of them is not, the parts can be perfect and still fail together.
+
+\begin{tabbox}{Five things that must be clear at an interface.}{interfaces}{P{30mm}LL}
+\hd{Interface} & \hd{What must be clear} & \hd{What happens if it is not}\\\midrule
+Form & holes, screws, space for a hand and a tool & the battery fits, but not with its plug\\
+Power & voltage, highest current, plus and minus, plug & smoke, or a restart\\
+Data & units, order, names, positive direction & it turns left when it should turn right\\
+Time & how often, how old, what if nothing comes & it drives on with an old picture\\
+Silent assumptions & everything that seems too obvious to write down & see Ariane 5 below\\
+\end{tabbox}
+
+A network has an interface as well: the size of the picture, the order of the colours, values from 0 to 1 or from 0 to 255. If this is wrong, the network does not crash. Its answers become worse, and this is harder to notice.
+
+What helps is one page for each interface, written \emph{before} the parts are built and signed by both sides (\tabref{sheet}). The last two lines are easily forgotten: what if the camera is silent, and who decides about changes? With this page each side can test alone, because it knows what the other side promises. If something changes, the page changes first. Programmers know the idea from the description of an API. The message types of ROS~2 (\see{C1.1}) fix names and types of the fields, but not how often a message comes, and units stand only in comments.
+
+\begin{tabbox}{The interface sheet between the camera and the computer of the courier. The names are examples.}{sheet}{P{42mm}L}
+\hd{Camera $\rightarrow$ computer} & \hd{Promise}\\\midrule
+Plug & USB, with a screw lock\\
+Power & 5\,V, at most 0.5\,A\\
+Message & picture, $640\times480$, colours in the order RGB\\
+How often & 30 per second, with the time of the picture\\
+If it is silent & after 0.2\,s the computer brakes\\
+Changes & only with both names: Ada, Mert\\
+\end{tabbox}
+
+This sheet watches only the camera. The network behind it can hang while new pictures still arrive. So the next interface, from the network to the motor board, needs its own limit. Each answer carries the time of its picture. In normal work this picture is at most $0.033+2\cdot0.11=0.25$\,s old. A small separate program on the motor board brakes if it is older than 0.4\,s, or if no answer comes at all. The robot then stands after $1.2\cdot(0.4+0.07)+0.72=1.28$\,m, less than the allowed 1.40. This check must not be a part of the network program: if that program hangs, the check would hang too.
+
+\subsection{A silent assumption: Ariane 5}
+
+The most famous silent assumption flew in June 1996, on the first flight of the rocket Ariane~5.\idx{Ariane 5} The new rocket used a navigation unit from the older Ariane~4, where it had worked well. One number in this unit grows with the sideways speed of the rocket. It had to fit into 16 bits with a sign, so it could be at most 32,767. On the path of Ariane~4 it always did, and somebody had even checked this. But Ariane~5 flew a different path. After about 37 seconds the number was too large (\figref{ariane}). There were two such units. The backup stopped first, and 0.05 seconds later the active one, for the same reason: the same program had got the same data. The active unit then sent an error report, and the main computer read it as flight data. It steered hard against a deviation that did not exist, and the rocket was lost [\citeref{ariane1996}].
+
+\fig[.62]{topic2_ariane.png}{The idea of the fault, not flight data: a number that always fitted on the path of Ariane 4 becomes too large on the path of Ariane 5.}{ariane}
+
+The function that failed was needed only before the start. On Ariane~4 it had to run on for about 40 seconds, and on Ariane~5 it had no purpose after the start. The written requirements for the navigation unit did not contain the path of the new rocket. So the part had been tested in its old place and not for the new one. Remember the two units with the same program. They come back in E4.5, when we ask whether a second part helps.
+
+\subsection{One part after the other}
+
+Twelve parts are screwed together on the last day, and the robot does not work. Which \emph{two} of them do not fit? With $n$ parts there are
+\begin{equation}
+\frac{n\,(n-1)}{2}=\frac{12\cdot11}{2}=\ca{66}\ \text{pairs}
+\end{equation}
+that never met before. If you add one part after the other and test each time, only the pairs with the \emph{newest} part are suspects, at most eleven (\figref{bang}).
+
+\fig[.62]{topic2_bang.png}{Left: twelve parts on the last day, and all 66 pairs are suspects. Right: one part after the other. The green pairs have already worked together, and only the pairs with the newest part are suspects.}{bang}
+
+So start with a robot that can do almost nothing: a battery, one motor, one button. It drives on the first day, and then it grows. In software this is called \term{continuous integration}: every small change is put together with everything else on the same day, and automatic tests run (\see{C1.7}). In machine learning, build the complete chain first with a trivial model, and put in the better model later. Small steps feel slow, but the search at the end is much shorter. One limit remains. Some faults need three parts at the same time, or a certain temperature, and no test of pairs finds them.
+
+\subsection{Five checks before the first start}
+
+A battery can deliver hundreds of amperes, more than enough to burn a cable or a finger. So a robot is not switched on to see what happens. Do five checks in the order of \tabref{checks}, with two people: one reads, the other does it. They go with the checks before the first day outside in \see{A5.4}.
+
+\begin{tabbox}{Five checks before the first start, for small robots with a battery of up to 24 volts.}{checks}{P{31mm}LP{45mm}}
+\hd{Check} & \hd{How} & \hd{Stop if}\\\midrule
+1\enspace Look & battery out; follow every cable and pull gently & a plug is loose, a wire is bare\\
+2\enspace Short circuit & battery out, fuses in, switches on; measure the ohms between plus and minus & the value is close to zero\\
+3\enspace Plus and minus & measure at the open plug, no device connected & sign or voltage is wrong\\
+4\enspace Electronics & motors disconnected, a supply with a current limit & it takes far more than planned\\
+5\enspace Emergency stop & robot on a firm stand, hands away, one slow motor, press the button & the wheel turns longer than planned, or starts again\\
+\end{tabbox}
+
+For check~2 every other supply is disconnected as well. Never measure ohms at a battery or at anything with voltage: this can destroy the meter and burn your hand. Wait until the value is steady, because the capacitors in the devices charge from the instrument. For check~3 the meter is set to volts, and its two tips never touch each other. For check~4 the plug of the motor branch is pulled, and a laboratory supply with a current limit takes the place of the battery. You need the power budget of E4.1, since otherwise you cannot know what “too much” is. For check~5 put the robot on the stand with the battery out. Then connect it and step back. The wheels turn freely, and hands, hair and tools stay away. No wheel stops at once, so write down before the test how long it may turn. After the stop it must stay off until a person resets it and starts it again.
+
+\begin{careful}
+Before anybody touches a robot, for a repair or for a test: \textbf{arm down on a support, power disconnected, checked.} An emergency stop is not enough [\citeref{osha1910_147}]. It can be reset, and another person can start the program again. Take off rings and watches. Never work on the wiring while the battery is connected. Charge only with the right charger and under supervision (\see{A5.3}). Chargers from the inside and everything else with mains voltage are not part of this course: this is work for a qualified person.
+\end{careful}
+
+\subsection{Six details of a good cable}
+
+A robot shakes all day, and a plug without a lock will come loose. \figref{cables} shows six details. \textbf{1}~A \textbf{fuse} as close to the battery as possible. It protects the cable behind it; everything in front of it is unprotected. \textbf{2}~A \textbf{plug} that fits only one way and has a lock. A plug that can be turned around will be turned around one day. \textbf{3}~A \textbf{cable tie} before the plug, so that a pull goes into the frame and not into the plug. \textbf{4}~A \textbf{name} at both ends, the same as in the drawing. \textbf{5}~A \textbf{loop} of spare length, for movement and for repairs. \textbf{6}~\textbf{Distance} between signal cables and motor cables; if they must cross, then at a right angle. The electrical drawing that belongs to such a wiring, and what you prepare for the person who chooses cables and fuses, is in \deeper{E4.G2}.
+
+\fig[.68]{topic2_cables.png}{Six details of a good wiring. The numbers are explained in the text.}{cables}
+
+You have most of these at home. Look at the charger of a laptop, not connected to the mains: the soft sleeve before the plug, the plug that fits only one way, the label. None of the six would have helped the student team, though. Their fault is of another kind.
+
+\subsection{It restarts when it starts to drive}
+
+A motor that does not turn yet is only a long copper wire. For a moment the current is many times larger than later. When the motor turns, it produces a voltage of its own against the battery, and the current falls (\see{A4.1}). The same current also flows through the battery, the cable and the plugs, and there it loses voltage: current times resistance (\figref{circuit}). With $U_0=25$\,V from the battery, $R=0.25\,\Omega$ on the way, and $I=30.5$\,A at the start,
+\begin{equation}\label{e:E4:drop}
+\ca{U}=U_0-R\,I=25\,\text{V}-0.25\,\Omega\cdot30.5\,\text{A}=\ca{17.4\,\text{V}}
+\end{equation}
+are left at the plug $U$. The computer needs 19\,V, and it restarts.
+
+\fig[.62]{topic2_circuit.png}{Battery, 0.25\,$\Omega$ of battery, cable and plugs, and four motors at rest. The current of 30.5\,A contains 1.5\,A of the electronics. Of the 25 volts only 17.4 are left for the computer.}{circuit}
+
+The voltage is too low for only 39 thousandths of a second (\figref{drop}, left). A hand-held meter is too slow to show it; a recording with 1,000 values per second does. So the motor team measures the battery, finds 25 volts and says “your computer crashes, this is software”. The computer team says “we have a hardware problem”. Both have tested their part, and both are right about it. The fault lives only while both parts work together.
+
+\fig[.62]{topic2_drop.png}{Left: full power at once through a thin cable. The voltage falls below 19 volts, and the computer restarts. Right: a thicker cable and a soft start. Own calculation, four motors with 2.4\,$\Omega$ each, without load.}{drop}
+
+Three hints lead to it. It happens when the robot \emph{starts}, and not while it drives. It happens more often when the battery is half empty. And it does not happen when the computer has its own supply, a test that takes a few minutes. Change the wiring for it only with the battery out, and use a supply with the right voltage and a current limit. Two things help. A \textbf{thicker, shorter cable} has less resistance. A \term{soft start} lets the program raise the power of the motors within 0.3 seconds, so that the current never becomes so large. Each of the two alone is already enough in our model (22.0 and 21.7\,V). With both, the voltage stays above 23\,V. A few lines of software solve half of a hardware problem. The model behind these numbers is in \deeper{E4.G3}.
+
+\subsection{Noise jumps from cable to cable}
+
+The motor board switches its current thousands of times per second. Each time, a short \term{spike}, a false voltage, can appear in the cables beside it. Think of a wheel sensor that sends pulses. The robot counts them and knows how far it has driven. A spike can look like a pulse. In our simulation the robot counts 33 pulses, and only 24 were sent (\figref{noise}, above). It believes that it has driven farther than it has. You recognise such a fault because it appears only while the motors run and grows with their power.
+
+Distance helps, and so do crossings at a right angle and a \textbf{shield}, a metal coat around the cable. But there is a more elegant answer, the \term{twisted pair}. One wire carries the signal, the other its mirror image: when one goes up, the other goes down. A spike hits both wires in almost the same way. The receiver takes the \emph{difference}. What is equal in both disappears, and the signal stays (\figref{noise}, below). The name describes only the cable; mirror images could also be sent through two straight wires. The wires are twisted, so that each of them is sometimes nearer to the source and sometimes farther away. Ethernet, the data lines of USB, and CAN, the bus in cars and many robots, use such pairs. The idea is useful beyond cables: make the noise the same twice, then subtract. A medical study with a control group does this too.
+
+\fig[.62]{topic2_noise.png}{Above: a single wire with spikes. 33 pulses are counted, and 24 were sent. Below: two wires with the signal and its mirror image. In the difference the spikes are gone. Own simulation.}{noise}
+
+Radio can be disturbed as well. Suppose the depth camera of your robot runs, and its Wi-Fi becomes bad. Can a USB plug disturb a radio? Intel measured it: devices with USB~3 send out noise around 2.4\,GHz, and many wireless mice and Wi-Fi networks use the same band [\citeref{intel2012usb3}]. In one test a wireless mouse did not answer at 0.6, 0.9 or 1.5 metres while its receiver was plugged in right above a USB~3 stick. With an extension cable the receiver was moved to the other side of the laptop, and the mouse worked at all three distances (\figref{usb}). Newer devices may be better shielded, so test your own robot: how good is the Wi-Fi with the camera off, and with the camera on? If there is a difference, move the antenna before you change the program, and use the 5\,GHz band if you can.
+
+\fig[.62]{topic2_usb.png}{A wireless receiver right beside a USB 3 stick, and on the other side of the laptop. Own drawing after the test by \citeref{intel2012usb3}.}{usb}
+
+\subsection{Find a fault in five steps}
+
+Now to the second half of our question: how do you find out? Five steps lead from “it does not work” to a repair that you can trust.
+
+\textbf{1. Repeat it.} A fault that you cannot bring back cannot be tested. When does it come, where, how often? Try ten times and count.
+
+\textbf{2. Write it down.} What did you expect, and what do you see? With numbers: “the picture arrives after 0.4 instead of 0.1 seconds” helps, and “it is slow” does not.
+
+\textbf{3. Cut in half.} Measure in the middle. Which half is still good? The next section shows how.
+
+\textbf{4. Change one thing.} Only one, then test again. If you change three things and it works, you do not know why, and tomorrow the fault may be back. In papers about machine learning, changing one thing at a time is called an ablation.
+
+\textbf{5. Prove it.} Take the repair out: does the fault come back? Put it in again: does it go? If the fault comes only sometimes, you also need a certain number of good runs (\deeper{E4.G4}). If you do not know \emph{why} a fault went away, expect it to come back.
+
+\subsection{Cut the problem in half}
+
+You press the button, and the wheel does not turn. Between the two there are 16 stations: button, plug, cable, board, driver, message, network, computer, planner, control, another message, converter, amplifier, cable, motor, wheel. Where do you measure first? Beginners start at the beginning, or at the part that they know best. Start \textbf{in the middle}. Is the signal still good at station~8? Then the first half is fine, and you can forget it. Now take the middle of the rest. In our example the converter at station~12 is broken. Station 8 is good, 12 is bad, 10 and 11 are good, so it must be 12: its input is good and its output is bad (\figref{halve}).
+
+\fig[.62]{topic2_halve.png}{Above: one station after the other needs twelve measurements. Below: always in the middle needs four.}{halve}
+
+Because $2\cdot2\cdot2\cdot2=16$, four measurements are enough for 16 stations, and ten for 1,024. Programmers know this as \term{binary search}, and it works for cables as well as for lists. In practice choose a place near the middle that is \emph{easy} to measure. In a robot this is often the message between software and hardware: does the speed command arrive at the motor board? One look, and half of the robot is out of the search. This needs places where you can look, for example test points, lamps and messages, so plan them when you build. While you search, the robot stands on a firm stand and hands stay away from the wheels, because the wheel can start in the moment when you find the fault. Halving has one condition: a single fault that stays. If the fault comes and goes, it can lead you to the wrong place (\deeper{E4.G4}).
+
+\subsection{Hardware or software?}
+
+“It is the hardware.” “No, it is the software.” This discussion can cost days, and the six tests of \tabref{sixtests} cost minutes. Each answer is a hint and no proof. Two different tests that point to the same place are much stronger.
+
+\begin{tabbox}{Six cheap tests.}{sixtests}{LL}
+\hd{Test} & \hd{What it tells you}\\\midrule
+1\enspace Swap parts with a good robot & does the fault move with the part?\\
+2\enspace Wheels in the air: put the robot on a firm stand & fault gone? Load, current or jolts\\
+3\enspace Move each signal cable gently, with the \textbf{motor power disconnected} & comes and goes? A plug or a broken wire\\
+4\enspace Play a recording into the program (\see{C1.3}) & same mistake again? Look in the software\\
+5\enspace Go back to the version of last week & it works? Look at the last changes\\
+6\enspace Wait 20 minutes and try again & only now it fails? Heat, memory or battery\\
+\end{tabbox}
+
+Swap parts only with the battery out. Test~3 is the only one with a hand inside a robot that is partly on, so prepare it in four steps. Put the robot on a firm stand, an arm down on its support, battery out. Pull the plug of the motor branch, so that no motor has power. Supply only the electronics, with at most 24\,V and best from a laboratory supply with a current limit, and send a slow command: nothing may move. Only then move one signal cable after the other, by its insulation, and watch the messages. Power cables are looked at with the battery out, and nothing on the mains side is ever touched.
+
+\begin{tryit}[Your turn: three robots, three symptoms]
+What do you suspect, and which test do you do first? It should take less than ten minutes.
+
+\textbf{1}\enspace The robot stops for two seconds, always at the same two places: the door sills. Then it drives on.\quad
+\textbf{2}\enspace In the morning everything works. After 20 minutes the robot becomes slow and brakes late. After lunch it is fine again.\quad
+\textbf{3}\enspace Yesterday it was perfect. Today it turns left when it should turn right.
+
+\textbf{Possible answers.} Ask first: \emph{where, when, since when?} The first robot has a fault at a \emph{place}, and a place points to the world: the jolt opens a loose plug. Put the robot on a stand, disconnect the motor power and check it, then move the plug of the camera gently and watch the messages. The second one has a fault after a \emph{duration}, and this points to heat or to a memory that fills up. Open the log of this morning and look at temperature and free memory over time, or start such a recording now; half an hour of recording on a stand is the second test. This robot brakes late, so it does not drive among people until the cause is found and repaired. The third one has a fault since a \emph{date}, and this points to a change: a sign in the program, a settings file, two motor plugs exchanged. Load the version of two days ago; if it still turns the wrong way, look at the plugs, with the battery out.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E4.3}{Buy it or build it?}
+
+Engineers love to build things. They also need to know what to leave to others. Every piece of the courier has a price, a supplier, a delivery time, and a person who chose it. This topic is about these four, first for the parts that you can touch and then for the software.
+
+\subsection{What makes your robot special?}
+
+For each part ask three questions. Would a customer choose our robot because of this part? Then build it. Is there a finished one that fits into the budgets? Then buy it. Can it hurt somebody? Then buy a certified product; a self-made stop circuit or a self-made lithium battery is a bad idea. \tabref{buy} shows the answers for the courier. In between lies the word \textbf{adapt}: take something that exists and fit it to your job.
+
+\begin{tabbox}{Buy, adapt or build? The decisions for the courier.}{buy}{LP{16mm}L}
+\hd{Part of the courier} & \hd{Decision} & \hd{Why}\\\midrule
+Battery with protection board & buy & dangerous if it is badly made\\
+Motors, gears, motor board & buy & many good ones exist; our own would cost half a year\\
+Finding the way & adapt & free packages exist, and we set the parameters\\
+Recognising people and boxes & adapt & a finished network, trained further with our pictures\\
+Frame and holder for the cooling box & build & made for exactly this box\\
+Which sample first? Who gets a message? & build & this is why the hospital buys our robot\\
+\end{tabbox}
+
+Buy what everybody has, and build what makes you different. There are two ways to miss this. One team builds everything again, because it does not trust the work of others. The other buys everything, until no person in the team understands the robot.
+
+\subsection{When is it cheaper to build it yourself?}
+
+A motor board costs 900 euros. “We can build this for 260!” says a student, and the parts really cost 260. He has forgotten his time. Design, three versions, tests and documents take half a year, and the first good board exists after 36,000 euros. Let $n$ be the number of boards. Both ways cost the same when\idx{break-even point}
+\begin{equation}
+900\,n=36{,}000+260\,n\quad\Rightarrow\quad n=\frac{36{,}000}{640}\approx\ct{56} .
+\end{equation}
+This is the \textbf{break-even point} (\figref{even}). For one robot the idea makes no sense. From 57 boards on building is cheaper, if the board works, and if somebody can still repair it in five years. The numbers are invented (December 2026), but the shape is typical: a high start and a flat line against no start and a steep line. The same chart answers whether you should pay for each call of a language model or run a model of your own.
+
+\fig[.52]{chart_break_even.pdf}{Buying has no start and a steep line, building a high start and a flat one. They cross at 56 boards. Example values.}{even}
+
+Two things are not in the chart. With a bought board the robot drives next week. And sometimes you build something once in order to understand it. For students this is a good reason.
+
+\subsection{The parts list}
+
+The \term{bill of materials} (BOM), or parts list, has one line for each part. Its sums are the budgets of E4.1, so it belongs into one file under version control and not into five e-mails. Beginners forget three columns: the \emph{exact number} (“motor, 24\,V” is not enough), the \emph{weeks} until the part arrives, and the \emph{second source}, somebody else who sells a part that fits. In \tabref{bom}, which line can stop the whole project?
+
+\begin{tabbox}{The parts list of the courier. Example values and invented part numbers, December 2026. The slides show a shorter form.}{bom}{LP{32mm}rrrP{16mm}}
+\hd{Part} & \hd{Exact number} & \hd{Euros} & \hd{kg} & \hd{Weeks} & \hd{2nd source}\\\midrule
+Frame, cover & drawing, version C & 450 & 8.2 & 3 & yes\\
+Wheels, bumpers & W-200-S & 110 & 2.4 & 1 & yes\\
+\textbf{Motors, gears, board} & \textbf{RM-24-19, version B} & \textbf{320} & \textbf{2.0} & \textbf{14} & \textbf{no}\\
+Battery, 24\,V, 480\,Wh & BP-24-20 & 380 & 3.8 & 6 & yes\\
+Laser scanner & LS-12 & 220 & 0.2 & 4 & no\\
+Camera & C-30 & 160 & 0.2 & 2 & yes\\
+Computer & SB-8 & 90 & 0.3 & 1 & yes\\
+Router, cables, screws & separate list & 190 & 1.5 & 1 & yes\\\midrule
+\textbf{All together} & & \textbf{1,920} & \textbf{18.6} & \textbf{14} & \\
+\end{tabbox}
+
+It is the line with the motors: 14 weeks, and only one supplier. Another motor means another bracket, another board, another mass, another push on the ramp, and all budgets start again. So when you choose an important part, choose the second one on the same day, while you still remember why. Programmers have such a list too. A package without a version in \code{requirements.txt} is like “motor, 24\,V”.
+
+The parts cost 1,920 euros. Can we sell the courier for 2,500? We would lose money with every robot. \tabref{life} follows one of ten robots through three years, and the sum is 6,080 euros. The parts are less than a third of it. A motor that costs 100 euros more and halves the service visits saves 450 euros later, but you see this only if you look at the whole life. This way of counting is called \term{total cost of ownership}. Development, approval, insurance and profit are still missing in the table.
+
+\begin{tabbox}{What one courier costs in three years, if ten of them are in use. Example values, December 2026.}{life}{Lr@{\hskip 9mm}L}
+\hd{Item} & \hd{Euros} & \hd{How it is calculated}\\\midrule
+Parts & 1,920 & the parts list\\
+Care for the software & 1,500 & 15,000 euros, shared by ten robots\\
+Assembly and tests & 1,000 & 40 hours at 25 euros\\
+Service & 900 & two visits per year, 150 euros each\\
+Broken and spare parts & 380 & about 20\% of the parts\\
+New battery & 380 & one in three years\\\midrule
+\textbf{Sum} & \textbf{6,080} & 3.2 times the parts\\
+\end{tabbox}
+
+\subsection{The slowest part decides the date}
+
+All parts are ordered on the same day. The frame arrives after 3 weeks, the laser after 4, the battery after 6, and then they wait on a shelf, because the motors need 14 weeks. After this come 2 weeks of assembly, 4 weeks of integration and 4 weeks of tests in the hospital: 24 weeks (\figref{gantt}). The chain motors, assembly, integration, test is the \term{critical path} [\citeref{kelley1959}]. One day lost there is one day lost at the end, while the battery could be eight weeks late without any harm.
+
+\fig[.80]{chart_gantt.pdf}{From the order to the last test: 24 weeks. Orange is the critical path. Example values.}{gantt}
+
+Money for speed helps only on the critical path. With motors from stock the project becomes 8 weeks shorter, and not 13, because now the battery with its 6 weeks is the slowest part: $6+2+4+4=16$ weeks. So order the part with the longest delivery time on the first day, even if the rest of the design is not finished, and test the software in a simulator while you wait (\seel{C2}). Computer scientists will recognise the longest path in a graph without cycles.
+
+\subsection{Software has a parts list too}
+
+Your program uses packages of others, and these use further packages. In the end there may be hundreds. One morning you read: “Package X has a serious fault.” Is it in our robots? Without a list this is a question for a week, with a list for a minute. The list is called \term{SBOM}, software bill of materials. It holds at least name, version and licence of each package. In the European Union, many products with digital parts need such a list from 11~December 2027, at least for the packages that they use directly [\citeref{eu2024-2847}]. The regulation is for products with a data connection that are made available on the EU market in the course of business, sold or free of charge [\citeref{eu_cra_summary}]; some with laws of their own, for example medical devices and cars, are excluded. What a machine-readable list contains is in \deeper{E4.G9}; which products the law covers, and what else it asks for, is the subject of \seel{E3} and of \seel{E6} on security.
+
+The \term{licence} of a package says what others may do with it. Four cases cover most of what you will meet, in our own words and without legal advice:
+
+\begin{itemize}[itemsep=2pt]
+\item \textbf{Apache 2.0, BSD, MIT:} you may sell the robot. Give the licence text along and keep the notices. Apache also wants you to mark the files that you changed [\citeref{apache2}; \citeref{osi_mit}; \citeref{osi_bsd3}].
+\item \textbf{GPL:} you may sell it too. But everybody who gets the program from you must also get its complete source code, or an offer for it, including the parts that you added [\citeref{gnu_gplfaq}].
+\item \textbf{“Research only”:} no. Find another package, or ask the owner for a contract. Look at the \emph{weights} of networks and at data sets as well; their licence can differ from that of the program.
+\item \textbf{Nothing is written:} no. Without a licence the author keeps all rights [\citeref{choosealicense_none}]. That it was public on the internet is no permission.
+\end{itemize}
+
+Check the licence on the day you choose the package, and not on the day you sell the robot. If a network for “research only” is found in the finished product, the search for another one starts at the beginning, with a new training, new tests and new budgets.
+
+% ------------------------------------------------------------------
+\topic{E4.4}{What breaks first?}
+
+A demonstration lasts ten minutes. The job lasts five years, and in between things get old, dirty and loose. This topic asks how often a robot fails, how long the repair takes, and what you can learn from each fault.
+
+\subsection{Too young, bad luck, too old}
+
+Watch many equal motors for years and count how many fail in each month. In a textbook the result looks like a \term{bathtub} (\figref{bathtub}). Some motors fail \textbf{too young}: a bad solder joint, a loose screw. In our example 2.3\% fail in the first month. Some have \textbf{bad luck}, because somebody spills coffee; this can happen on any day and makes 0.4\% per month. Some are \textbf{too old}: rubber, bearings, batteries. In month 60 the total is 3.0\%.
+
+\fig[.52]{chart_bathtub.pdf}{The bathtub curve, calculated with example values: failures in each month among 100 motors that are still running.}{bathtub}
+
+Each kind asks for another answer. Against young faults, let every robot work for some days before you deliver it. Against bad luck, build robustly and keep a spare part on the shelf. Against age, replace in time. The wrong answer costs money and does not help. If you replace a healthy two-year-old motor “to be safe”, you get a new one that may have the faults of the young.
+
+Use the bathtub to ask questions, and look at your own data for the answers. Klutke and others doubt that the curve describes many real products [\citeref{klutke2003}]. The maintenance guide of NASA shows six different curves from studies of aircraft and ships. Parts such as tyres and brake pads wear out, but most complicated devices show no clear age at which they do [\citeref{nasa_rcm2008}]. Software does not wear out at all, but each new version brings young faults. We come back to this in E4.6.
+
+\subsection{77 years between failures}
+
+Real failure rates are seldom public. One exception is the company Backblaze, which stores data on hundreds of thousands of hard disks and publishes what fails. Its analysis of July to September 2026 covers 369,682 disks. Together they worked 32.9 million days, and 1,170 of them failed [\citeref{backblaze2026q3}]. Divide the days by the failures:
+\begin{equation}
+\text{MTBF}=\frac{\text{time of all devices together}}{\text{number of failures}}=\frac{32{,}898{,}129\ \text{days}}{1{,}170}=28{,}118\ \text{days}\approx\cs{77\ \text{years}} .
+\end{equation}
+This is the \term{MTBF}, the mean time between failures. Does a disk live for 77 years? No, and no disk of the company is that old. The number counts \emph{many disks for a short time}. Read it the other way round: if 1,000 such disks run for a year, about 13 fail (\figref{disks}). The number is an average over many models and ages in one quarter. It does not say what happens to one disk when it gets old.
+
+\fig[.55]{topic4_disks.png}{1,000 running disks and one year. About 13 fail. Numbers after \citeref{backblaze2026q3}, own drawing.}{disks}
+
+The data sheet of the laser scanner on our courier therefore needs two numbers, and they answer two questions. The \textbf{MTBF} of 60,000 hours is about bad luck. Ten couriers with 4,000 hours each per year work 40,000 hours together, and $40{,}000/60{,}000=0.67$. So expect 0.7 failures per year. The \term{service life} of 15,000 hours is about age: the maker plans with a bearing that is worn after this time. This is no sharp border. In our example 62 of 100 scanners still run after 15,000 hours, and 10 after 18,000. The courier reaches it after $15{,}000/4{,}000=3.75$ years. \figref{survive} shows both together. So keep \emph{one} spare scanner on the shelf now, and plan \emph{ten} new ones for the fourth year. Is one spare enough? In 14 of 100 years two or more scanners fail by bad luck alone; the calculation is in \deeper{E4.G5}.
+
+\fig[.52]{chart_survive.pdf}{How many of 100 scanners still work. With bad luck alone it would be 78 after 15,000 hours. With wear hardly any scanner is left after 20,000. Example values.}{survive}
+
+\subsection{A robot is a chain of parts}
+
+Suppose each part works without a fault in 99 of 100 weeks. That sounds very good. But the robot needs \emph{all} its parts, as a chain needs all its links (\figref{chain}). If the parts fail independently, so that a fault of one says nothing about the others, the chances multiply. It is not enough that no fault causes another one: if a single event stops all 50 parts together in 1 of 100 weeks, the robot works in 99 of 100 weeks (common cause, E4.5). With $n$ parts the robot works with the probability
+\begin{equation}
+R=0.99^{\,n},\qquad n=10:\ 90.4\%,\qquad n=50:\ \ca{60.5\%} .
+\end{equation}
+With 50 good parts the robot works in only 61 of 100 weeks. This is the question of the chapter again, now with numbers: every part works, and the robot often does not. In \see{A1.3} the same calculation appeared for the steps of a job.
+
+\fig[.58]{topic4_chain.png}{One link, ten links, fifty links. Each part works in 99 of 100 weeks.}{chain}
+
+What helps? Fewer parts, better parts (with 99.9\% each, 50 parts reach 95\%), and care for the parts that fail most. Count the plugs of a robot: each has at least two contacts, and each contact is a link of the chain. This is why E4.2 spent so much time on them. A second part that takes over helps as well, but only if both do not fail for the same reason. This condition is the last subject of E4.5.
+
+\subsection{The repair counts as much as the fault}
+
+Two groups of robots are equally good: both have on average one fault in 60 hours of work (\figref{avail}). In the first group a repair takes 8 hours: call somebody, find the fault, get the part. In the second it takes half an hour. The \term{availability} $A$ is the share of the time in which the robot is ready:
+\begin{equation}
+A=\frac{\cs{\text{time it works}}}{\cs{\text{time it works}}+\ca{\text{repair}}},\qquad \frac{60}{60+8}=88\%,\qquad \frac{60}{60+0.5}=99\% .
+\end{equation}
+
+\fig[.62]{topic4_avail.png}{Eight robots with the same hours of work between two faults. Above a repair takes 8 hours, below half an hour. Orange: the robot is broken and waits. Own simulation.}{avail}
+
+To reach 99\% with repairs of 8 hours, the robot would need 792 hours between two faults, 13 times more. A good plan for repairs is easier to get. It consists of small things: four screws and one plug, no glue, labels, the same screw everywhere, a spare part on the shelf, and an error message that names the part. How many hours between faults can you expect? Carlson collected 13 studies of ground robots in the field and found between 6 and 20 hours, depending on what was counted as a failure [\citeref{carlson2004}]. These robots are from the years around 2000. For a robot built by students the numbers are still a good first guess.
+
+\subsection{Replace before it breaks, but not too early}
+
+The rubber of the wheels lasts about 1,000 hours. A planned change costs 60 euros, a breakdown at night 300. There are three ways to deal with this (\figref{wheels}). \textbf{Wait until it breaks:} 327 euros for 1,000 hours of work. \textbf{Change by the calendar:} if you change too early, you throw good wheels away; if you change too late, most of them have failed already. The best moment in our example is after about 550 to 600 hours, and then the same work costs 132 euros. \textbf{Watch the motor current:} a worn wheel needs more. In our simulation this costs about 81 euros. We measured no wheel. The simulation assumes that the current shows the wear at roughly 88\% of the life of a wheel, not exactly, so that for about 2 of 100 wheels the warning comes too late. These breakdowns are inside the 81 euros; a warning that always comes in time would give 74. False alarms are not in the model and cost extra.
+
+\fig[.52]{chart_wheels.pdf}{The cost of three ways to maintain the wheels, for 1,000 hours of work. Own calculation with example values.}{wheels}
+
+The three ways are called reactive, preventive and \term{predictive maintenance}. For the third one people often think of a large network. But a robot gives thousands of hours of good operation and only a few examples of failures, so there is little to learn from. Start with one comparison: the current of today and the current of last month. When is it right to wait? If the breakdown is cheap, or if age plays no role. \deeper{E4.G6} shows why a calendar does not help against bad luck.
+
+\subsection{The flight recorder}
+
+“Yesterday it stopped in the corridor.” “Why?” “No idea, it works again.” Without a recording the search ends here. But a robot cannot store everything. One camera with $640\times480$ pixels, three colours and 30 pictures per second makes 27.6 megabytes per second. In a working day this is 796 gigabytes. So the memory works like a \term{ring} (\figref{ring}). It holds the last 40 seconds, 1.1 gigabytes, and new data overwrite the oldest. When something happens, the robot goes on recording for ten more seconds, and then the ring is frozen and saved. The file holds the 30 seconds \emph{before} the event, where the cause usually lies.
+
+\fig[.60]{topic4_ring.png}{A ring memory with 40 pieces of one second. Ten seconds after the event it is frozen and copied to the disk: 30 seconds before the event and 10 after it.}{ring}
+
+When shall it save? If a person had to help, if the robot stood still for too long, if the emergency stop was pressed. A button “that was odd” for the nurse is useful too. Small data are always stored: events, positions, currents, and the versions of everything. They need only 5.8 megabytes in eight hours. A camera in a hospital also sees patients. Decide before the first drive what is stored, for how long, and who may look (\see{E3.3}).
+
+The diary of the robot is called a \term{log}. Weeks later a stranger must understand each line of it. “Error 17” says nothing. This line helps:
+\begin{center}\small\codet{2026-12-14 12:04:31 | corridor B | camera front: silent for 2.0 s\\| program v2.4 | battery 24.1 V}\end{center}
+It says when, where, what, how much, and which version.
+
+\subsection{Ten robots, four weeks}
+
+With such lines something new becomes possible. Ten couriers work in one hospital. Each time a person has to help, the robot writes one line. \figref{fleet0} shows 83 of these lines as dots.
+
+\begin{tryit}[Your turn: what do you see?]
+Three stories are hidden in \figref{fleet0}, with three different causes. Look at the rows, at the columns and at the weekdays. For each story: what could be the cause, and which test would you do first? Decide before you read on.
+\end{tryit}
+
+\fig[.66]{topic4_fleet0.png}{Days on which a person had to help, for ten robots and four weeks. Simulated data with three hidden causes and some bad luck.}{fleet0}
+
+\textbf{One row.} Robot 7 needs help almost every day. Probably the fault sits in this robot. Swap parts with robot~8, with the batteries out, and compare the files of the two.
+
+\textbf{All rows, from one day on.} On this day version 2.4 was installed. Before it there are 27 dots in 17 days, afterwards 56 in 11 days. Go back to version 2.3 on one robot, and see whether the dots disappear there.
+
+\textbf{Mondays, robots 1 to 4.} They work on the ground floor. Is this floor polished on Sunday evening, so that the wheels slip? No log can tell you this. Go there on a Monday morning and look.
+
+\fig[.66]{topic4_fleet1.png}{The same dots with the three patterns. The black dots are bad luck. A dot with two colours has two causes on the same day. We know the causes only because we simulated the data.}{fleet1}
+
+A pattern is a hint and no proof, so each story needs its test. The questions of E4.2 work here too: where, when, since when? The remaining dots are bad luck, and not every dot has a story. People see patterns everywhere, also in noise. So make a prediction before you act: would this pattern appear again next month? What do you repair first? Version 2.4, because it concerns all robots.
+
+% ------------------------------------------------------------------
+\topic{E4.5}{What could go wrong?}
+
+So far we have looked at faults after they happened. Now we think about them before. On paper they cost very little.
+
+\subsection{Every promise gets its own test}
+
+The \term{V-model} (\figref{v}) goes down on the left side, from the large promise to the small one, and up again on the right side. The hospital needs a robot that stands after 1.4\,m. So the whole robot must react within 0.5\,s, because $1.2\cdot0.5+0.72=1.32$\,m. The network then has almost 0.2\,s for a picture, because the 0.5\,s hold one interval of the camera, two pictures, and 0.07\,s for messages and brakes. We give it a stricter limit, 0.11\,s, and keep the rest as a reserve. At the bottom we build and program. Then each promise meets its test at the same height: 10,000 pictures for the network, and the slowest one counts, because we promised “at most”; camera to brake for the whole robot, a dummy that steps out of a door in the hospital. And if an answer is late one day after all, the limit of 0.4\,s from E4.2 stops the robot.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,
+ box/.style={rounded corners=1.2mm,minimum width=47mm,minimum height=12.5mm,align=center,font=\sffamily\footnotesize,text=white,inner sep=1mm}]
+\node[box,fill=sense] (L1) at (0,0) {\textbf{What the hospital needs}\\it stands after 1.4\,m};
+\node[box,fill=sense] (L2) at (9,-18) {\textbf{The whole robot}\\reaction: at most 0.5\,s};
+\node[box,fill=sense] (L3) at (18,-36) {\textbf{The single part}\\network: at most 0.11\,s};
+\node[box,fill=think] (R1) at (95,0) {\textbf{Test in the hospital}\\a dummy steps out of a door};
+\node[box,fill=think] (R2) at (86,-18) {\textbf{Test of the whole robot}\\camera to brake, measured};
+\node[box,fill=think] (R3) at (77,-36) {\textbf{Test of the part}\\10,000 pictures, slowest one};
+\node[box,fill=act] (B) at (47.5,-54) {\textbf{Build and program}};
+\begin{scope}[line width=1.1pt,ink,-{Stealth[length=2.6mm]}]
+\draw (L1)--(L2);\draw (L2)--(L3);\draw (L3)--(B);\draw (B)--(R3);\draw (R3)--(R2);\draw (R2)--(R1);\end{scope}
+\begin{scope}[line width=1.1pt,ok,dash pattern=on 3pt off 2pt,-{Stealth[length=2.4mm]}]
+\draw (R1)--(L1);\draw (R2)--(L2);\draw (R3)--(L3);\end{scope}
+\node[font=\sffamily\footnotesize\bfseries,text=ok,fill=white,inner sep=1mm] at (47.5,4) {Is this what we promised?};
+\end{tikzpicture}
+\caption{The V-model with one requirement of the courier. The form of the V was described for space projects by \citeref{forsberg1991}.}\label{f:E4:v}\end{figure}
+
+Write the test on the day on which you write the promise, long before the robot is finished. Some people find the V old-fashioned, because they imagine one large V that takes three years. A small V every two weeks, with one new promise, one new part and three tests, is possible too. The exercise of this chapter is a small V: \code{budget.py} is its left side, and the drive in the simulation is its right side.
+
+\subsection{The later you find it, the more it costs}
+
+A drawing says 97\,mm for the radius of a wheel, and it should be 100. If somebody finds this on paper, it costs ten minutes. At the first wheel it costs a new wheel and a week. In the hospital somebody has to travel, and ten robots stand still.
+
+\fig[.60]{chart_late.pdf}{What it costs to repair a mistake in the requirements, if the repair in the first phase costs 1. The scale is logarithmic: each line is ten times the line below. Values from \citeref{stecklein2004}, own drawing.}{late}
+
+Engineers of NASA estimated this effect for large projects (\figref{late}). A repair that costs 1 in the first phase costs 3 to 8 during the design, 7 to 16 while the system is built, 21 to 78 in the test phase, and 29 to more than 1,500 in operation [\citeref{stecklein2004}]. Many books and web pages show such a curve without any data. This paper says openly how it was made, so let us read it. The authors used three ways:
+
+\begin{itemize}[itemsep=2pt]
+\item \textbf{Five spacecraft.} The money that was spent on changes in real projects, spread over the phases. In operation: 29 times.
+\item \textbf{One large aircraft programme.} More than 3,300 changes, sorted until 231 hardware errors were left. Part of the cost comes from the knowledge of the authors. In operation: 157 to 186 times.
+\item \textbf{A satellite that exists only on paper,} with 24 invented errors. The costs are based heavily on the experience of the author. In operation: 1,615 times.
+\end{itemize}
+
+All three agree on the direction. The size of the factor is uncertain, and the largest number comes from the satellite that was never built. All three are about spacecraft and aircraft and not about small robots. So write “later costs more, in our project perhaps ten times”, and do not write “1 to 10 to 100” without a source. For every curve that you meet, ask who measured it, on what, and how. And where is the cheapest place to find a mistake in a neural network? In the data, before the training. Look at 200 pictures with your own eyes.
+
+\subsection{FMEA: five questions for every part}
+
+\term{FMEA} means failure mode and effects analysis. The long name stands for a table and a meeting. Five people from different fields, for example mechanics, electronics, software, service, and a nurse, go through the parts and ask five questions. Take the camera of the courier. \textbf{1}~How can it fail? \emph{Its plug gets loose.} “It is broken” is not enough; say exactly what happens. \textbf{2}~What happens then? \emph{The robot stops in the corridor.} \textbf{3}~Why? \emph{It shakes at every door sill.} \textbf{4}~How do we notice it? \emph{No picture for 0.2 seconds.} \textbf{5}~What do we do? \emph{A plug with a lock.}
+
+The method is described in a standard [\citeref{iec60812-2018}]. Do it before you build, and again when something changes. The most valuable line is often the one with an empty field: “We have no idea how we would notice this.” It works for a network as well. A network can miss a person, see one who is not there, be late, or be sure and wrong. The last one is hard to notice.
+
+Then each line gets three marks from 1 to 10. \ca{$S$} (severity) says how bad it is: 1 is a scratch, 10 means that somebody is hurt. \cp{$O$} (occurrence) says how often it happens: 1 is almost never, 10 is every day. \ct{$D$} (detection) says how \emph{hard} it is to notice in time: 1 if the robot notices it at once, 10 if we notice it when it is too late. The marks are opinions, and two teams will not give the same ones. Their value lies in the talk about them: why do you say 3, and I say 8?
+
+\begin{tabbox}{Six lines from the failure table of the courier, sorted by the product of the three marks. A real table can have hundreds of lines. The marks are ours.}{fmea}{LP{50mm}ccccr}
+\hd{Failure} & \hd{What happens} & \hd{S} & \hd{O} & \hd{D} & & \hd{Product}\\\midrule
+Lid of the cooling box is not closed & samples get warm, new blood test & 8 & 4 & 6 & & 192\\
+Calibration file of another robot & it parks 90\,cm beside the mark & 5 & 4 & 7 & & 140\\
+Battery is old & it stands still on the way & 6 & 5 & 3 & & 90\\
+\textbf{Stop circuit does not open} & \textbf{it hits a person} & \textbf{10} & \textbf{2} & \textbf{4} & & \textbf{80}\\
+Wheel loses its rubber & it slips on the ramp & 5 & 3 & 5 & & 75\\
+Plug of the camera gets loose & it stops in the corridor & 4 & 6 & 3 & & 72\\
+\end{tabbox}
+
+For many years the three marks were multiplied, and the product was called the \term{risk priority number} (RPN). \tabref{fmea} is sorted by it. Would you repair the stop circuit fourth? A scratch in the cover with $2\cdot8\cdot5=80$ gets the same product as the stop circuit with $10\cdot2\cdot4=80$, and only one of them can kill somebody. Marks say “more” or “less”. A 10 is not twice as bad as a 5, so their product has no clear meaning [\citeref{bowles2003}]. In 2019 the handbook of the American and German car industry replaced it by an \term{action priority}: look at the severity first, then at how often it happens, then at how hard it is to notice [\citeref{fmea2019}]. Many tables still show the RPN. There, read the column $S$ first. More about the product, and a way to sort without it, is in \deeper{E4.G7}.
+
+Then each line needs a measure, with a name and a date (\tabref{measures}). A measure can make a fault less frequent or easier to notice. It makes it less severe only if the design changes: a slower or lighter robot hurts less. Afterwards give the marks again. If they are the same as before, either the measure does not work, or the marks are too coarse to show the change: from once a month to once in two months is a success, and $O$ can still be 5. So count how often the failure comes, before and after.
+
+\begin{tabbox}{The same six failures, sorted by severity, with a measure for each.}{measures}{cP{42mm}LP{33mm}}
+\hd{S} & \hd{Failure} & \hd{Measure} & \hd{What it changes}\\\midrule
+10 & Stop circuit does not open & two channels that check each other, and a test at each start (\seel{E3}) & less often, noticed at once\\
+8 & Lid is not closed & a switch: it does not start with an open lid & noticed at once\\
+6 & Battery is old & a test under load, every week & noticed in time\\
+5 & Calibration of another robot & the program checks the robot number & noticed at once\\
+5 & Wheel loses its rubber & watch the motor current & noticed in time\\
+4 & Plug gets loose & a plug with a lock & less often\\
+\end{tabbox}
+
+\subsection{The fault tree: start with the accident}
+
+The FMEA starts with a part and asks what happens. A \term{fault tree} starts with the bad end and asks how we could get there [\citeref{iec61025-2006}]. In \figref{tree} the samples arrive warm. Either the lid was open, \textbf{or} the robot stood for more than an hour \textbf{and} the ice pack was too warm. Every OR is a danger, because one fault is enough. Every AND protects, because two things must go wrong on the same trip.
+
+\fig[.58]{topic5_tree.png}{The fault tree of a warm delivery. In a simulation of about 4,000 trips, 94 were warm. This is about 24 of 1,000, and the calculation says 25. Example values.}{tree}
+
+The tree is a logic circuit with probabilities. Suppose that the lid is open on 2 of 100 trips, that the robot stands for more than an hour on 5 of 100, and that the ice pack is too warm on 10 of 100. An AND of separate faults multiplies. An OR is easiest from the other side: nothing happens only if \emph{none} of the branches happens. So the probability $P$ of warm samples is
+\begin{equation}\label{e:E4:tree}
+P=1-(1-0.02)\,(1-0.05\cdot0.10)=0.0249\approx\ca{25\ \text{of}\ 1{,}000} .
+\end{equation}
+The lid alone causes 20 of these 25, four of five. If the lid is open half as often, 25 becomes 15. Half as many warm ice packs change 25 only to 22. The tree shows where an hour of work helps most, and it suggests how: turn an OR into an AND. With a thermometer in the box that calls for help, the lid must be open and the alarm must fail. \deeper{E4.G8} calculates this and larger trees.
+
+\subsection{AND protects best if the causes are separate}
+
+We multiplied 5 of 100 and 10 of 100. This is allowed only if the two faults have nothing to do with each other. Now imagine a power cut. The door does not open, so the robot waits for hours. The refrigerator for the ice packs has no power either. Both faults come together. This is a \term{common cause} (\figref{common}). A power cut on only 1 of 100 trips makes the AND branch three times as dangerous: 15 instead of 5 of 1,000 trips. The AND still helps against separate faults, because with one fault alone 60 or 109 of 1,000 trips would be warm. But it does not protect against the shared cause itself.
+
+\fig[.66]{topic5_common.png}{The AND branch alone. Left: separate causes. Right: a power cut on 1 of 100 trips causes both faults at once. Example values.}{common}
+
+Ariane~5 is the famous example. It had two navigation units, but both ran the same program, and both stopped. So ask of every spare part what stops both at once: the same power supply, the same program, the same maker, the same place with the same water, or the same person who repairs both on the same day. Two cameras on one USB plug protect against a broken lens and not against a loose plug. What helps is variety: other principles (camera and laser), separate supplies, separate places. How this is done and proved for the safety of people is in \seel{E3}. Numbers for a pair with a common cause are in \deeper{E4.G5}.
+
+\begin{tryit}[Your turn: the alarm clock before the exam]
+Tomorrow at nine you have an exam, and your phone shall wake you at seven. Find six ways in which this system can fail. Say exactly what happens, give $S$, $O$ and $D$, draw the tree with “I miss the exam” at the top, and find one measure that still works in a power cut.
+
+\textbf{Possible answers} (the marks are ours): I press “stop” and sleep on (9, 6, 9). The sound is off (9, 4, 8). The battery is empty (9, 3, 8). The alarm is set for the evening, or for weekdays only (9, 2, 7). An update restarts the phone in the night (9, 1, 9). The bus does not come (8, 3, 3). $S$ is almost the same everywhere, because the bad end is always the same. And each line alone is enough to miss the exam, so the tree is one big OR. A second phone turns part of it into an AND. A power cut alone does not stop two charged phones, because they run on their batteries. But if both hang on one charger and it is broken, both can be empty in the morning. This is a common cause. A friend who knocks at your door helps against five of the six, because she shares no cause with your phone.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{E4.6}{It worked last Friday}
+
+Last Friday the courier parked perfectly. Today it parks 90 centimetres beside the mark. “But I did not change the program!” Often this is true. But what was “it” that worked on Friday? Which program, which settings, which robot?
+
+\subsection{Five things decide what a robot does}
+The program is only one of five things that decide what a robot does (\tabref{five}). When something has changed, look at all five.
+
+\begin{tabbox}{Five things decide what a robot does, and each needs a place where its state is kept.}{five}{P{27mm}LL}
+\hd{What} & \hd{What may have changed} & \hd{Where it is kept}\\\midrule
+Program & a line of code & git\\
+Settings & speed, limits, gains & git, one file for each kind of robot\\
+Calibration & wheels, camera, zero points & git, one file for \textbf{each robot}\\
+Network and data & which weights, trained with what & a fingerprint in git, the large files in a store\\
+Hardware & a new wheel, a camera that was moved & a notebook for each robot\\
+\end{tabbox}
+
+The \emph{program} usually lives in \term{git}, a tool that remembers every change of a text file. \emph{Settings} are often changed directly on the robot during a test, “only for a moment”, and then forgotten. The \term{calibration} holds the measured numbers of one single robot, for example the size of its wheels. The \emph{network} was trained with certain data and has certain weights. And the \emph{hardware} changes when somebody replaces a wheel or knocks against the camera, so that it looks one degree to the side. Write this into a notebook: date, robot number, what was changed.
+
+There is a simple test for a project: can you bring back the robot of last Friday in ten minutes? In most projects one or two of the five are in git. In machine learning a result that cannot be repeated has often lost one of these five.
+
+\subsection{The same program, two robots}
+
+The wheels of courier 07 are new and have a radius of 100\,mm. The wheels of courier 08 are worn down to 97\,mm. A robot measures how far its wheels turn. With the radius \emph{in its calibration file} it calculates the way (\see{B1.2}). One turn is $2\pi$ times the radius, and this factor is the same for both robots, so only the ratio of the two numbers counts. If somebody copies the file to the other robot, every distance is wrong by 3\%. When robot~07 with the file of 08 believes that it has driven 30\,m, it has really driven $30\cdot100/97=30.93$\,m. It stands 93\,cm too far, and robot~08 with the file of 07 stops 90\,cm too early (\figref{calib}). No error message appears. The program is correct, and the file is correct. Only the two do not belong together.
+
+\fig[.60]{topic6_calib.png}{With its own file each robot stops on the mark. With the file of the other robot it stops almost one metre beside it.}{calib}
+
+This happens easily: “I took the memory card of robot 07, because it worked so well.” So the robot number stands \emph{inside} the file, together with the date of the measurement, and the program compares it with the number of the robot. A calibration file is never edited by hand “to make it work”. Measure again. Could the robot notice the mistake by itself? Yes, if it compares its wheels with the laser and the map (\see{C4.2}). A constant difference of 3\% is no noise.
+
+\subsection{Check the settings when they are loaded}
+
+A program with a wrong letter often does not start. A settings file with a wrong number gives no error message: the robot starts and drives into the wall. So check each file when you load it. Does it belong to this robot? Is each number in its range? If not, refuse to start, and say what is wrong.
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}
+import json
+
+LIMITS = {"wheel_radius_m": (0.095, 0.105)}
+
+def load(path, robot):
+    with open(path) as file:
+        c = json.load(file)
+    if c["robot"] != robot:
+        raise ValueError(f"file of {c['robot']}")
+    for name, (low, high) in LIMITS.items():
+        if not low <= c[name] <= high:
+            raise ValueError(f"{name} = {c[name]}")
+    return c
+
+load("calibration/robot_08.json", "courier 07")  # ValueError: file of courier 08
+\end{lstlisting}
+
+The program runs in the folder \code{controllers/courier} of the exercise. The exercise itself does not have this check, because then experiment 6 could not show the mistake; you can add it. The range also catches a wrong unit, because 100 would be millimetres and not metres. Names that contain the unit, such as \code{wheel_radius_m} or \code{timeout_s}, prevent many of these mistakes. And one rule for the evenings on the robot: each change ends in git on the same day, or it is thrown away. Otherwise the next version overwrites it, and next week somebody says “it worked last Friday”.
+
+\subsection{A fingerprint for large files}
+
+Git is made for text. A network with two gigabytes does not belong in it. How do you know \emph{which} network is on the robot? You calculate a \term{fingerprint}, a short text that belongs to exactly this file. The usual method is called SHA-256 [\citeref{nist2015sha}] and gives 64 characters. The same file always gives the same fingerprint, on every computer, and the smallest change gives a very different one. In \figref{hash} a single number out of 576 changes by one. Your eye does not see it, but about 60 of the 64 characters are different. As far as is known, it is practically impossible to find a second file with the same full fingerprint. The large file goes to a store, and its fingerprint goes into git.
+
+\fig[.66]{topic6_hash.png}{A picture of $24\times24$ numbers and its fingerprint. One number changes by one, and most of the 64 characters change.}{hash}
+
+\begin{lstlisting}
+import hashlib
+
+def mark(path):      # fingerprint of a file, the first 8 of 64 characters
+    data = open(path, "rb").read()
+    return hashlib.sha256(data).hexdigest()[:8]
+\end{lstlisting}
+
+Eight characters are enough to compare a few files by eye. Write all 64 into the log file, and compare all of them if somebody could cheat. You can try it without a program: \code{sha256sum file} on Linux, \code{shasum -a 256 file} on a Mac, \code{certutil -hashfile file SHA256} on Windows.
+
+\subsection{One line that saves days}
+
+Now put everything together. When the robot starts, it prints one line, its \textbf{passport}: who am I, which program, which calibration, which network?
+
+\Needspace{8\baselineskip}
+\begin{lstlisting}
+import subprocess
+
+git = ["git", "describe", "--tags", "--dirty"]
+program = subprocess.run(git, text=True, capture_output=True,
+                         check=True).stdout.strip()
+print("courier 07 | program", program,
+      "| calibration", mark("calibration/robot_07.json"),
+      "| eyes", mark("eyes.onnx"))
+\end{lstlisting}
+
+\Needspace{4\baselineskip}
+Here \code{eyes.onnx} stands for the file of your own network; the exercise has no such file. If everything is saved in git, the line is
+\begin{center}\small\codet{courier 07 | program v2.5 | calibration 2a078d7e | eyes 7ca5bd87}\end{center}
+If somebody has changed a setting on the robot, the program is called \code{v2.5-dirty} [\citeref{git_describe}]. The word \emph{dirty} means that a file differs from the state that git has saved, so you cannot bring back this robot exactly. Many teams have the rule that no dirty version drives at a customer. A completely new file that git does not know is not reported, so look at \code{git status} too. The passport stands at the top of every log file and every table of results. In a thesis it belongs under every figure.
+
+\subsection{Seven tests for a hundred changes}
+
+Version 2.0 stopped in time, and version 2.4 stops too late. Between them lie 100 changes by five people. Which one is it? Search as with the 16 stations of E4.2, now in time instead of in space. Change 50 is good, 75 is bad, 62 is good, then 68, 65, 64 and 63 are bad (\figref{bisect}). After seven tests we know that change 63 is the first bad one. Seven tests are enough for up to 128 changes.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1.28mm,y=1mm,font=\sffamily\footnotesize]
+\fill[ok] (0,0) rectangle (62.5,2);\fill[act] (62.5,0) rectangle (100,2);
+\node[anchor=north west,inner xsep=0pt,text=ok] at (0,-9) {\textbf{v2.0} stops in time};\node[anchor=north east,inner xsep=0pt,text=act] at (100,-9) {stops too late \textbf{v2.4}};
+\foreach \n/\x/\c in {1/50/ok,2/75/act,3/62/ok,4/68/act}{\draw[\c,line width=1pt] (\x,2)--(\x,6);\node[circle,fill=\c,text=white,font=\sffamily\bfseries\scriptsize,inner sep=0pt,minimum size=4.2mm] at (\x,8.1) {\n};\node at (\x,-3.5) {\x};}
+\draw[act,line width=1pt] (64,2)--(64,14);\node[text=act,anchor=south] at (64,14) {tests 5, 6 and 7: changes 65, 64 and 63};
+\end{tikzpicture}
+\caption{Seven tests between version 2.0 and version 2.4. Green: the courier still stops in time. Orange: it stops too late.}\label{f:E4:bisect}\end{figure}
+
+Git does this alone with the command \code{git bisect} [\citeref{git_bisect}]:
+
+\Needspace{7\baselineskip}
+\begin{lstlisting}[language=bash]
+git bisect start
+git bisect bad  v2.4          # stops too late
+git bisect good v2.0          # stopped in time
+git bisect run python3 test_trip.py
+# seven trips later: change 63 is the first bad one
+\end{lstlisting}
+
+It needs a program that ends with the code 0 for “good” and 1 for “bad”. For us this is a trip in the simulator that checks the way until the robot stands. We did this in a small project with 100 changes. In change 63 somebody had exchanged the network. The calculated way grew from 1.10 to 1.61 metres; this test used \code{budget.py} and not Webots. At the end, \code{git bisect reset} brings you back to where you were. The search works well if the changes are small, every version starts, and one change made it bad and it stayed bad. If git has to skip versions, several changes can be left at the end. If the fault comes only sometimes, one good trip is not enough; \deeper{E4.G4} shows how many you need.
+
+\subsection{First one robot, then three, then ten}
+
+A repaired version is ready, and all tests are green. Ten robots are waiting. Do you press “install on all”? If the version has a fault that the tests did not find, all ten stand still on the first day, and ten robot days are lost. If one robot gets it first, the fault is the same and the damage is a tenth (\figref{roll}). Then three robots follow, and then all. This is called a \term{staged rollout}. It does not find every fault. A fault that appears on a robot on one day in five shows itself with a probability of 87\% while three robots drive for three days. One that appears on one robot day in twenty is found with only 37\%, because $1-0.95^9=0.37$. Both numbers need nine \emph{independent} robot days. If the cause hits all robots on the same day, three robots in three days are worth only three days, and the 37\% become 14\%. And if the fault comes only on Mondays, three other days show nothing, with any number of robots. So the rollout limits the damage; it does not replace the tests.
+
+\fig[.60]{topic6_roll.png}{The first day of a version with a fault (orange). Above: all ten robots get it at once. Below: one robot gets it first, and the others keep the old version (grey).}{roll}
+
+And if the new version does not even start? The robot stands in a corridor, and you are far away. So give it two places for its system, A and B (\figref{ab}). A runs, the update is written to B, and then the robot starts from B. If B fails to start three times, the robot goes back to A by itself. This is called a \term{rollback}. Free tools for Linux do this, for example SWUpdate [\citeref{swupdate}]. For a student project a second memory card with the old version does the same job. Try the way back before you need it. What can go wrong in each step is in \deeper{E4.G9}, and how an update is protected against strangers is a subject of lecture E6.
+
+\fig[.80]{topic6_ab.png}{Two places for the system. The update goes to B while A runs. If B fails three times, A runs again.}{ab}
+
+\begin{ailink}[The same five things in machine learning]
+For each trained network write down six things together: the list of the data with its fingerprint, which part was for training and which for the test, the version of the program that prepares the pictures and trains, the versions of the packages, the parameters, and the fingerprint of the weights. A new network is a new version too. Let it run in the shadow first: it sees the pictures and gives answers, but the old one drives. Compare the answers for a week, and then start with one robot.
+\end{ailink}
+
+\begin{keyidea}
+Parts that work alone fail together because they share budgets, meet at interfaces, get old and change. Written lists and one change at a time show you where.
+\end{keyidea}
+
+% ------------------------------------------------------------------
+\simulation{one small wish}{E4_one_small_wish}
+The courier waits in the simulator Webots, with its ramp, and a nurse steps out of a door. You choose battery, motors, computer and eyes. First the program \emph{calculates} the six budgets. Then the robot drives, and time, way, push and energy are \emph{measured}. Your job is to see people from 4 metres and to break no budget. Predict, run, compare. Nothing is collected and nothing is graded.
+
+\textbf{Guess first,} because the first run starts by itself: the robot of today drives once. The calculation of \see{E4.1} says 32.4\,s for the trip, 1.04\,m until the robot stands, and 204\,Wh for 8 hours. Which measured numbers will be larger, and which smaller? Which of the three calculations is the worst one? Write it down. Then open \code{worlds/courier.wbt} in Webots, and press play if the simulation is paused.
+
+A control panel opens in your browser. Open an experiment, choose what you expect, and press \textbf{Run} (\figref{panel}). The experiments have the numbers of \tabref{exp}. Every finished run becomes a line in a table, and under \textbf{Your own values} you can choose every part yourself. The same choices stand at the top of \code{controllers/courier/courier.py}: \codet{SPEED}, \codet{BATTERY}, \codet{MOTOR}, \codet{COMPUTER}, \codet{EYES}, \codet{SEE\_FROM}, \codet{CALIBRATION} and \codet{TROUBLE}. If you prefer the program, change a line, save, and reload the world. Without Webots, \code{python3 budget.py} in the same folder prints the six budgets, also on an old laptop. To calculate another design there, change the last line of the file.
+
+How real is it? The masses, forces and thinking times of the parts are given to the simulated robot. The mass of its body changes, the motors have a limited force, and the network answers only after its thinking time. So “calculated” and “measured” are two different ways to the same number, and “measured” means measured in the simulated drive. The robot is a model in a model world, and nothing in this chapter was measured on a real courier. Three things are only assumed. The range of the eyes is a number from the parts list: the nurse always comes when the robot is 1.7\,m away, so the drive tests the stop and not the range. The brakes always hold 1\,m/s\textsuperscript{2}, also with small motors. And in number 7 the robot brakes at once when the camera is silent, without the 0.2\,s of the interface sheet.
+
+\fig[.62]{exercise_recording.png}{Two recordings in Webots R2027a. Above: design A with excellent eyes and a desktop PC stays on the ramp. Why? Below: design B with the compressed network drives on. Experiments 2 and 5 give the answer.}{sim}
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_first.png}
+\caption{The experiments in the control panel. The second one is open.}\label{f:E4:panel}\end{figure}
+
+The first run shows the robot of today: compare the calculation with the drive. Then set \codet{SEE\_FROM = 4.0} for the experiments 1 to 7. Write down your seven guesses before you go on.
+
+\begin{tabbox}{Seven experiments with \codet{SEE\_FROM = 4.0}. An “and” keeps the changes of the line above. For number 4, take the small motors and the medium battery again.}{exp}{LP{52mm}}
+\hd{Change} & \hd{Think first}\\\midrule
+1\enspace\codet{EYES = "excellent"} & Does it stop in time?\\
+2\enspace and \codet{COMPUTER = "desktop PC"} & Who has to carry and feed the PC?\\
+3\enspace and \codet{BATTERY = "extra"}, \codet{MOTOR = "strong"} & Does more help more?\\
+4\enspace\codet{EYES = "excellent"}, \codet{COMPUTER = "robot computer"} & Is the middle enough?\\
+5\enspace like 4, with \codet{EYES = "compressed"} & Which budgets hold?\\
+6\enspace like 5, with \codet{CALIBRATION = "robot\_08.json"} & Which budget notices the mistake?\\
+7\enspace like 5, with \codet{TROUBLE = "riddle"} & When does it happen, or where?\\
+\end{tabbox}
+
+A hint for number 7, if you need one: write down the places where the camera falls silent, and not only the times. Our results are in \tabref{results}. Read them after your own runs.
+
+\begin{tabbox}{What we measured in Webots R2027a. Small differences on other computers are normal. The last column counts the budgets above 100\% in the calculation of \code{budget.py}.}{results}{P{52mm}LP{17mm}}
+\hd{Experiment} & \hd{What happened} & \hd{Broken on paper}\\\midrule
+1\enspace Excellent eyes, small board & it touches the nurse at full speed, 1.2\,m/s & 1\\
+2\enspace Excellent eyes, desktop PC & it stops, then it is stuck on the ramp & 3\\
+3\enspace Extra battery, strong motors & it arrives, with 36\,kg and 4,500 euros & 3\\
+4\enspace Excellent eyes, robot computer & it needs 1.48\,m, allowed are 1.40 & 1\\
+5\enspace Compressed eyes & it stops after 1.02\,m and arrives in 31.9\,s & 0\\
+6\enspace File of robot 08 & it parks 87\,cm too far & 0\\
+7\enspace Riddle & 49\,s, allowed are 35; the camera is silent six times & 0\\
+\end{tabbox}
+
+In experiment 2 the robot stopped on the ramp and did not drive on. To drive up the ramp it would need 31 newtons, and its motors have 28. The numbers 6 and 7 break no budget on paper, and still something is wrong. Budgets are necessary, but not enough. \figref{panelrun} shows how the panel looks when all of them are kept. In experiment 4 the measured way depends on the moment of the last picture. With the nurse at ten places, 3.8\,cm apart, the robot needed 1.20 to 1.55\,m, in four of the ten runs more than the allowed 1.40. The calculation gives the worst case, and one good run proves nothing. Design 5 needed 0.94 to 1.06\,m at the same ten places. In experiment 7 the camera falls silent after 3.7, 7.8, 11.8, 17.3, 21.3 and 24.7 metres. If you drive at another speed, the times change, but the places stay: there are the door sills and the ends of the ramps. A jolt, and a plug is loose.
+
+\begin{figure}[!ht]\centering
+\includegraphics[height=88mm]{exercise_panel_run.png}
+\caption{Experiment 5 at its end in the control panel. All six bars stay below the line of 100\%, and the speed shows the stop for the nurse. Grey: the run before, with the robot of today.}\label{f:E4:panelrun}\end{figure}
+
+\begin{tabbox}{The robot of today: calculated by \code{budget.py} and measured in Webots.}{compare}{Lrr}
+\hd{} & \hd{Calculated} & \hd{Measured}\\\midrule
+Time for one trip & 32.4\,s & 31.5\,s\\
+Way until it stands & 1.04\,m & 1.00\,m\\
+Push on the ramp & 25\,N & 25\,N\\
+Energy for 8 hours, from one trip & 204\,Wh & 219\,Wh\\
+\end{tabbox}
+
+How good was the calculation (\tabref{compare})? Time, way and push differ by 4\% or less. The time is shorter because the list plans 5\,s of waiting, and the simulated nurse needs only 3. The energy is 7\% higher than calculated, because our list has no line for the ramp and for the starts. You can add both by hand. For one trip the wheels need 120\,J for rolling (on the way down the ramp the motors rest), 81\,J for climbing 0.35\,m, and 34\,J for two starts. These 235\,J are 470\,J from the battery in 31.5\,s, or 14.9\,W. With driving in half of the time this gives $8\cdot(20+7.5)=220$\,Wh. So a difference has its use: it shows what the calculation has forgotten. Is 7\% good enough? For the choice of the battery yes, because the robot needs 219 of 384\,Wh. If we were at 97\% of the limit, we would need a better model. The step from the simulator to a real robot is the subject of \see{C2.3}.
+
+If you want more: which other design keeps all six budgets after the wish? With speeds in steps of 0.1\,m/s there is one. The section about the small wish says where to look, and it names two more at a speed in between. Would you build those?
+
+\begin{takehome}
+\home{E4.1}{Turn each wish into a number and a test. Then keep all budgets at the same time.}
+\home{E4.2}{Look between the parts. Add one part after the other, and search in the middle.}
+\home{E4.3}{Buy what everybody has, build what makes you different. Order the slowest part first.}
+\home{E4.4}{It will fail. Make the repair quick, and let the robot remember the last 40 seconds.}
+\home{E4.5}{Break it on paper first. Look at the worst case before you look at the products.}
+\home{E4.6}{Program, settings, calibration, network, hardware: know the version of all five.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{Electronics need 12\,W all the time, the motors 18\,W for a third of the time. Which battery do you buy for 10 hours, if you use only 80\% of it?}{On average $12+18/3=18$\,W, so 180\,Wh in ten hours. $180/0.8=225$\,Wh must be printed on the battery.}
+\question{Nine parts are put together. How many pairs can be a problem? How many are new when the ninth part is added?}{$9\cdot8/2=36$ pairs. The ninth part brings 8 new ones.}
+\question{A battery with 24\,V, $0.2\,\Omega$ on the way to the plug, 25\,A at the start. Which voltage is left at the plug?}{$24-0.2\cdot25=19$\,V.}
+\question{Buying costs 500 euros each. Building costs 20,000 euros first, then 100 each. From which number on is building cheaper?}{$20{,}000/(500-100)=50$. With 50 pieces both cost the same, from 51 on building is cheaper.}
+\question{A signal passes 64 stations and is lost somewhere. How many measurements are enough?}{Six, because $64=2^6$. This needs one fault that stays.}
+\question{A robot works 100 hours between two faults, and a repair takes 25 hours. How much of the time is it ready?}{$100/(100+25)=80\%$.}
+\question{Two electric alarm clocks without batteries hang on one plug. Why do they protect you less than you hope?}{A power cut stops both at once. This is a common cause. In the fault tree it is still an AND, but you may multiply only if the causes are separate.}
+\question{“I did not change the program.” Name three other things that may have changed.}{Settings, calibration, the network or its data, and the hardware. The installed packages may be new too.}
+\question{A maker writes “MTBF one million hours”. Will the device run for 114 years?}{No. If 1,000 such devices run for a year, about 9 fail while they are not old yet. The number says nothing about their service life.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{E4.G1}{Budgets in detail}
+This section gives you the calculations behind the budgets: how large a margin should be, what a percentage of margin refers to, what one more kilogram costs, and how to speak about a computer that is sometimes late.
+
+\subsection{Errors in one direction add up, random ones partly cancel}
+In the simulation of E4.1 each part has two kinds of error. The \textbf{shift} says that parts are heavier than planned on average, here by 9.4\% (a random factor with the median 1.08 and a spread of 16\%). The \textbf{spread} says that some are lighter and some heavier. Shifts add up directly. Together with 0.9\,kg of forgotten things the expected mass is $18.6\cdot1.094+0.9=21.2$\,kg. Independent spreads add up like the sides of a right triangle. With the mass $m_i$ of part $i$ and two forgotten things with a spread of 0.45\,kg each,
+\begin{equation}
+\sigma=\sqrt{\textstyle\sum_i(0.161\cdot1.094\,m_i)^2+2\cdot0.45^2}=1.6\,\text{kg} .
+\end{equation}
+If all parts were wrong in the same direction, for example because the catalogue leaves out the screws, the spreads of the parts would add up to $18.6\cdot1.094\cdot0.161=3.3$\,kg. So the margin is needed mostly for the shift. The rule of the squares holds for errors that are not correlated. If two errors are, the square of the sum gets one more part, two times their covariance, and with full correlation the spreads add up directly. The best numbers for shift and spread come from your own finished projects.
+
+\subsection{Always say: 30\% of what?}
+The courier has 18.6 of 30\,kg, so the reserve is 11.4\,kg. On top of the estimate this is $11.4/18.6=61\%$. As a part of the limit it is $11.4/30=38\%$. Both are right. The NASA Software Engineering Handbook counts computing time in the second way [\citeref{nasa_margins}]: 30\% margin means that you use at most 70\% of the computer, and this is 43\% on top of the estimate. So write down the reserve itself, in kilograms, watts or milliseconds, and say what your percentage refers to.
+
+\subsection{What does one more kilogram cost?}
+In the design spiral the total mass $\ct{m}$ stands on both sides. Let $m_0$ be load and electronics, $\cs{a}$ the share of frame and motors, and $\ca{b\,T}$ the share of the battery for $T$ hours:
+\begin{equation}\label{e:E4:spiral}
+\ct{m}=m_0+\cs{a}\,\ct{m}+\ca{b\,T}\,\ct{m}\quad\Rightarrow\quad\ct{m}=\frac{m_0}{1-\cs{a}-\ca{b\,T}} .
+\end{equation}
+For the walking robot of E4.1, $a=0.35$, and $b=4/104=0.0385$ per hour, because it needs 4\,W per kilogram and the battery holds 104 usable watt-hours per kilogram. The rounds of the spiral are the sum $1+q+q^2+\dots$ with $q=a+bT$. This sum is finite only for $q<1$, and the wall lies at $q=1$, so at $T=0.65/0.0385=16.9$ hours. The fraction $1/(1-a-bT)$ is the \term{growth factor}: one kilogram more in $m_0$ makes the whole robot heavier by this number of kilograms (\figref{growth}). At 8 hours, 100 grams of electronics cost 290 grams of robot. The rolling robot starts with $m_0=17$\,kg of load, frame and electronics. It has $a=0.08$ and $b=0.00226$, and its factor at 8 hours is only 1.11. Near the wall every small error of the estimate becomes a large one. The model is linear. In reality motors come in steps, and a frame does not become heavier exactly in proportion.
+
+\fig[.50]{chart_G1_growth.pdf}{Growth factor of the walking robot. Calculated with the example values of the text.}{growth}
+
+\subsection{The average hides the late rounds}
+At a load of 80\% the average round of the computer in E4.1 takes 40 of 50\,ms. This sounds fine, but 13 of 100 rounds take longer than 50. Three numbers describe it better (\tabref{late}): the average, the \term{99th percentile}, which is the time that 99 of 100 rounds do not exceed, and the share that is too late.
+
+\begin{tabbox}{Rounds of a computer with a limit of 50\,ms. Own simulation, 400,000 rounds.}{late}{Lrr}
+\hd{} & \hd{Load 60\%} & \hd{Load 80\%}\\\midrule
+Average & 30\,ms & 40\,ms\\
+Half of the rounds are quicker than & 29\,ms & 39\,ms\\
+99 of 100 rounds are quicker than & 50\,ms & 67\,ms\\
+Too late & 1 of 100 & 13 of 100\\
+\end{tabbox}
+
+Measure these numbers on the robot, with all programs running and a warm computer. Then decide what a late round means: skip it, or stop the robot? In our model a late round does not change the next one. In a real system it pushes the next one, unless it is dropped, and the load grows further. More about late computers is in \see{D4.4}.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G2}{The electrical drawing and its protection}
+This section shows an overview drawing of the power side of a small robot, and what you prepare before a qualified person chooses its cables and fuses. It is for robots up to 24\,V. The drawing shows the idea and is no plan for building; a qualified person must check a real one before anything is built.
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{G2_drawing.png}
+\caption{Electrical drawing of the courier. Each branch has its own fuse, the stop contact opens only the motor branch, and all return wires meet at one star point.}\label{f:E4:drawing}\end{figure}
+
+Read \figref{drawing} from left to right. The order is that of \deeper{A5.G15}: battery, main fuse F0, main switch, and then one branch for each group, that is motors, computer and sensors. F0 sits as close to the battery as possible, because the wire in front of it has no protection. Each branch has a smaller fuse of its own, where its thinner wire begins. The \textbf{stop contact} opens only the motor branch. Computer and sensors stay on, so the robot knows what happens and can report it. When the contact is open, the motor board has no supply and cannot brake any more. How the wheels then stop must be planned: for example with a brake that closes without current, or with a contact that opens a fixed time after the braking has started. This belongs to the safety design (\seel{E3}). \textbf{Converters} make a steady voltage for computer and sensors, also when the voltage of the battery dips: 19\,V for the computer, 12\,V for laser scanner and router. The camera gets its 5\,V from the computer, through the USB cable of \tabref{sheet}. Each branch has its own way back to one \textbf{star point}; the reason is in \deeper{E4.G3}. The cables of the wheel sensors leave the motors on another way than the motor cables.
+
+Some things are missing here on purpose: brakes, the plug for the charger, the energy that comes back while the robot brakes (\deeper{A4.G4}), and the soft charging of large capacitors (A5.G15). A real drawing also has a name and a cross-section for each cable, numbers for plugs and pins, the values of the fuses, a version and a date.
+
+\subsection{Four questions before you choose a cable}
+\textbf{Heat:} does the cable carry the largest normal current without getting too warm? \textbf{Voltage:} how much is lost on the way there \emph{and back}? \textbf{Fault:} does it survive a short circuit until the fuse has opened? \textbf{Movement:} is it made for bending, and does it fit into the plug? The thickest answer wins, and a person who has learned this work checks it.
+
+You can calculate the second question. Copper has about 0.0175\,$\Omega$ for one metre with 1\,mm\textsuperscript{2} at room temperature, and 0.4\% more for each degree. One metre of distance is two metres of wire. At 10\,A this costs 0.70\,V with 0.5\,mm\textsuperscript{2}, 0.47\,V with 0.75\,mm\textsuperscript{2}, 0.23\,V with 1.5\,mm\textsuperscript{2}, and 0.14\,V with 2.5\,mm\textsuperscript{2}. Plugs and switches come on top; an old or loose contact can have more resistance than the whole cable. A cable with a small loss can still be too thin for the first or the third question. We give no table of allowed currents, because they depend on insulation, bundle, surroundings and the rules of the country. Take them from the data sheet of your cable.
+
+\subsection{You bring the currents, a qualified person chooses the fuse}
+A fuse protects the wire behind it. Its value depends on this wire and on the currents, and a person who has learned this work chooses it (\see{E8.3}). We give no fuse values. You prepare four things for this person.
+
+\textbf{1. The largest current that flows for a long time,} wire by wire along the drawing, at the \emph{lowest} battery voltage, because a converter takes more current when the voltage is low. \tabref{currents} does this for the courier. If your data sheet gives the power \emph{behind} a converter, divide by its efficiency first: 25\,W behind a converter with 85\% are 29\,W at the battery.
+
+\begin{tabbox}{The largest steady currents of the courier with small motors and robot computer. Powers at the battery, lowest battery voltage 20\,V, example values. These are no fuse values.}{currents}{P{34mm}Lrr}
+\hd{Wire behind} & \hd{What it feeds} & \hd{Power} & \hd{Current}\\\midrule
+F1, motor branch & motors with full push, $28\,\text{N}\cdot1.2\,\text{m/s}/0.5=67.2$\,W; motor board and small things, 4\,W & 71.2\,W & 3.56\,A\\
+F2, computer branch & robot computer, 25\,W; camera on its USB cable, 2\,W & 27.0\,W & 1.35\,A\\
+F3, sensor branch & laser scanner, 3\,W; router, 3\,W & 6.0\,W & 0.30\,A\\\midrule
+F0, common wire & all three branches & 104.2\,W & 5.21\,A\\
+\end{tabbox}
+
+\textbf{2. The short and rare currents:} the start of the motors and a blocked wheel. Both can be many times larger. Record the starts of your own robot, also many of them one after the other. Take the current of a blocked motor from its data sheet, and let the motor board limit it. Never block a wheel by hand. The model of \deeper{E4.G3} gives peaks between 15 and 38\,A, but it has no load and other assumptions, so it does not replace your recording.
+
+\textbf{3. The thinnest wire behind the fuse:} type, cross-section, length, bundle and surroundings. The fuse must open before this wire gets too hot.
+
+\textbf{4. The battery:} its highest voltage and its short-circuit current. The fuse must be able to interrupt this current, and it must be made for direct current at this voltage. These are hundreds of amperes; \deeper{A5.G15} has an example.
+
+A fuse protects no people, and it is no emergency stop.
+
+\subsection{The first start: compare each value with the plan}
+\tabref{commission} continues the five checks of E4.2 with numbers. Write the expected value \emph{before} you measure. Keep the sheet with the robot, and repeat it after each repair.
+
+\begin{tabbox}{Measurements at the first start of the courier.}{commission}{LP{42mm}P{45mm}}
+\hd{Measure} & \hd{Plan} & \hd{What a difference means}\\\midrule
+Ohms between plus and minus, battery and other supplies out & not close to zero, and steady when you move the cables & short circuit, or a loose strand\\
+Current at rest & robot computer and other electronics, 37\,W at 25\,V: 1.5\,A & more: something is wrong or forgotten\\
+Lowest voltage at the start & 23.8\,V, recorded with at least 1,000 values per second & lower: thin cable, bad plug, old battery\\
+Pulses of a wheel that stands while the other motors run & 0 & noise in the cable of the wheel sensor\\
+Time from the stop button to a standing wheel & from the safety design (E3) & do not drive\\
+\end{tabbox}
+
+For the wheel pulses and for the stop the robot stands firmly on a stand, and hands stay away. For the second half of the pulse test, take the battery out, pull the plug of the motor branch, switch the electronics on again, and check with a slow command that nothing moves. Only now turn the wheel ten times by hand: the counter must show ten turns. An emergency stop is not enough for this. Never touch a wheel while a motor could get power.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G3}{Voltage dips, ground and noise}
+This section shows where false voltages in a robot come from, and how large they are.
+
+\subsection{How low does the voltage fall?}
+A motor board switches the battery on and off quickly. Let $d$ be the share of the time in which it is on. $I_m$ is the current of the motors, $R_m$ their resistance (four motors with 2.4\,$\Omega$ each, side by side, 0.6\,$\Omega$), and $e$ the voltage that the turning motors produce. $U_0=25$\,V is the battery without load, $R$ the resistance on the way, and $I_0=1.5$\,A the current of the electronics. If the losses of the board and the inductance of the motors are left out, the battery gives $d\,I_m$ to the motors, and
+\begin{equation}\label{e:E4:dip}
+I_m=\frac{d\,(U_0-R\,I_0)-e}{R_m+d^2R},\qquad\ca{U}=U_0-R\,(d\,I_m+I_0) .
+\end{equation}
+At the start with full power, $d=1$ and $e=0$. With $R=0.25\,\Omega$ this gives $I_m=24.625/0.85=29.0$\,A, together with the electronics 30.5\,A, and $U=17.4$\,V. Then the motors begin to turn, and $e$ grows. Without load we take
+\begin{equation}
+\frac{\text{d}e}{\text{d}t}=\frac{d\,U-e}{0.11\,\text{s}},\qquad e(0)=0 ,
+\end{equation}
+and the program solves both equations together in small steps. So the current falls. After 39\,ms the voltage is above 19\,V again. A soft start raises $d$ from 0 to 1 within 0.3\,s, so that $e$ can follow. \tabref{dip} compares the four cases; the largest battery currents are 30.5 and 13.2\,A with the thin cable, 38.1 and 14.8\,A with the thick one. A robot with its load speeds up more slowly, and the dip lasts longer. The model describes only the start. When a robot brakes \emph{electrically}, and its motor board can send the energy back, the opposite happens: the voltage \emph{rises} (\deeper{A4.G4}). Then the battery must be able to take this energy, or something else must.
+
+\begin{tabbox}{Lowest voltage at the plug. The computer needs 19\,V. Own model, without load.}{dip}{Lcc}
+\hd{} & \hd{Full power at once} & \hd{Within 0.3\,s}\\\midrule
+Thin cable, 0.25\,$\Omega$ & \textbf{17.4\,V} & 21.7\,V\\
+Thick cable, 0.08\,$\Omega$ & 22.0\,V & \textbf{23.8\,V}\\
+\end{tabbox}
+
+\subsection{The return wire is not zero volts}
+We like to call minus “zero volts”. But the return wire has a resistance too. In \figref{ground} (left) motors and a distance sensor share one metre of return wire with 1.5\,mm\textsuperscript{2}, 11.7\,m$\Omega$. The motors send 10\,A through it, and its end is lifted by 0.12\,V. The sensor sends 1\,V for each metre and measures against its own minus; the computer measures against another one. So the distance is wrong by 12\,cm, and only while the motors work.
+
+\fig[.66]{G3_ground.png}{Left: motors and sensor share a return wire, and its end is no longer at zero volts. Right: each group has its own return wire to the star point.}{ground}
+
+Give each group its own return wire to one common point, the \term{star point}. Digital sensors and twisted pairs tolerate more, but not everything, because their receivers accept only a certain common voltage. Connect the metal frame to minus at one point, and do not use it as a return wire. Several cables between two devices can form a ring in which a current flows, a \term{ground loop}. The book by \citeref{ott2009} treats all this in detail.
+
+\subsection{Four ways into your signal}
+Find the way first (\tabref{ways}). A shield does nothing against a shared wire. Make each change with the power disconnected and checked, and fix the new part so that nobody has to hold it. Then step back, and only now let the motors run on the stand.
+
+\begin{tabbox}{How noise gets into a signal, after \citeref{ott2009}, in our own words.}{ways}{P{24mm}LLP{37mm}}
+\hd{Way} & \hd{How it works} & \hd{What helps} & \hd{Quick test}\\\midrule
+Shared wire & the current of one part changes the voltage of the other & own return wires & give the sensor its own battery\\
+Electric field & a voltage jumps, and a small current flows into the neighbour & a shield connected to ground, distance & fix a grounded, insulated metal sheet between them\\
+Magnetic field & a current changes, and a loop catches a voltage & twisted wires, small loops, distance & twist the wires, or move them\\
+Radio & a cable works as an antenna & metal housing, filter, distance & move the antenna\\
+\end{tabbox}
+
+\subsection{The area between two wires catches noise}
+A current that changes makes a changing magnetic field, and this creates a voltage $\ca{u}$ in every loop of wire. For a long straight wire beside a flat loop
+\begin{equation}
+\ca{u}=M\,\frac{\Delta I}{\Delta t},\qquad M=\frac{\mu_0\,L}{2\pi}\,\ln\frac{d+w}{d},\qquad\mu_0=4\pi\cdot10^{-7}\,\text{H/m} .
+\end{equation}
+Here $L$ is the length on which the two cables lie side by side, $w$ the gap between the two signal wires, and $d$ the distance to the motor cable. Take $L=0.5$\,m, $w=1$\,cm, and 5\,A that are switched in 100\,ns. At $d=2$\,cm, $M=40.5$\,nH and the spike has 2.0\,V. At 10\,cm it is 0.5\,V. If the two wires are twisted, neighbouring loops have opposite signs and cancel. If one half-turn of 1\,cm is left over, a fiftieth remains, 0.04\,V (\figref{loop}). In a real cable the twist is not perfect. Twist the motor cable too, because then the fields of its two wires cancel partly. This is not in the model, which knows only one motor wire.
+
+\fig[.62]{G3_loop.png}{Two parallel signal wires beside a motor cable, at 2\,cm and at 10\,cm, and a twisted pair at 2\,cm. Own calculation.}{loop}
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G4}{Faults that come and go}
+This section gives you a number for the fifth step of the search: how many good runs show that a repair works?
+
+A fault came in 1 of 5 runs. After the repair, five runs are good. Is it gone? With the old fault, five good runs in a row happen with the probability $0.8^5=0.33$, so in one of three cases. In general let $p$ be the share of runs with the fault before the repair. The chance of $n$ good runs in spite of the fault is $(1-p)^n$. If it shall be at most 5\%,
+\begin{equation}\label{e:E4:again}
+n\ge\frac{\ln0.05}{\ln(1-p)},\qquad p=0.2:\ \ct{14}\text{ runs},\qquad p=0.05:\ \ct{59}\text{ runs} .
+\end{equation}
+A fault in every second run needs 5 good runs, a fault in 1 of 10 runs 29. For small $p$ this is about $3/p$, the rule of three of \see{A1.3}.
+
+Take care with the words. 14 good runs do not prove that the fault is gone. The old fault would pass this test in fewer than 5 of 100 cases, and perhaps the fault has only become less frequent. Decide the number before you start. If you repeat until 14 good runs come in a row, you will see them one day, also with the fault. The runs must also be independent and as difficult as before. If you test after lunch with a cool computer, the fault of the morning may stay away by itself. You must know the old frequency, so count \emph{before} you repair. A rare fault can often be made more frequent, for example with many door sills, a warm room or a half-empty battery. Stay inside the limits of the data sheets, and never heat or shake a battery. The strongest evidence costs the least: take the repair out and the fault comes back, put it in and it goes. Do this twice, with the power disconnected for each change, and only for a fault that cannot hurt anybody.
+
+\subsection{Halving with a doubtful test}
+Halving trusts every answer. If the fault comes only in 1 of 5 runs, a bad version often looks good, and the search turns into the wrong half. One \emph{bad} run is certain, a \emph{good} run is only a hint. So repeat each test, and call a version good only after many good runs:
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}
+# test_trip.py, called by "git bisect run"
+import sys
+
+if not builds():
+    sys.exit(125)      # cannot be tested: skip
+
+for run in range(23):
+    if not trip_is_good():
+        sys.exit(1)    # one bad run is enough
+
+sys.exit(0)            # 23 good runs: call it good
+\end{lstlisting}
+
+Here \code{builds} and \code{trip_is_good} stand for functions of your own. The code 125 tells git to skip a version, 0 means good, and the other codes from 1 to 127 mean bad [\citeref{git_bisect}]. Why 23 runs? A bad version passes $k$ runs with the probability $0.8^k$. In the worst case all seven tested versions are bad, and all must be recognised. The search then finds the right change with the probability $(1-0.8^k)^7$: 6\% for $k=5$, 45\% for 10, 73\% for 14, and 96\% for 23. This needs independent runs, one change that made it bad and stays bad, and a good version that never fails. Often fewer of the tested versions are bad, and the real chance is better. The search needs up to $7\cdot23=161$ runs. In a simulator it can run over night.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G5}{Reliability numbers}
+This section gives you the formulas behind the MTBF, behind chains and behind pairs, and it shows how to calculate an MTBF from your own robots.
+
+\subsection{What a constant failure rate says}
+If only bad luck counts, an old part is as good as a new one. Then the failure rate is constant, and the share of parts that still work after the time $t$ is
+\begin{equation}
+R(t)=e^{-t/\text{MTBF}},\qquad R(4{,}000\,\text{h})=94\%,\qquad R(15{,}000\,\text{h})=78\%,\qquad R(60{,}000\,\text{h})=\ca{37\%}
+\end{equation}
+for the laser scanner with an MTBF of 60,000 hours. After one MTBF 37\% still work, and not half of them; half have failed after 0.69 times the MTBF.
+
+Ten couriers with 4,000 hours each expect $\lambda=40{,}000/60{,}000=0.67$ failures in a year. If failed scanners are replaced, the number of failures follows a Poisson distribution. No scanner fails with the probability $e^{-\lambda}=51\%$, at least one with 49\%, and at least two with $1-e^{-\lambda}(1+\lambda)=14\%$. So with one scanner on the shelf and no new delivery during the year, you run out of parts in 14 of 100 years. The formula fails where the rate is not constant (young faults, wear) and where failures come together (common causes). And a maker finds an MTBF for certain conditions. Heat, shaking and frequent plugging make it worse.
+
+\subsection{In a chain the failure rates add up}
+The failure rate is one divided by the MTBF. If all parts are needed, the rates are constant and the failures independent, the MTBF $M$ of the whole robot follows from the values $M_1$ to $M_n$ of its parts:
+\begin{equation}
+\frac1M=\frac1{M_1}+\frac1{M_2}+\dots+\frac1{M_n} .
+\end{equation}
+\tabref{chainrates} does this for the courier. Each part has a good MTBF, 40,000 hours or more. Together the robot reaches only 5,300 hours, and a year of 4,000 hours without any failure succeeds in 47 of 100 cases. Work on the longest line first. Motors that are twice as good give 7,200 hours, a scanner that is twice as good only 5,500.
+
+\begin{tabbox}{Failure rates of the courier. Example values.}{chainrates}{LP{55mm}r}
+\hd{Parts} & \hd{MTBF of one} & \hd{Failures in a million hours}\\\midrule
+Four motors with gears & 40,000 h & 100\\
+Forty plug contacts & 2,000,000 h & 20\\
+Computer & 50,000 h & 20\\
+Battery and charger & 50,000 h & 20\\
+Laser scanner & 60,000 h & 16.7\\
+Motor board & 80,000 h & 12.5\\\midrule
+\textbf{Sum} & \textbf{5,300 h} & \textbf{189.2}\\
+\end{tabbox}
+
+Compare this with the 6 to 20 hours of the field robots in E4.4. A calculation like ours counts only broken parts. In the field, software, people, mud and loose cables come on top.
+
+\subsection{A second part helps only against separate causes}
+One laser scanner fails on a trip with the probability $q=0.01$. With two independent scanners both must fail: $0.01^2=0.0001$, a hundred times better. But some faults hit both: the same cable, the same dirt, the same program. The \term{beta factor} $\beta$ is the share of such faults (\figref{blocks}). The simplest model [\citeref{mosleh1998}] adds the common part and the independent part:
+\begin{equation}
+Q=\ca{\beta\,q}+\big((1-\beta)\,q\big)^2=\ca{0.1\cdot0.01}+(0.9\cdot0.01)^2=0.00108 .
+\end{equation}
+
+\fig[.62]{G5_blocks.png}{A chain, a pair, and a pair with a common cable. In the last one the cable is a link of the chain again.}{blocks}
+
+With only 10\% common faults, an example of ours and no typical value, the pair is about 11 times worse than hoped. A pair can never be better than about $\beta q$, and the better the single part, the more this counts: for $q=0.001$ the factor is already 101. So work on the common causes before you add a third scanner. And notice the first failure. A pair in which one part has been dead for weeks is no pair. How pairs are judged in safety functions is in \seel{E3}.
+
+\subsection{An MTBF from your own robots}
+Your robots worked $T=1{,}200$ hours together and failed $r=4$ times. $1{,}200/4=300$ hours. How good is this number? For a constant rate and a fixed time of observation, the limits come from the chi-square distribution [\citeref{rausand2020}]:
+\begin{equation}
+\frac{2T}{\chi^2_{0.95}(2r+2)}\;\le\;\text{MTBF}\;\le\;\frac{2T}{\chi^2_{0.05}(2r)} .
+\end{equation}
+The index is the share below the value, and the number in brackets is the number of degrees of freedom; \code{scipy.stats.chi2.ppf} gives the values. Here $2{,}400/18.31=131$ and $2{,}400/2.73=878$. So the 90\% interval goes from 131 to 878 hours. At least 90 of 100 such intervals contain the true value. Whether this one does, nobody knows. It is “at least”, because failures are counted in whole numbers: in our own check with a true MTBF of 300 hours it was 96 of 100. And without any failure? Then you cannot divide, but there is a lower limit: $2{,}400/5.99=400$ hours, with 95\% confidence. The rule of three gives nearly the same. Write down the hours, the number of failures, and what you counted as a failure. “A person had to help” gives another number than “a part was broken”.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G6}{When to replace a part}
+This section gives you the formula behind the wheels of E4.4, and it shows why a calendar does not help against bad luck.
+
+A part is replaced at the age $T$ for the planned cost $c_p$, or when it breaks for the higher cost $c_f$. $R(t)$ is the share of parts that survive until $t$. \citeref{barlow1960} divided the average cost of one part by its average time of use:
+\begin{equation}
+C(T)=\frac{\cs{c_p\,R(T)}+\ca{c_f\,\big(1-R(T)\big)}}{\int_0^T R(t)\,\text{d}t} .
+\end{equation}
+\figref{age} shows this for two kinds of part with the same average life of 918 hours and the costs of our wheels, 60 and 300 euros. The first one wears out. Its life follows a Weibull distribution with shape 5 and scale 1,000\,h, and the best age is 575 hours, with 131 euros for 1,000 hours of work. The curve is flat there: 500 hours give 135 euros and 600 hours 132, so the exact hour does not matter. The second one fails by chance at a constant rate. Its curve only falls: 406 euros at 550 hours, 335 at 2,000. A new part is not better than the old one, so waiting is the cheapest way. Both curves end at $300/918=327$ euros for 1,000 hours.
+
+\fig[.52]{chart_G6_age.pdf}{Replacing by age pays only if the part wears out. Own calculation with example values.}{age}
+
+So the first question is whether the failure rate rises with age. Look at your data: count the failures in each range of age, and divide by the number of parts that reached this age. For the choice of a rule, ask four questions and take the first that fits (the idea of the order: [\citeref{nasa_rcm2008}], in our own words).
+
+\begin{enumerate}[itemsep=2pt]
+\item \textbf{Can its failure hurt somebody?} Follow the plan of the safety design (\seel{E3}); cost does not decide there. Example: emergency stop, brakes.
+\item \textbf{Can we see it coming?} Watch it, and change it when the value moves. Example: motor current, battery under load.
+\item \textbf{Does it age?} Change it after a number of hours. Example: rubber, bearings.
+\item \textbf{None of these?} Wait, keep a spare part, and make the change quick. Example: computer, camera.
+\end{enumerate}
+
+A calendar for everything wastes good parts, and each change is a chance for a new mistake.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G7}{FMEA with care}
+This section gives you the arguments against the product $S\cdot O\cdot D$, and a way to work without it.
+
+\textbf{Equal is not equal.} $10\cdot2\cdot4$ hits a person, $2\cdot8\cdot5$ is a scratch, and both give 80. In all, 21 different sets of marks give 80. \textbf{Steps are not equal.} From $1\cdot1\cdot1$ one mark more adds 1. From $10\cdot10\cdot9$ it adds 100. So a small disagreement about one mark can move a line far up or down. \textbf{There are holes.} 1,000 sets of marks give only 120 different products, and between 900 and 1,000 there is nothing. A rule like “work on everything above 100” looks exact, but it is not. The reason behind all three is that marks are an order, like first, second, third. Statisticians call this an \term{ordinal scale}. You can sort with such numbers, but products and averages have no clear meaning [\citeref{bowles2003}].
+
+What stays good about an FMEA are the five questions, the meeting and the measures. The product was only a way to sort. \tabref{steps} is a short rule of our own for student projects. It follows the order severity, occurrence, detection of the handbook of 2019 [\citeref{fmea2019}], but it is not the table of the handbook, which is protected. If a customer or a contract asks for the method of the handbook, use the original.
+
+\begin{tabbox}{Sorting without a product: take the first step that fits. The limits are our choice.}{steps}{cP{46mm}LP{37mm}}
+\hd{} & \hd{Question} & \hd{Then} & \hd{Courier}\\\midrule
+1 & Can somebody be hurt? ($S$ 9 or 10) & a measure in every case, also if it is rare & stop circuit\\
+2 & Does it stop the job, and often? ($S$ 4 to 8, $O$ from 4) & a measure now, the highest $S$ first & lid, battery, calibration, plug\\
+3 & Would we notice it too late? ($D$ from 6) & make it visible: a sensor, a check, a message & none left\\
+4 & None of these & accept it, with a name and a reason & rubber: watch it\\
+\end{tabbox}
+
+Agree on the limits before you give the marks. Otherwise the marks move until the result is comfortable.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G8}{Fault trees with numbers}
+This section gives you three tools for larger fault trees: cut sets, importance, and a small program.
+
+\subsection{Which sets of faults are enough?}
+A \term{minimal cut set} is a group of faults that together cause the accident, and no fault can be left out. The tree of E4.5 has two: \{lid\} and \{stands, warm ice pack\}. “Minimal” does not mean the smallest number: they have one and two members, and both are minimal. To find them, start at the top. An OR gives several sets, and an AND makes a set larger. If one set contains another one, drop the larger. A set with only one fault deserves attention first, because one mistake is enough. For small probabilities there is a quick estimate: multiply inside each set, then add the sets,
+\begin{equation}
+P\approx\ca{p_\text{lid}}+\ct{p_\text{stand}\,p_\text{ice}}=0.020+0.005=0.025 .
+\end{equation}
+The exact value is 0.0249. The estimate is a little too high, because it counts trips twice on which both branches happen. It needs independent faults, and a fault that appears in several places of the tree must be counted once. Large trees have thousands of boxes, and programs find their cut sets. But people still have to find the boxes: what was not thought of is not in the tree.
+
+\subsection{Where does one hour of work help most?}
+\tabref{importance} asks two different questions. How many warm trips remain if one fault becomes half as frequent? And how dangerous is it when a fault is certain? The literature often uses a related number, the Birnbaum importance. It is the probability of the accident with the fault for sure, minus the one without this fault: 0.995 for the lid, 0.098 for standing and 0.049 for the ice pack. Here the order is the same as in the last column.
+
+\begin{tabbox}{Three faults and their importance. Own calculation, independent faults, example values.}{importance}{LcP{40mm}P{42mm}}
+\hd{Fault} & \hd{Now} & \hd{Half as often: warm trips of 1,000} & \hd{If it happens for sure}\\\midrule
+Lid not closed & 0.02 & 25 becomes 15 & warm in every case\\
+Stands for more than an hour & 0.05 & 25 becomes 22 & warm in 12 of 100 cases\\
+Ice pack too warm & 0.10 & 25 becomes 22 & warm in 7 of 100 cases\\
+\end{tabbox}
+
+The ice pack is the most frequent fault, and the lid is the most important one. The table does not contain what each measure costs. A switch in the lid is easy, and doors that never block are not.
+
+\subsection{The tree as a small program}
+An AND of independent faults is a product. An OR is one minus the chance that none of them happens. This is the whole program:
+
+\Needspace{12\baselineskip}
+\begin{lstlisting}
+def warm(lid, stands, ice, power_cut=0.0):
+    # AND, or a common cause beside it
+    both = 1 - (1 - power_cut) * (1 - stands * ice)
+    # OR at the top
+    return 1 - (1 - lid) * (1 - both)
+
+print(warm(0.02, 0.05, 0.10))         # 0.0249
+print(warm(0.02, 0.05, 0.10, 0.01))   # 0.0347
+print(warm(0.002, 0.05, 0.10))        # 0.0070
+\end{lstlisting}
+
+The results are rounded. The power cut stands \emph{beside} the AND, because it causes both faults at once. With one power cut in 100 trips, 25 warm trips of 1,000 become 35. The last line is the thermometer with an alarm that fails once in ten times: the lid branch falls from 0.02 to 0.002, and 7 of 1,000 are left. The probabilities are guesses. So let the program draw them at random, for example the lid between 0.01 and 0.04, and look at the results. If the order of the measures stays the same, the decision is safe.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G9}{Software parts, data and updates}
+This section shows what a software parts list contains so that a program can read it, how a whole folder of data gets one fingerprint, and what can go wrong in an update with two places.
+
+\subsection{What stands in a software parts list}
+Two formats are common, SPDX [\citeref{spdx_overview}] and CycloneDX, and tools write them. Both have a place for the name and version of each package, the address where it comes from, its fingerprint, its licence, the package that needs it, and the product to which the list belongs. Names alone are not enough, because \codet{camera-driver} exists many times. Make the list when the program is built, so that it fits exactly to this version. Do not forget what no package manager knows: network weights, data, copied files, and the program inside the motor board. The law of the European Union asks for at least the packages that you use directly [\citeref{eu2024-2847}]; a useful list has all of them. Test it with one question: is package X in one of our robots? The answer should take a minute. The list does not say whether a weakness can be reached in your robot. How weaknesses are judged and repaired is a subject of lecture E6.
+
+\subsection{One fingerprint for a whole folder}
+A network was trained with 40,000 pictures. Which ones? A name like \codet{data\_final\_2} does not answer this. Take the fingerprint of each file, write one line for each file, and take the fingerprint of this list:
+
+\Needspace{14\baselineskip}
+\begin{lstlisting}
+import hashlib, pathlib
+
+def mark_folder(folder):
+    root = pathlib.Path(folder)
+    names = sorted(
+        f.relative_to(root).as_posix()
+        for f in root.rglob("*") if f.is_file())
+    text = ""
+    for name in names:
+        one = hashlib.sha256((root / name).read_bytes())
+        text += f"{one.hexdigest()}  {name}\n"
+    top = hashlib.sha256(text.encode()).hexdigest()
+    return top, text      # keep both
+\end{lstlisting}
+
+One changed letter or one renamed file gives another fingerprint. The names are sorted, because the order of files differs between computers, and they are relative, so that the folder may lie anywhere. Empty folders, dates and access rights are not included. Use plain letters in file names, because a letter like ü can be stored in two ways. The function gives back the fingerprint and the list. Keep both, and write beside each network which list it was trained with. Then you can answer which networks have seen a certain picture, and this matters when a person asks you to delete it (\see{E3.3}). Training again with the same data, program and parameters may still give slightly different weights, because graphics processors add numbers in a changing order. So keep the weights themselves.
+
+\subsection{A and B, step by step}
+The update of E4.6 goes to a second place, so that the robot can always go back. \tabref{abtable} follows it through its four steps.
+
+\begin{tabbox}{An update with two places: what can go wrong, and what saves the robot.}{abtable}{P{26mm}LL}
+\hd{Step} & \hd{What can go wrong} & \hd{What saves the robot}\\\midrule
+1\enspace Copy to B & a power cut in the middle & A was not touched; compare the fingerprint of the copy\\
+2\enspace Start B & it does not start & a counter: after three attempts back to A\\
+3\enspace Check & it starts, but a camera is silent & B must report “I am fine”, otherwise back to A\\
+4\enspace Accept B & the fault shows up a day later & A stays until the next update\\
+All steps & B changes the settings file & settings and calibration have their own place, with a copy\\
+\end{tabbox}
+
+The counter in step~2 lives in the small program that starts the system, the boot loader, and not in B. B reports “I am fine” only after it has tested its cameras, its motor board and its disk, and a watchdog restarts the robot if B hangs. Two places cannot undo a change of the program inside the motor board, and they cannot bring back data that B has deleted. Practise the way back in the laboratory: deliver a version that crashes on purpose, and switch the power off in every step. The robot stands on a stand for this, with its motor power disconnected.
+
+% ------------------------------------------------------------------
+\deeptopic{E4.G10}{One way of testing for the whole course}
+This section gives you one form that fits a wheel, a gripper, a network and a whole robot, so that another person can repeat your test. The course has built it step by step. In \see{A1.1} a requirement says what, where, how well and how often. \deeper{B2.G25} gives a success rate its interval, and \deeper{C2.G19} shows what such a rate proves, and \deeper{D2.G23} calculates how many trials a comparison needs. \see{C2.3} goes from the simulator to the real robot. Here everything comes together on one sheet with six fields, and the versions are added.
+
+\begin{enumerate}[itemsep=2pt]
+\item \textbf{Task.} What shall it do, from which start to which end?
+\item \textbf{Conditions.} Place, floor, light, load, battery. Also the difficult ones: a wet floor, a half-empty battery, sunlight.
+\item \textbf{Success.} What counts as a success? Decide this \emph{before} the first run, otherwise the number is worth little.
+\item \textbf{Number of runs.} How many, and in which order? Also decided before.
+\item \textbf{Result.} The successes, an interval, and every help of a person. “9 of 10, with two rescues” is not “9 of 10”.
+\item \textbf{Versions.} The passport line of the robot (E4.6), the date, the names.
+\end{enumerate}
+
+\tabref{filled} is an example. Other groups work in a similar way: NIST for rescue robots [\citeref{nist_responserobots}], and RoboArena for learned policies in several laboratories [\citeref{atreya2025}].
+
+\begin{tabbox}{The sheet of the courier, filled in. The results are invented to show the form.}{filled}{P{24mm}L}
+\hd{Field} & \hd{Courier 07, test “person steps out of the door”}\\\midrule
+Task & Drive 30\,m at 1.2\,m/s. A dummy moves out of door 2, 1.7\,m in front of the robot\\
+Conditions & Corridor B, dry floor, 5\,kg, battery above and below 50\%, lamp on and off\\
+Success & It stands after at most 1.4\,m, touches nothing, and drives on by itself\\
+Runs & 20: five in each of the four conditions, order drawn by lot, decided on 14 December\\
+Result & 19 of 20. At least 78\% with 95\% confidence. Longest stop 1.31\,m. One help: loose camera plug\\
+Versions & courier 07 | program v2.5 | calibration 2a078d7e | eyes 7ca5bd87\\
+\end{tabbox}
+
+Why “at least 78\%”, although 19 of 20 are 95\%? Twenty runs are few. Suppose the true success rate were 78\%: then 19 or 20 good runs of 20 would still happen in about 5 of 100 cases. This lower bound goes back to Clopper and Pearson [\citeref{clopper1934}]. \tabref{bounds} shows it for other results. The 78\% describe the mixture of the four conditions. For “half-empty battery, lamp off” alone there are only five runs, and five good runs of five show no more than 55\%. One failure costs a lot, so decide the number of runs from what you want to be able to say. The one failure is also the most useful run of the day. Look at it first, and do not drop it. Report the measured value as well, here the longest stopping distance of 1.31\,m, because it says more than yes or no. And test the stop with a dummy, never with a person in front of the robot.
+
+\begin{tabbox}{What a number of runs can show. One-sided exact bounds with 95\% confidence. B2.G25 uses two-sided Wilson intervals, so its numbers differ a little.}{bounds}{LLLLL}
+\hd{10 of 10} & \hd{19 of 20} & \hd{20 of 20} & \hd{59 of 59} & \hd{100 of 100}\\\midrule
+at least 74\% & at least 78\% & at least 86\% & at least 95\% & at least 97\%\\
+\end{tabbox}
+
+The test methods of NIST for rescue robots use 10, 20 or 30 repetitions, depending on the failures. Their usual goal is 80\% success with 80\% confidence [\citeref{nist_responserobots}]. All such numbers hold for independent runs under the conditions of the test. Ten runs on a dry floor say nothing about the wet one. And for a danger that may come once in a million hours, no test campaign is long enough. There \seel{E3} asks for a safety design.
+
+\begin{sources}
+\source[Free. How things fail, and when to replace them]{nasa_rcm2008}
+\source[A complete textbook on reliability]{rausand2020}
+\source[Cables, ground and noise]{ott2009}
+\source{ariane1996}
+\source{stecklein2004}
+\source{carlson2004}
+\source{backblaze2026q3}
+\source{klutke2003}
+\source{intel2012usb3}
+\source{nasa_margins}
+\source{kelley1959}
+\source{forsberg1991}
+\source{barlow1960}
+\source{bowles2003}
+\source{fmea2019}
+\source{mosleh1998}
+\source{clopper1934}
+\source{atreya2025}
+\source{nist_responserobots}
+\source{iec60812-2018}
+\source{iec61025-2006}
+\source{eu2024-2847}
+\source[For which products this law holds]{eu_cra_summary}
+\source[The dates of this law]{eu_cra_page}
+\source[Repair only with the power off and secured]{osha1910_147}
+\source{nist2015sha}
+\source{spdx_overview}
+\source{git_bisect}
+\source{git_describe}
+\source{swupdate}
+\source{apache2}
+\source{osi_mit}
+\source{osi_bsd3}
+\source{gnu_gplfaq}
+\source{choosealicense_none}
+\source[The simulator of the exercise]{webots_github}
+\end{sources}
+
+{\small\noindent The courier, its hospital and the student team are our own inventions. Prices, masses, powers, part numbers and probabilities of the courier are example values of December 2026. The budgets come from \code{budget.py}, the measured values from our own runs in Webots R2027a, and the other calculations and simulations from \code{source/E4/E4_numbers.py}.\par}

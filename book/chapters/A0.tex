@@ -1,0 +1,883 @@
+% Chapter for lecture A0 (single deck)
+\providecommand\cx[1]{\textcolor[HTML]{D93B2B}{#1}}% x is red, y is green (\ck), z is blue, as in the pictures
+\lecture{A0}{}{How do you calculate with a robot?}{School mathematics and the first lines of Python, slowly}{A0}
+Many people who want to understand robots say the same sentence first: “I have forgotten most of my school mathematics.” That is normal. A person who has not used a sine for twenty years has often forgotten it, and nothing is wrong with this person. The useful question is another one: what do you really need?
+
+We searched the lectures of this course for the mathematics in them. The list is short: units and arrows, sine and cosine, small tables of numbers, slopes, the spread of a measurement, and a loop that improves a guess. This chapter explains these six tools, one after the other, on one small robot arm that holds a pencil. Every formula comes after a picture. Every idea has an example that you can calculate with a pencil. At the end you write your first lines in the programming language Python.
+
+You need no knowledge except adding, subtracting, multiplying and dividing. Read slowly, and keep paper beside you.
+
+\answersbox{
+\ans{A0.1}{How far, and in which direction?}
+\ans{A0.2}{How does an angle become a step?}
+\ans{A0.3}{What does a table of numbers do?}
+\ans{A0.4}{How fast is something changing?}
+\ans{A0.5}{How wrong can the answer be?}
+\ans{A0.6}{How does a computer find an answer?}}
+
+\subsection{Do you need this chapter?}
+
+Try these eight tasks without a calculator. An empty line is not a failure. It tells you which section is for you.
+\begin{enumerate}
+\item How many metres are 35\,mm?
+\item You walk 4\,m to the right and 3\,m up. How far away is the start?
+\item An arm of 20\,cm points up, at $90^\circ$. How far to the right and how far up is its end?
+\item The table with the rows $(2, 0)$ and $(0, 1)$ works on the arrow $(3, 1)$. What comes out?
+\item A robot is at 0.4\,m. Half a second later it is at 0.5\,m. How fast is it?
+\item What are the mean and the median of 2, 3, 3, 4, 18?
+\item Two steps each succeed 9 times out of 10, and they do not influence each other. How often do both succeed?
+\item Python: \code{n = 1}, then \code{for i in [1, 2, 3]: n = n * 2}. How large is \code{n} at the end?
+\end{enumerate}
+The answers, with the place where each one is explained: 1.~0.035\,m (\see{A0.1}). 2.~5\,m (\see{A0.1}). 3.~0\,cm to the right, 20\,cm up (\see{A0.2}). 4.~$(6, 1)$ (\see{A0.3}). 5.~0.2 metres per second (\see{A0.4}). 6.~Mean 6, median 3 (\see{A0.5}). 7.~81 times out of 100 (\see{A0.5}). 8.~8 (\see{A0.6}). If you had all eight, go on to \seel{C2_1}, the next step of the recommended order in \seel{A1}. This chapter then stays a place where you can look things up.
+
+\subsection{The arm that goes with us}
+
+An arm lies on a sheet of squared paper and holds a pencil. It has two stiff parts. The first one is 20\,cm long, the second one 15\,cm. The stiff parts of an arm are called \term{links}. Two motors turn them: one sits in the shoulder, the other one in the elbow. The places where an arm turns are called \term{joints}.
+
+The program can only set the two angles. You care about the pencil. Suppose that the shoulder stands at $37^\circ$ and the elbow at $53^\circ$. At which point is the pencil? Make a guess in centimetres now, to the right and up, and write it down. You will calculate it in \see{A0.2}.
+
+% ------------------------------------------------------------------
+\topic{A0.1}{How far, and in which direction?}
+
+\subsection{A number without a unit says nothing}
+
+“The table is 80 away.” Centimetres or steps? Only the \term{unit} makes the number useful. \tabref{units} lists the units that this course uses most, with something to compare.
+
+\begin{tabbox}{Units, and how much they are. Definitions: \citeref{bipm_si}.}{units}{lP{36mm}L}
+\hd{What} & \hd{Unit} & \hd{How much is it?}\\\midrule
+Length & m, metre & One long step\\
+Time & s, second & About one heartbeat\\
+Mass & kg, kilogram & One litre of water\\
+Force: it pushes or pulls & N, newton & The weight of 100\,g\\
+Energy: it is used up & Wh, watt-hour & A lamp of 1\,W burns for one hour\\
+Power: how fast energy is used & W, watt & One watt-hour in each hour\\
+\end{tabbox}
+
+Energy and power are easily mixed up. Power says how fast energy flows. A robot that needs 20\,W and has a battery of 40\,Wh runs for two hours, because $40/20=2$.
+
+Forgetting a unit can be expensive. In 1999 a spacecraft of NASA was lost at Mars. One program on the ground wrote the pushes of its small engines in English units. The program that read these numbers expected metric ones [\citeref{nasa_mco}]. The numbers were there, but their unit was the wrong one.
+
+The word \emph{kilo} means one thousand, \emph{milli} one thousandth, and \emph{micro} one millionth. One metre has 1,000 millimetres. So the same length has a larger number when the unit is smaller: 0.25\,m are 250\,mm. This is also a good check. Is the new unit smaller? Then the number must be larger. If two units stand together, change one after the other. A robot drives 0.5 metres per second. An hour has 3,600 seconds, so it drives $0.5\cdot3{,}600=1{,}800$ metres in an hour. That is 1.8\,km/h, much slower than a person who walks.
+
+\subsection{An arrow is a walk}
+
+To say where something is, we need a start and two directions. We call the direction to the right \cx{$x$} and the direction up \ck{$y$}. The start is called the \term{origin}. In \figref{walk} a small robot goes 4 squares to the right and 3 squares up. We write this as $(4, 3)$, always $x$ first. A minus means the other direction: $(-4, 3)$ goes to the left and up.
+
+\fig[.62]{topic1_walk.png}{A walk of 4 to the right and 3 up. Red belongs to $x$ and green to $y$, in this whole book.}{walk}
+
+The two numbers can mean a \emph{place}: the point that lies 4 to the right of the origin and 3 above it. They can also mean a \emph{way}: go 4 to the right and 3 up, wherever you are. A walk written in this form is called a \term{vector}, and we draw it as an arrow. In space it has a third number for the height, $z$, which we draw in blue.
+
+Two walks, one after the other, make one walk. The first link of our arm is a walk from the shoulder to the elbow, $(16, 12)$. The second link is a walk from the elbow to the pencil, $(0, 15)$. We add the numbers to the right, and we add the numbers up:
+\[ (16, 12)+(0, 15)=(16, 27). \]
+This is how every robot arm is calculated: link after link, walk after walk (\figref{twowalks}).
+
+\fig[.62]{topic1_two_walks.png}{Two links, two arrows. The end is the sum of the walks.}{twowalks}
+
+\subsection{How long is an arrow?}
+
+The robot of \figref{walk} is at $(4, 3)$. How far away is the start, straight across? Draw a square on each side of the triangle and count the boxes (\figref{length}). The square on the lower side has 16 boxes, the one on the right side has 9. If the corner between the two sides is a \term{right angle}, $90^\circ$, then the large square has exactly as many boxes as the two others together: 25. A square with 25 boxes has a side of 5. So the arrow is 5 long. Around the corner the way is $4+3=7$, straight across it is 5.
+
+\fig[.60]{topic1_length.png}{Counting boxes. This rule is called the theorem of Pythagoras. It holds for every triangle with a right angle.}{length}
+
+In signs, this is our first formula:
+\begin{equation}
+\ell=\sqrt{\cx{x}^2+\ck{y}^2}.
+\end{equation}
+A formula is a recipe. Read it from the inside to the outside. The letter $\ell$ is the length that we want. The small 2 means “times itself”: $4^2=4\cdot4=16$. The hook $\sqrt{\phantom{x}}$ is the \term{square root}. It asks: which number, times itself, gives this? The root of 25 is 5.
+
+\begin{example}[Worked example: how far is the pencil from the shoulder?]
+The pencil is at $(20, 15)$, in centimetres. Squares: $20\cdot20=400$ and $15\cdot15=225$. Sum: 625. Root: $25\cdot25=625$, so the length is 25\,cm. Then test the formula with a case that you know. If $y$ is zero, the arrow lies flat, and its length must be the size of $x$. For $(4, 0)$ the formula gives the root of 16, which is 4. For $(-4, 0)$ it gives 4, too, because a length has no sign. Such a test takes a few seconds and finds many mistakes.
+\end{example}
+
+\subsection{Where I want to be, minus where I am}
+
+The pencil is at $(20, 15)$. It should go to $(10, 20)$. Which walk leads there? Take \emph{there minus here}, for each axis:
+\[ (10-20,\;20-15)=(-10, 5). \]
+So: 10 to the left and 5 up (\figref{gap}). This arrow is called the \term{error}. Its length is the root of $100+25=125$, about 11.2\,cm. In this chapter we call this length the \emph{gap}. When it is zero, the robot has arrived.
+
+\fig[.60]{topic1_from_here_to_there.png}{The arrow starts where you are and ends where you want to be.}{gap}
+
+This small subtraction is a part of almost every robot program in this book. The usual mistake is to turn it around. Here minus there gives $(10, -5)$, and a robot that follows this arrow drives away from its goal. (In \seel{D0} the error is a guess minus the right answer, so its sign is the other way round. The program there subtracts it.) To check, add the error to the place where you are: $(20, 15)+(-10, 5)=(10, 20)$.
+
+\subsection{Letters}
+
+Letters are names for numbers, nothing more. Robotics also uses Greek letters, because the Latin ones are quickly used up. \tabref{letters} is a list to look at when you need it. A small number below a letter belongs to the name: $q_1$ is the first angle and $q_2$ the second one. One letter can have two meanings in two chapters. The text always says which one is meant.
+
+\begin{tabbox}{Letters that you will meet often.}{letters}{llL}
+\hd{Sign} & \hd{Say} & \hd{In this book mostly}\\\midrule
+\ct{$\theta$, $q$} & theta, q & An angle, the angle of a joint\\
+$\omega$ & omega & How fast something turns\\
+$\Delta$ & delta & A change: new minus old\\
+$\sigma$ & sigma & The spread of a measurement\\
+$\Sigma$ & large sigma & “Add all of them”\\
+$\mu$, $\tau$ & mu, tau & Friction, and turning force (torque)\\
+\end{tabbox}
+
+\begin{tryit}[Paper and pencil]
+a) The pencil is at $(20, 15)$, the target at $(16, 27)$. Write the error as an arrow. b) Between which two whole numbers is its length? c) A robot drives 0.2\,m in one second. How many centimetres does it drive in 3 seconds? The answers to all these tasks are in \tabref{answers} at the end of the main text.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A0.2}{How does an angle become a step?}
+
+The two motors of our arm turn its joints. But we care about places: is the hand at the cup? Sine and cosine translate between the two. Later they come back for forces, for example when the weight of an arm pulls on a joint.
+
+\subsection{An angle says how far something has turned}
+
+A full turn has 360 degrees, a quarter turn has $90^\circ$. We start at the $x$ axis. Seen from above, a turn to the left counts as plus, and a turn to the right as minus. Two numbers can mean the same direction: $-90^\circ$ and $270^\circ$ point the same way. Turns that follow each other are added. First $37^\circ$ and then $53^\circ$ to the left is $90^\circ$.
+
+\subsection{Cosine goes right, sine goes up}
+
+Take an arrow of length 1 and turn it by $37^\circ$ (\figref{shadows}). It now goes a part to the right and a part up. These two parts have names. The part to the right is the \term{cosine} of the angle, and the part up is the \term{sine}. For $37^\circ$ the cosine is about 0.8 and the sine about 0.6. We write \cx{$\cos37^\circ$} and \ck{$\sin37^\circ$}. Think of a stick in the light of a lamp. A lamp above it gives the shadow on the floor, the cosine. A lamp at its side gives the shadow on the wall, the sine.
+
+\fig[.60]{topic2_shadows.png}{Cosine and sine are the two parts of an arrow of length 1.}{shadows}
+
+You do not have to calculate these numbers by hand. The calculator in your phone knows them for every angle. Type $\cos 37$. If the answer is 0.765 and not 0.799, your calculator does not count in degrees. Look for a key called DEG. The reason comes in a moment.
+
+If the arrow is longer than 1, everything grows with it. We multiply both parts by the length $\ell$:
+\begin{equation}
+\cx{x}=\ell\cos\ct{\theta},\qquad \ck{y}=\ell\sin\ct{\theta}.
+\end{equation}
+The first link of our arm is 20\,cm long. At $37^\circ$ it goes $20\cdot0.8=16$\,cm to the right and $20\cdot0.6=12$\,cm up. \tabref{cossin} has a few more angles. At $180^\circ$ the arrow points to the left, and the cosine is $-1$. The sign tells you the side, and you do not have to think about it.
+
+\begin{tabbox}{Useful values. The numbers for $37^\circ$ and $53^\circ$ are rounded; we use these angles because the numbers stay simple to write.}{cossin}{lccL}
+\hd{Angle} & \hd{Cosine} & \hd{Sine} & \hd{A link of 20\,cm ends at}\\\midrule
+$0^\circ$ & 1 & 0 & $(20, 0)$\\
+$37^\circ$ & 0.8 & 0.6 & $(16, 12)$\\
+$53^\circ$ & 0.6 & 0.8 & $(12, 16)$\\
+$90^\circ$ & 0 & 1 & $(0, 20)$\\
+$180^\circ$ & $-1$ & 0 & $(-20, 0)$\\
+\end{tabbox}
+
+Let the arrow turn on, once around. Its two parts go up and down between 1 and $-1$, and after $360^\circ$ everything starts again (\figref{waves}). The two curves are waves. You will meet them in motors, in walking legs, in sound and in radar.
+
+\fig[.66]{topic2_once_around.png}{Once around. Cosine and sine are the same wave, shifted by a quarter turn.}{waves}
+
+\subsection{Two links are two walks}
+
+Now we can answer the question from the beginning. The shoulder stands at $37^\circ$, so the first link is the walk $(16, 12)$. The elbow bends by $53^\circ$. It starts from the direction of the first link, so the second link points at $37^\circ+53^\circ=90^\circ$, straight up. It is 15\,cm long, so its walk is $(0, 15)$. Both walks together lead to $(16, 27)$ (\figref{twolinks}). Compare this with your guess.
+
+\fig[.66]{topic2_two_links.png}{The angles add up along the arm, and then the walks add up.}{twolinks}
+
+With letters, $q_1$ for the shoulder and $q_2$ for the elbow, the same calculation is
+\begin{equation}
+\begin{aligned}
+\cx{x}&=20\cos \ct{q_1}+15\cos(\ct{q_1}+\ca{q_2}),\\
+\ck{y}&=20\sin \ct{q_1}+15\sin(\ct{q_1}+\ca{q_2}).
+\end{aligned}\label{e:A0:fk}
+\end{equation}
+
+\begin{careful}[The usual mistake]
+Almost everybody writes only $q_2$ for the second link once. Then the pencil seems to be at $(25, 24)$, and this is 9.5\,cm beside the right place (\figref{mistake}). The elbow is mounted on the first link. If the shoulder turns, everything behind it turns with it. Feel it with your own arm: bend the elbow, keep it still, and move only the shoulder. Your lower arm changes its direction. A quick test finds the mistake: turn the shoulder and keep the elbow at $0^\circ$. Then the arm must be straight. The shoulder has to be turned for this test. At $q_1=0$ the numbers $q_2$ and $q_1+q_2$ are the same, and the mistake stays hidden.
+\end{careful}
+
+\fig[.66]{topic2_usual_mistake.png}{Left: right. Right: wrong, the elbow angle was counted from the table.}{mistake}
+
+\subsection{From the arrow back to the angle}
+
+A sensor says that a ball lies 16\,cm to the right and 12\,cm up. By which angle must the robot turn? Divide up by right: $12/16=0.75$. This quotient is called the \term{tangent} of the angle. It says how steep the arrow is. A ramp that rises by 1\,m while you move 4\,m forward, measured along the level floor, has the tangent 0.25, and its angle is $14^\circ$.
+
+The quotient alone is not enough. The arrow $(-16, 12)$ in \figref{atan} points to the other side, and $12/(-16)=-0.75$ also belongs to an arrow that points down to the right. Therefore programs use a function that takes both numbers with their signs. It is called \code{atan2}, and its order is \code{atan2(y, x)}: first up, then right [\citeref{python_math}]. For the first arrow this is $37^\circ$ and for the second one $143^\circ$. (The function itself answers in radians; the next section explains them.)
+
+\fig[.60]{topic2_back_to_the_angle.png}{Two arrows that are equally steep. Only the signs of both numbers tell them apart.}{atan}
+
+\subsection{Radians: the angle of one radius along the rim}
+
+Why does a full turn have 360 degrees? People chose this number. The circle itself offers another measure. Mark a piece on the rim of a wheel that is exactly as long as the \term{radius}, the way from the centre to the rim. The angle of this piece is called one \term{radian}. It is about $57.3^\circ$. If the wheel turns by one radian without slipping, it has rolled exactly one radius. After four radians it has rolled four radii (\figref{radian}). So the way $b$ along the rim is
+\begin{equation}
+b=r\,\ct{\theta},
+\end{equation}
+with the radius $r$ and the angle $\theta$ in radians. No other number is needed, and this is why computers count in radians.
+
+\fig[.62]{topic2_radian.png}{A wheel after four radians. It has rolled four times its radius.}{radian}
+
+A full turn is $2\pi=6.28$ radians, half a turn is $\pi=3.14$, and a quarter turn is 1.57. To change degrees to radians, divide by 57.3. A wheel with a radius of 33\,mm that turns at 4 radians per second rolls $4\cdot33=132$\,mm in each second.
+
+\begin{careful}[Degrees or radians?]
+Python and most other languages expect radians. \code{cos(90)} gives $-0.448$, because Python reads 90 radians, more than fourteen full turns. Write \code{cos(radians(90))}. If a robot does something strange, check this first.
+\end{careful}
+
+\subsection{One degree wrong: how far off?}
+
+The formula $b=r\theta$ also tells us what a small error of a joint costs, because for a small angle the piece of the circle is almost straight. One degree is 0.0175 radians. At a distance of one metre, a joint that turns one degree too far moves the hand by $1{,}000\cdot0.0175=17.5$\,mm. Our pencil is 31.4\,cm from the shoulder, so one degree in the shoulder moves it by 5.5\,mm. It is only 15\,cm from the elbow, and there one degree costs 2.6\,mm. What counts is the distance from the joint to the pencil, and it changes with the posture. When the arm reaches far out, the shoulder needs the most exact gear. If the arm is folded, with the elbow at $180^\circ$, the pencil is 5\,cm from the shoulder and still 15\,cm from the elbow. Now one degree costs 0.9\,mm in the shoulder and 2.6\,mm in the elbow. How far an error can grow in general is in \deeper{A0.G5}.
+
+\fig[.60]{topic2_one_degree.png}{One degree costs 1.75\,cm for each metre of distance. The angle is drawn nine times as large as it is.}{onedegree}
+
+\begin{tryit}[Paper and pencil]
+a) The shoulder stands at $90^\circ$, the elbow at $-90^\circ$. Where is the pencil? b) Which two angles make a straight arm that points up, and where is the pencil then? c) The laser of a robot is mounted one degree wrong. How far off does it see a point on a wall that is 4\,m away?
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A0.3}{What does a table of numbers do?}
+
+The word \emph{matrix} frightens many people. A matrix is a small table of numbers, and we will first look at what it does. Calculating comes later.
+
+\subsection{A machine that moves every arrow in the same way}
+
+Think of a machine. You put an arrow in, and another arrow comes out. The machine in \figref{machine} turns everything to the left by $37^\circ$. The arrow $(2, 1)$ goes in, and $(1, 2)$ comes out. Look at the squared paper: it has turned, but its squares are still squares.
+
+\fig[.66]{topic3_machine.png}{A machine that turns by $37^\circ$. Grey: before. The columns of its table say where the red and the green arrow go.}{machine}
+
+What the machine does is written in a table of four numbers, a \term{matrix}. Read it column by column. The first column says where the red arrow $(1, 0)$ goes: to $(0.8, 0.6)$. The second column says where the green arrow $(0, 1)$ goes: to $(-0.6, 0.8)$. That is all. \figref{jobs} shows four other machines. Cover the pictures, look only at the columns, and say what each machine does.
+
+\fig[.68]{topic3_many_jobs.png}{Four tables, four jobs. Dotted: the house before.}{jobs}
+
+All these machines keep straight lines straight, and the origin stays where it is. Such a machine is called \emph{linear}. What this word means exactly, and how to see from the table whether areas grow, is in \deeper{A0.G1}. A table of this kind cannot move everything 5\,cm to the side. For this we add an arrow, and \see{A2.1} puts both together.
+
+\subsection{How to calculate it}
+
+Why are two columns enough? The arrow $(2, 1)$ means “2 times red and 1 time green”. The machine keeps this recipe. Only red and green are new:
+\begin{equation}
+\begin{bmatrix}\cx{0.8}&\ck{-0.6}\\\cx{0.6}&\ck{0.8}\end{bmatrix}\begin{bmatrix}2\\1\end{bmatrix}
+=2\begin{bmatrix}\cx{0.8}\\\cx{0.6}\end{bmatrix}+1\begin{bmatrix}\ck{-0.6}\\\ck{0.8}\end{bmatrix}=\begin{bmatrix}1.0\\2.0\end{bmatrix}.
+\end{equation}
+Most people calculate with rows, which gives the same result. First row times arrow: $0.8\cdot2+(-0.6)\cdot1=1.0$. Second row times arrow: $0.6\cdot2+0.8\cdot1=2.0$. Remember the columns to \emph{see} a matrix and the rows to \emph{calculate} with it. Programs do the calculation for you. In Python with the package NumPy it is written \code{R @ v}.
+
+\subsection{The table of a turn}
+
+Which table turns everything by any angle $\theta$? We only have to say where red and green go (\figref{turntable}). Red goes to $(\cos\theta, \sin\theta)$, as in \see{A0.2}. Green stands a quarter turn further to the left and goes to $(-\sin\theta, \cos\theta)$. Write the two as columns:
+\begin{equation}
+R=\begin{bmatrix}\cx{\cos\theta}&\ck{-\sin\theta}\\\cx{\sin\theta}&\ck{\cos\theta}\end{bmatrix}.
+\end{equation}
+This is called a \term{rotation matrix}. You do not have to learn it by heart, because you can always draw the two arrows and read it off. It changes no length: $0.8^2+0.6^2=1$.
+
+\fig[.58]{topic3_table_of_a_turn.png}{Where red and green go when everything turns by $\theta$. Pale: before the turn.}{turntable}
+
+\subsection{One point, two sheets of paper}
+
+The next idea is the one that \seel{A2_1} needs most. The pencil does not move. We turn only the axes on the paper by $37^\circ$, so that the red axis lies along the first link (\figref{papers}). Now the same point has other numbers. Along the first link it is $20+15\cdot0.6=29$ away, and $15\cdot0.8=12$ beside it. So the pencil is at $(29, 12)$ on the turned paper and at $(16, 27)$ on the straight one.
+
+\fig[.66]{topic3_two_papers.png}{The point stays, and its numbers change. Both pairs are right, each with its own axes.}{papers}
+
+Robots are full of such sheets of paper. The camera, the hand and the table all have their own axes. The rotation matrix translates between them. It takes the numbers of the turned paper and gives those of the straight one:
+\[ 0.8\cdot29-0.6\cdot12=16,\qquad 0.6\cdot29+0.8\cdot12=27. \]
+So the same table has two readings. It turns an arrow, or it translates numbers from turned axes to straight ones. If a program uses the numbers of the camera as if they were numbers of the arm, no error message appears. The arm reaches to a wrong place. Always say which axes your numbers belong to.
+
+\subsection{Two machines, and the way back}
+
+Two walks may be swapped. Two machines may not. \figref{order} shows a house that is first turned and then stretched, and one that is first stretched and then turned. In a formula the machine that works first stands on the right, next to the arrow: $S\,R\,v$ means first $R$, then $S$. Multiplying two tables gives one table that does both jobs. What happens when the same machine works again and again is in \deeper{A0.G3}.
+
+\fig[.62]{topic3_order.png}{The same two machines in two orders.}{order}
+
+Many machines can be undone. If one turns by $37^\circ$, another one turns by $-37^\circ$ and brings everything back. It is called the \term{inverse}. But a machine that presses the whole paper flat has no inverse. In \figref{noback} two pairs of dots land on the same places. Afterwards nobody can say which dot was where. A robot arm meets this case when it is stretched out straight (\see{A2.8}), and a camera meets it in every photo, because the distance is lost (\see{C3.1}). How many answers a problem has, one, many or none, is the subject of \deeper{A0.G2}.
+
+\fig[.62]{topic3_no_way_back.png}{Left: a turn can be undone. Right: a machine that flattens cannot.}{noback}
+
+\begin{tryit}[Paper and pencil]
+a) A table has the columns $(0, 1)$ and $(-1, 0)$. It works on the arrow $(3, 1)$. What comes out? b) What does this table do to a picture? c) Write a table that makes everything half as large.
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A0.4}{How fast is something changing?}
+
+At school this part was called calculus. We need only two ideas from it: how steep is it here, and how much is it all together?
+
+\subsection{Velocity is the slope of the place}
+
+Draw for every moment where a robot is (\figref{slope}). When the curve is steep, the robot is fast. When the curve is level, it stands still. When the curve goes down, it drives back. A high curve only means that the robot is far away. At the end of the picture the robot is as far away as it gets, and it does not move.
+
+\fig[.66]{topic4_slope.png}{A drive of 0.8 metres in five seconds. The robot speeds up, drives steadily and slows down.}{slope}
+
+To get a number, take two moments. How far did the robot come, and in which time?
+\begin{equation}
+v=\frac{\Delta p}{\Delta t}.
+\end{equation}
+Here $v$ is the \term{velocity}. The Greek letter $\Delta$ means “the change of”, so $\Delta p$ is the change of the place and $\Delta t$ the time that has passed. A robot moves from 0.4\,m to 0.5\,m in half a second. Its velocity is $0.1/0.5=0.2$ metres per second. Real robots measure their velocity in this way, from two positions of a wheel. The result is a mean over the time between the two moments.
+
+A slope has a sign. If the robot drives back from 0.5\,m to 0.4\,m in half a second, the velocity is $(0.4-0.5)/0.5=-0.2$ metres per second. In space the velocity has a direction in place of the sign. The \term{speed} is the size of the velocity, without sign and direction, here 0.2\,m/s. In the pictures of this section the robot drives only forwards, and then the two are the same number.
+
+\subsection{A straight line needs only two numbers}
+
+A robot starts at 0.5\,m and drives steadily. Every second adds 0.2\,m. Its curve is a straight line (\figref{line2}), and two numbers describe it completely. The \cs{\textbf{start value}}, 0.5, says where the line begins. The \ca{\textbf{slope}}, 0.2, says how much is added for each step of 1 to the right. Where is the robot after 4 seconds? At $0.5+0.2\cdot4=1.3$\,m. A line that falls has a negative slope.
+
+\fig[.62]{topic4_straight_line.png}{Something at the start, plus something for each step.}{line2}
+
+Many rules in this book have this form. Books often write them as $y=w\,x+b$, with the slope $w$ and the start value $b$. It also works backwards: measure a few points, draw the line that fits best, and read off both numbers. In \seel{D0} a computer does this by itself. How to calculate the best line is in \deeper{A0.G6}.
+
+\subsection{Make the step smaller, and the answer settles}
+
+How fast is a robot \emph{exactly} at two seconds, while it speeds up? In \figref{smaller} its place is $0.1\cdot t\cdot t$ metres. With a step of one second we get 0.5\,m/s. This is a mean over the whole second, and it is too large, because the robot becomes faster during this time. With a step of 0.1\,s we get 0.41, and with 0.01\,s 0.401. The number settles at 0.4\,m/s. This limit is called the \term{derivative}. It is the slope in one moment.
+
+\fig[.62]{topic4_smaller_step.png}{The smaller the step, the closer the line comes to the true slope at two seconds.}{smaller}
+
+At school you learned rules for derivatives. In the main part of this book you will not need them. The computer takes a small step and divides. The step should not be too small, however. If the measurement trembles, the division makes the trembling large (\see{A3.3}). How a slope is found when many numbers can change is in \deeper{A0.G4}.
+
+The slope of the velocity has its own name, \term{acceleration}. On a round track a robot is accelerated even at constant speed, because the direction of its velocity changes. In the first second of \figref{curves} the velocity grows by 0.2 metres per second. The acceleration is 0.2 metres per second, each second, written 0.2\,m/s$^2$. A dot above a letter is a short way to say “how fast does it change”: $\dot x$ is the velocity of $x$, and $\ddot x$ its acceleration. You feel acceleration, and motors have to work for it. In a train that drives steadily you can pour coffee. When it brakes, you cannot.
+
+\fig[.60]{topic4_three_curves.png}{One drive, three curves. Each one is the slope of the curve above it.}{curves}
+
+\subsection{Small steps add up}
+
+Now the other direction. The robot knows its velocity in every moment. How far did it come? In a small piece of time the way is speed times time, and it counts as minus when the robot drives back. Add all these small ways, and you have the whole way (\figref{adding}). With smaller pieces the bars follow a curve better and better. The sum of very many small pieces is called the \term{integral}. The slope takes a movement apart, the sum puts it together again.
+
+\fig[.62]{topic4_adding_up.png}{Four bars, each half a second wide. The area of a bar is a small way: speed times time. Together they make 0.3 metres.}{adding}
+
+Every simulator works like this: a small step, then the next one, up to a thousand times per second (\see{C2.1}). There is a price. Small errors add up, too. Suppose that a sensor measures how fast a robot turns, and it is wrong by only 0.1 degrees per second. In one second this is too small to notice. After ten minutes, 600 seconds, the errors add up to $60^\circ$, although the robot has not moved at all. Whatever is added up needs a look at the world from time to time.
+
+\subsection{The slope also says which way is down}
+
+You stand on a hill in fog and want to reach the valley. You feel only the ground below your feet. If it rises to the right, go left. If it falls to the right, go right. Always go against the slope. On steep ground take a large step, on almost level ground a small one. When the slope is zero, this rule stops, wherever you are. In a valley that is right. But the top of a hill and a level field have the slope zero, too, so check whether you have arrived. With two directions, forward and sideways, the steepest way up is called the \term{gradient}, and you go against it. Whether this valley is the deepest one, you cannot know in the fog. We will come back to this in \see{A0.6}, because many programs search in exactly this way.
+
+\subsection{The same factor again and again}
+
+Hot coffee becomes colder. In the first minute it loses many degrees, later only a few. In each minute its difference from the room shrinks by the same \emph{part}. Suppose one tenth of the difference is lost in every round. Then 0.9 is left after one round, $0.9\cdot0.9=0.81$ after two, and 0.73 after three. We write $0.9^n$, which means: $n$ times the factor 0.9. After 7 rounds about one half is left, after 22 rounds one tenth (\figref{factor}). The curve falls fast, then slowly, and never quite reaches zero.
+
+\fig[.60]{topic4_same_factor.png}{The same factor in every round. The orange curve is the smooth form of the same thing.}{factor}
+
+Such curves appear everywhere in robotics: when a motor cools, when a sensor signal is made smooth, when an error dies out. In formulas they are written with the number $e$, about 2.718. Why this number and not a rounder one is explained in \deeper{A0.G10}. For the main text it is enough to know that “$e$ to the minus something” is a curve that falls like this one.
+
+One more thing about factors. How do you draw a millimetre and a metre in one picture? On the usual scale the millimetre disappears. On a scale in tens, every step means ten times more: 1, 10, 100, 1,000 (\figref{tens}). The number of the step is called the \term{logarithm}. The logarithm of 1,000 is 3, because 1,000 is ten times ten times ten. Look at the axis before you read a chart. Does a step add, or does it multiply?
+
+\fig[.60]{topic4_scale_in_tens.png}{Above, a step adds 200\,mm. Below, a step multiplies by ten.}{tens}
+
+\begin{tryit}[Paper and pencil]
+a) A robot is at 1.00\,m, and 0.1 seconds later at 1.05\,m. How fast is it? b) It drives 0.3\,m/s for 2 seconds and then 0.1\,m/s for 5 seconds. How far does it come? c) A motor is $40^\circ$ hotter than the room. In every minute the difference shrinks by one tenth. How large is it after two minutes?
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A0.5}{How wrong can the answer be?}
+
+No measurement is exact. A robot that does not know how wrong it can be is dangerous. Errors can be calculated, too, and most of what you need fits into this section.
+
+\subsection{Two kinds of error}
+
+Measure the same thing twelve times (\figref{errors}). Sometimes all results are shifted in the same way. This is an \term{offset}, an error that is always the same. Think of a kitchen scale that shows 20\,g when it is empty. Correct it once, and it is gone. Sometimes the error is different every time, and the results are scattered around the truth. How far they are scattered is called the \term{spread}. The next error cannot be predicted, but the mean of many readings helps. Most real sensors have both.
+
+\fig[.62]{topic5_two_errors.png}{Twelve measurements of the same thing, four times. The green point is the truth.}{errors}
+
+Repeat a measurement, and you see its spread. You do not see the offset. For this you need a better instrument, or a thing whose size you know. The mean of a thousand readings does not remove an offset.
+
+\subsection{Mean and median}
+
+Five times we measure how far to the right the pencil is, and we read 159, 163, 160, 157 and 161 millimetres. For the \term{mean}, also called average\idx{average}, add all readings and divide by their number: $800/5=160$. For the \term{median}, put them in order, 157, 159, 160, 161, 163, and take the one in the middle. It is also 160.
+
+Now somebody types 610 where 160 should be. The mean jumps to $1{,}250/5=250$. The median moves only to 161 (\figref{mean}). Sensors sometimes give such wild values, too. Then the median is safer. If the errors look like a bell (see below) and there are no wild values, the mean is the better choice, because it uses all numbers.
+
+\fig[.60]{topic5_mean_median.png}{One wrong value pulls the mean away. The median hardly notices it.}{mean}
+
+\subsection{The spread gets a number}
+
+How far are the readings from their mean, usually? We calculate it in four steps with the five readings above (\figref{distances}).
+\begin{enumerate}
+\item The differences from the mean: $-1$, $3$, $0$, $-3$, $1$.
+\item Their squares: 1, 9, 0, 9, 1. Without this step, minus and plus would cancel.
+\item The mean of the squares: $20/5=4$.
+\item The root: 2\,mm. The root brings us back from square millimetres to millimetres.
+\end{enumerate}
+The result is called the \term{standard deviation}. Its sign is $\sigma$, a small Greek sigma. It is the usual distance of a reading from the mean.
+
+\fig[.60]{topic5_distances.png}{Five readings and their distances from the mean. The band reaches one $\sigma$ to each side.}{distances}
+
+In signs the same four steps are
+\begin{equation}
+\ct{\sigma}=\sqrt{\frac1N\sum_{i=1}^{N}(x_i-\bar x)^2}.
+\end{equation}
+This looks long, but it is the list from above. Start inside. $x_i$ is one reading, and the small $i$ says which one. $\bar x$ is the mean. Square the difference. The large sigma $\Sigma$ means “add all of them, from the first to the last”. $N$ is the number of readings, so $1/N$ makes a mean out of the sum. The root comes last. A long formula is a list of small steps. The mean and the squares have more in common than you see here; \deeper{A0.G6} shows it.
+
+\subsection{Many small causes give a bell}
+
+If you take a thousand readings and sort them into columns, you often see the shape of \figref{bell}. Most readings are close to the mean, and few are far away. It is called a \term{bell curve} or \term{normal distribution}. It often appears when many small causes add up: a little heat, a little play in the gears, a little electric noise. For such a bell, about two of three readings are closer to the mean than one $\sigma$, and about 95 of 100 are closer than two $\sigma$. So “$160\pm2$\,mm” means little until you say whether the 2 is one $\sigma$ or two.
+
+\fig[.60]{topic5_bell.png}{One thousand random numbers from our computer, with mean 160 and $\sigma=2$. Of these, 956 lie within two $\sigma$.}{bell}
+
+Not everything is a bell. Wild values are much more frequent in real sensors than the bell says.
+
+\subsection{The mean of sixteen readings has a quarter of the spread}
+
+In our simulation each reading of an angle is usually wrong by $1^\circ$, with random numbers from a bell. We assume that the joint then ends exactly as wrong as its reading. (A real sensor and a real motor are more complicated. When a real arm stands still, its readings change and the pencil does not.) We let the arm stop 200 times. The pencil makes a cloud of dots, and their usual distance from their mean is 6.0\,mm (\figref{sixteen}). “Usual” means the four steps from above, now with the distances of the dots from their mean: square, mean, root. Then the arm takes the mean of 16 readings each time. Some errors are plus and some are minus, and they cancel in part. The spread falls to 1.5\,mm. That is a quarter, and 4 is the root of 16. In signs: the mean of $N$ readings has the spread $\sigma/\sqrt N$. This holds if the errors are \emph{independent}: one error says nothing about the next one. Sixteen copies of one reading are no better than one. An offset does not stop the spread from shrinking, but all means stay beside the truth by this offset. For a tenth of the spread you need a hundred readings, and time is often what a robot does not have.
+
+\fig[.64]{topic5_sixteen.png}{Each dot is one stop of the pencil. Left with one reading of each angle, right with the mean of 16 readings.}{sixteen}
+
+The cloud is long in one direction and narrow in the other. This shape says something about the arm, and \deeper{A0.G7} calculates it.
+
+\subsection{Two things must both work}
+
+A \term{probability} says how often something happens, as a number from 0 (never) to 1 (always). A robot must see a cup and then grip it. Each of the two works 9 times out of 10. Of 100 cups it sees 90. Of these 90 it grips 81. So both work with the probability $0.9\cdot0.9=0.81$ (\figref{multiply}). We also write 81\%. Percent means “of a hundred”, so 81\% are 81 of 100. If a job has five such steps, only $0.9^5=0.59$ is left, 59 jobs out of 100.
+
+\fig[.60]{topic5_multiply.png}{One hundred cups. In 81 cases both steps work.}{multiply}
+
+We used one condition. The two are \term{independent}: whether the robot saw the cup well says nothing about the grip. It is not always so. In poor light the robot sees a cup badly, it places the cup a little wrong, and then the grip fails more often, too. One cause spoils both steps. Then take the second number only from the cases in which the first step has worked: 0.9 times (how often it grips a cup that it has seen). If it grips only 70\% of the cups that it has seen, the result is $0.9\cdot0.7=0.63$. This product is always right. If the two are independent, it is the same as $0.9\cdot0.9$.
+
+\subsection{Two errors add like the sides of a right angle}
+
+A spread of $1^\circ$ in the shoulder alone gives an error of 5.5\,mm at the pencil. The elbow alone gives 2.6\,mm. What do both give together? Not 8.1\,mm. The two errors are independent. Often one is large while the other one is small, or they cancel. For independent errors we add the squares and take the root, as for the length of an arrow (\figref{rightangle}): $5.5^2+2.6^2=30.25+6.76=37.01$, and the root is 6.1\,mm. The simulation above gave 6.0\,mm.
+
+\fig[.60]{topic5_right_angle.png}{Independent errors add like the two short sides of a triangle with a right angle.}{rightangle}
+
+The small error hardly counts. If you repair the elbow completely, 5.5\,mm are still left. So find the largest error and repair it first. \see{A3.5} makes such a list for a whole robot.
+
+\begin{tryit}[Paper and pencil]
+a) Five readings are 4, 5, 5, 6 and 30. What are the mean and the median, and which one do you trust more? b) Four readings are 2, 2, 6 and 6. How large is the standard deviation? c) Nine readings are independent, and each has a standard deviation of 6\,mm. How large is the standard deviation of their mean?
+\end{tryit}
+
+% ------------------------------------------------------------------
+\topic{A0.6}{How does a computer find an answer?}
+
+\subsection{The question of a robot often runs backwards}
+
+If the two angles are given, formula~(\ref{e:A0:fk}) gives the point of the pencil. This is the question \emph{forwards}. A robot usually has the question \emph{backwards}. The target is given, for example $(10, 20)$, and the angles are wanted (\figref{backwards}). For our small arm there is a formula for this, too (\see{A2.3}). For many other arms, and for most questions of this book, there is none. Which path leads through the room? Where was this photo taken? Which numbers inside a program make it recognise a cup?
+
+\fig[.62]{topic6_backwards.png}{Forwards: one calculation. Backwards: a search.}{backwards}
+
+So the computer does what you do when you look for a light switch in the dark. It guesses, looks and improves.
+
+\subsection{Guess, look, improve}
+
+Start with any guess: the shoulder at $0^\circ$ and the elbow at $90^\circ$. The formula forwards says that the pencil is then at $(20, 15)$, and the gap to the target is 11.18\,cm. Now try a little. Turn the shoulder by one degree more, and calculate the gap: 10.79\,cm. Turn it by one degree less: 11.57\,cm. More is better. Half of the difference, $(10.79-11.57)/2=-0.39$, is the \emph{slope}. It says how many centimetres the gap changes for each degree. Do the same with the elbow, and you get $-0.23$ (\figref{tries}). With more digits the slopes are $-0.3902$ and $-0.2341$. Nothing has moved yet. The computer only calculates.
+
+\fig[.66]{topic6_four_tries.png}{Four tries with one degree more or less. Both slopes are negative, so more turning helps in both joints.}{tries}
+
+Now improve the guess. Turn each joint \emph{against} its slope, and turn more when the gap is large:
+\begin{equation}
+\text{new angle}=\text{angle}-\text{step}\cdot\text{gap}\cdot\text{slope}.\label{e:A0:improve}
+\end{equation}
+We choose the step 3. The new angle of the shoulder is $0-3\cdot11.18\cdot(-0.3902)=13.09^\circ$, and the new angle of the elbow is $90-3\cdot11.18\cdot(-0.2341)=97.85^\circ$. The gap falls from 11.18 to 4.37\,cm. Then everything starts again from the new angles. After 9 rounds the pencil is closer than 1\,mm. One such improvement is a \emph{round}. The computer does not round the angles between the rounds, it keeps about 16 digits. If you calculate along with whole degrees, you get stuck at $22^\circ$ and $102^\circ$, 1.7\,mm from the target.
+
+Look at what the loop does \emph{not} do. It turns both joints in every round, and it does not check whether the new gap is really smaller. It only trusts the slopes.
+
+\subsection{How far should one step go?}
+
+The \term{step size} is a number that \emph{you} choose. \figref{steps} shows three choices. With 0.3 the gap becomes a little smaller in every round, but after 100 rounds it is still 1.2\,mm. With 3 the loop needs 9 rounds. With 15 the arm jumps over the target again and again. The first gaps are 11.2, 17.1, 8.9, 5.8 and 6.7\,cm, and after 100 rounds it is still 9.2\,cm away. We let it run for 3,000 rounds, and it had not arrived. Too small wastes time. Too large jumps over the target and may never arrive. In machine learning the same number is called the learning rate (\seel{D0}). There a round (or epoch) is over when every example was used once, and it can hold many improvements. Where the limit of the step size lies can be calculated: \deeper{A0.G9}.
+
+\fig[.66]{topic6_three_steps.png}{Three arms look for the same target, with the step sizes 0.3, 3 and 15. Below: the gap after each round.}{steps}
+
+\subsection{When the loop does not arrive}
+
+Two things can go wrong even with a good step (\figref{stuck}). The target $(30, 25)$ is too far away for an arm of 35\,cm. The squares of 30 and 25 are 900 and 625, together 1,525, and the root is 39.05. So at least $39.05-35=4.05$\,cm must be left, with the arm straight. After 100 rounds our loop is close to this. The arm is nearly straight, with the elbow at $3^\circ$, and 4.06\,cm are left. It stops only because its rounds are over. In the second case the arm is straight and the target $(20, 0)$ is at the elbow. If the shoulder turns to the left or to the right, the gap grows. If the elbow turns, the pencil moves on a circle around the target, and the gap stays the same. So both slopes are zero, and the loop stays where it is, 15\,cm away, although there is a solution. Only both joints together would help: the shoulder by $-0.4^\circ$ and the elbow by $1^\circ$ give a gap of 14.9987\,cm. Our loop tries one joint at a time and does not see this. If it starts with the elbow at $1^\circ$, it arrives after 86 rounds.
+
+\fig[.62]{topic6_stuck.png}{Two reasons to stop far from the target.}{stuck}
+
+So “the loop has stopped” does not mean “the answer is right”. A program must check at the end how large the gap still is.
+
+\subsection{First lines of Python}
+
+\term{Python} is a language for telling a computer what to do. It is free. Install it from python.org, and open the program IDLE that comes with it. (On some Linux systems IDLE is a package of its own. You can also open a terminal and type \code{python3}, on Windows \code{py}.) It shows three signs, \code{>>>}, and waits for you. Type a line and press Enter:
+\Needspace{11\baselineskip}
+\begin{lstlisting}
+>>> 20 + 15
+35
+>>> 20 * 0.8
+16.0
+>>> from math import cos, radians
+>>> cos(radians(60))
+0.5000000000000001
+\end{lstlisting}
+The star means “times”, and decimals are written with a point. Sine and cosine lie in a drawer called \code{math}. The line with \code{import} takes them out. The last answer should be 0.5. A computer keeps about 16 digits, and the last one can be wrong. This is normal and does no harm here; \deeper{A0.G8} tells you when it does.
+
+For more than one line, choose File, New File in IDLE, write your program, and run it with the key F5. A \term{variable} is a name for a value:
+\Needspace{11\baselineskip}
+\begin{lstlisting}
+link = 20             # centimetres
+cosine = 0.8
+x = link * cosine
+print(x)              # the screen shows 16.0
+
+link = link + 5       # old value plus 5
+print(link)           # the screen shows 25
+\end{lstlisting}
+The sign \code{=} does not ask whether two things are equal. It means: calculate the right side, then give the result this name. So \code{link = link + 5} makes sense. It takes the old value, adds 5 and calls the result \code{link} again. Whatever follows the sign \codet{\#} is a note for people, and Python skips it. \code{print} shows a value on the screen.
+
+With \code{if} the program decides:
+\Needspace{10\baselineskip}
+\begin{lstlisting}
+gap = 0.4             # centimetres
+
+if gap < 0.1:
+    print("good enough")
+else:
+    print("go on")
+\end{lstlisting}
+The question after \code{if} is true or false. The lines below it run only if it is true, and the lines below \code{else} only if it is false. Do not forget the colon at the end and the four blanks at the beginning of the next line. The blanks show Python which lines belong together.
+
+A \term{list} holds several values in square brackets. A \term{loop} does the same lines again for each of them. This program adds up the small ways of \figref{adding}:
+\Needspace{9\baselineskip}
+\begin{lstlisting}
+speeds = [0.1, 0.2, 0.2, 0.1]
+way = 0
+for v in speeds:
+    way = way + v * 0.5
+print(round(way, 2))  # the screen shows 0.3
+\end{lstlisting}
+Play computer, with a pencil. Write down \code{v} and \code{way} after every round: 0.1 and 0.05, then 0.2 and 0.15, then 0.2 and 0.25, then 0.1 and 0.30. If you can do this, you can read programs. In other programs you will see two short forms. \code{way += v * 0.5} means the same as the line in this loop. And \code{for x, y in zip(a, b)} goes through two lists side by side, one pair in each round.
+
+A \term{function} is a small machine of your own. Values go in, and a result comes out. This one is our arm:
+\Needspace{17\baselineskip}
+\begin{lstlisting}
+from math import cos, sin, radians
+
+def pencil(q1, q2):
+    x = 20 * cos(radians(q1))
+    y = 20 * sin(radians(q1))
+    x = x + 15 * cos(radians(q1 + q2))
+    y = y + 15 * sin(radians(q1 + q2))
+    return x, y
+
+print(pencil(0, 90))     # (20.0, 15.0)
+
+x, y = pencil(90, -90)   # a turned shoulder
+print(round(x, 1), round(y, 1))   # 15.0 20.0
+\end{lstlisting}
+Compare it with formula~(\ref{e:A0:fk}), line by line. \code{radians} changes degrees to radians, because the cosine of Python wants radians. The lines at the end are two tests. The first one shows both results in brackets. In the second one \code{x, y =} gives each result a name of its own, and \code{round} is needed because the computer has 15.000000000000002.
+
+\subsection{An error message is a letter with an address}
+
+Every program has mistakes at first. In this one the name \code{link} is spelled wrong in the second line:
+\Needspace{9\baselineskip}
+\begin{lstlisting}
+Traceback (most recent call last):
+  File "first.py", line 2, in <module>
+    print(lnik * 0.8)
+          ^^^^
+NameError: name 'lnik' is not defined
+\end{lstlisting}
+Read the last line first. It says what is wrong: Python does not know the name \code{lnik}. Then read the line number. (Versions of Python before 3.11 do not print the four small marks under the wrong name.) If a sign is missing, for example a bracket, the mistake is sometimes one line above. Programs with an error message are the lucky case. If you write \code{q2} where \code{q1 + q2} should stand, Python does not complain, and the pencil is 9.5\,cm beside the right place. Only a test with a known answer finds such a mistake, and not every test does. The first test above, \code{pencil(0, 90)}, gives $(20, 15)$ with the right and with the wrong formula, because the shoulder stands at $0^\circ$. The second one finds the mistake: with \code{q2} alone it prints 0.0 and 5.0, and not 15.0 and 20.0. So test with a turned shoulder.
+
+\subsection{The whole loop}
+
+Now all parts come together. This program finds the angles for the target $(10, 20)$:
+\Needspace{22\baselineskip}
+\begin{lstlisting}
+from math import cos, sin, radians, hypot
+
+def gap(q1, q2):
+    x = 20 * cos(radians(q1)) + 15 * cos(radians(q1 + q2))
+    y = 20 * sin(radians(q1)) + 15 * sin(radians(q1 + q2))
+    return hypot(10 - x, 20 - y)       # target (10, 20)
+
+q1, q2 = 0, 90                         # the first guess
+for turn in range(101):
+    far = gap(q1, q2)
+    print(turn, round(far, 2))
+    if far < 0.1 or turn == 100:       # close, or enough
+        break                          # leave the loop
+    slope1 = (gap(q1 + 1, q2) - gap(q1 - 1, q2)) / 2
+    slope2 = (gap(q1, q2 + 1) - gap(q1, q2 - 1)) / 2
+    q1 = q1 - 3 * far * slope1
+    q2 = q2 - 3 * far * slope2
+print(round(q1, 1), round(q2, 1))
+\end{lstlisting}
+Three things are new. \code{hypot(a, b)} is the root of $a^2+b^2$, the length of an arrow. “Close” means here closer than 1\,mm. \code{or} means that one of the two conditions is enough. \code{range(101)} stands for the numbers 0, 1, 2 and so on up to 100. In round 100 the program looks once more and leaves the loop with \code{break}, so it ends after 100 improvements even if the target is out of reach. The program prints 11.18, 4.37, 1.91, 0.88 and so on. In round 9 it stops with the angles $22.2^\circ$ and $102.2^\circ$. Read it once more and look for the lines that you could explain to somebody else.
+
+You will meet this loop in many chapters (\tabref{loops}). What is turned, and how the slopes are found, differs from chapter to chapter. The idea stays the same.
+
+\begin{tabbox}{The same loop in five other chapters.}{loops}{P{46mm}P{50mm}L}
+\hd{Chapter} & \hd{What is turned a little?} & \hd{What becomes smaller?}\\\midrule
+A2 part 1, arms & The angles of the joints & The gap between hand and target\\
+A3 part 2, measuring & The numbers that correct a sensor & The gap to a better instrument\\
+C3 part 2, where am I? & All places where the robot was & The gap to the measurements\\
+D0, how machines learn & The numbers inside a network & The gap to the correct answer\\
+C7, the best movement & The points of a movement & Its cost, for example time\\
+\end{tabbox}
+
+\begin{tryit}[Paper and pencil]
+a) \code{total = 0}, then \code{for n in [1, 2, 3]:} with the line \code{total = total + n}. How large is \code{total} at the end? b) Python complains about the line \code{if gap < 0.1}. What is missing? c) Your loop runs, but the gap becomes larger from round to round. What do you change first?
+\end{tryit}
+
+\begin{tabbox}{Answers to the tasks “Paper and pencil”.}{answers}{lP{30mm}P{52mm}L}
+\hd{Section} & \hd{a} & \hd{b} & \hd{c}\\\midrule
+A0.1 & $(-4, 12)$ & Between 12 and 13, about 12.6\,cm & 60\,cm\\
+A0.2 & $(15, 20)$ & Shoulder $90^\circ$, elbow $0^\circ$: $(0, 35)$ & 7\,cm\\
+A0.3 & $(-1, 3)$ & It turns it a quarter to the left & Columns $(0.5, 0)$ and $(0, 0.5)$\\
+A0.4 & 0.5\,m/s & $0.6+0.5=1.1$\,m & $32.4^\circ$, because $40\to36\to32.4$\\
+A0.5 & Mean 10, median 5. The 30 looks like a mistake & 2 & $6/3=2$\,mm\\
+A0.6 & 6 & The colon at the end & The step: make it smaller\\
+\end{tabbox}
+
+% ==================================================================
+\simulation{where will the pencil stop?}{A0_pencil_arm}
+The arm of this chapter waits in your browser. You say where the pencil will stop, and only then you let it go. If your guess was wrong, explain why before you go on.
+
+\textbf{Guess first,} because the first run starts by itself as soon as the program runs. The shoulder is at the point $(0, 0)$ and turns by $0^\circ$, the elbow turns by $90^\circ$. The links are 20 and 15\,cm long. At which point does the pencil stop? Write down $x$ and $y$.
+
+You need only Python 3.8 or newer and a browser. Webots is not needed, and nothing is downloaded. Open the file \code{start.py} in IDLE and press F5. (In a terminal: \code{python3 start.py}, on Windows \code{py start.py}.) The control panel opens in your browser. If it does not, copy the address behind “Control panel:” into the browser. To end the program, close the window IDLE Shell, or press Ctrl+C in the terminal. Closing only the page in the browser does not end it.
+
+\begin{figure}[htbp]\centering
+\begin{minipage}[c]{.48\linewidth}\includegraphics[width=\linewidth]{exercise_panel_predict.png}\end{minipage}\hfill
+\begin{minipage}[c]{.44\linewidth}\includegraphics[width=\linewidth]{exercise_panel_paper.png}\end{minipage}
+\caption{Parts of the control panel. Left: the question of experiment 1. Right: the paper with a marked guess for experiment~1. The arm stands at other angles, which are in no experiment. One square is 5\,cm.}\label{f:A0:panel}\end{figure}
+
+For every other run choose an experiment and choose your answer. In the experiments 1, 2, 3 and 7 also click on the paper where you expect the pencil (\figref{panel}). Then press Run. The page tells you how far your guess was from the pencil. A click marks a place on the table, and this place stays when the axes turn in experiment 2. Two numbers that you type count along the coloured axes, there along the turned ones. In experiment 4 a corner of the paper shows the dots enlarged. In the experiments 5 and 6 you see the curve of the gap below the paper. The whole program is in \code{controllers/pencil_arm/pencil_arm.py}. It is short, and you can read all of it.
+
+The buttons of the experiments set all values. If you prefer to change the program by hand, set all other values back before each experiment. As delivered they are \codet{ANGLES = (0, 90)}, \codet{AXES = 0}, \codet{MISTAKE = (0, 0)}, \codet{TREMBLE = 0.0}, \codet{READINGS = 1}, \codet{TRIES = 1}, \codet{SEARCH = False}, \codet{TARGET = (10, 20)}, \codet{STEP = 3.0} and \codet{WALK = "ours"}.
+
+\begin{tabbox}{Seven experiments. Cover the last column until you have written down seven guesses.}{exp}{P{56mm}P{32mm}L}
+\hd{What you change} & \hd{Predict} & \hd{What we measured}\\\midrule
+1\enspace Shoulder $37^\circ$, elbow $53^\circ$:\newline\codet{ANGLES = (37, 53)} & Where does the pencil stop? & $x=16.0$, $y=27.0$\,cm\\
+2\enspace The same, and the axes are turned:\newline\codet{ANGLES = (37, 53)}, \codet{AXES = 37} & Which numbers does the point have now? & $x=29.0$, $y=12.0$\,cm\\
+3\enspace One joint turns $1^\circ$ too far:\newline\codet{ANGLES = (37, 53)},\newline\codet{MISTAKE = (1, 0)}, then \codet{(0, 1)}.\newline Then the stretched arm:\newline\codet{ANGLES = (37, 0)}, \codet{MISTAKE = (1, 0)} & Shoulder or elbow: which is worse? & Shoulder 5.5\,mm, elbow 2.6\,mm. With the stretched arm the shoulder costs 6.1\,mm\\
+4\enspace Readings with errors, 200 stops:\newline\codet{ANGLES = (37, 53)}, \codet{TREMBLE = 1.0},\newline\codet{TRIES = 200}, then also \codet{READINGS = 16} & How much does the mean of 16 readings help? & Spread of the dots 6.0\,mm, then 1.5\,mm\\
+5\enspace The loop searches, from $(0^\circ, 90^\circ)$:\newline\codet{SEARCH = True}, \codet{STEP = 0.3}, then \codet{3.0}, then \codet{15.0} & What does a very large step size do? & After 100 rounds still 1.2\,mm away; closer than 1\,mm after 9 rounds; after 100 rounds 9.2\,cm away\\
+6\enspace \codet{SEARCH = True}, \codet{TARGET = (30, 25)}.\newline Then \codet{TARGET = (20, 0)}\newline from \codet{ANGLES = (0, 0)} & Does the loop arrive? & 4.1\,cm are left after 100 rounds; 15\,cm are left\\
+7\enspace Your own function in \codet{my\_pencil.py}:\newline\codet{ANGLES = (37, 53)}, \codet{WALK = "mine"} & Which two additions are missing? & As delivered, 15\,cm from the pencil. Done, when all six checks are right\\
+\end{tabbox}
+
+The arm is calculated, so you will get the same numbers on every computer. Experiment 4 uses random numbers that always start in the same way. In 12 runs with other random numbers we got between 5.4 and 6.6\,mm for one reading, and between 1.5 and 1.7\,mm for the means.
+
+\textbf{Why is the shoulder worse than the elbow in experiment 3?} The pencil is 31.4\,cm away from the shoulder and 15\,cm from the elbow. The way is distance times angle. In another posture it can be the other way round: try \codet{ANGLES = (0, 180)}, the folded arm.
+
+\textbf{What is missing in experiment 7?} The file \code{my_pencil.py} walks only along the first link and stops at the elbow. You add the second walk, one part for $x$ and one for $y$. The function gets four values, \codet{my\_pencil(q1, q2, l1, l2)}: the two angles and the two lengths. Use \code{l2}, and not the number 15. The program checks four postures of this arm and two of an arm with links of 12 and 9\,cm. A function with the number 15 passes the first four checks and fails in the last two. If the answer of your function is 9.5\,cm away from the pencil, you have made the usual mistake.
+
+\begin{careful}[Only a calculation]
+This exercise calculates positions. Do not send these angles to a real robot. A real movement needs a path that was checked for people and things in the way, limits for angles, speed and acceleration, and suitable safeguards. An emergency stop is an additional protection and does not replace them.
+\end{careful}
+
+\begin{takehome}
+\home{A0.1}{A walk is an arrow. The error is there minus here. No number without its unit.}
+\home{A0.2}{Cosine goes right, sine goes up. Angles add up along the arm.}
+\home{A0.3}{A matrix moves every arrow in the same way. Its columns say where red and green go.}
+\home{A0.4}{A slope says how fast something changes. Small steps add up, and so do small errors.}
+\home{A0.5}{An offset stays. The spread of a mean of independent readings shrinks with the root of their number.}
+\home{A0.6}{Guess, look, improve. Choose the step, and check the end.}
+\end{takehome}
+
+\begin{checkyourself}
+\question{The shoulder stands at $90^\circ$, the elbow also at $90^\circ$. Where is the pencil, and how far is it from the shoulder?}{The first link points up: $(0, 20)$. The second link points at $180^\circ$, to the left: $(-15, 0)$. Together $(-15, 20)$. The squares are 225 and 400, together 625, so the distance is 25\,cm.}
+\question{Why does the second link point at $37^\circ+53^\circ$ and not at $53^\circ$?}{The elbow is mounted on the first link. When the shoulder turns, the elbow and the second link turn with it.}
+\question{The same point has the numbers $(16, 27)$ and $(29, 12)$. Which ones are right?}{Both. They belong to different axes. Numbers are a place only together with their axes.}
+\question{What do the two columns of a matrix tell you?}{Where the arrow $(1, 0)$ and the arrow $(0, 1)$ go. With this you know where every arrow goes.}
+\question{The curve of a robot's place is high and level. How fast is the robot?}{It stands still. The velocity is the slope, and the slope of a level curve is zero.}
+\question{The mean of the readings is 40, the median is 20. What do you suspect?}{A few very large values, maybe wrong ones. Look at the single readings before you use the mean.}
+\question{A sensor always shows 3\,mm too much. Does the mean of 100 readings help?}{No. Every reading has the same offset, and so has the mean. Correct the offset once with a better instrument.}
+\question{The search loop jumps to and fro over the target. What do you change?}{The step size. Make it smaller. In our example all step sizes from 0.3 to 11.45 arrived, some of them only after more than 100 rounds. From 11.5 to 15.75 none arrived within 400 rounds.}
+\end{checkyourself}
+
+% ==================================================================
+\godeeper
+
+\deeptopic{A0.G1}{Linear maps, other axes, determinant}
+This section says exactly what a matrix can do. A map $A$ is \term{linear} if sums and multiples may be taken before or after it:
+\begin{equation}
+A(a\,\vect u+b\,\vect v)=a\,A\vect u+b\,A\vect v .
+\end{equation}
+From this it follows that the images of the axes determine everything, and that they are the columns of the matrix. The origin stays in its place. A shift is therefore not linear; \see{A2.G3} repairs this with one more number. Our arm is not linear either. The angles $(10^\circ, 20^\circ)$ give the point $(32.7, 11.0)$, but twice the angles give $(26.3, 19.8)$ and not twice the point. For small changes, however, every smooth function is almost linear. Its matrix is then the Jacobian of \see{A0.G4}. Most methods of robotics rest on this fact.
+
+\textbf{The same map in other axes.} The four numbers of a matrix depend on the axes. Let the columns of $B$ be the new axes, written in the old ones. Then the same map has in the new axes the matrix
+\begin{equation}
+A_{\text{new}}=B^{-1}A\,B .
+\end{equation}
+Read it from the right: new numbers to old numbers, do the map, and back. As an example, take the map that stretches everything by 2 along the first link, at $37^\circ$, and leaves the direction across it alone. In the axes of the link its table is simple, in the axes of the paper it is not (\figref{twoaxes}):
+\begin{equation}
+\begin{bmatrix}0.8&-0.6\\0.6&0.8\end{bmatrix}\begin{bmatrix}2&0\\0&1\end{bmatrix}\begin{bmatrix}0.8&0.6\\-0.6&0.8\end{bmatrix}=\begin{bmatrix}1.64&0.48\\0.48&1.36\end{bmatrix}.
+\end{equation}
+The determinant (2), the sum of the diagonal (3) and the eigenvalues (2 and 1, see \see{A0.G3}) are the same in both. They belong to the map, not to the axes.
+
+\fig[.60]{G1_two_axes.png}{One map, two tables. The circle becomes the same ellipse in both pictures.}{twoaxes}
+
+\textbf{The determinant.} One square of the paper becomes a parallelogram. Its area is the \term{determinant}, $\det A=ad-bc$ for the rows $(a, b)$ and $(c, d)$. A negative sign means that the picture is mirrored, and zero means that it is flattened (\figref{area}). For two maps after each other the areas multiply: $\det(AB)=\det A\,\det B$. A rotation always has $+1$. If a matrix that should be a rotation has $-1$, it contains a mirror, often because two axes were swapped. A small determinant does not mean “almost flat”. The matrix $0.01\,I$ has the determinant 0.0001, and still it can be undone without any trouble. The right measure for this is the condition number of \see{A0.G5}.
+
+\fig[.60]{G1_area.png}{What four maps do to one square. The number is the new area, with its sign.}{area}
+
+\deeptopic{A0.G2}{One answer, many, or none}
+This section sorts the systems $A\vect x=\vect b$ by the number of their answers. The \term{rank} of $A$ is the number of independent columns, which is also the number of independent rows. It counts the directions that survive.
+Two questions decide. Does $\vect b$ fit, that is, does some $\vect x$ reach it without any error? Exactly: does the rank stay the same if $\vect b$ is written as one more column beside $A$? And is the rank as large as the number of unknowns?
+\begin{itemize}
+\item \emph{$\vect b$ fits, and the rank equals the number of unknowns:} exactly one answer. The conditions $2x_1+x_2=5$ and $x_1+3x_2=10$ give $(1, 3)$. A small step of the hand is such a case, if the arm has a bend: then the Jacobian of \see{A0.G4} has an inverse. The arm as a whole is not linear, and its pencil reaches $(10, 20)$ with two postures, $(22.4^\circ, 102.0^\circ)$ and $(104.4^\circ, -102.0^\circ)$.
+\item \emph{$\vect b$ fits, and the rank is smaller:} infinitely many answers, for example seven joints for one pose of the hand.
+\item \emph{$\vect b$ does not fit:} none. The conditions contradict each other. A hundred measurements for two unknowns almost always do, because each of them has an error. Then we take the best answer.
+\end{itemize}
+Counting the conditions is not enough. The three points $(0, 1)$, $(1, 3)$ and $(2, 5)$ give three conditions for the two numbers of a line, and still there is exactly one answer, $y=2x+1$. With the rows $(1, 2)$ and $(2, 4)$ the right side $(5, 10)$ allows a whole line of answers and $(5, 11)$ none.
+
+When there are many answers, a good choice is the shortest one. Suppose two motors move one slide, and $a+2b=10$ is wanted. All points of the line in \figref{shortest} do the job. The shortest arrow stands at a right angle on the line and leads to $(2, 4)$. Its length is 4.5; the answer $(10, 0)$ has the length 10. The \term{pseudo-inverse} $A^+$ gives this answer directly:
+\begin{equation}
+A^{+}=A\Tr(AA\Tr)^{-1}\ \text{(independent rows)},\qquad A^{+}=(A\Tr A)^{-1}A\Tr\ \text{(independent columns)}.
+\end{equation}
+The first form gives the shortest answer when there are many, the second one the answer with the smallest error when there is none. Both satisfy the four conditions with which \citeref{penrose1955} defined $A^+$ for every matrix. In the example $A=(1\ \ 2)$ and $A^+=(0.2, 0.4)\Tr$, and $A^+\cdot10=(2, 4)\Tr$.
+
+\fig[.60]{G2_shortest.png}{Many answers, one shortest. The number behind each point is its distance from the origin.}{shortest}
+
+Two warnings. “Shortest” depends on the units: if one unknown is a length and the other one an angle, another unit gives another answer, so use weights. And close to a loss of rank the numbers of $A^+$ explode; the damped form is in \see{A2.G10}. To solve a square system in a program, call a solver and do not calculate the inverse first. It is faster and more exact.
+
+\deeptopic{A0.G3}{Eigenvectors: do it again and again}
+This section shows what is left when a map works many times. The matrix with the columns $(2, 1)$ and $(1, 2)$ works on twelve arrows, four times (\figref{again}). All of them turn towards the same diagonal. On this diagonal an arrow keeps its direction and becomes three times longer. On the other diagonal it keeps its direction and its length. Such a direction is an \term{eigenvector} $\vect v$, and its factor is the \term{eigenvalue} $\lambda$:
+\begin{equation}
+A\vect v=\lambda\vect v,\qquad \det(A-\lambda I)=0,\qquad A^n\vect x=c_1\lambda_1^n\vect v_1+c_2\lambda_2^n\vect v_2 .
+\end{equation}
+Here $c_1$ and $c_2$ are the parts of $\vect x$ along the two eigenvectors. The last formula needs a full set of eigenvectors. If one eigenvalue is larger in size than all others and $\vect x$ has a part along its eigenvector, this part wins after many rounds. This is why the arrows end on one line. (Only an arrow exactly on the other diagonal does not turn.) The arrow $(1, 0)$ goes to $26.6^\circ$, $38.7^\circ$, $42.9^\circ$, $44.3^\circ$, and so on to $45^\circ$.
+
+\fig[.62]{G3_again_and_again.png}{Twelve arrows after four rounds. All are drawn with the same length; in truth they grow by almost a factor of 3 in each round.}{again}
+
+If $|\lambda|<1$, the part dies out. If $|\lambda|=1$, it stays, jumps to and fro, or goes round. If $|\lambda|>1$, it grows without a limit, and a control loop with such a value is unstable. Without a full set of eigenvectors there can be growth even at $|\lambda|=1$: the leaning map with the columns $(1, 0)$ and $(1, 1)$ moves the arrow $(0, 1)$ further to the right in every round. Symmetric matrices have real eigenvalues and eigenvectors at right angles; covariance and inertia are examples. A rotation in the plane turns every arrow, so it has no real eigenvector, apart from the turns by $0^\circ$ and $180^\circ$. A rotation in space keeps one direction, its axis.
+
+\begin{example}[Example: thirty robots in two rooms]
+Every hour one robot in ten goes from the hall to the store, and two in ten go from the store to the hall. The matrix has the columns $(0.9, 0.1)$ and $(0.2, 0.8)$; each column adds up to 1, because no robot disappears. Its eigenvalues are 1 and 0.7. To the eigenvalue 1 belongs a state that does not change: 20 robots in the hall and 10 in the store. The eigenvalue 0.7 says how fast the start is forgotten. If all 30 begin in the hall, there are 10 too many. After one hour it is 7, then 4.9, then 3.4, and after 12 hours 0.14. These are mean numbers.
+\end{example}
+The idea comes back in \see{D1.G1} (the plane through many points), \see{C4.G17} (the blind direction of a laser) and \see{E1.G1} (agreement of many robots).
+
+\deeptopic{A0.G4}{Gradient, chain rule, Jacobian}
+This section calculates the slopes that the loop of \see{A0.6} finds by trying. If a function depends on several numbers, a \term{partial derivative} is the slope when only one of them changes. All partial derivatives together are the \term{gradient}. For the gap $g$ of our first guess
+\begin{equation}
+\nabla g=\begin{bmatrix}\partial g/\partial q_1\\\partial g/\partial q_2\end{bmatrix}=\begin{bmatrix}-0.390\\-0.234\end{bmatrix}\ \text{cm per degree}.
+\end{equation}
+The gradient points in the direction in which $g$ grows fastest, and it stands at a right angle to the lines of equal gap (\figref{gradient}). At the target itself the gap has no gradient, because its map has a sharp point there, like a funnel; half of the squared gap is smooth everywhere (\see{A0.G9}). Many books write the gradient as a row; check this before you multiply. Its direction also depends on the units of the axes.
+
+\fig[.66]{G4_gradient.png}{The gap for all pairs of angles, with the way of the loop from $(0^\circ, 90^\circ)$ to the target.}{gradient}
+
+\textbf{Chain rule.} The shoulder turns, this moves the pencil in $x$ and in $y$, and both change the gap. Slopes multiply along each way, and the ways add up:
+\begin{equation}
+\frac{\partial g}{\partial q_1}=\frac{\partial g}{\partial x}\frac{\partial x}{\partial q_1}+\frac{\partial g}{\partial y}\frac{\partial y}{\partial q_1}
+=0.894\cdot(-0.262)+(-0.447)\cdot0.349=-0.390 .
+\end{equation}
+The loop calculated the same number with two tries. Trying needs two calculations for each unknown. A neural network has millions or billions of unknowns, and there the chain rule is the only practical way: one pass from the back to the front gives all slopes (\seel{D0}). Still, trying is a good test. Compare both at a few places before you trust a gradient that you have derived by hand.
+
+\textbf{Jacobian.} The slopes of a whole point form a matrix, the \term{Jacobian}. With $(x, y)$ for the pencil and $(x_e, y_e)$ for the elbow, and angles in radians,
+\begin{equation}
+J=\frac{\partial(x,y)}{\partial(q_1,q_2)}=\begin{bmatrix}-y&-(y-y_e)\\x&x-x_e\end{bmatrix},\qquad
+\nabla g=-J\Tr\frac{\vect e}{\lVert\vect e\rVert},\quad \vect e=\text{target}-\text{pencil}.
+\end{equation}
+Each column is the way of the pencil when one joint turns. It stands at a right angle to the line from this joint to the pencil. At $(37^\circ, 53^\circ)$ the first column is $(-27.0, 16.0)$ centimetres per radian. For millimetres per degree multiply by $10\cdot\pi/180=0.175$: $(-4.7, 2.8)$. The second column is $(-2.6, 0)$ in the same unit. Their lengths, 5.5 and 2.6, are the results of experiment 3. The loop of \see{A0.6} is an approximation of the \emph{Jacobian transpose method} [\citeref{buss2009}], because it finds the slopes by trying. Far from the target you see no difference. Close to it you do (\see{A0.G9}). \see{A2.G5} compares it with better solvers, and \see{A2.G9} has the Jacobian of any arm.
+
+\deeptopic{A0.G5}{Singular values: when small errors grow}
+This section measures how close a matrix is to being flat. Turn the two joints a little, in all mixtures with $\sqrt{\Delta q_1^2+\Delta q_2^2}=1^\circ$. The pencil draws an ellipse (\figref{ellipse}). Its half axes are the \term{singular values} of $J$, the largest and the smallest factor from input to output. Every matrix has them, also one that is not square:
+\begin{equation}
+A=U\,\Sigma\,V\Tr,\qquad \kappa(A)=\frac{\sigma_{\max}}{\sigma_{\min}},\qquad
+\frac{\lVert\delta\vect x\rVert}{\lVert\vect x\rVert}\le\kappa(A)\,\frac{\lVert\delta\vect b\rVert}{\lVert\vect b\rVert}.
+\end{equation}
+$V\Tr$ and $U$ turn (and may mirror), and the diagonal matrix $\Sigma$ stretches. The singular values are the roots of the eigenvalues of $A\Tr A$. The \term{condition number} $\kappa$ limits how much a relative error of $\vect b$ can grow when we solve $A\vect x=\vect b$ with a square matrix that has an inverse and no error of its own [\citeref{trefethen1997}].
+
+\fig[.60]{G5_ellipse.png}{Where the pencil can go with joint movements of $1^\circ$. Left the elbow is bent, right it is almost straight.}{ellipse}
+
+\begin{tabbox}{The arm becomes straight. The last column: the joint movement that $J^{-1}$ gives for 0.1\,mm outwards, and what the pencil really does with it.}{cond}{lP{42mm}lL}
+\hd{Elbow} & \hd{Largest and smallest singular value, mm per degree} & \hd{Condition $\kappa$} & \hd{0.1\,mm outwards}\\\midrule
+$53^\circ$ & 5.95 and 1.23 & 4.8 & $0.08^\circ$, and it moves 0.10\,mm\\
+$5^\circ$ & 6.64 and 0.12 & 55 & $0.8^\circ$, and it moves 0.09\,mm\\
+$1^\circ$ & 6.65 and 0.024 & 277 & $4.2^\circ$, and it moves 0.09\,mm \emph{inwards}\\
+$0^\circ$ & 6.65 and 0 & infinite & impossible\\
+\end{tabbox}
+\tabref{cond} also shows a limit of $J$. It is only the slope. With the elbow at $1^\circ$ the arm can reach only 0.013\,mm further out, and $J$ does not know this.
+
+As a rule of thumb, with $\kappa=10^k$ up to $k$ digits can be lost. A computer has 16 digits, but a sensor has perhaps three. Like the pseudo-inverse, $\kappa$ depends on the units. Scale rows and columns first, then judge. If the columns of $A$ are independent, $\kappa(A\Tr A)=\kappa(A)^2$, and therefore good programs solve least squares with the QR decomposition or with the singular values and not with $A\Tr A$. \see{A2.G10} goes on with arms: manipulability, forces and damping.
+
+\deeptopic{A0.G6}{Least squares from the beginning}
+This section finds the best answer when there are more measurements than unknowns. A line has two numbers, a slope and a height. We have three points, $(0, 1)$, $(1, 3)$ and $(2, 4)$, and no line meets all of them (\figref{line}). The \term{residual} of a point is what is left over: measured value minus value of the line. \term{Least squares} takes the line with the smallest sum of squared residuals.
+
+\fig[.60]{G6_line.png}{The best line has the slope 1.5 and the height $1.17$. The residuals add up to zero.}{line}
+
+Let $A$ have one row $(x_i, 1)$ for each point. All values $A\vect x$ that lines can give form a plane in the space of the measurements. The closest point of a plane is the foot of the perpendicular. So the residual $\vect y-A\vect x$ stands at a right angle to every column of $A$:
+\begin{equation}
+A\Tr(\vect y-A\vect x)=0\iff A\Tr\!A\,\vect x=A\Tr\vect y,\qquad
+\begin{bmatrix}5&3\\3&3\end{bmatrix}\begin{bmatrix}\text{slope}\\\text{height}\end{bmatrix}=\begin{bmatrix}11\\8\end{bmatrix}\ \Rightarrow\ \begin{bmatrix}1.50\\1.17\end{bmatrix}.
+\end{equation}
+The mean is the smallest example: it is the one number with the least sum of squared distances to all readings. Squares are used for good reasons. The solution is one linear system. If the errors are independent and normal with the same $\sigma$, the result is the line for which our measurements are most probable. This is called \term{maximum likelihood}. It is not the same as “the most probable line”: for this you must also know which lines were probable before (\see{C3.G11}). The weakness is that a wild value counts with its square.
+
+\textbf{Readings of different quality.} If the errors are independent, divide each row by its $\sigma$ and solve as before. For two readings of the same thing this gives
+\begin{equation}
+\hat x=\frac{x_1/\sigma_1^2+x_2/\sigma_2^2}{1/\sigma_1^2+1/\sigma_2^2},\qquad \frac1{\sigma^2}=\frac1{\sigma_1^2}+\frac1{\sigma_2^2}.
+\end{equation}
+The readings $160\pm2$\,mm and $163\pm1$\,mm give $162.4\pm0.9$\,mm. The simple mean would be $161.5\pm1.1$\,mm. The better reading counts four times, and the worse one still helps. This formula is the heart of the Kalman filter (\see{C3.G12}). Calibration with least squares is in \see{A3.G15}, and a whole map in \see{C4.G4}.
+
+\deeptopic{A0.G7}{Bells, clouds, and how errors travel}
+This section gives the formulas behind \see{A0.5}. The normal distribution has the density
+\begin{equation}
+p(x)=\frac{1}{\sigma\sqrt{2\pi}}\,e^{-\frac{(x-\mu)^2}{2\sigma^2}} ,
+\end{equation}
+with the mean $\mu$. A \term{density} is a probability \emph{per millimetre}. For $\sigma=2$\,mm it is 0.20 per millimetre in the middle. Only an area is a probability: 0.683 from $\mu-\sigma$ to $\mu+\sigma$. Add many independent errors from the same distribution, with a finite spread. Shifted to the mean zero and divided by its own spread, the sum comes closer and closer to a normal distribution. This is the central limit theorem. If the single errors are lopsided, it takes more of them. For errors from different distributions there is a similar theorem with a stricter condition (Lindeberg). It is not enough that no single error dominates. $\sigma^2$ is called the \term{variance}. For independent errors the variances add, and that is the right angle of \figref{rightangle}.
+
+\textbf{$N$ or $N-1$?} If you estimate the variance from a few values, their own mean lies a little too close to them. We tried it 200,000 times with five values and a true variance of 4. Dividing by 5 gave 3.2 on average, dividing by 4 gave 4.0. So divide by $N-1$ when you estimate a variance. Its root is still a little too small on average, 1.88 and not 2 for five values. In NumPy this is \code{std(ddof=1)}. For 30 readings and more the difference hardly matters.
+
+\textbf{Covariance.} The cloud of the pencil is long from the upper left to the lower right. If $x$ is too small, $y$ is usually too large. The \term{covariance matrix} describes this:
+\begin{equation}
+C=\frac1N\sum_i(\vect p_i-\bar{\vect p})(\vect p_i-\bar{\vect p})\Tr=\begin{bmatrix}\sigma_x^2&\rho\,\sigma_x\sigma_y\\\rho\,\sigma_x\sigma_y&\sigma_y^2\end{bmatrix}.
+\end{equation}
+$\rho$ is the \term{correlation}, a number from $-1$ to $1$. The eigenvectors of $C$ are the axes of the cloud, and the roots of its eigenvalues are the half axes of the ellipse for one $\sigma$.
+
+\textbf{How errors travel.} Close to one posture the arm is almost linear, with the matrix $J$. Then the covariance of the angles becomes the covariance of the point:
+\begin{equation}
+C_{\text{point}}\approx J\,C_{\text{angles}}\,J\Tr=\begin{bmatrix}29.1&-13.2\\-13.2&7.8\end{bmatrix}\text{mm}^2 .
+\end{equation}
+This is for $1^\circ$ in each joint at $(37^\circ, 53^\circ)$. So $\sigma_x=5.4$\,mm, $\sigma_y=2.8$\,mm and $\rho=-0.87$. A simulation with 100,000 dots gave 29.0, $-13.1$ and 7.8. With errors of $10^\circ$ the cloud is bent (\figref{cloud}). Its mean lies 7\,mm away from the point without errors, and no ellipse describes it any more. The guide of the metrologists uses this formula and names its limits [\citeref{jcgm100-2008}]. The extended Kalman filter uses it in every step (\see{C3.G14}).
+
+\fig[.62]{G7_cloud.png}{The formula and the simulation. The ellipses are for one and two $\sigma$; 1,500 dots are drawn.}{cloud}
+
+\begin{careful}[An ellipse for two sigma holds 86\%, not 95\%]
+The well-known numbers 68, 95 and 99.7\% hold along one line. If a cloud in the plane is normal, the ellipse for one $\sigma$ holds only 39\% of the dots, for two $\sigma$ 86\%, and for three $\sigma$ 98.9\%. For 95\% it must be 2.45 times as large as the ellipse for one $\sigma$.
+\end{careful}
+
+\deeptopic{A0.G8}{Numbers in a computer}
+This section shows when the last digit matters. A computer stores a \term{floating-point number} with 53 binary digits. The number 0.1 has no finite form in this system, as $1/3$ has none in decimals [\citeref{python_float}]. Therefore
+\Needspace{9\baselineskip}
+\begin{lstlisting}
+>>> 0.1 + 0.1 + 0.1 == 0.3
+False
+>>> from math import isclose
+>>> isclose(0.1 + 0.1 + 0.1, 0.3)
+True
+\end{lstlisting}
+Each of the four basic operations gives the exact result times $(1+\delta)$, with $|\delta|\le2^{-53}\approx1.1\cdot10^{-16}$ [\citeref{goldberg1991}], as long as the result is not too large or too small for the format (its size must lie between about $10^{-308}$ and $10^{308}$). Do not compare calculated decimals with \code{==}. Ask whether their distance is small.
+
+\begin{tabbox}{Distance from one stored number to the next.}{spacing}{lLL}
+\hd{At the value} & \hd{64 bit} & \hd{32 bit}\\\midrule
+1 & 0.0000000000000002 & 0.0000001\\
+86,400 (seconds of one day) & 0.00000000001\,s & 8\,ms\\
+1.8 billion (seconds since 1970) & 0.24\,µs & 128\,s\\
+\end{tabbox}
+The last line of \tabref{spacing} is a real trap. A time stamp in a 32-bit float jumps by about two minutes. Small errors also add up: one million times 0.1 in 32 bit, one after the other, gave 100,958 in our test, and not 100,000.
+
+\textbf{The best small step.} A slope by trying needs a step $h$. If it is large, the curve bends in between. If it is tiny, the two values agree in almost all digits, and their difference is garbage. For one side, $\bigl(f(x+h)-f(x)\bigr)/h$, the error is about
+\begin{equation}
+\frac h2\,|f''|+\frac{2\cdot10^{-16}\,|f|}{h},
+\end{equation}
+and the best step is near $10^{-8}$ if $x$, $f$ and its derivatives are of size 1. With both sides, $\bigl(f(x+h)-f(x-h)\bigr)/2h$, it is near $10^{-5}$ [\citeref{nocedal2006}]. In our example the best result was then about a thousand times more exact (\figref{step}). Measured values have noise, and then the noise takes the place of the lost digits. A position that is wrong by 1\,mm, divided by a step of 1\,ms, gives a speed that is wrong by about 1\,m/s. Use longer steps or a filter (\see{A3.G13}).
+
+\fig[.62]{G8_step.png}{Error of the slope of the sine at 1, for steps from $10^{-16}$ to about one half.}{step}
+
+\deeptopic{A0.G9}{When does the improving loop arrive?}
+This section explains the three arms of \figref{steps}. We look first at an exact method and then at our loop, which comes close to it. Take formula~(\ref{e:A0:improve}) with the exact slopes. It multiplies the step, the gap and the slope. Gap times slope is the slope of half the squared gap, so this rule is \term{gradient descent} on $\tfrac12g^2$:
+\begin{equation}
+g\,\nabla g=\nabla\bigl(\tfrac12g^2\bigr)=-J\Tr\vect e,\qquad \vect q_{\text{new}}=\vect q+\alpha J\Tr\vect e .
+\end{equation}
+Here $\alpha$ is the step. Near the target the pencil moves by $J$ times the change of the angles, so
+\begin{equation}
+\vect e_{\text{new}}\approx(I-\alpha JJ\Tr)\,\vect e .
+\end{equation}
+In the axes of the ellipse of \see{A0.G5} each part of the error is multiplied by $1-\alpha\sigma^2$ in every round. If $J$ has full rank, the error dies out when all these factors lie between $-1$ and $1$, that is for
+\begin{equation}
+0<\alpha<\frac{2}{\sigma_{\max}^2}.
+\end{equation}
+At our target $\sigma_{\max}^2=0.1753$ and $\sigma_{\min}^2=0.0456$, in (cm per degree)$^2$. The limit is $2/0.1753=11.41$, in degree$^2$ per cm$^2$. All this holds near the target. Far away $J$ is different, and the limit is a guide, not a guarantee.
+
+\textbf{How long does it take?} The slowest part of the error is the one whose factor has the largest size $|1-\alpha\sigma^2|$. With the step 3 the factors are 0.86 for the smaller singular value and 0.47 for the larger one, so the smaller one sets the time. With the step 11 they are 0.50 and $-0.93$. Now the larger one sets the time, and its part of the error jumps from side to side. Both have the same size, 0.59, at $\alpha=2/(0.0456+0.1753)=9.06$. If the ellipse is thin, even this best step is slow.
+
+\textbf{What do the tries of $1^\circ$ change?} Our loop does not know the exact slopes. At its start it calculates $-0.39025$ for the shoulder, and the exact slope is $-0.39027$. Close to the target it is different, because a try of $1^\circ$ moves the pencil further than the gap. In round 8 the loop calculates $-0.102$, and the exact slope is $-0.377$. Its turns are then too small. This has two effects. With the step 3 the loop is closer than 1\,mm after 9 rounds, but closer than 0.1\,mm only after 176; with tries of $0.01^\circ$ it needs 7 and 18 rounds. And the loop also arrives with steps a little above the calculated limit.
+
+\textbf{The test.} We tried 395 steps from 0.3 to 20, with up to 400 rounds each (\figref{rounds}). All steps up to 11.45 arrived, and none from 11.50 to 15.75. With tries of $0.0001^\circ$ and up to 20,000 rounds, 11.40 arrived and 11.42 did not. Above 15.75 some single steps arrived, for example 15.8 after 80 rounds and 16.5 after 10. This is luck. The theory asks whether small errors shrink from round to round. Our test asks only whether the pencil was once closer than 1\,mm, and a wild jump can end there, too.
+
+A rule without theory: if the gap grew, go back and halve the step. It reduces the risk that the calculation jumps over the target. It does not make the movement of a real arm safe. For this the path, the limits and the people nearby must be checked.
+
+\fig[.62]{G9_rounds.png}{Rounds until the pencil is once closer than 1\,mm, for different steps. The dots on the right are single steps that arrive by luck.}{rounds}
+
+\textbf{Newton's method} has no step size. It assumes that the arm is linear, asks for the whole way at once, and repeats with the new $J$: $\vect q_{\text{new}}=\vect q+J^{-1}\vect e$. From the same first guess the gaps are 11.2, 3.3, 0.20, 0.0014 and 0.00000005\,cm. The loop with step 3 has 11.2, 4.4, 1.9, 0.88 and 0.42. Near the answer Newton about doubles the number of right digits in every round. The price: far away the first jump can go anywhere, and at a stretched arm $J$ has no inverse. The \term{Levenberg--Marquardt method} mixes the two. It solves $(J\Tr J+\lambda I)\,\vect d=J\Tr\vect e$ and goes the step $\vect d$. A large $\lambda$ gives a careful gradient step, a small one gives Newton [\citeref{nocedal2006}]. \see{A2.G5} uses it for arms, and \see{C4.G4} for maps with thousands of unknowns.
+
+\deeptopic{A0.G10}{Powers, e and logarithms}
+This section explains the falling curve of \figref{factor}. A warm motor cools the faster, the hotter it is. Let $x$ be the difference to the room. Its slope is $-x$ divided by a time $T$. An equation for a slope is called a \term{differential equation}, and this one is the most important of the course:
+\begin{equation}
+\dot x=-\frac xT\quad\Longrightarrow\quad x(t)=x(0)\,e^{-t/T}.
+\end{equation}
+After one \term{time constant} $T$, 37\% is left, after $2T$ 14\%, and after $3T$ 5\%. One half is left after $0.69\,T$ (\figref{powers}). A program with the small step $\Delta t$ calculates $x_{\text{new}}=(1-\Delta t/T)\,x$, the same factor again and again. This is an approximation: for $\Delta t=0.1\,T$ it gives the factor 0.9, and the exact one is $e^{-0.1}=0.905$. This also shows where $e$ comes from: $(1+1/n)^n$ is 2, 2.594, 2.705 and 2.717 for $n=1, 10, 100, 1{,}000$, and its limit is $e=2.71828$. If $\Delta t$ is larger than $T$, the factor is negative and the value jumps from plus to minus. If it is larger than $2T$, the factor is below $-1$ and the simulation explodes (\see{C2.G1}).
+
+\fig[.60]{G10_powers.png}{A thing whose slope is proportional to its value. It starts as if it would reach zero at $T$.}{powers}
+
+\textbf{Logarithms} turn multiplying into adding:
+\begin{equation}
+\log(ab)=\log a+\log b,\qquad \log a^n=n\log a,\qquad \ln\prod_i p_i=\sum_i\ln p_i .
+\end{equation}
+$\log_{10}$ counts tens, and $\ln$ has the base $e$. In Python, \code{math.log} is $\ln$. Programs need this for small numbers. Take 1,000 independent measurements, each with the probability 0.4. Their product is about $10^{-398}$, but the smallest number above zero that 64 bits can hold is about $10^{-324}$. The computer stores 0. The sum of the logarithms is $-916.3$, without any trouble. The logarithm of a normal density is minus half the squared distance (in units of $\sigma$) plus a constant. So for independent normal errors with the same $\sigma$, “largest likelihood” and “least squares” are the same question (\see{A0.G6}). And on scales in tens for both axes, $y=c\,x^k$ is a straight line with the slope $k$. This is how \figref{step} shows the order of a method.
+
+\begin{sources}
+\source{nasa_mco}
+\source{bipm_si}
+\source{miller_words}
+\source{python_math}
+\source{python_idle}
+\source{python_float}
+\source[For people who know another programming language]{python_tutorial}
+\source[School mathematics, free, with many tasks]{abramson2021}
+\source[Short films with moving arrows and squares]{sanderson2016}
+\source[Free file from the authors]{boyd2018}
+\source[Free file from the authors. Harder]{deisenroth2020}
+\source{trefethen1997}
+\source{penrose1955}
+\source{goldberg1991}
+\source{nocedal2006}
+\source{jcgm100-2008}
+\source{buss2009}
+\end{sources}
