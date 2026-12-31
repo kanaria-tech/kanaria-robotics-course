@@ -22,6 +22,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/kanaria-tech/kanaria-robotics-course/releases/latest/download/Introduction_to_Robotics_book.pdf"><img src="https://img.shields.io/badge/download_the_book-PDF,_129_MB-5B4FB8" alt="Download the book: PDF, 129 MB"></a>
   <a href="https://doi.org/10.5281/zenodo.25697703"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25697703.svg" alt="DOI: 10.5281/zenodo.25697703"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/licence-CC_BY_4.0_and_MIT-5B4FB8" alt="Licence: CC BY 4.0 and MIT"></a>
 </p>
@@ -174,7 +175,7 @@ So a newcomer and an engineer can sit in the same room and use the same material
 | | What you get | Where |
 | --- | --- | --- |
 | **Slides** | One PowerPoint file for each lecture, with more than 800 animations and with notes for the teacher. There is enough text to learn from them alone. | [Releases](../../releases) |
-| **Book** | One PDF with 2,700 pages. It follows the lectures and has more room: the reasons, the calculations, worked examples, answers, a glossary with Turkish terms | [Releases](../../releases) |
+| **Book** | One PDF with 2,700 pages. It follows the lectures and has more room: the reasons, the calculations, worked examples, answers, a glossary with Turkish terms | [Download the PDF](https://github.com/kanaria-tech/kanaria-robotics-course/releases/latest/download/Introduction_to_Robotics_book.pdf) (129 MB) |
 | **Exercises** | One for each lecture, with a control panel in the browser | [`source/webots_exercises`](source/webots_exercises) |
 | **Sources** | More than 1,900 papers, standards and web pages, listed at the end of each lecture and chapter | in the slides and the book |
 
